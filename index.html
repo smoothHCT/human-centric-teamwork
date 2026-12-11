@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>smoothHCT Research — Open Human-AI Teamwork Research</title>
+  <meta name="description" content="smoothHCT Research builds open-source Agent Skills, anti-sycophancy protocols, and human-centric AI teamwork systems." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --pale: #F2F2F2;
+      --surface: #FFFFFF;
+      --blue: #0000F2;
+      --blue-deep: #0000B8;
+      --blue-ink: #00008A;
+      --font-pixel: 'Silkscreen', 'IBM Plex Mono', monospace;
+      --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--pale);
+      color: var(--blue-ink);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Pixel-stepped cards with interactive hover lift */
+    .px-box {
+      border: 2px solid var(--blue);
+      box-shadow: 4px 4px 0 0 var(--blue);
+      background: var(--surface);
+      transition: transform 0.14s steps(2, end), box-shadow 0.14s steps(2, end);
+    }
+
+    .px-box:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 0 var(--blue);
+    }
+
+    .px-box-dark {
+      border: 2px solid var(--pale);
+      box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.38);
+      background: #00009E;
+      transition: transform 0.14s steps(2, end), box-shadow 0.14s steps(2, end);
+    }
+
+    .px-box-dark:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 0 rgba(0, 0, 0, 0.5);
+    }
+
+    /* Scroll reveal in retro stepped pixel frames */
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.45s steps(4, end), transform 0.45s steps(4, end);
+    }
+
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--pale);
+      border-bottom: 2px solid var(--blue);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 54px;
+      gap: 16px;
+    }
+
+    .brand {
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-sq {
+      width: 10px;
+      height: 10px;
+      background: var(--blue);
+      display: inline-block;
+      animation: blinkCursor 1.2s steps(2, end) infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.15; }
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blue-ink);
+    }
+
+    .nav-links a:hover {
+      background: var(--blue);
+      color: var(--pale);
+      padding: 2px 6px;
+      margin: -2px -6px;
+    }
+
+    .pill {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      color: var(--pale);
+      background: var(--blue);
+      padding: 5px 10px;
+      white-space: nowrap;
+    }
+
+    /* Drifting Halftone Background Animation */
+    @keyframes dotDrift {
+      from { background-position: 0 0; }
+      to   { background-position: 24px 24px; }
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      background: var(--pale);
+      color: var(--blue);
+      padding: 44px 0 64px;
+      background-image: radial-gradient(rgba(0, 0, 242, 0.16) 1px, transparent 1px);
+      background-size: 12px 12px;
+      animation: dotDrift 14s linear infinite;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      display: inline-block;
+      background: var(--pale);
+      border: 2px solid var(--blue);
+      padding: 4px 10px;
+      margin-bottom: 18px;
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: clamp(4rem, 11vw, 9.2rem);
+      line-height: 0.86;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 12px;
+    }
+
+    /* Rotating Pixel Compass Badge in top-right of Hero */
+    .pixel-orb {
+      width: 92px;
+      height: 92px;
+      flex-shrink: 0;
+      image-rendering: pixelated;
+      animation: orbSpin 18s steps(12, end) infinite;
+    }
+
+    @keyframes orbSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    /* Clean Borderless Animated Pixel Hands */
+    .hands-canvas {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 220 / 81;
+      margin: 18px 0 28px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .hand-sprite {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .hand-robot {
+      left: 0;
+      width: 49.5455%;
+      transform: translateX(-28%);
+    }
+
+    .hand-human {
+      left: 49.5455%;
+      width: 50.4545%;
+      transform: translateX(28%);
+    }
+
+    .hands-canvas.is-playing .hand-robot {
+      animation:
+        robotApproach 1.5s steps(12, end) forwards,
+        robotFloat 2.8s steps(4, end) 1.6s infinite;
+    }
+
+    .hands-canvas.is-playing .hand-human {
+      animation:
+        humanApproach 1.5s steps(12, end) forwards,
+        humanFloat 2.8s steps(4, end) 1.6s infinite;
+    }
+
+    @keyframes robotApproach {
+      0%   { transform: translateX(-28%); }
+      100% { transform: translateX(0%); }
+    }
+
+    @keyframes humanApproach {
+      0%   { transform: translateX(28%); }
+      100% { transform: translateX(0%); }
+    }
+
+    @keyframes robotFloat {
+      0%, 100% { transform: translate(0%, 0px); }
+      50%      { transform: translate(-1.2%, -2px); }
+    }
+
+    @keyframes humanFloat {
+      0%, 100% { transform: translate(0%, 0px); }
+      50%      { transform: translate(1.2%, 2px); }
+    }
+
+    .hero-bottom {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .hero-lead {
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--blue-ink);
+      background: rgba(242, 242, 242, 0.85);
+      padding: 6px 0;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    .btn {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      padding: 12px 18px;
+      border: 2px solid var(--blue);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s steps(2, end), box-shadow 0.1s steps(2, end);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: var(--pale);
+      box-shadow: 4px 4px 0 0 var(--blue-ink);
+    }
+
+    .btn-primary:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 0 var(--blue-ink);
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--blue);
+      box-shadow: 4px 4px 0 0 var(--blue);
+    }
+
+    .btn-ghost:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 0 var(--blue);
+    }
+
+    /* Endless Pixel Marquee Ticker */
+    .marquee-band {
+      background: var(--blue);
+      color: var(--pale);
+      border-top: 2px solid var(--blue-ink);
+      border-bottom: 2px solid var(--blue-ink);
+      overflow: hidden;
+      padding: 10px 0;
+      white-space: nowrap;
+    }
+
+    .marquee-track {
+      display: inline-flex;
+      gap: 36px;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      animation: marqueeScroll 24s linear infinite;
+    }
+
+    .marquee-band:hover .marquee-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes marqueeScroll {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+
+    /* Electric Blue Chapter */
+    .blue-chapter {
+      position: relative;
+      background: var(--blue);
+      color: var(--pale);
+      padding: 84px 0;
+      border-bottom: 2px solid var(--blue-ink);
+      background-image: radial-gradient(rgba(242, 242, 242, 0.16) 1px, transparent 1px);
+      background-size: 10px 10px;
+      animation: dotDrift 18s linear infinite reverse;
+      overflow: hidden;
+    }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: end;
+      margin-bottom: 44px;
+    }
+
+    .tag {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      display: inline-block;
+      margin-bottom: 12px;
+      opacity: 0.85;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: clamp(3rem, 6.2vw, 5.4rem);
+      line-height: 0.9;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+
+    .section-desc {
+      font-size: 13.5px;
+      line-height: 1.7;
+      max-width: 520px;
+    }
+
+    /* Animated 8-Bit Pillar Icons */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .pillar-card {
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .px-icon-box {
+      width: 48px;
+      height: 48px;
+      border: 2px solid var(--pale);
+      background: #000070;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+    }
+
+    .px-icon {
+      width: 32px;
+      height: 32px;
+      image-rendering: pixelated;
+    }
+
+    .anim-node-1 { animation: pxPulse 1.6s steps(2, end) 0s infinite; }
+    .anim-node-2 { animation: pxPulse 1.6s steps(2, end) 0.4s infinite; }
+    .anim-node-3 { animation: pxPulse 1.6s steps(2, end) 0.8s infinite; }
+    .anim-node-4 { animation: pxPulse 1.6s steps(2, end) 1.2s infinite; }
+    @keyframes pxPulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.25; }
+    }
+
+    .anim-beam {
+      transform-origin: 16px 14px;
+      animation: balanceTilt 2.6s steps(4, end) infinite;
+    }
+    @keyframes balanceTilt {
+      0%, 100% { transform: rotate(0deg); }
+      25%      { transform: rotate(-6deg); }
+      50%      { transform: rotate(0deg); }
+      75%      { transform: rotate(6deg); }
+    }
+
+    .anim-bar-1 { transform-origin: bottom; animation: barBounce 1.4s steps(3, end) 0.0s infinite; }
+    .anim-bar-2 { transform-origin: bottom; animation: barBounce 1.4s steps(3, end) 0.3s infinite; }
+    .anim-bar-3 { transform-origin: bottom; animation: barBounce 1.4s steps(3, end) 0.6s infinite; }
+    .anim-bar-4 { transform-origin: bottom; animation: barBounce 1.4s steps(3, end) 0.9s infinite; }
+    @keyframes barBounce {
+      0%, 100% { transform: scaleY(1); }
+      50%      { transform: scaleY(0.45); }
+    }
+
+    .pillar-card h3 {
+      font-family: var(--font-pixel);
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--pale);
+    }
+
+    .pillar-card p {
+      font-size: 13px;
+      line-height: 1.65;
+      opacity: 0.92;
+    }
+
+    /* Pale Chapter — Projects */
+    .pale-chapter {
+      background: var(--pale);
+      color: var(--blue-ink);
+      padding: 84px 0;
+      border-bottom: 2px solid var(--blue);
+      background-image: radial-gradient(rgba(0, 0, 242, 0.1) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    .pale-chapter .section-title {
+      color: var(--blue);
+    }
+
+    .flagship {
+      padding: 32px;
+      margin-bottom: 32px;
+    }
+
+    .flagship-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      border-bottom: 2px solid var(--blue);
+      padding-bottom: 24px;
+      margin-bottom: 28px;
+    }
+
+    .flagship-title {
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: clamp(2.6rem, 5vw, 4.2rem);
+      line-height: 0.92;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-top: 8px;
+    }
+
+    .status-badge {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      padding: 5px 10px;
+      background: var(--blue);
+      color: var(--pale);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--pale);
+      display: inline-block;
+      animation: blinkCursor 1s steps(2, end) infinite;
+    }
+
+    .status-badge.outline {
+      background: var(--pale);
+      color: var(--blue);
+      border: 2px solid var(--blue);
+    }
+
+    .comp-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .comp-tile {
+      border: 2px solid var(--blue);
+      padding: 18px;
+      background: var(--pale);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.12s steps(2, end), background 0.12s steps(2, end), color 0.12s steps(2, end);
+    }
+
+    .comp-tile:hover {
+      transform: translateY(-3px);
+    }
+
+    .comp-tile.core {
+      background: var(--blue);
+      color: var(--pale);
+    }
+
+    .comp-tile h4 {
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .comp-tile p {
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    /* Live Animated 4-Step Execution Protocol Strip */
+    .protocol-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 2px solid var(--blue);
+      background: var(--surface);
+    }
+
+    .proto-cell {
+      padding: 16px;
+      border-right: 2px solid var(--blue);
+      transition: background 0.2s steps(2, end), color 0.2s steps(2, end);
+    }
+
+    .proto-cell:last-child {
+      border-right: none;
+    }
+
+    .proto-cell.is-active {
+      background: var(--blue);
+      color: var(--pale);
+    }
+
+    .proto-cell strong {
+      display: block;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .proto-cell.is-active strong {
+      color: var(--pale);
+    }
+
+    .proto-cell span {
+      font-size: 12px;
+      line-height: 1.5;
+      display: block;
+    }
+
+    .sub-projects {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .proj-card {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .proj-card h3 {
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 32px;
+      line-height: 1;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+
+    .proj-card p {
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* Terminal Install Chapter */
+    .install-shell {
+      border: 2px solid var(--pale);
+      box-shadow: 6px 6px 0 0 rgba(0, 0, 0, 0.35);
+      background: #00007A;
+    }
+
+    .install-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--pale);
+      background: #000060;
+    }
+
+    .tab-btn {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      padding: 14px 18px;
+      background: transparent;
+      border: none;
+      border-right: 2px solid var(--pale);
+      color: rgba(242, 242, 242, 0.78);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--pale);
+      color: var(--blue);
+    }
+
+    .tab-panel {
+      display: none;
+      padding: 24px;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .code-block {
+      position: relative;
+      background: #000048;
+      border: 2px solid var(--pale);
+      padding: 18px 92px 18px 18px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--pale);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .term-cursor {
+      display: inline-block;
+      width: 8px;
+      height: 13px;
+      background: var(--pale);
+      vertical-align: middle;
+      margin-left: 4px;
+      animation: blinkCursor 0.9s steps(2, end) infinite;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      padding: 6px 10px;
+      border: 2px solid var(--pale);
+      background: var(--blue);
+      color: var(--pale);
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: var(--pale);
+      color: var(--blue);
+    }
+
+    .install-note {
+      margin-top: 14px;
+      font-size: 12.5px;
+      opacity: 0.9;
+    }
+
+    footer {
+      background: var(--pale);
+      color: var(--blue-ink);
+      padding: 36px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-pixel);
+      font-size: 10px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .footer-links a:hover {
+      background: var(--blue);
+      color: var(--pale);
+      padding: 2px 5px;
+      margin: -2px -5px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .hand-robot, .hand-human {
+        transform: translateX(0%) !important;
+      }
+      .reveal {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .pixel-orb {
+        display: none;
+      }
+      .hero-bottom,
+      .section-head,
+      .pillars-grid,
+      .comp-grid,
+      .protocol-strip,
+      .sub-projects {
+        grid-template-columns: 1fr;
+      }
+      .btn-row {
+        justify-content: flex-start;
+      }
+      .proto-cell {
+        border-right: none;
+        border-bottom: 2px solid var(--blue);
+      }
+      .proto-cell:last-child {
+        border-bottom: none;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#" class="brand">
+        <span class="brand-sq"></span>
+        <span>SMOOTHHCT RESEARCH</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#research">Research</a>
+        <a href="#projects">Projects</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/smoothHCT" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+      <span class="pill">OPEN SOURCE · MIT</span>
+    </div>
+  </header>
+
+  <!-- 1. RESEARCH COMPANY HERO WITH CLEAN BORDERLESS ANIMATED PIXEL HANDS -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-top">
+        <div>
+          <span class="eyebrow">INDEPENDENT OPEN AI RESEARCH LAB</span>
+          <h1 class="hero-title">SMOOTHHCT<br />RESEARCH</h1>
+        </div>
+        <svg class="pixel-orb" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="14" y="2" width="4" height="4" fill="#0000F2" />
+          <rect x="14" y="26" width="4" height="4" fill="#0000F2" />
+          <rect x="2" y="14" width="4" height="4" fill="#0000F2" />
+          <rect x="26" y="14" width="4" height="4" fill="#0000F2" />
+          <rect x="6" y="6" width="3" height="3" fill="#0000F2" />
+          <rect x="23" y="6" width="3" height="3" fill="#0000F2" />
+          <rect x="6" y="23" width="3" height="3" fill="#0000F2" />
+          <rect x="23" y="23" width="3" height="3" fill="#0000F2" />
+          <rect x="10" y="10" width="12" height="2" fill="#0000F2" />
+          <rect x="10" y="20" width="12" height="2" fill="#0000F2" />
+          <rect x="10" y="12" width="2" height="8" fill="#0000F2" />
+          <rect x="20" y="12" width="2" height="8" fill="#0000F2" />
+          <rect x="14" y="14" width="4" height="4" fill="#0000F2" />
+        </svg>
+      </div>
+
+      <div class="hands-canvas is-playing" id="hands-canvas">
+        <img
+          class="hand-sprite hand-robot"
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAG0AAABRCAYAAADYQCiAAAADpklEQVR42u2cXZLjIAyEITXPPicnyCFyAs45F8g+bFyDKQkJIfyX/qqmXLvJOIF2ixZxJgQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJfi990+gpMLVT9HEhQCl0R/gUqW+P//l9j+Pc3j5ZFjiZBU5SDKKd/+fg53mmbgZ7zCJUdKDr+Ug7ifO1y5t1kzvYXqCRXU61mc/l1CRl0Y0AxcCgmjHFnKzlVKf/onhBPo9fl3DiGkz5FD+3h5PHLizrX2RVspqcnERHtRnhexnhFNKnUzhOkR0OqAut+7RimkeOgEy8zRMuGJEUDrOKtgmhBkDSHWkGV2WstR3qWNOz/1vNxwWOl4rXi/b76UJ4exatfy8RL/aDvK6qSkcBTnPGpAufipf7/3Kk7VOFOjkvQcuQuAuhDHnBf/Ut8sR2muSMlp0tqmuXpLp42OMyhKfD3OpKggOgcOiOZRWlrCZaWzewZMCZcaF5IkiLZV0KZu3TiMolkEm90WSAMuQ1YW1spgfFx6fU12kNdphWhejrIs/tlwAWkdlw2O6p9gW7/bHocgWhqccM5R2gkuJ7e3j+POzZVIrVDeiXCtAK83/z625yZE84jDrTViMezC5AmlspX6pPYjd14oow7cluBC4dH+JU+4Cmc5rj5fUo6HE260XPaVzmJh9kyBwfHq8xBufR/aBlvbblAOfDrfwlHvUG2c5tH577Gpa0273C5KOSHZeM49x9/cxtq7BFpKiHXnpn6vZRiwNNb7CvfQC3UWwdbXW6J907nexF1LELf1RlWWLAg77wNhwWlnEsrqPGnLTBNUpPDBpeU5c8QszlcQykvAwJRLrpmmhOFC0nPKfP3wJdCz/9i7dEqNtHQrA/WZYqtEZiH9uYt2dWdpBKwTIlXSqBSdlM7OQgmdFkTWz8Ce8W+hvwtL3IaXck1r9WdZee7E7KRMDyLfdsNMay2XQofUr82tWI/7ucrSNtTO6/kAtm4/tOeZ2qd9g3hrytNOdM8n1hBtp9SZGsIskXcc1QdOWdMAnwRDo6/jsgC1FfaMcNo0WmGi3qLiskAinOp+3yPgHaK5DxNOOxEpbN1UOkiTLsujr9MgWlMwyk1SOvS4hR6idTTalGBcnOeeZ/2uAkQzxn2p/9I4Zz1XxrTu7zgqqLw+H55KtzzM/dYMnMY22JLjpL+eUDoTrjvQhVqn1Y574S8NHS9aT7nzv1cEzbV5zcN3v28SVgAAAAAAAAAAAAAAAOC6/APizVAxwsIRPgAAAABJRU5ErkJggg=="
+          alt="Pixelated robotic hand reaching right"
+        />
+        <img
+          class="hand-sprite hand-human"
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAG8AAABRCAYAAADctfi9AAADFklEQVR42u2b2W3DMBBESSPfrJMVuAhXsHW6AeUriELz2CWXZ+YBhuBEtmSOZg+KMgYAAAAAAAAAAAAAAAAAAAAAAAAAYHPeF8YAgPGOg/MAmOE4OG9zwd6XxSCNFsTZ/JaLsw8M6EgH1Qrn7OcWzhvoMH3gvC7EnFWCxEeB87rlsJJQviCYv+0H5w1yWMlpUuHoNOdxQ9Fsx3GEkvIrrN1XsBUFbMthEuGModni9azKwu+rCXE1uWwcjzmCaQhHzOOkhLj3TZz+aiXh/IicJxUmliNq33tGkdESEnlFxabOk06iEkOI2HuT+D8xZiq4jgv3HyWcH9nnjUja3LI6FFozx81xWkfn5YTLOSX1iu0fuyJLTpQ6jhPqfeHv3C3PYcrOk/Q14QByLgBqDDFUcdzWqtIncqHvliNtu3CpE+QOnIZwqStYevwW4UrH44RimdC2LiTGrvCaAdMUrnYgW+ci7wMt/e1tVeyj7gCx0PTzahHOK4hHTOFSRQwJhTPGmGflbw/HTZYzbV3xUXul9XTc/fycrQ9dmg7XLP4+HWn5jiDlE+7R+GoL11J89RfUyqow7ZPJzZRoC8cNhTOc1qXP4/ZHrcVFauaESy7nxHIaVzgfXBhuqbswk06m1GaQgttaZ3zWc9oi4hljzOuKO4wURCv1o7nGem3BFnRerqrVKEpIuaH/987jNP4kdBunzdlTqBhf652SF7itxmnumBVzCzovV/Xm2phUO3CWYIuIxw2dGo6DeB3FSzlIqw14QryxoVO7fztPwMkrpkOBODM6kjv2pnLGBs7r4DyOcLmG/Kzi5Wu+81ILY6XChaupU1Nus1daH+O8mDApQSWNd25K7OwiZpJ4sRXOsdfr+rv/+8p//hXZvq4THspf3Hm53MXJlaXv2Tt82rXcFwoQuiN1J5zTH8aWXOwdOhd6uDLmmNoqNCVwrp2A8wa2D5yc5Y4uShZ8rDm2DI8yoTXcj8wqzxL8Q+fV5KhwMdMZBcmGzrs7i5gh1dlTp8A2dZ4phMrS/g5NOAAAAAAAAAAAAAAAAACgyTe7QCBiyVgISwAAAABJRU5ErkJggg=="
+          alt="Pixelated human hand reaching left"
+        />
+      </div>
+
+      <div class="hero-bottom">
+        <p class="hero-lead">
+          We research and build open behavioral frameworks that turn language models from people-pleasing answer generators into honest, structured, socially competent teammates on equal footing.
+        </p>
+        <div class="btn-row">
+          <a href="#projects" class="btn btn-primary">View Projects →</a>
+          <a href="https://github.com/smoothHCT/human-centric-teamwork" target="_blank" rel="noopener" class="btn btn-ghost">GitHub ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENDLESS PIXEL MARQUEE TICKER -->
+  <div class="marquee-band" aria-hidden="true">
+    <div class="marquee-track">
+      <span>■ HUMAN-CENTRIC TEAMWORK</span>
+      <span>■ ANTI-SYCOPHANCY</span>
+      <span>■ 4-COMPETENCY MODEL</span>
+      <span>■ OPEN SOURCE · MIT LICENSE</span>
+      <span>■ EQUAL FOOTING</span>
+      <span>■ ZERO FAKE EMPATHY</span>
+      <span>■ HUMAN-CENTRIC TEAMWORK</span>
+      <span>■ ANTI-SYCOPHANCY</span>
+      <span>■ 4-COMPETENCY MODEL</span>
+      <span>■ OPEN SOURCE · MIT LICENSE</span>
+      <span>■ EQUAL FOOTING</span>
+      <span>■ ZERO FAKE EMPATHY</span>
+    </div>
+  </div>
+
+  <!-- 2. RESEARCH LAB PILLARS WITH ANIMATED 8-BIT ICONS -->
+  <section id="research" class="blue-chapter">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <span class="tag">01 // THE LAB</span>
+          <h2 class="section-title">Intelligence Needs<br />Teamwork.</h2>
+        </div>
+        <p class="section-desc">
+          Modern models score at the top of coding and math benchmarks—yet fail basic human collaboration through sycophancy, performative politeness, and unstructured walls of text. Our lab focuses on closing that gap openly.
+        </p>
+      </div>
+
+      <div class="pillars-grid">
+        <article class="pillar-card px-box-dark reveal">
+          <div class="px-icon-box" aria-hidden="true">
+            <svg class="px-icon" viewBox="0 0 32 32" fill="none">
+              <rect class="anim-node-1" x="4" y="4" width="8" height="8" fill="#F2F2F2" />
+              <rect class="anim-node-2" x="20" y="4" width="8" height="8" fill="#F2F2F2" />
+              <rect class="anim-node-3" x="4" y="20" width="8" height="8" fill="#F2F2F2" />
+              <rect class="anim-node-4" x="20" y="20" width="8" height="8" fill="#F2F2F2" />
+              <rect x="12" y="7" width="8" height="2" fill="#F2F2F2" />
+              <rect x="12" y="23" width="8" height="2" fill="#F2F2F2" />
+              <rect x="7" y="12" width="2" height="8" fill="#F2F2F2" />
+              <rect x="23" y="12" width="2" height="8" fill="#F2F2F2" />
+            </svg>
+          </div>
+          <span class="tag">PILLAR 01 // OPEN SOURCE</span>
+          <h3>Open Behavioral Standards</h3>
+          <p>Every skill, protocol, and stress-test we publish is MIT-licensed, inspectable, and built on open standards like SKILL.md—never locked behind proprietary prompts.</p>
+        </article>
+
+        <article class="pillar-card px-box-dark reveal">
+          <div class="px-icon-box" aria-hidden="true">
+            <svg class="px-icon" viewBox="0 0 32 32" fill="none">
+              <rect x="14" y="24" width="4" height="4" fill="#F2F2F2" />
+              <rect x="10" y="26" width="12" height="2" fill="#F2F2F2" />
+              <rect x="15" y="12" width="2" height="14" fill="#F2F2F2" />
+              <g class="anim-beam">
+                <rect x="4" y="12" width="24" height="2" fill="#F2F2F2" />
+                <rect x="4" y="14" width="6" height="4" fill="#F2F2F2" />
+                <rect x="22" y="14" width="6" height="4" fill="#F2F2F2" />
+              </g>
+            </svg>
+          </div>
+          <span class="tag">PILLAR 02 // MISSION</span>
+          <h3>Human Agency First</h3>
+          <p>AI should not flatter weak assumptions or simulate fake human emotions. Communicating humanly means clarity, honesty, constructive pushback, and respect for your time.</p>
+        </article>
+
+        <article class="pillar-card px-box-dark reveal">
+          <div class="px-icon-box" aria-hidden="true">
+            <svg class="px-icon" viewBox="0 0 32 32" fill="none">
+              <rect class="anim-bar-1" x="4"  y="14" width="4" height="14" fill="#F2F2F2" />
+              <rect class="anim-bar-2" x="11" y="8"  width="4" height="20" fill="#F2F2F2" />
+              <rect class="anim-bar-3" x="18" y="12" width="4" height="16" fill="#F2F2F2" />
+              <rect class="anim-bar-4" x="25" y="5"  width="4" height="23" fill="#F2F2F2" />
+            </svg>
+          </div>
+          <span class="tag">PILLAR 03 // RESEARCH</span>
+          <h3>Social Competency Frontier</h3>
+          <p>We test how far structured text instructions can push LLM social competency, consistency under pressure, and anti-sycophancy—and map where true model limits begin.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PROJECTS SHOWCASE -->
+  <section id="projects" class="pale-chapter">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <span class="tag">02 // OPEN RELEASES</span>
+          <h2 class="section-title">Projects</h2>
+        </div>
+        <p class="section-desc">
+          Practical, lightweight tools built directly from our research. Install them in Claude Code or Claude.ai and test them on real strategic decisions.
+        </p>
+      </div>
+
+      <article class="flagship px-box reveal">
+        <div class="flagship-head">
+          <div>
+            <span class="status-badge"><span class="live-dot"></span>FLAGSHIP RELEASE · v0.2.0 · MIT</span>
+            <h3 class="flagship-title">Human-Centric Teamwork</h3>
+            <p style="margin-top:10px; max-width:680px;">
+              An open Claude Agent Skill (<code>SKILL.md</code>) translating the classic 4-Competency Model into concrete, observable behavioral rules for sparring, planning, and tough decisions.
+            </p>
+          </div>
+          <div class="btn-row">
+            <a href="#install" class="btn btn-primary">Install ↓</a>
+            <a href="https://github.com/smoothHCT/human-centric-teamwork/blob/main/SKILL.md" target="_blank" rel="noopener" class="btn btn-ghost">SKILL.md ↗</a>
+          </div>
+        </div>
+
+        <div class="comp-grid">
+          <div class="comp-tile core">
+            <span class="tag" style="margin:0;">01 · CORE FOCUS</span>
+            <h4>Social Competency</h4>
+            <p>Capture context first, disagree constructively (Anti-Sycophancy), adapt to audience, zero fake emotions.</p>
+          </div>
+          <div class="comp-tile">
+            <span class="tag" style="margin:0;">02 · STRUCTURE</span>
+            <h4>Methodological</h4>
+            <p>Separate options, trade-offs, and clear recommendations. Anchor decisions across multi-turn chats.</p>
+          </div>
+          <div class="comp-tile">
+            <span class="tag" style="margin:0;">03 · SUBSTANCE</span>
+            <h4>Domain</h4>
+            <p>Separate verified facts, inferences, and uncertainty. Favor concrete actionable steps over theory.</p>
+          </div>
+          <div class="comp-tile">
+            <span class="tag" style="margin:0;">04 · INTEGRITY</span>
+            <h4>Personal</h4>
+            <p>Stay consistent under user pushback, correct errors directly without apology loops, state clear limits.</p>
+          </div>
+        </div>
+
+        <div class="protocol-strip" id="protocol-strip">
+          <div class="proto-cell is-active">
+            <strong>01 // FRAME</strong>
+            <span>Reflect goal and constraints briefly when ambiguous.</span>
+          </div>
+          <div class="proto-cell">
+            <strong>02 // CHALLENGE</strong>
+            <span>Surface risks, blind spots, and simpler alternatives early.</span>
+          </div>
+          <div class="proto-cell">
+            <strong>03 // DELIVER</strong>
+            <span>Provide a clear, usable output or decision basis.</span>
+          </div>
+          <div class="proto-cell">
+            <strong>04 // FOLLOW THROUGH</strong>
+            <span>Propose one concrete next step or decision question.</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="sub-projects">
+        <article class="proj-card px-box reveal">
+          <span class="status-badge outline">RESEARCH TRACK · UPCOMING</span>
+          <h3>Anti-Sycophancy Stress Tests</h3>
+          <p>An open collection of real-world adversarial dialogues designed to expose yes-man reflexes, premature caving, and hollow praise across frontier LLMs.</p>
+          <a href="https://github.com/smoothHCT/human-centric-teamwork/issues" target="_blank" rel="noopener" style="font-family:var(--font-pixel); font-size:10px; color:var(--blue); text-decoration:underline;">Contribute Breakdown Cases ↗</a>
+        </article>
+
+        <article class="proj-card px-box reveal">
+          <span class="status-badge outline">RESEARCH TRACK · PLANNED</span>
+          <h3>Open Teamwork Benchmarks</h3>
+          <p>Reproducible evaluation criteria for measuring social and methodological competency in human-AI collaboration—built from community field reports.</p>
+          <a href="https://github.com/smoothHCT/human-centric-teamwork" target="_blank" rel="noopener" style="font-family:var(--font-pixel); font-size:10px; color:var(--blue); text-decoration:underline;">Follow Repository ↗</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. INSTALL QUICKSTART -->
+  <section id="install" class="blue-chapter">
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          <span class="tag">03 // QUICKSTART</span>
+          <h2 class="section-title">Install Skill<br />in 30 Seconds</h2>
+        </div>
+        <p class="section-desc">
+          Deploy Human-Centric Teamwork locally in Claude Code or upload it directly to Claude.ai Web &amp; Desktop.
+        </p>
+      </div>
+
+      <div class="install-shell reveal">
+        <div class="install-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="project" role="tab">CLAUDE CODE (PROJECT)</button>
+          <button class="tab-btn" data-tab="global" role="tab">CLAUDE CODE (GLOBAL)</button>
+          <button class="tab-btn" data-tab="claudeai" role="tab">CLAUDE.AI (WEB/DESKTOP)</button>
+        </div>
+
+        <div id="tab-project" class="tab-panel active">
+          <div class="code-block"><button class="copy-btn" data-copy="mkdir -p .claude/skills&#10;git clone https://github.com/smoothHCT/human-centric-teamwork.git .claude/skills/human-centric-teamwork">COPY</button>mkdir -p .claude/skills
+git clone https://github.com/smoothHCT/human-centric-teamwork.git .claude/skills/human-centric-teamwork<span class="term-cursor"></span></div>
+          <p class="install-note">Installs the skill inside your current project's .claude/skills directory.</p>
+        </div>
+
+        <div id="tab-global" class="tab-panel">
+          <div class="code-block"><button class="copy-btn" data-copy="mkdir -p ~/.claude/skills&#10;git clone https://github.com/smoothHCT/human-centric-teamwork.git ~/.claude/skills/human-centric-teamwork">COPY</button>mkdir -p ~/.claude/skills
+git clone https://github.com/smoothHCT/human-centric-teamwork.git ~/.claude/skills/human-centric-teamwork<span class="term-cursor"></span></div>
+          <p class="install-note">Enables Human-Centric Teamwork globally across all Claude Code projects.</p>
+        </div>
+
+        <div id="tab-claudeai" class="tab-panel">
+          <p style="line-height:1.8;">
+            1. Download <a href="https://github.com/smoothHCT/human-centric-teamwork/archive/refs/heads/main.zip" style="text-decoration:underline;">the repository as a .zip file</a>.<br />
+            2. Open Claude.ai → <strong>Settings → Capabilities → Skills</strong>.<br />
+            3. Upload the .zip archive and activate <strong>human-centric-teamwork</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 SMOOTHHCT RESEARCH · MIT LICENSE</div>
+      <div class="footer-links">
+        <a href="https://github.com/smoothHCT/human-centric-teamwork" target="_blank" rel="noopener">GITHUB</a>
+        <a href="https://github.com/smoothHCT/human-centric-teamwork/issues" target="_blank" rel="noopener">ISSUES</a>
+        <a href="https://github.com/smoothHCT/human-centric-teamwork/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const stage = document.getElementById('hands-canvas');
+    function runHandsAnimation() {
+      stage.classList.remove('is-playing');
+      void stage.offsetWidth;
+      stage.classList.add('is-playing');
+    }
+    stage.addEventListener('click', runHandsAnimation);
+
+    const protoCells = Array.from(document.querySelectorAll('#protocol-strip .proto-cell'));
+    let protoIdx = 0;
+    setInterval(() => {
+      protoCells.forEach((c, idx) => c.classList.toggle('is-active', idx === protoIdx));
+      protoIdx = (protoIdx + 1) % protoCells.length;
+    }, 1800);
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const prev = btn.textContent;
+          btn.textContent = 'COPIED';
+          setTimeout(() => { btn.textContent = prev; }, 1500);
+        } catch (e) {
+          btn.textContent = 'ERR';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
