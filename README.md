@@ -61,7 +61,8 @@ git clone https://github.com/smoothHCT/human-centric-teamwork.git ~/.claude/skil
 human-centric-teamwork/
 ├── SKILL.md                   # Core instructions following the Agent Skills standard
 ├── README.md                  # Project overview & getting started
-└── LICENSE                    # MIT License
+├── LICENSE                    # MIT License
+└── docs/                      # GitHub Pages website
 ```
 
 ## Looking for Early Testers
