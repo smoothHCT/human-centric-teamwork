@@ -23,17 +23,20 @@
 
 
   <link rel="preload" href="../fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
-  <script defer src="/human-centric-teamwork/site.js"></script>
+  <script defer src="/human-centric-teamwork/site.js?v=2"></script>
+  <script defer src="/human-centric-teamwork/music.js"></script>
+  <script defer src="/human-centric-teamwork/navigation.js"></script>
   <script type="module" crossorigin src="/human-centric-teamwork/assets/main-DxFr0eIy.js"></script>
   <link rel="stylesheet" crossorigin href="/human-centric-teamwork/assets/main-B-dxBrYl.css">
-  <link rel="stylesheet" href="/human-centric-teamwork/blog/research-report.css">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="HCT Research">
   <meta property="og:title" content="You Only Cache Once: Rethinking Memory in Large Language Models">
   <meta property="og:description" content="An interactive technical literature review of YOCO and long-context inference.">
   <meta property="og:url" content="https://smoothhct.github.io/human-centric-teamwork/blog/yoco.html">
   <meta property="article:published_time" content="2026-12-16">
-  <link rel="stylesheet" href="yoco.css">
+  <link rel="stylesheet" href="/human-centric-teamwork/blog/research-report.css">
+  <link rel="stylesheet" href="/human-centric-teamwork/blog/yoco.css">
+  <link rel="stylesheet" href="/human-centric-teamwork/music.css">
 </head>
 <body id="top">
   <div id="hero-wave" aria-hidden="true"></div>
@@ -63,11 +66,19 @@
 <section id="limits"><h2>6. Limitations and open questions</h2><p><strong>Storage is not the same as computation.</strong> The shared global cache grows with context length. Upper layers still perform attention over the available keys during generation, so memory bandwidth and computation remain relevant. Kernel-level optimizations such as FlashAttention address related but distinct bottlenecks. <a class="ref" href="#r5">[5]</a></p><p><strong>Attribution requires ablation.</strong> The efficiency comparison changes more than one variable: it includes both the shared-cache architecture and a different lower-stack sequence mechanism. A targeted experiment holding the lower stack fixed while changing cache sharing would help isolate their contributions.</p><p><strong>Context length is not durable memory.</strong> A cache is internal inference state; it is not automatically a persistent, editable store that survives a session or knows which claims are correct. Finding a planted number does not demonstrate multi-step reasoning, calibrated uncertainty or robust source attribution.</p><p><strong>Scope of evidence.</strong> This report examines the original research and selected foundational papers. It does not claim that YOCO is the best architecture available in December 2026. A contemporary comparison would need matched training budgets, model sizes, precision, hardware and serving workloads, as well as independent replication.</p></section>
 <section id="hct"><h2>7. Implications for Human-Centric Teamwork</h2><p>For a research assistant, longer context could allow more papers, code and working notes to remain available during an analysis. The value of that context depends on the assistant's ability to locate relevant material, preserve distinctions between sources, and correct earlier conclusions when evidence changes.</p><div class="callout"><b>HCT research hypothesis.</b> At matched model quality and deployment conditions, reducing cache duplication may enable longer evidence-rich interactions at lower resource cost. The hypothesis is not a finding of the cited paper, and HCT has not yet tested it.</div><p>A prospective experiment could compare a full-attention baseline with a YOCO-style model on the same research tasks. Use fixed documents containing both relevant and distracting information, include later corrections to earlier claims, and test multiple context lengths. The research question is whether efficiency gains survive when success requires more than retrieving isolated strings.</p><div class="tablewrap"><table><thead><tr><th>Outcome</th><th>Proposed measurement</th></tr></thead><tbody><tr><td>Resource efficiency</td><td>Peak allocated and reserved GPU memory, prefill time, output-token latency and throughput</td></tr><tr><td>Evidence use</td><td>Correct citations and retrieval of multiple relevant passages</td></tr><tr><td>Reasoning reliability</td><td>Answers requiring combinations of facts, with a pre-specified scoring rubric</td></tr><tr><td>Correction behavior</td><td>Appropriate revisions when evidence changes; stability under unsupported objections</td></tr></tbody></table></div><p>Where feasible, compare at matched quality and report multiple runs, uncertainty intervals, implementation details and failure cases. Keep the evaluator blind to the architecture condition. This would connect the efficiency question to <a href="https://smoothhct.github.io/human-centric-teamwork/blog/llm-sycophancy.html">HCT's earlier work on evidence-sensitive judgment</a> without assuming that efficient attention directly reduces sycophancy.</p><h2>Conclusion</h2><p>YOCO makes a useful distinction between building a representation of context and repeatedly using it. Sharing global keys and values can reduce redundant storage, while efficient lower layers can reduce the work required to prepare long prompts. The original measurements make this design worth examining further. The remaining question for HCT is not simply how many tokens a model can afford to process, but how reliably it uses the evidence those tokens contain.</p></section>
 <section id="references"><h2>References</h2><ol class="ref-list"><li id="r1">Sun, Y., Dong, L., Zhu, Y., Huang, S., Wang, W., Ma, S., Zhang, Q., Wang, J., &amp; Wei, F. (2024). <i>You Only Cache Once: Decoder-Decoder Architectures for Language Models.</i> NeurIPS 37. <a href="https://papers.nips.cc/paper_files/paper/2024/hash/0df38cd13520747e1e64e5b123a78ef8-Abstract-Conference.html">Proceedings</a> · <a href="https://arxiv.org/abs/2405.05254">arXiv:2405.05254</a>.</li><li id="r2">Vaswani, A., et al. (2017). <i>Attention Is All You Need.</i> NeurIPS 30. <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a>.</li><li id="r3">Ainslie, J., et al. (2023). <i>GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints.</i> EMNLP. <a href="https://aclanthology.org/2023.emnlp-main.298/">Proceedings</a>.</li><li id="r4">Sun, Y., et al. (2023). <i>Retentive Network: A Successor to Transformer for Large Language Models.</i> <a href="https://arxiv.org/abs/2307.08621">arXiv:2307.08621</a>.</li><li id="r5">Dao, T., Fu, D. Y., Ermon, S., Rudra, A., &amp; Ré, C. (2022). <i>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness.</i> NeurIPS 35. <a href="https://arxiv.org/abs/2205.14135">arXiv:2205.14135</a>.</li></ol><p class="note">Editorial note: numerical claims checked against the accessible paper text and chart labels; PDF screenshot retrieval was unavailable. The interactive examples are derived illustrations. No new model training, benchmarking or independent replication was performed. Draft for review before publication.</p></section></div></article></main>
+  <button class="music-control" id="music-control" type="button" aria-label="Background music" aria-pressed="false" hidden>
+    Music off
+  </button>
   <footer>
     <div class="container">
       <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>HCT Research</a>
       <a href="https://github.com/smoothHCT/human-centric-teamwork" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/smoothHCT/human-centric-teamwork/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a>
+      <p class="music-credit">
+        <a href="https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg">Clair de lune</a>
+        by Claude Debussy, performed by Laurens Goedhart.
+        <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Excerpt edited into a loop.
+      </p>
     </div>
   </footer>
-<script src="yoco.js"></script><noscript><p>Enable JavaScript to use the simulations; the article remains readable without it.</p></noscript></body></html>
+<noscript><p>Enable JavaScript to use the simulations; the article remains readable without it.</p></noscript></body></html>
