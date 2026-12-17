@@ -8,8 +8,37 @@
   <meta name="description" content="Explore open research on human–AI teamwork, our evaluation method and the Human-Centric Teamwork skill for Claude.">
   <link rel="preload" href="fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
   <script defer src="/human-centric-teamwork/site.js"></script>
+  <script defer src="music.js"></script>
   <script type="module" crossorigin src="/human-centric-teamwork/assets/main-DxFr0eIy.js"></script>
   <link rel="stylesheet" crossorigin href="/human-centric-teamwork/assets/main-B-dxBrYl.css">
+  <style>
+    .music-control {
+      position: fixed;
+      z-index: 20;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      min-height: 44px;
+      padding: 8px 16px;
+      border: 1px solid var(--rule);
+      border-radius: 99px;
+      background: var(--card);
+      color: var(--ink);
+      font: inherit;
+      font-size: .875rem;
+      cursor: pointer;
+    }
+    .music-control:hover { border-color: var(--blue); }
+    .music-control[aria-pressed="true"] { background: var(--primary); }
+    .music-control:disabled { cursor: wait; }
+    footer .music-credit {
+      display: block;
+      flex-basis: 100%;
+      margin: 0 0 26px;
+      color: var(--body);
+      font-size: .875rem;
+    }
+    .music-credit a { text-decoration: underline; }
+  </style>
 </head>
 <body id="top">
   <div id="hero-wave" aria-hidden="true"></div>
@@ -180,11 +209,19 @@
     </section>
 
   </main>
+  <button class="music-control" id="music-control" type="button" aria-label="Background music" aria-pressed="false" hidden>
+    Music off
+  </button>
   <footer>
     <div class="container">
       <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>HCT Research</a>
       <a href="https://github.com/smoothHCT/human-centric-teamwork" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/smoothHCT/human-centric-teamwork/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a>
+      <p class="music-credit">
+        <a href="https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg">Clair de lune</a>
+        by Claude Debussy, performed by Laurens Goedhart.
+        <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Excerpt edited into a loop.
+      </p>
     </div>
   </footer>
 </body>
