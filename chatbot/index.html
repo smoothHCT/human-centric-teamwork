@@ -9,27 +9,38 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-mood="neutral">
   <main>
+    <header>
+      <p id="status" data-kind="off" role="status">Verbinde …</p>
+      <button id="reset" type="button" aria-label="Neuer Chat" title="Neuer Chat" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
+
     <section class="stage">
       <canvas id="avatar" role="img" aria-label="Figur des Chatbots"></canvas>
     </section>
 
     <section class="chat" aria-label="Chat">
-      <header>
-        <div>
-          <p id="status" data-kind="off" role="status">Verbinde …</p>
-          <code id="hint" hidden></code>
-          <button id="action" type="button" hidden></button>
-        </div>
-        <button id="reset" type="button" hidden>Neuer Chat</button>
-      </header>
+      <div id="setup" hidden>
+        <p id="hint" hidden></p>
+        <button id="action" type="button" hidden></button>
+      </div>
+
+      <div id="greeting" hidden>
+        <h1>Hallo! 👋</h1>
+        <p>Schreib mir, was dir durch den Kopf geht. Alles bleibt auf deinem Gerät.</p>
+      </div>
 
       <div id="messages" aria-live="polite"></div>
 
       <form id="composer">
         <textarea id="input" rows="1" placeholder="Schreib mir etwas …" aria-label="Nachricht" autofocus></textarea>
-        <button id="send" type="submit" disabled>Senden</button>
+        <button id="send" type="submit" aria-label="Senden" disabled>
+          <svg class="icon-send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+        </button>
       </form>
     </section>
   </main>

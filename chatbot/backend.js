@@ -19,7 +19,7 @@ function ollamaBackend() {
       if (!response.ok) throw new Error(response.statusText);
       const { models = [] } = await response.json();
       report(models.some((model) => model.name === MODEL)
-        ? { state: 'ready', text: 'Gemma 4 E2B · läuft lokal' }
+        ? { state: 'ready', text: 'Gemma 4 · lokal' }
         : { state: 'missing', text: 'Modell fehlt', hint: `ollama pull ${MODEL}` });
     } catch {
       report({ state: 'off', text: 'Ollama ist nicht erreichbar', hint: 'ollama serve' });
@@ -70,7 +70,7 @@ function nativeStatus({ state, progress = 0, detail = '' }) {
   const percent = `${Math.floor(progress * 100)} %`;
   switch (state) {
     case 'ready':
-      return { state, text: 'Gemma 4 E2B · läuft auf diesem Gerät' };
+      return { state, text: 'Gemma 4 · lokal' };
     case 'missing':
       return { state, text: 'Modell noch nicht geladen', hint: detail, action: 'Modell laden (2,5 GB)' };
     case 'downloading':

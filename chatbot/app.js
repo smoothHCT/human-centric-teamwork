@@ -21,6 +21,8 @@ const resetButton = $('reset');
 const statusEl = $('status');
 const hintEl = $('hint');
 const actionButton = $('action');
+const setupEl = $('setup');
+const greetingEl = $('greeting');
 const backend = createBackend();
 
 let avatar;
@@ -33,6 +35,12 @@ try {
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
   avatar = { setState() {}, setMood() {}, pulse() {} };
+}
+
+// The figure and the glow behind it always share the same mood.
+function setMood(mood) {
+  avatar.setMood(mood);
+  document.body.dataset.mood = mood;
 }
 
 let history = [];
@@ -50,6 +58,7 @@ function showStatus({ state, text, hint = '', action = '' }) {
   hintEl.classList.toggle('command', hint.startsWith('ollama '));
   actionButton.textContent = action;
   actionButton.hidden = !action;
+  setupEl.hidden = !hint && !action;
   ready = state === 'ready';
   if (!controller) avatar.setState(ready ? restingState() : 'offline');
   updateControls();
@@ -59,9 +68,11 @@ const restingState = () => (input.value.trim() ? 'listening' : 'idle');
 
 function updateControls() {
   const busy = controller !== null;
-  sendButton.textContent = busy ? 'Stopp' : 'Senden';
+  sendButton.toggleAttribute('data-busy', busy);
+  sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
   sendButton.disabled = !busy && (!ready || !input.value.trim());
   resetButton.hidden = messagesEl.childElementCount === 0;
+  greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
 }
 
 // --------------------------------------------------------------- messages
@@ -120,7 +131,7 @@ async function send(text) {
   const question = { role: 'user', content: text };
   addMessage('user', text);
   const bubble = addMessage('assistant pending');
-  avatar.setMood('neutral');
+  setMood('neutral');
   avatar.setState('thinking');
   updateControls();
 
@@ -130,7 +141,7 @@ async function send(text) {
     for await (const piece of backend.stream(messages, turn.signal)) {
       raw += piece;
       const reply = readReply(raw);
-      if (reply.mood) avatar.setMood(reply.mood);
+      if (reply.mood) setMood(reply.mood);
       if (!reply.text) continue;
       const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
       bubble.classList.remove('pending');
@@ -142,7 +153,7 @@ async function send(text) {
   } catch (error) {
     if (error.name !== 'AbortError') {
       console.error(error);
-      avatar.setMood('sad');
+      setMood('sad');
       addMessage('error', `Fehler: ${error.message}`);
     }
   }
@@ -157,7 +168,7 @@ async function send(text) {
   else bubble.remove();
 
   avatar.setState(restingState());
-  moodTimer = setTimeout(() => avatar.setMood('neutral'), 8000);
+  moodTimer = setTimeout(() => setMood('neutral'), 8000);
   updateControls();
   backend.refresh();
 }
@@ -187,13 +198,16 @@ input.addEventListener('input', () => {
   updateControls();
 });
 
+// The keyboard shrinks the window: keep the latest message in view.
+window.addEventListener('resize', () => { messagesEl.scrollTop = messagesEl.scrollHeight; });
+
 resetButton.addEventListener('click', () => {
   controller?.abort();
   controller = null;
   clearTimeout(moodTimer);
   history = [];
   messagesEl.textContent = '';
-  avatar.setMood('neutral');
+  setMood('neutral');
   avatar.setState(ready ? restingState() : 'offline');
   updateControls();
   input.focus();
