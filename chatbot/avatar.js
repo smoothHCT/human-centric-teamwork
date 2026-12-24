@@ -444,6 +444,9 @@ export function createAvatar(canvas) {
   let state = 'idle';
   let mood = 'neutral';
   let energy = 0;
+  let swell = 0; // energy without its sudden jumps, in two stages
+  let talk = 0;
+  let gesturing = false; // the hands are on the move
   let nextBlink = 1.5;
   let blinkStart = -1;
   let wink = 0;
@@ -461,8 +464,9 @@ export function createAvatar(canvas) {
     requestAnimationFrame(frame);
     const now = performance.now() / 1000;
     // 60 pictures a second are enough (some screens ask for 120). While the
-    // model writes, it needs the graphics chip more than the figure does.
-    if (now - last < (busy ? 1 / 30 : 1 / 60) - 0.004) return;
+    // model writes, it needs the graphics chip more than the figure does, but
+    // moving hands look jerky below 60.
+    if (now - last < (busy && !gesturing ? 1 / 30 : 1 / 60) - 0.004) return;
     const dt = Math.min(0.05, now - last);
     last = now;
     const motion = calm.matches ? 0.15 : 1;
@@ -514,7 +518,9 @@ export function createAvatar(canvas) {
     const blinkLeft = Math.max(pose.lids, wink === 1 ? 0 : lid);
     const blinkRight = Math.max(pose.lids, wink === -1 ? 0 : lid);
 
-    const talk = state === 'speaking' ? energy : 0;
+    const settle = 1 - Math.exp(-dt * 13);
+    swell += ((state === 'speaking' ? energy : 0) - swell) * settle;
+    talk += (swell - talk) * settle;
     const yaw = pose.yaw;
     const pitch = pose.pitch + Math.sin(now * 9) * 0.05 * talk * motion;
     const roll = pose.roll + Math.sin(now * 3.1) * 0.025 * talk * motion;
@@ -548,7 +554,7 @@ export function createAvatar(canvas) {
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
-    hands.draw({ now, dt, state, talk, viewScale, viewShift });
+    gesturing = hands.draw({ now, dt, state, talk, viewScale, viewShift });
   }
   requestAnimationFrame(frame);
 

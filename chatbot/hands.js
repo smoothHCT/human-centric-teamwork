@@ -5,7 +5,8 @@
 //
 // Gestures move the way people move: they start slowly and settle softly, the
 // wrist leads and the fingers follow one after another, a relaxed hand is never
-// flat, and nothing ever quite freezes.
+// flat, and nothing ever quite freezes. On top of that each hand has inertia,
+// so that it never jumps, whatever changes underneath.
 
 const CENTER_PY = 600; // as in avatar.js
 const HAND = 300; // wrist to middle finger tip, in the bust's design units
@@ -239,8 +240,12 @@ const pose = (at, up, palm, curl = RELAXED, spread = 0.25, out = 0.5, elbow = [-
 const REST = pose([-330, 1400, 0], [0.25, 1, 0.2], [0.2, 0, 1], RELAXED, 0.2, 0.4, [-430, 1780, -60]);
 
 const wobble = (t, speed, phase = 0) => Math.sin(t * speed + phase);
-// A quick dip that settles again, starting at the given time.
-const stroke = (t, at, length = 0.45) => (t > at && t < at + length ? Math.sin(((t - at) / length) * Math.PI) ** 2 : 0);
+// A quick dip that settles again, starting at the given time; the hand draws
+// back a little just before, as people do.
+const stroke = (t, at, length = 0.45) => {
+  if (t > at && t < at + length) return Math.sin(((t - at) / length) * Math.PI) ** 2;
+  return t > at - 0.2 && t <= at ? -0.3 * Math.sin(((t - at + 0.2) / 0.2) * Math.PI) ** 2 : 0;
+};
 
 // The "so" hand: open, palm half up, as if handing something over.
 const offer = (t, phase, y, beat) => pose(
@@ -258,7 +263,7 @@ const counting = (curl) => (t) => [
 // hand stays down. beat (0 … 1) follows the stresses of the voice.
 const GESTURES = {
   wave: (t) => {
-    const swing = -0.08 + 0.3 * wobble(t - 0.35, 9.5) * clamp(t * 2);
+    const swing = -0.08 + 0.36 * wobble(t - 0.35, 9.5) * ease(t * 2);
     return [pose([-340 + swing * 40, 690, 50], [Math.sin(swing), Math.cos(swing), 0.06], [0.18, 0, 1],
       [0.1, 0.05, 0.08, 0.12, 0.17], 0.45, 0.65, [-420, 1060, -50]), null];
   },
@@ -307,6 +312,11 @@ const GESTURES = {
       [0.3, 0.12 + 0.06 * Math.max(0, wobble(t, 3.3)) ** 6, 0.68, 0.8, 0.86], 0.05, 0.35, [-250, 1170, 80]),
     null,
   ],
+  // Between sentences: lowered, but still with the conversation.
+  low: () => [
+    pose([-300, 1045, 70], [-0.25, 0.7, 0.66], [0.3, 0.45, 0.84], RELAXED, 0.2, 0.45, [-420, 1330, 0]),
+    pose([-330, 1100, 60], [-0.2, 0.65, 0.73], [0.35, 0.45, 0.82], RELAXED, 0.2, 0.45, [-430, 1390, -10]),
+  ],
   listen: () => [pose([-300, 1000, 80], [-0.1, 0.75, 0.65], [0.35, 0.3, 0.88], RELAXED, 0.2, 0.45, [-400, 1300, 0]), null],
 };
 
@@ -347,6 +357,31 @@ function between(a, b, place, turn, fingers, arc) {
     spread: mix(a.spread, b.spread, ease(fingers[2])),
     out: mix(a.out, b.out, ease(fingers[0])),
   };
+}
+
+// All numbers of a pose in a row, and back.
+const flatten = (p) => [...p.at, ...p.elbow, ...p.y, ...p.z, ...p.curl, p.spread, p.out];
+function unflatten(v) {
+  const y = unit(v.slice(6, 9));
+  const z = v.slice(9, 12);
+  return {
+    at: v.slice(0, 3), elbow: v.slice(3, 6), y, z: unit(sub(z, scale(y, dot(z, y)))),
+    curl: v.slice(12, 17), spread: v[17], out: v[18],
+  };
+}
+
+// Inertia: each number is pulled towards its target like a well damped spring,
+// so speed never changes abruptly. In small steps, to stay stable.
+function follow(value, speed, target, dt) {
+  const pull = 19, damping = 0.9;
+  const steps = Math.max(1, Math.ceil(dt / 0.008));
+  const h = dt / steps;
+  for (let step = 0; step < steps; step++) {
+    for (let k = 0; k < value.length; k++) {
+      speed[k] += (pull * pull * (target[k] - value[k]) - 2 * damping * pull * speed[k]) * h;
+      value[k] += speed[k] * h;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- renderer
@@ -414,7 +449,7 @@ export function createHands(gl, createProgram, calm) {
   let nextFidget = 9;
   let loud = 0; // smoothed voice, to find its stresses
   // For each hand: where it came from, and where it is.
-  const hands = [-1, 1].map(() => ({ from: REST, now: REST, started: -9, seconds: 0.6 }));
+  const hands = [-1, 1].map(() => ({ from: REST, now: REST, started: -9, value: flatten(REST), speed: flatten(REST).map(() => 0) }));
   const sides = [1, -1]; // the second is mirrored
 
   function choose(now, state) {
@@ -423,7 +458,7 @@ export function createHands(gl, createProgram, calm) {
     while (queue.length && queue[0].until !== undefined && now > queue[0].until) queue.shift();
     if (queue.length) {
       queue[0].until ??= now + queue[0].seconds;
-      return queue[0].name;
+      return queue[0].name || (state === 'speaking' ? 'low' : '');
     }
     if (state === 'listening') return 'listen';
     // Now and then a small movement of its own while resting.
@@ -442,8 +477,9 @@ export function createHands(gl, createProgram, calm) {
       else if (queue.length < 6 && (name === '' || GESTURES[name])) queue.push({ name, seconds });
     },
 
+    // Returns whether a hand is noticeably moving.
     draw({ now, dt, state, talk, viewScale, viewShift }) {
-      if (!hand) return;
+      if (!hand) return false;
       const name = choose(now, state);
       if (name !== shown) {
         for (const each of hands) {
@@ -455,7 +491,7 @@ export function createHands(gl, createProgram, calm) {
       }
       // A stress is where the voice suddenly gets louder than just before.
       const beat = state === 'speaking' ? clamp((talk - loud) * 2.2) : 0;
-      loud += (talk - loud) * Math.min(1, dt * 6);
+      loud += (talk - loud) * Math.min(1, dt * 4);
 
       gl.useProgram(program);
       gl.clear(gl.DEPTH_BUFFER_BIT); // the hands are in front of the bust
@@ -473,9 +509,11 @@ export function createHands(gl, createProgram, calm) {
         const seconds = target === REST ? 0.85 : 0.56;
         const passed = now - each.started - i * 0.05; // never quite in step
         // The wrist leads, the hand turns after it, then finger after finger.
-        each.now = between(each.from, target, passed / seconds, (passed - 0.06) / seconds,
+        const wanted = between(each.from, target, passed / seconds, (passed - 0.06) / seconds,
           [0, 1, 2, 3, 4].map((f) => (passed - 0.09 - f * 0.028) / seconds),
           target === REST ? 30 : 70);
+        follow(each.value, each.speed, flatten(wanted), dt);
+        each.now = unflatten(each.value);
         if (each.now.at[1] > CENTER_PY - 1310) drawn.push([each.now, sides[i], i]);
       });
 
@@ -483,6 +521,7 @@ export function createHands(gl, createProgram, calm) {
         const x = cross(y, z);
         const alive = calm.matches ? 0 : 1;
         const fingers = curl.map((c, f) => c + alive * 0.022 * wobble(now, 1.3 + f * 0.23, f * 2 + i * 3));
+        // The hands rise and fall with the breathing of the bust.
         const wrist = [at[0] + alive * 3 * wobble(now, 0.9, i), at[1] + alive * 4 * wobble(now, 1.5), at[2]];
         gl.uniform1f(u.side, side);
         gl.uniformMatrix3fv(u.turn, false, [...x, ...y, ...z]);
@@ -504,6 +543,9 @@ export function createHands(gl, createProgram, calm) {
       }
       gl.bindVertexArray(null);
       gl.enable(gl.CULL_FACE);
+      // Wrist speed in design units a second, and how fast fingers close.
+      return drawn.length > 0
+        && hands.some(({ speed }) => Math.hypot(speed[0], speed[1], speed[2]) > 30 || speed.slice(12, 17).some((v) => Math.abs(v) > 0.15));
     },
   };
 }
