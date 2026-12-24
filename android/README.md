@@ -19,7 +19,7 @@ Ollama wird nicht gebraucht.
    [huggingface.co/litert-community](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)
    und wird nach dem Download anhand ihrer Prüfsumme kontrolliert.
 
-Danach funktioniert der Chat ohne Internet. Die App nutzt die Grafikeinheit und
+Danach funktionieren Chat und Fotos ohne Internet. Die App nutzt die Grafikeinheit und
 weicht auf den Prozessor aus, falls das nicht klappt.
 
 ## Stimme
@@ -31,6 +31,27 @@ ausgeführt mit ONNX Runtime; die Stimmen „Anna“ und „Mary“ stammen aus
 [Kyutais Stimmsammlung](https://huggingface.co/kyutai/tts-voices). In der App
 einmal auf **Stimme laden** tippen (140 MB). Der Knopf mit den zwei Pfeilen
 wechselt zwischen Anna und Mary, der Lautsprecher schaltet stumm.
+
+## Fotos
+
+Der Kamera-Knopf im Eingabefeld öffnet Galerie oder Kamera. Gemma sieht sich
+das Foto auf dem Handy an; es wird nirgendwohin geschickt.
+
+## Online-Dienste (freiwillig)
+
+Über das Regler-Symbol oben trägst du eigene Schlüssel ein. Sie werden nur in
+den privaten Daten der App gespeichert. Ohne Schlüssel bleibt alles wie oben.
+
+- **[ElevenLabs](https://elevenlabs.io/app/developers/api-keys):** menschlichere
+  Stimme. Jede Antwort geht zum Vorlesen an ElevenLabs. Genutzt werden die
+  Frauenstimmen deines Kontos, der Pfeil-Knopf wechselt zwischen ihnen. Ist
+  der Dienst nicht erreichbar oder das Guthaben leer, spricht die Stimme auf
+  dem Handy weiter, falls sie geladen ist. Beschränkst du die Rechte des
+  Schlüssels, braucht er „Text to Speech“ und „Voices“ (lesen).
+- **[Tavily](https://app.tavily.com):** Websuche. Gemma entscheidet selbst, wann
+  sie sucht (Wetter, Nachrichten, Preise, Öffnungszeiten …) oder wenn du darum
+  bittest. Nur die Suchwörter gehen an Tavily. Das kleine Modell kann Treffer
+  falsch zusammenfassen oder auch einmal unnötig suchen.
 
 ## Selbst bauen
 

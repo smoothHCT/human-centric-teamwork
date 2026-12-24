@@ -91,7 +91,7 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
                 .put("language_code", "de")
             val connection = connect("$base/v1/text-to-dialogue/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body)
             try {
-                if (connection.responseCode !in listOf(400, 403, 404, 422)) return receive(connection, stopped, play)
+                if (connection.responseCode !in listOf(400, 401, 403, 404, 422)) return receive(connection, stopped, play)
                 newest = false
             } finally {
                 connection.disconnect()

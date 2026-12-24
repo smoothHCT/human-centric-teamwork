@@ -47,6 +47,12 @@ den zwei Pfeilen zwischen ihnen.
 Die Stimmung wählt das Modell selbst: Es beginnt jede Antwort mit einem Tag wie
 `[happy]`, das die Oberfläche auswertet und ausblendet.
 
+## Fotos und Online-Dienste
+
+Über den Kamera-Knopf kannst du ein Foto mitschicken, das Modell beschreibt es.
+Websuche und die ElevenLabs-Stimme gibt es nur in der
+[Android-App](../android/README.md).
+
 ## Anpassen
 
 - Modell, Adresse und Persönlichkeit: Konstanten oben in `app.js`
