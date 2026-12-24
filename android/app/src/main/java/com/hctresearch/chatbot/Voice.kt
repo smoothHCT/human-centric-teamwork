@@ -141,9 +141,11 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
                         if (first) tts.speak("Hallo.", speaker, { false }) {}
                         if (first) prefs.edit().putBoolean(TRIAL, false).commit()
                         if (line.text.isNotEmpty()) {
-                            tts.speak(line.text, speaker, { line.epoch != epoch }) {
-                                chunks.trySend(Chunk(line.epoch, it, tts.sampleRate))
-                            }
+                            val pacer = Pacer(line.text.length / LETTERS_PER_SECOND, tts.sampleRate, { sound ->
+                                chunks.trySend(Chunk(line.epoch, sound, tts.sampleRate))
+                            })
+                            tts.speak(line.text, speaker, { line.epoch != epoch }, pacer::add)
+                            pacer.finish()
                         }
                     }
                 } catch (e: Throwable) { // also a missing native library or too little memory
@@ -243,6 +245,7 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
         const val CHOICE = "pocket"
         const val TRIAL = "trying"
         const val SLICE = 2048
+        const val LETTERS_PER_SECOND = 14.0 // how fast the voices talk
         val VOICES = listOf("anna" to "Anna", "mary" to "Mary") // file name to label
         val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
     }
