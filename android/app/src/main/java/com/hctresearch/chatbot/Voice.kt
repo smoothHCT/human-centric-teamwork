@@ -19,7 +19,11 @@ import org.json.JSONObject
  * otherwise the speech model on the phone. Sound is played while it is still
  * being made. Main thread only.
  */
-class Voice(private val context: Context, private val send: (String) -> Unit) {
+class Voice(
+    private val context: Context,
+    private val send: (String) -> Unit,
+    private val elevenLabs: (String) -> ElevenLabs = { ElevenLabs(it) },
+) {
     // epoch -1: only loads the model
     private class Line(val epoch: Int, val text: String, val voice: String, val online: ElevenLabs? = null)
     private class Chunk(val epoch: Int, val samples: FloatArray?, val rate: Int) // no samples: line finished
@@ -47,6 +51,8 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
     private var speakers = emptyList<ElevenLabs.Speaker>()
     private var speaker = 0
     private var key = ""
+    private var onlineError = "" // why ElevenLabs is not in use
+    private var signingIn = false
 
     init {
         // Still set: the app died while the voice was loading or first speaking.
@@ -73,8 +79,17 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
         prefs.edit().putString(KEY, key).apply()
         online = null
         speakers = emptyList()
-        if (key.isEmpty()) return report()
-        val service = ElevenLabs(key)
+        onlineError = ""
+        signingIn = false
+        report()
+        if (key.isNotEmpty()) signIn()
+    }
+
+    // Fetches the account's voices. Until that works, the phone's own voice speaks.
+    private fun signIn(quietly: Boolean = false) {
+        if (signingIn) return
+        signingIn = true
+        val service = elevenLabs(key)
         val asked = key
         scope.launch {
             try {
@@ -84,20 +99,30 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
                 online = service
                 speakers = found
                 speaker = found.indexOfFirst { it.id == prefs.getString(ONLINE_CHOICE, null) }.coerceAtLeast(0)
+                onlineError = ""
                 report()
             } catch (e: Exception) {
                 Log.w(TAG, "ElevenLabs not usable", e)
-                if (asked == key) show("error", detail = (e.message ?: "Keine Verbindung.").take(120))
+                if (asked != key) return@launch
+                onlineError = (e.message ?: "Keine Verbindung.").take(120)
+                if (!quietly && state == "ready") notice(onlineError)
+                report()
+            } finally {
+                if (asked == key) signingIn = false
             }
         }
     }
 
+    private fun notice(text: String) = send(JSONObject().put("type", "notice").put("text", text).toString())
+
     fun report() {
+        // Without any voice, the reason and a button to try again are shown.
+        val failed = online == null && onlineError.isNotEmpty() && state != "ready" && state != "downloading"
         val status = JSONObject()
             .put("type", "voice")
-            .put("state", if (online != null) "ready" else state)
+            .put("state", if (online != null) "ready" else if (failed) "error" else state)
             .put("progress", progress)
-            .put("detail", detail)
+            .put("detail", if (failed) onlineError else detail)
         if (online != null) {
             status.put("index", speaker + 1).put("count", speakers.size).put("name", speakers[speaker].name)
         } else {
@@ -107,12 +132,8 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
     }
 
     fun load() {
-        // With a key, "try again" means: connect to ElevenLabs again.
-        if (hasKey && online == null) {
-            state = if (store.isComplete) "ready" else "missing"
-            connect(key)
-            return
-        }
+        // After a failed connection, "try again" means: connect to ElevenLabs again.
+        if (hasKey && online == null && onlineError.isNotEmpty()) return signIn()
         if (state == "downloading") return
         prefs.edit().putBoolean(TRIAL, false).apply() // asked for by hand: try again
         if (store.isComplete) {
@@ -138,6 +159,8 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
     }
 
     fun say(text: String) {
+        // The network may be back.
+        if (hasKey && online == null) signIn(quietly = true)
         val service = online
         if (text.isBlank() || (service == null && state != "ready")) return
         pending++
@@ -193,7 +216,7 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
                     } catch (e: Exception) { // no network, no credits left, wrong key
                         Log.w(TAG, "online speech failed", e)
                         val message = (e.message ?: "ElevenLabs nicht erreichbar.").take(120)
-                        scope.launch { send(JSONObject().put("type", "notice").put("text", message).toString()) }
+                        scope.launch { notice(message) }
                         voice = VOICES[chosen].first // fall back to the phone's own model
                         local = runCatching { store.isComplete }.getOrDefault(false)
                     }

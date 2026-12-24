@@ -437,20 +437,22 @@ export function createAvatar(canvas) {
   let nextBlink = 1.5;
   let blinkStart = -1;
   let wink = 0;
+  let busy = false; // the model is writing
   let last = performance.now() / 1000;
+  let size = null; // wanted canvas size
 
-  function resize() {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.round(canvas.clientWidth * ratio);
-    const height = Math.round(canvas.clientHeight * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-  }
+  // The soft shapes need no more than this, and fewer pixels are much cheaper.
+  new ResizeObserver(() => {
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    size = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
+  }).observe(canvas);
 
   function frame() {
+    requestAnimationFrame(frame);
     const now = performance.now() / 1000;
+    // 60 pictures a second are enough (some screens ask for 120). While the
+    // model writes, it needs the graphics chip more than the figure does.
+    if (now - last < (busy ? 1 / 30 : 1 / 60) - 0.004) return;
     const dt = Math.min(0.05, now - last);
     last = now;
     const motion = calm.matches ? 0.15 : 1;
@@ -507,7 +509,7 @@ export function createAvatar(canvas) {
     const pitch = pose.pitch + Math.sin(now * 9) * 0.05 * talk * motion;
     const roll = pose.roll + Math.sin(now * 3.1) * 0.025 * talk * motion;
 
-    resize();
+    if (size && (canvas.width !== size[0] || canvas.height !== size[1])) [canvas.width, canvas.height] = size;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -533,7 +535,6 @@ export function createAvatar(canvas) {
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
@@ -549,6 +550,7 @@ export function createAvatar(canvas) {
 
   return {
     setState(value) { state = value; },
+    setBusy(value) { busy = value; },
     setMood(value) { mood = MOODS[value] ? value : 'neutral'; },
     // A bump for each new piece of text, or the loudness of the voice (0 … 1).
     pulse(level) { energy = level === undefined ? Math.min(1, energy + 0.45) : Math.max(energy, level); },

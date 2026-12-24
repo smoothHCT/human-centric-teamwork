@@ -84,7 +84,8 @@ header > * { pointer-events: auto; }
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-#status, .round { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* No blur behind these: it would be computed anew for every frame of the figure. */
+#status, .round { background: rgb(255 255 255 / 0.9); }
 #status {
   display: flex;
   align-items: center;

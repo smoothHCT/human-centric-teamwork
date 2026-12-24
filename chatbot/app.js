@@ -61,7 +61,7 @@ try {
     className: 'no-avatar',
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
-  avatar = { setState() {}, setMood() {}, pulse() {} };
+  avatar = { setState() {}, setBusy() {}, setMood() {}, pulse() {} };
 }
 
 // The figure and the glow behind it always share the same mood.
@@ -196,6 +196,7 @@ function showStatus({ state, text, hint = '', action = '' }) {
 const restingState = () => (input.value.trim() ? 'listening' : 'idle');
 
 function updateControls() {
+  avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim());
   sendButton.toggleAttribute('data-busy', busy);
   sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
@@ -305,19 +306,34 @@ function recentHistory() {
 // Streams one answer of the model into the bubble.
 async function generate(messages, bubble, turn) {
   let raw = '';
-  spoken = 0;
-  for await (const piece of backend.stream(messages, turn.signal)) {
-    raw += piece;
-    const reply = readReply(raw);
-    if (reply.mood) setMood(reply.mood);
-    if (!reply.text) continue;
+  let text = '';
+  let painting = 0;
+  // The text is drawn at most once per screen refresh, however fast it arrives.
+  const paint = () => {
+    painting = 0;
     const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
     bubble.classList.remove('pending');
-    render(bubble, reply.text);
-    avatar.setState('speaking');
-    if (!voicing) avatar.pulse(); // with voice, the figure follows the sound
-    sayNewSentences(reply.text);
+    render(bubble, text);
     if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+  };
+  spoken = 0;
+  try {
+    for await (const piece of backend.stream(messages, turn.signal)) {
+      raw += piece;
+      const reply = readReply(raw);
+      if (reply.mood) setMood(reply.mood);
+      if (!reply.text) continue;
+      text = reply.text;
+      painting ||= requestAnimationFrame(paint);
+      avatar.setState('speaking');
+      if (!voicing) avatar.pulse(); // with voice, the figure follows the sound
+      sayNewSentences(text);
+    }
+  } finally {
+    if (painting) {
+      cancelAnimationFrame(painting);
+      paint();
+    }
   }
   return raw;
 }

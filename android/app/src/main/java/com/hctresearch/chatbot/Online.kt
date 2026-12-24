@@ -90,23 +90,17 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
                 .put("model_id", "eleven_v4_turbo")
                 .put("language_code", "de")
             val connection = connect("$base/v1/text-to-dialogue/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body)
-            try {
-                if (connection.responseCode !in listOf(400, 401, 403, 404, 422)) return receive(connection, stopped, play)
-                newest = false
-            } finally {
-                connection.disconnect()
-            }
-        }
-        val body = JSONObject().put("text", text).put("model_id", "eleven_multilingual_v2")
-        val connection = connect("$base/v1/text-to-speech/$voice/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body)
-        try {
-            receive(connection, stopped, play)
-        } finally {
+            if (connection.responseCode !in listOf(400, 401, 403, 404, 422)) return receive(connection, stopped, play)
+            newest = false
             connection.disconnect()
         }
+        val body = JSONObject().put("text", text).put("model_id", "eleven_multilingual_v2")
+        receive(connect("$base/v1/text-to-speech/$voice/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body), stopped, play)
     }
 
-    // 16-bit little-endian samples; a read may end in the middle of one.
+    // 16-bit little-endian samples; a read may end in the middle of one. The
+    // connection is left open afterwards: a new one for every sentence would
+    // cause a pause between sentences.
     private fun receive(connection: HttpURLConnection, stopped: () -> Boolean, play: (FloatArray) -> Unit) {
         connection.check("ElevenLabs")
         connection.inputStream.use { input ->
@@ -129,6 +123,7 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
                 }
                 if (count < 0) break
             }
+            if (stopped()) connection.disconnect() // do not load the rest
         }
     }
 
