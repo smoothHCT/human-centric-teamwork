@@ -431,7 +431,13 @@ export function createAvatar(canvas) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const hands = createHands(gl, createProgram, calm);
+  let hands;
+  try {
+    hands = createHands(gl, createProgram, calm);
+  } catch (error) {
+    console.error(error); // better without hands than without the figure
+    hands = { gesture() {}, draw() {} };
+  }
   gl.useProgram(program);
   const pose = { yaw: 0, pitch: 0, roll: 0, smile: 0, sad: 0, lids: 0, eyeScale: 1 };
   const pointer = { x: 0, y: 0, at: -Infinity };

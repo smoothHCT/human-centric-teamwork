@@ -97,27 +97,6 @@ function upright(model) {
   return m;
 }
 
-// How strongly each vertex is part of a fingernail.
-function nails(model) {
-  const nail = new Float32Array(model.positions.length / 3);
-  for (const finger of FINGERS) {
-    const last = model.names.indexOf(`${finger}-phalanx-distal`);
-    const { at, turn } = model.rest[last];
-    const along = rotate(turn, [0, 0, -1]);
-    const back = rotate(turn, [0, 1, 0]);
-    const length = Math.hypot(...sub(model.rest[model.names.indexOf(`${finger}-tip`)].at, at));
-    for (let v = 0; v < nail.length; v++) {
-      let weight = 0;
-      for (let k = 0; k < 4; k++) if (model.joints[v * 4 + k] === last) weight += model.weights[v * 4 + k];
-      const p = sub(Array.from(model.positions.subarray(v * 3, v * 3 + 3)), at);
-      const u = dot(p, along) / length;
-      const facing = dot(Array.from(model.normals.subarray(v * 3, v * 3 + 3)), back);
-      nail[v] = Math.max(nail[v], weight * clamp((u - 0.25) * 4) * clamp((1.05 - u) * 4) * clamp((facing - 0.6) * 3));
-    }
-  }
-  return nail;
-}
-
 // The skin matrices for a finger posture. curl: 0 straight … 1 folded, for
 // thumb to little finger; spread: fingers apart; out: thumb away from the hand.
 function skin(model, place, curl, spread, out) {
@@ -152,7 +131,6 @@ in vec3 position;
 in vec3 normal;
 in vec4 joint;
 in vec4 weight;
-in float nail;
 uniform bool arm;
 uniform mat4 bones[25];
 uniform mat3 turn;       // of the hand
@@ -164,40 +142,45 @@ uniform float viewShift;
 out vec3 vNormal;
 out vec3 vView;
 out float vAlong;        // -1 finger tips, 0 wrist, 1 elbow
-out float vNail;
+out float vHeight;       // on screen, y up
 
 void main() {
   vec3 p, n;
   if (arm) {
     // A tapered tube from the wrist to the elbow. position: (cos, along, sin)
     float v = position.y;
-    vec3 control = wrist - turn[1] * ${(HAND * 0.34).toFixed(1)};
+    // It leaves the wrist partly in line with the hand, partly towards the
+    // elbow: a wrist bends, it does not kink.
+    vec3 control = wrist + normalize(mix(-turn[1], normalize(elbow - wrist), 0.6)) * ${(HAND * 0.34).toFixed(1)};
     float w = clamp(v, 0.0, 1.0);
     vec3 centre = mix(mix(wrist, control, w), mix(control, elbow, w), w) + turn[1] * min(v, 0.0) * -${(HAND * 0.6).toFixed(1)};
     vec3 tangent = normalize(mix(control - wrist, elbow - control, w));
     vec3 across = normalize(mix(turn[0], vec3(1.0, 0.0, 0.0), smoothstep(0.0, 0.8, w)));
     across = normalize(across - tangent * dot(across, tangent));
     vec3 other = cross(across, tangent);
-    float wide = mix(${(HAND * 0.158).toFixed(1)}, ${(HAND * 0.25).toFixed(1)}, smoothstep(0.05, 0.75, v));
-    float deep = mix(${(HAND * 0.105).toFixed(1)}, ${(HAND * 0.215).toFixed(1)}, smoothstep(0.05, 0.75, v));
+    // At the wrist it is just as wide as the hand (measured on the model).
+    float wide = mix(41.0, 76.0, smoothstep(0.05, 0.75, v));
+    float deep = mix(24.0, 64.0, smoothstep(0.02, 0.75, v));
+    centre += turn[2] * 6.0 * (1.0 - smoothstep(0.0, 0.25, v));
     p = centre + across * position.x * wide + other * position.z * deep;
     n = across * position.x / wide + other * position.z / deep;
     vAlong = v;
-    vNail = 0.0;
   } else {
     mat4 bone = weight.x * bones[int(joint.x)] + weight.y * bones[int(joint.y)]
       + weight.z * bones[int(joint.z)] + weight.w * bones[int(joint.w)];
     vec3 local = (bone * vec4(position, 1.0)).xyz;
+    // The model's rounded end below the wrist is drawn in, into the forearm.
+    local.xz = mix(vec2(0.0, 6.0), local.xz, mix(0.55, 1.0, smoothstep(-37.0, 34.0, local.y)));
     p = turn * local + wrist;
     n = turn * (mat3(bone) * normal);
     vAlong = -local.y / ${HAND.toFixed(1)};
-    vNail = nail;
   }
   p.x *= side;
   n.x *= side;
   vNormal = n;
   vView = vec3(0.0, 0.0, 1500.0) - p;
   float s = 1500.0 / (1500.0 - p.z);
+  vHeight = p.y * s;
   gl_Position = vec4(p.x * s * viewScale.x, (p.y * s + viewShift) * viewScale.y, -p.z / 1000.0, 1.0);
 }`;
 
@@ -206,30 +189,37 @@ precision highp float;
 in vec3 vNormal;
 in vec3 vView;
 in float vAlong;
-in float vNail;
+in float vHeight;
 uniform float warmth;
 out vec4 color;
+
+vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
 
 void main() {
   vec3 n = normalize(vNormal);
   float edge = 1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0);
   float t = vAlong;
 
-  // Coral at the finger tips, orange at the wrist, lavender towards the elbow.
-  vec3 base = mix(vec3(0.95, 0.40, 0.47), vec3(0.985, 0.45, 0.34), smoothstep(-0.95, -0.45, t));
-  base = mix(base, vec3(1.0, 0.56, 0.21), smoothstep(-0.35, 0.08, t));
-  base = mix(base, vec3(0.76, 0.68, 0.85), smoothstep(0.2, 0.62, t));
-  vec3 rim = mix(vec3(0.99, 0.74, 0.48), vec3(1.0, 0.84, 0.30), smoothstep(-0.5, 0.05, t));
-  rim = mix(rim, vec3(0.90, 0.89, 0.96), smoothstep(0.15, 0.62, t));
+  // Painted like the bust, with its colours: a flat gradient, a light rim and
+  // hazy edges, no shadows. Coral fingers, orange wrist, then the lavender of
+  // the shoulders.
+  vec3 base = mix(rgb(247.0, 107.0, 112.0), rgb(253.0, 112.0, 101.0), smoothstep(-1.0, -0.6, t));
+  base = mix(base, rgb(254.0, 140.0, 55.0), smoothstep(-0.5, -0.05, t));
+  base = mix(base, rgb(255.0, 157.0, 46.0), smoothstep(-0.05, 0.15, t));
+  base = mix(base, rgb(197.0, 175.0, 218.0), smoothstep(0.2, 0.62, t));
+  vec3 rim = mix(rgb(244.0, 198.0, 187.0), rgb(253.0, 195.0, 131.0), smoothstep(-0.9, -0.4, t));
+  rim = mix(rim, rgb(254.0, 203.0, 74.0), smoothstep(-0.4, 0.05, t));
+  rim = mix(rim, rgb(228.0, 226.0, 244.0), smoothstep(0.2, 0.62, t));
 
-  // A soft light from above left shows the shape of palm and fingers.
-  float light = dot(n, normalize(vec3(-0.35, 0.55, 0.75)));
-  vec3 c = base * (0.86 + 0.19 * max(light, 0.0)) + vec3(1.0, 0.75, 0.6) * pow(max(light, 0.0), 8.0) * 0.1;
-  c = mix(c, rim, smoothstep(0.3, 0.95, edge) * 0.92);
-  c = mix(c, vec3(1.0, 0.86, 0.84), vNail * 0.55);
-  c = mix(c, vec3(1.0, 0.93, 0.8), warmth * 0.14 * smoothstep(0.1, 0.8, edge));
+  // No rim where hand and forearm meet, so that no seam shows there.
+  float seam = smoothstep(0.03, 0.3, abs(t + 0.02));
+  vec3 c = mix(base, rim, smoothstep(0.22, 0.92, edge) * 0.95 * seam);
+  c = mix(c, vec3(1.0, 0.93, 0.8), warmth * 0.16 * smoothstep(0.1, 0.8, edge));
 
-  float alpha = (1.0 - smoothstep(0.72, 1.0, edge) * 0.3) * (1.0 - smoothstep(0.32, 0.92, t));
+  float haze = 1.0 - smoothstep(-1.1, -0.3, t); // finger tips are the softest
+  float alpha = 1.0 - smoothstep(0.62, 1.0, edge) * (0.22 + 0.4 * haze) * seam;
+  alpha *= 1.0 - smoothstep(0.32, 0.92, t);
+  alpha *= smoothstep(-485.0, -370.0, vHeight); // fades out where the bust does
   color = vec4(c * alpha, alpha);
 }`;
 
@@ -303,7 +293,7 @@ const GESTURES = {
   ],
   shrug: (t) => {
     const lift = ease(t / 0.8) - 0.35 * ease((t - 1.4) / 0.9);
-    const hand = pose([-335 - lift * 15, 935 - lift * 70, 100], [-0.66, 0.2, 0.72], [0.1, 0.95, 0.3],
+    const hand = pose([-300 - lift * 12, 935 - lift * 70, 100], [-0.66, 0.2, 0.72], [0.1, 0.95, 0.3],
       [0.08, 0.12, 0.18, 0.25, 0.32], 0.45, 0.8, [-420, 1190, -20]);
     return [hand, hand];
   },
@@ -413,7 +403,7 @@ export function createHands(gl, createProgram, calm) {
       place = upright(model);
       hand = buffers([
         ['position', model.positions, 3], ['normal', model.normals, 3],
-        ['joint', model.joints, 4, gl.UNSIGNED_BYTE], ['weight', model.weights, 4], ['nail', nails(model), 1],
+        ['joint', model.joints, 4, gl.UNSIGNED_BYTE], ['weight', model.weights, 4],
       ], model.indices);
     })
     .catch((error) => console.error(error)); // the figure then simply has no hands
@@ -439,7 +429,7 @@ export function createHands(gl, createProgram, calm) {
     // Now and then a small movement of its own while resting.
     if (state === 'idle' && now > nextFidget) {
       nextFidget = now + 14 + Math.random() * 12;
-      queue.push({ name: 'listen', seconds: 1.8 });
+      queue.push({ name: 'listen', seconds: 1.8, fidget: true });
     }
     return '';
   }
@@ -447,6 +437,7 @@ export function createHands(gl, createProgram, calm) {
   return {
     // Queues a gesture ('' rests for that long); without a name, forgets all.
     gesture(name, seconds = 2) {
+      if (queue[0]?.fidget) queue.shift();
       if (name === null || name === undefined) queue.length = 0;
       else if (queue.length < 6 && (name === '' || GESTURES[name])) queue.push({ name, seconds });
     },

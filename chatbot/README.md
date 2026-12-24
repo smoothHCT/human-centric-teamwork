@@ -47,10 +47,12 @@ den zwei Pfeilen zwischen ihnen.
 Die Stimmung wählt das Modell selbst: Es beginnt jede Antwort mit einem Tag wie
 `[happy]`, das die Oberfläche auswertet und ausblendet.
 
-Die Hände (`hands.js`) kommen von unten ins Bild und zeigen Gesten, die zum
-Satz passen: Winken beim Gruß, Daumen hoch beim Lob, Hand aufs Herz, erhobener
-Zeigefinger bei Wichtigem, Hand am Kinn beim Nachdenken. Tippst du die Figur
-an, winkt sie.
+Die Hände (`hands.js`) sind ein bewegliches 3D-Modell einer menschlichen Hand
+(`hand.glb`, MIT-Lizenz, siehe `hand.LICENSE.md`), bemalt wie die Figur. Sie
+kommen von unten ins Bild und zeigen Gesten, die zum Satz passen: Winken beim
+Gruß, offene Hände beim Erklären, Daumen hoch beim Lob, Hand aufs Herz,
+Zeigefinger bei Wichtigem, Zählen ab dem Daumen, Hand am Kinn beim Nachdenken.
+Tippst du die Figur an, winkt sie.
 
 ## Fotos und Online-Dienste
 
