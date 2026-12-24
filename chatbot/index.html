@@ -14,6 +14,9 @@
     <header>
       <p id="status" data-kind="off" role="status">Verbinde …</p>
       <div class="tools">
+        <button id="next-voice" class="round" type="button" aria-label="Andere Stimme" title="Andere Stimme" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg>
+        </button>
         <button id="speaker" class="round" type="button" aria-label="Stimme ausschalten" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4z"/>
@@ -44,7 +47,7 @@
 
       <div id="messages" aria-live="polite"></div>
 
-      <button id="voice-load" type="button" hidden>Stimme laden (145 MB)</button>
+      <button id="voice-note" type="button" hidden></button>
 
       <form id="composer">
         <textarea id="input" rows="1" placeholder="Schreib mir etwas …" aria-label="Nachricht" autofocus></textarea>

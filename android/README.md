@@ -19,19 +19,18 @@ Ollama wird nicht gebraucht.
    [huggingface.co/litert-community](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)
    und wird nach dem Download anhand ihrer Prüfsumme kontrolliert.
 
-3. Für die Stimme auf **Stimme laden** tippen (einmalig 145 MB). Danach liest
-   die Figur jede Antwort mit einer deutschen Frauenstimme vor; über den
-   Lautsprecher-Knopf lässt sie sich stumm schalten.
-
 Danach funktioniert der Chat ohne Internet. Die App nutzt die Grafikeinheit und
 weicht auf den Prozessor aus, falls das nicht klappt.
 
 ## Stimme
 
-[Supertonic 3](https://huggingface.co/Supertone/supertonic-3) von Supertone
-(Stimme „F5“, Modelllizenz OpenRAIL-M mit Nutzungsbeschränkungen), ausgeführt
-mit [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Eine andere Stimme:
-`SPEAKER` in `Voice.kt` ändern (0–4 sind die Frauenstimmen F1–F5).
+Die Figur liest Antworten mit der Sprachausgabe des Handys vor und beginnt
+schon beim ersten Satzteil. Benutzt werden nur deutsche Stimmen, die ohne
+Internet funktionieren. Der Knopf mit den zwei Pfeilen wechselt die Stimme
+(Android verrät nicht, welche weiblich ist, also nach Gehör wählen), der
+Lautsprecher schaltet stumm. Fehlt eine deutsche Stimme, bietet die App an, sie
+zu installieren. Mehr Auswahl gibt es mit
+[Speech Services by Google](https://play.google.com/store/apps/details?id=com.google.android.tts).
 
 ## Selbst bauen
 

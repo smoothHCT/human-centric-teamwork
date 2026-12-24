@@ -7,8 +7,8 @@
 //   action()                 runs the offered action (download the model)
 //   refresh()                checks the state again
 //   voice                    reads replies aloud:
-//     watch({ state, level, done }), load(), say(text, speed), hush()
-//     state is 'unavailable', 'missing', 'downloading', 'ready' or 'error'
+//     watch({ state, level, done }), install(), next(), say(text, speed), hush()
+//     state gets { state: 'unavailable' | 'missing' | 'ready', index, count }
 
 const OLLAMA = 'http://127.0.0.1:11434';
 const MODEL = 'gemma4:e2b';
@@ -20,14 +20,24 @@ function browserVoice() {
   const female = /anna|petra|katja|hedda|helena|marlene|vicki|seraphina|amala|female|weiblich/i;
   const male = /thorsten|markus|stefan|conrad|yannick|martin|viktor|\bmale\b|männlich/i;
   let listener = null;
-  let voice = null;
+  let voices = [];
+  let chosen = 0;
   let pending = 0;
   let ticker = 0;
 
+  const report = () => listener?.state({
+    state: voices.length ? 'ready' : 'unavailable',
+    index: chosen + 1,
+    count: voices.length,
+  });
+
+  // Female voices first, obviously male ones left out.
   const pick = () => {
-    const local = synth.getVoices().filter((v) => v.lang.startsWith('de') && v.localService && !male.test(v.name));
-    voice = local.find((v) => female.test(v.name)) ?? local[0] ?? null;
-    listener?.state({ state: voice ? 'ready' : 'unavailable' });
+    voices = synth.getVoices()
+      .filter((v) => v.lang.startsWith('de') && v.localService && !male.test(v.name))
+      .sort((a, b) => female.test(b.name) - female.test(a.name));
+    chosen = Math.max(0, voices.findIndex((v) => v.name === localStorage?.getItem('voice')));
+    report();
   };
 
   const settle = () => {
@@ -44,8 +54,15 @@ function browserVoice() {
       synth.addEventListener('voiceschanged', pick);
       pick();
     },
-    load() {},
+    install() {},
+    next() {
+      if (!voices.length) return;
+      chosen = (chosen + 1) % voices.length;
+      localStorage?.setItem('voice', voices[chosen].name);
+      report();
+    },
     say(text, speed) {
+      const voice = voices[chosen];
       if (!voice) return;
       const utterance = Object.assign(new SpeechSynthesisUtterance(text), { voice, lang: voice.lang, rate: speed });
       // Browsers give no loudness, so the figure nods in a speech-like rhythm.
@@ -165,7 +182,8 @@ function nativeBackend(bridge) {
   return {
     voice: {
       watch(callbacks) { voice = callbacks; },
-      load: () => post({ type: 'voice' }),
+      install: () => post({ type: 'voice' }),
+      next: () => post({ type: 'nextVoice' }),
       say: (text, speed) => post({ type: 'say', text, speed }),
       hush: () => post({ type: 'hush' }),
     },

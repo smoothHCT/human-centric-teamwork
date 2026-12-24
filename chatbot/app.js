@@ -25,7 +25,8 @@ const actionButton = $('action');
 const setupEl = $('setup');
 const greetingEl = $('greeting');
 const speakerButton = $('speaker');
-const voiceLoadButton = $('voice-load');
+const voiceNote = $('voice-note');
+const nextVoiceButton = $('next-voice');
 const backend = createBackend();
 
 let avatar;
@@ -49,7 +50,10 @@ function setMood(mood) {
 // ----------------------------------------------------------------- voice
 
 const SPEEDS = { sad: 0.92, happy: 1.05, surprised: 1.05 };
-let voiceState = 'unavailable';
+const SAMPLE = 'Hallo, so klinge ich. Magst du diese Stimme?';
+let voices = { state: 'unavailable', index: 0, count: 0 };
+let noteTimer;
+let showingChoice = false;
 // (Android's WebView has no localStorage unless the app switches it on.)
 let muted = localStorage?.getItem('muted') === '1';
 let voicing = false; // the figure is talking
@@ -67,21 +71,24 @@ function speakable(text) {
 
 function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
   const words = speakable(text);
-  if (voiceState !== 'ready' || muted || !/\p{L}|\d/u.test(words)) return;
+  if (voices.state !== 'ready' || muted || !/\p{L}|\d/u.test(words)) return;
   voicing = true;
   avatar.setState('speaking');
   backend.voice.say(words, speed);
 }
 
-// Sends finished sentences to the voice while the reply is still being written.
+// The first words go to the voice at the first pause, so that it starts along
+// with the text; after that whole sentences, which sound better.
 function sayNewSentences(text, final = false) {
   const rest = text.slice(spoken);
-  // A sentence is finished once something follows its punctuation.
   // (Not after a digit: "am 3. Mai" is one sentence.)
-  const ends = [...rest.matchAll(/(?<!\d)[.!?…]+["“”)]*(?=\s)|\n/g)].map((m) => m.index + m[0].length);
-  const cut = final ? rest.length : ends.at(-1) ?? 0;
-  // Very short pieces wait for the next sentence, to avoid choppy speech.
-  if (!cut || (!final && cut < 25)) return;
+  const pause = spoken
+    ? /(?<!\d)[.!?…]+["“”)]*(?=\s)|\n/g
+    : /(?<!\d)[.!?…,;:–]+["“”)]*(?=\s)|\n/g;
+  const ends = [...rest.matchAll(pause)].map((m) => m.index + m[0].length);
+  const found = spoken ? ends.at(-1) : ends.find((end) => end >= 8); // "Oh," alone is too short
+  const cut = final ? rest.length : found ?? 0;
+  if (!cut) return;
   // Wait for an open code block to close, so that none of it is read out.
   if (!final && text.slice(0, spoken + cut).split('```').length % 2 === 0) return;
   spoken += cut;
@@ -95,15 +102,25 @@ function hush() {
   settle();
 }
 
-function showVoice({ state, progress = 0, detail = '' }) {
-  const loaded = voiceState === 'downloading' && state === 'ready';
-  voiceState = state;
+function showVoice(status) {
+  voices = status;
   updateControls();
-  voiceLoadButton.textContent = {
-    downloading: `Stimme wird geladen … ${Math.floor(progress * 100)} %`,
-    error: `${detail || 'Stimme fehlt.'} Erneut versuchen`,
-  }[state] ?? 'Stimme laden (145 MB)';
-  if (loaded) say('Hallo! Schön, dass du da bist.', 1);
+}
+
+// Switches to the next voice and lets it introduce itself.
+function nextVoice() {
+  muted = false;
+  localStorage?.setItem('muted', '0');
+  hush();
+  backend.voice.next();
+  showingChoice = true;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => {
+    showingChoice = false;
+    updateControls();
+  }, 3000);
+  updateControls();
+  say(SAMPLE, 1);
 }
 
 // Back to resting once neither writing nor talking; the mood then fades.
@@ -145,11 +162,15 @@ function updateControls() {
   sendButton.disabled = !busy && (!ready || !input.value.trim());
   resetButton.hidden = messagesEl.childElementCount === 0;
   greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
-  speakerButton.hidden = voiceState !== 'ready';
+  speakerButton.hidden = voices.state !== 'ready';
   speakerButton.toggleAttribute('data-muted', muted);
   speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
-  voiceLoadButton.hidden = !ready || !['missing', 'downloading', 'error'].includes(voiceState);
-  voiceLoadButton.disabled = voiceState === 'downloading';
+  nextVoiceButton.hidden = voices.state !== 'ready' || voices.count < 2;
+  voiceNote.hidden = !ready || !(voices.state === 'missing' || showingChoice);
+  voiceNote.disabled = showingChoice;
+  voiceNote.textContent = showingChoice
+    ? `Stimme ${voices.index} von ${voices.count}`
+    : 'Deutsche Stimme installieren';
 }
 
 // --------------------------------------------------------------- messages
@@ -299,7 +320,8 @@ resetButton.addEventListener('click', () => {
 });
 
 actionButton.addEventListener('click', () => backend.action());
-voiceLoadButton.addEventListener('click', () => backend.voice.load());
+voiceNote.addEventListener('click', () => backend.voice.install());
+nextVoiceButton.addEventListener('click', nextVoice);
 speakerButton.addEventListener('click', () => {
   muted = !muted;
   localStorage?.setItem('muted', muted ? '1' : '0');

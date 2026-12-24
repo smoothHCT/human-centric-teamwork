@@ -41,7 +41,8 @@ geöffneten Tab und ist nach dem Neuladen weg.
 
 Antworten werden vorgelesen, wenn auf dem Rechner eine deutsche Systemstimme
 installiert ist (es werden nur lokale Stimmen benutzt). Der Klang hängt vom
-Betriebssystem ab; die natürlichere Stimme gibt es in der Android-App.
+Betriebssystem ab. Gibt es mehrere deutsche Stimmen, wechselt der Knopf mit
+den zwei Pfeilen zwischen ihnen.
 
 Die Stimmung wählt das Modell selbst: Es beginnt jede Antwort mit einem Tag wie
 `[happy]`, das die Oberfläche auswertet und ausblendet.

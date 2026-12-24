@@ -197,15 +197,15 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 #send:disabled { opacity: 0.35; }
 #send .icon-stop, #send[data-busy] .icon-send { display: none; }
 #send[data-busy] .icon-stop { display: block; fill: currentColor; }
-#action, #voice-load {
+#action, #voice-note {
   padding: 12px 22px;
   border-radius: 999px;
   background: var(--primary);
   color: #fff;
   font-weight: 600;
 }
-#voice-load { align-self: center; margin: 0 16px 10px; padding: 9px 18px; font-size: 13.5px; }
-#voice-load:disabled { opacity: 0.75; }
+#voice-note { align-self: center; margin: 0 16px 10px; padding: 9px 18px; font-size: 13.5px; }
+#voice-note:disabled { opacity: 0.9; }
 
 /* --------------------------------------------------------------- phone */
 
