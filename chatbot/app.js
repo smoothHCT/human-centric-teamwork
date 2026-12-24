@@ -1,4 +1,5 @@
 import { createAvatar } from './avatar.js';
+import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 
 // Keeps the conversation within the model's context window.
@@ -61,7 +62,7 @@ try {
     className: 'no-avatar',
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
-  avatar = { setState() {}, setBusy() {}, setMood() {}, pulse() {} };
+  avatar = { setState() {}, setBusy() {}, setMood() {}, pulse() {}, gesture() {} };
 }
 
 // The figure and the glow behind it always share the same mood.
@@ -82,6 +83,7 @@ let notice = ''; // a problem with the online voice, shown briefly
 let muted = localStorage?.getItem('muted') === '1';
 let voicing = false; // the figure is talking
 let spoken = 0; // characters of the current reply already sent to the voice
+let gestures = 0; // made so far, to vary them
 
 // What should be read aloud: no code, Markdown signs or emojis.
 function speakable(text) {
@@ -116,10 +118,14 @@ function sayNewSentences(text, final = false) {
   // Wait for an open code block to close, so that none of it is read out.
   if (!final && text.slice(0, spoken + cut).split('```').length % 2 === 0) return;
   spoken += cut;
-  say(rest.slice(0, cut));
+  const part = rest.slice(0, cut);
+  // The hands keep roughly the pace of the voice (about 14 letters a second).
+  avatar.gesture(gestureFor(part, document.body.dataset.mood, gestures++), Math.max(1.6, part.length / 14));
+  say(part);
 }
 
 function hush() {
+  avatar.gesture(null);
   if (!voicing) return;
   voicing = false;
   backend.voice.hush();
@@ -172,6 +178,7 @@ function settle() {
 
 let history = [];
 let ready = false;
+let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
 let keys = { tavily: false, elevenlabs: false };
@@ -188,6 +195,10 @@ function showStatus({ state, text, hint = '', action = '' }) {
   actionButton.textContent = action;
   actionButton.hidden = !action;
   setupEl.hidden = !hint && !action;
+  if (state === 'ready' && !welcomed) {
+    welcomed = true;
+    avatar.gesture('wave', 2.6);
+  }
   ready = state === 'ready';
   if (!controller && !voicing) avatar.setState(ready ? restingState() : 'offline');
   updateControls();
@@ -494,6 +505,13 @@ resetButton.addEventListener('click', () => {
   avatar.setState(ready ? restingState() : 'offline');
   updateControls();
   input.focus();
+});
+
+// A tap on the figure makes it wave.
+$('avatar')?.addEventListener('click', () => {
+  if (controller || voicing) return;
+  avatar.gesture(null);
+  avatar.gesture('wave', 2.2);
 });
 
 actionButton.addEventListener('click', () => backend.action());

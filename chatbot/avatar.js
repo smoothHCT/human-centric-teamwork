@@ -1,6 +1,8 @@
 // The figure: a gradient bust with glowing eyes, rendered with plain WebGL2.
-// All measurements are in the pixel space of the 1600×1080 design reference:
+// Its hands are in hands.js. All measurements are in the pixel space of the 1600×1080 design reference:
 // x is the offset from the centre line, py grows downwards.
+
+import { createHands } from './hands.js';
 
 const CENTER_PY = 600;
 const CAMERA = 1500;
@@ -349,9 +351,9 @@ void main() {
 
 // ---------------------------------------------------------------- renderer
 
-function createProgram(gl) {
+function createProgram(gl, vertex, fragment) {
   const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -406,7 +408,7 @@ export function createAvatar(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true });
   if (!gl) throw new Error('WebGL2 wird von diesem Browser nicht unterstützt.');
 
-  const program = createProgram(gl);
+  const program = createProgram(gl, VERTEX, FRAGMENT);
   gl.useProgram(program);
   const head = upload(gl, program, headMesh());
   const body = upload(gl, program, bodyMesh());
@@ -429,6 +431,8 @@ export function createAvatar(canvas) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const hands = createHands(gl, createProgram, calm);
+  gl.useProgram(program);
   const pose = { yaw: 0, pitch: 0, roll: 0, smile: 0, sad: 0, lids: 0, eyeScale: 1 };
   const pointer = { x: 0, y: 0, at: -Infinity };
   let state = 'idle';
@@ -517,8 +521,11 @@ export function createAvatar(canvas) {
     // Fit the bust into the canvas, anchored to the bottom edge.
     const viewHeight = VIEW.bottom - VIEW.top;
     const scale = Math.min(canvas.width / (VIEW.halfWidth * 2), canvas.height / viewHeight);
-    gl.uniform2f(u.viewScale, (2 * scale) / canvas.width, (2 * scale) / canvas.height);
-    gl.uniform1f(u.viewShift, -(CENTER_PY - VIEW.bottom) - canvas.height / scale / 2);
+    const viewScale = [(2 * scale) / canvas.width, (2 * scale) / canvas.height];
+    const viewShift = -(CENTER_PY - VIEW.bottom) - canvas.height / scale / 2;
+    gl.useProgram(program);
+    gl.uniform2f(u.viewScale, ...viewScale);
+    gl.uniform1f(u.viewShift, viewShift);
 
     gl.uniform3f(u.headRot, yaw * 0.6, pitch * 0.75, roll * 0.55);
     gl.uniform3f(u.neckRot, yaw * 0.3, pitch * 0.25, roll * 0.45);
@@ -535,6 +542,7 @@ export function createAvatar(canvas) {
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
+    hands.draw({ now, dt, state, talk, viewScale, viewShift });
   }
   requestAnimationFrame(frame);
 
@@ -551,6 +559,7 @@ export function createAvatar(canvas) {
   return {
     setState(value) { state = value; },
     setBusy(value) { busy = value; },
+    gesture: (name, seconds) => hands.gesture(name, seconds), // see hands.js
     setMood(value) { mood = MOODS[value] ? value : 'neutral'; },
     // A bump for each new piece of text, or the loudness of the voice (0 … 1).
     pulse(level) { energy = level === undefined ? Math.min(1, energy + 0.45) : Math.max(energy, level); },
