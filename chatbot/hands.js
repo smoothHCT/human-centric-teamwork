@@ -1,136 +1,327 @@
-// The figure's hands and forearms. They come up from below and fade out before
-// the elbow, so the arms are never seen whole. Each arm is one soft shape made
-// of rounded segments, coloured like the bust. Same coordinates as avatar.js:
-// x from the centre line, py downwards.
+// The figure's hands and forearms. The hand is a real 3D model with a joint in
+// every place a human hand has one (hand.glb, see hand.LICENSE.md); it is posed
+// here and coloured like the bust. Forearms come up from below and fade out
+// before the elbow, so the arms are never seen whole.
+//
+// Gestures move the way people move: they start slowly and settle softly, the
+// wrist leads and the fingers follow one after another, a relaxed hand is never
+// flat, and nothing ever quite freezes.
 
-const SEGMENTS = 14; // forearm, palm (3), four fingers (2 each), thumb (2)
-const SIZE = 1.18; // of the hands
+const CENTER_PY = 600; // as in avatar.js
+const HAND = 300; // wrist to middle finger tip, in the bust's design units
+
+// ------------------------------------------------------------------ vectors
+
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => scale(a, 1 / (Math.hypot(...a) || 1));
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v) => Math.max(0, Math.min(1, v));
+// The smoothest way from 0 to 1 (minimum jerk), as a reaching arm does it.
+const ease = (t) => { const x = clamp(t); return x * x * x * (10 - 15 * x + 6 * x * x); };
+
+// 4×4 matrices, column by column.
+function multiply(a, b) {
+  const out = new Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+  }
+  return out;
+}
+
+// A turn by angle around an axis through a point.
+function around(point, axis, angle) {
+  const [x, y, z] = unit(axis);
+  const c = Math.cos(angle), s = Math.sin(angle), k = 1 - c;
+  const m = [
+    k * x * x + c, k * x * y + s * z, k * x * z - s * y, 0,
+    k * x * y - s * z, k * y * y + c, k * y * z + s * x, 0,
+    k * x * z + s * y, k * y * z - s * x, k * z * z + c, 0,
+    0, 0, 0, 1,
+  ];
+  for (let r = 0; r < 3; r++) m[12 + r] = point[r] - (m[r] * point[0] + m[4 + r] * point[1] + m[8 + r] * point[2]);
+  return m;
+}
+
+function rotate(q, [x, y, z]) {
+  const [a, b, c, w] = q;
+  const tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x);
+  return [x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx];
+}
+
+// ------------------------------------------------------------------- model
+
+const FINGERS = ['thumb', 'index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'];
+
+function readGlb(buffer) {
+  const view = new DataView(buffer);
+  const length = view.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, length)));
+  const start = 28 + length;
+  const data = (index, Type, size) => {
+    const accessor = gltf.accessors[index];
+    const offset = start + (gltf.bufferViews[accessor.bufferView].byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+    return new Type(buffer.slice(offset, offset + accessor.count * size * Type.BYTES_PER_ELEMENT));
+  };
+  const { attributes, indices } = gltf.meshes[0].primitives[0];
+  const joints = gltf.skins[0].joints.map((node) => gltf.nodes[node]);
+  return {
+    positions: data(attributes.POSITION, Float32Array, 3),
+    normals: data(attributes.NORMAL, Float32Array, 3),
+    joints: data(attributes.JOINTS_0, Uint8Array, 4),
+    weights: data(attributes.WEIGHTS_0, Float32Array, 4),
+    indices: data(indices, Uint16Array, 1),
+    names: joints.map((node) => node.name),
+    rest: joints.map((node) => ({ at: node.translation, turn: node.rotation })),
+  };
+}
+
+// Puts the model upright: wrist at the centre, fingers up, palm to the viewer
+// (a right hand then has its thumb towards +x).
+function upright(model) {
+  const joint = (name) => model.rest[model.names.indexOf(name)];
+  const wrist = joint('wrist');
+  const up = unit(sub(joint('middle-finger-phalanx-proximal').at, wrist.at));
+  const back = rotate(wrist.turn, [0, 1, 0]);
+  const front = unit(sub(scale(up, dot(back, up)), back));
+  const side = cross(up, front);
+  const size = HAND / Math.hypot(...sub(joint('middle-finger-tip').at, wrist.at));
+  const m = [side[0], up[0], front[0], 0, side[1], up[1], front[1], 0, side[2], up[2], front[2], 0, 0, 0, 0, 1]
+    .map((v, i) => (i % 4 === 3 ? v : v * size));
+  for (let r = 0; r < 3; r++) m[12 + r] = -(m[r] * wrist.at[0] + m[4 + r] * wrist.at[1] + m[8 + r] * wrist.at[2]);
+  return m;
+}
+
+// How strongly each vertex is part of a fingernail.
+function nails(model) {
+  const nail = new Float32Array(model.positions.length / 3);
+  for (const finger of FINGERS) {
+    const last = model.names.indexOf(`${finger}-phalanx-distal`);
+    const { at, turn } = model.rest[last];
+    const along = rotate(turn, [0, 0, -1]);
+    const back = rotate(turn, [0, 1, 0]);
+    const length = Math.hypot(...sub(model.rest[model.names.indexOf(`${finger}-tip`)].at, at));
+    for (let v = 0; v < nail.length; v++) {
+      let weight = 0;
+      for (let k = 0; k < 4; k++) if (model.joints[v * 4 + k] === last) weight += model.weights[v * 4 + k];
+      const p = sub(Array.from(model.positions.subarray(v * 3, v * 3 + 3)), at);
+      const u = dot(p, along) / length;
+      const facing = dot(Array.from(model.normals.subarray(v * 3, v * 3 + 3)), back);
+      nail[v] = Math.max(nail[v], weight * clamp((u - 0.25) * 4) * clamp((1.05 - u) * 4) * clamp((facing - 0.6) * 3));
+    }
+  }
+  return nail;
+}
+
+// The skin matrices for a finger posture. curl: 0 straight … 1 folded, for
+// thumb to little finger; spread: fingers apart; out: thumb away from the hand.
+function skin(model, place, curl, spread, out) {
+  const matrices = new Array(model.names.length);
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const index = (name) => model.names.indexOf(name);
+  matrices[index('wrist')] = place;
+  FINGERS.forEach((finger, f) => {
+    let parent = identity;
+    const c = curl[f];
+    const thumb = f === 0;
+    const chain = thumb
+      ? [['metacarpal', 0.35 * c, out * 0.55], ['phalanx-proximal', 0.85 * c, 0], ['phalanx-distal', 1.2 * c, 0], ['tip', 0, 0]]
+      // Both outer finger joints bend together, as their tendons make them.
+      : [['metacarpal', 0, 0], ['phalanx-proximal', 1.45 * c, spread * [0.16, 0.02, -0.12, -0.26][f - 1]],
+        ['phalanx-intermediate', 1.75 * c, 0], ['phalanx-distal', 1.15 * c, 0], ['tip', 0, 0]];
+    for (const [part, bend, apart] of chain) {
+      const j = index(`${finger}-${part}`);
+      const { at, turn } = model.rest[j];
+      parent = multiply(parent, multiply(around(at, rotate(turn, [0, 1, 0]), apart),
+        around(at, rotate(turn, [1, 0, 0]), -bend)));
+      matrices[j] = multiply(place, parent);
+    }
+  });
+  return matrices.flat();
+}
 
 // ----------------------------------------------------------------- shaders
 
 const VERTEX = `#version 300 es
-in vec2 corner;
-uniform vec4 box;
+in vec3 position;
+in vec3 normal;
+in vec4 joint;
+in vec4 weight;
+in float nail;
+uniform bool arm;
+uniform mat4 bones[25];
+uniform mat3 turn;       // of the hand
+uniform vec3 wrist;
+uniform vec3 elbow;
+uniform float side;      // -1: mirrored to make the other hand
 uniform vec2 viewScale;
 uniform float viewShift;
-out vec2 vP;
+out vec3 vNormal;
+out vec3 vView;
+out float vAlong;        // -1 finger tips, 0 wrist, 1 elbow
+out float vNail;
+
 void main() {
-  vP = mix(box.xy, box.zw, corner);
-  gl_Position = vec4(vP.x * viewScale.x, (600.0 - vP.y + viewShift) * viewScale.y, 0.0, 1.0);
+  vec3 p, n;
+  if (arm) {
+    // A tapered tube from the wrist to the elbow. position: (cos, along, sin)
+    float v = position.y;
+    vec3 control = wrist - turn[1] * ${(HAND * 0.34).toFixed(1)};
+    float w = clamp(v, 0.0, 1.0);
+    vec3 centre = mix(mix(wrist, control, w), mix(control, elbow, w), w) + turn[1] * min(v, 0.0) * -${(HAND * 0.6).toFixed(1)};
+    vec3 tangent = normalize(mix(control - wrist, elbow - control, w));
+    vec3 across = normalize(mix(turn[0], vec3(1.0, 0.0, 0.0), smoothstep(0.0, 0.8, w)));
+    across = normalize(across - tangent * dot(across, tangent));
+    vec3 other = cross(across, tangent);
+    float wide = mix(${(HAND * 0.158).toFixed(1)}, ${(HAND * 0.25).toFixed(1)}, smoothstep(0.05, 0.75, v));
+    float deep = mix(${(HAND * 0.105).toFixed(1)}, ${(HAND * 0.215).toFixed(1)}, smoothstep(0.05, 0.75, v));
+    p = centre + across * position.x * wide + other * position.z * deep;
+    n = across * position.x / wide + other * position.z / deep;
+    vAlong = v;
+    vNail = 0.0;
+  } else {
+    mat4 bone = weight.x * bones[int(joint.x)] + weight.y * bones[int(joint.y)]
+      + weight.z * bones[int(joint.z)] + weight.w * bones[int(joint.w)];
+    vec3 local = (bone * vec4(position, 1.0)).xyz;
+    p = turn * local + wrist;
+    n = turn * (mat3(bone) * normal);
+    vAlong = -local.y / ${HAND.toFixed(1)};
+    vNail = nail;
+  }
+  p.x *= side;
+  n.x *= side;
+  vNormal = n;
+  vView = vec3(0.0, 0.0, 1500.0) - p;
+  float s = 1500.0 / (1500.0 - p.z);
+  gl_Position = vec4(p.x * s * viewScale.x, (p.y * s + viewShift) * viewScale.y, -p.z / 1000.0, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-in vec2 vP;
-uniform vec4 segment[${SEGMENTS}];   // from.xy, to.xy
-uniform vec2 radius[${SEGMENTS}];    // at from, at to
-uniform vec2 wrist;
-uniform vec2 toElbow;
+in vec3 vNormal;
+in vec3 vView;
+in float vAlong;
+in float vNail;
 uniform float warmth;
 out vec4 color;
 
-// Distance to a segment with round ends of different size (after I. Quilez).
-float cone(vec2 p, vec4 s, vec2 r) {
-  p -= s.xy;
-  vec2 ba = s.zw - s.xy;
-  float h = dot(ba, ba);
-  float diff = r.x - r.y;
-  if (h <= diff * diff + 1.0) return min(length(p) - r.x, length(p - ba) - r.y);
-  vec2 q = vec2(abs(dot(p, vec2(ba.y, -ba.x))), dot(p, ba)) / h;
-  vec2 c = vec2(sqrt(h - diff * diff), diff);
-  float k = c.x * q.y - c.y * q.x;
-  if (k < 0.0) return sqrt(h * dot(q, q)) - r.x;
-  if (k > c.x) return sqrt(h * (dot(q, q) + 1.0 - 2.0 * q.y)) - r.y;
-  return dot(c, q) - r.x;
-}
-
-float merge(float a, float b, float k) {
-  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-  return mix(b, a, h) - k * h * (1.0 - h);
-}
-
 void main() {
-  float d = cone(vP, segment[0], radius[0]);
-  for (int i = 1; i < 4; i++) d = merge(d, cone(vP, segment[i], radius[i]), 12.0);
-  float fingers = 1e5;
-  for (int i = 4; i < ${SEGMENTS}; i++) {
-    float f = cone(vP, segment[i], radius[i]);
-    fingers = min(fingers, f);
-    d = merge(d, f, 5.0);
-  }
+  vec3 n = normalize(vNormal);
+  float edge = 1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0);
+  float t = vAlong;
 
-  // 0 at the wrist, 1 at the elbow, negative towards the fingertips.
-  float t = dot(vP - wrist, toElbow) / dot(toElbow, toElbow);
-  vec3 base = mix(vec3(0.97, 0.42, 0.44), vec3(0.99, 0.48, 0.30), smoothstep(-0.75, -0.25, t));
-  base = mix(base, vec3(1.0, 0.57, 0.20), smoothstep(-0.25, 0.1, t));
-  base = mix(base, vec3(0.77, 0.69, 0.85), smoothstep(0.15, 0.6, t));
-  vec3 rim = mix(vec3(1.0, 0.79, 0.38), vec3(0.89, 0.89, 0.96), smoothstep(0.1, 0.6, t));
+  // Coral at the finger tips, orange at the wrist, lavender towards the elbow.
+  vec3 base = mix(vec3(0.95, 0.40, 0.47), vec3(0.985, 0.45, 0.34), smoothstep(-0.95, -0.45, t));
+  base = mix(base, vec3(1.0, 0.56, 0.21), smoothstep(-0.35, 0.08, t));
+  base = mix(base, vec3(0.76, 0.68, 0.85), smoothstep(0.2, 0.62, t));
+  vec3 rim = mix(vec3(0.99, 0.74, 0.48), vec3(1.0, 0.84, 0.30), smoothstep(-0.5, 0.05, t));
+  rim = mix(rim, vec3(0.90, 0.89, 0.96), smoothstep(0.15, 0.62, t));
 
-  float aa = max(fwidth(d), 0.8);
-  float inside = smoothstep(0.0, 1.0, clamp(-d / 24.0, 0.0, 1.0));
-  vec3 c = mix(rim, base, inside);
-  // Fingers keep a fine light outline, also where they lie on the palm.
-  c = mix(c, vec3(1.0, 0.82, 0.55), exp(-abs(fingers) / 4.0) * 0.34);
-  c = mix(c, vec3(1.0, 0.93, 0.8), warmth * 0.12);
+  // A soft light from above left shows the shape of palm and fingers.
+  float light = dot(n, normalize(vec3(-0.35, 0.55, 0.75)));
+  vec3 c = base * (0.86 + 0.19 * max(light, 0.0)) + vec3(1.0, 0.75, 0.6) * pow(max(light, 0.0), 8.0) * 0.1;
+  c = mix(c, rim, smoothstep(0.3, 0.95, edge) * 0.92);
+  c = mix(c, vec3(1.0, 0.86, 0.84), vNail * 0.55);
+  c = mix(c, vec3(1.0, 0.93, 0.8), warmth * 0.14 * smoothstep(0.1, 0.8, edge));
 
-  // A faint halo sets the hand apart from the chest behind it.
-  float cover = 1.0 - smoothstep(-aa, aa, d);
-  float halo = 0.36 * exp(-max(d, 0.0) / 12.0);
-  float alpha = cover * mix(0.88, 1.0, inside);
-  vec4 shape = vec4(c * alpha, alpha);
-  vec4 glow = vec4(vec3(1.0, 0.94, 0.86) * halo, halo);
-  color = shape + glow * (1.0 - alpha);
-  color *= (1.0 - smoothstep(0.3, 0.92, t)) * (1.0 - smoothstep(975.0, 1085.0, vP.y));
+  float alpha = (1.0 - smoothstep(0.72, 1.0, edge) * 0.3) * (1.0 - smoothstep(0.32, 0.92, t));
+  color = vec4(c * alpha, alpha);
 }`;
 
 // ------------------------------------------------------------------- poses
 
-// A pose of the right hand (on the viewer's right); the left one is mirrored.
-// angle: 0 = fingers up, positive = tilted outwards. curl: 0 open … 1 folded,
-// for thumb, index, middle, ring, little finger.
-const pose = (x, y, angle, ex, ey, curl, spread = 0.5, thumb = 0.75) =>
-  [x, y, angle, ex, ey, ...curl, spread, thumb];
+// Poses belong to the figure's right hand, on the viewer's left (x < 0), which
+// gestures most, as with most people; the left hand mirrors it.
+// at: wrist (x, py, towards the viewer). up: where the fingers point. palm:
+// where the palm faces. Directions are x, up, towards the viewer.
+const RELAXED = [0.16, 0.13, 0.2, 0.27, 0.33];
+const STRETCHED = [0.04, 0.02, 0.04, 0.07, 0.12];
+const pose = (at, up, palm, curl = RELAXED, spread = 0.25, out = 0.5, elbow = [-430, 1150, -40]) => {
+  const y = unit(up);
+  const z = unit(sub(palm, scale(y, dot(palm, y))));
+  return { at: [at[0], CENTER_PY - at[1], at[2]], elbow: [elbow[0], CENTER_PY - elbow[1], elbow[2]], y, z, curl, spread, out };
+};
+const REST = pose([-330, 1400, 0], [0.25, 1, 0.2], [0.2, 0, 1], RELAXED, 0.2, 0.4, [-430, 1780, -60]);
 
-const OPEN = [0, 0, 0, 0, 0];
-const RELAXED = [0.15, 0.1, 0.16, 0.22, 0.28];
-const REST = pose(300, 1330, 0.1, 380, 1600, RELAXED);
+const wobble = (t, speed, phase = 0) => Math.sin(t * speed + phase);
+// A quick dip that settles again, starting at the given time.
+const stroke = (t, at, length = 0.45) => (t > at && t < at + length ? Math.sin(((t - at) / length) * Math.PI) ** 2 : 0);
 
-// Each gesture gives [right, left] for the time t since it began.
-// talk (0 … 1) is how loud the figure is speaking right now.
+// The "so" hand: open, palm half up, as if handing something over.
+const offer = (t, phase, y, beat) => pose(
+  [-285 + 14 * wobble(t, 1.7, phase), y + beat * 42, 110 + 30 * wobble(t, 1.3, phase)],
+  [-0.5 + 0.08 * wobble(t, 2.1, phase), 0.42 - beat * 0.2, 0.75],
+  [0.3, 0.8, 0.5],
+  [0.1, 0.1, 0.17, 0.25, 0.32], 0.35, 0.7,
+);
+const counting = (curl) => (t) => [
+  pose([-255, 815 + stroke(t, 0.55) * 30, 90], [0.1, 1, 0.12], [0.35, 0, 1], curl, 0.55, 0.9, [-360, 1140, -20]),
+  null,
+];
+
+// Each gesture gives [dominant, other] for the time t since it began. A null
+// hand stays down. beat (0 … 1) follows the stresses of the voice.
 const GESTURES = {
-  wave: (t) => [pose(305, 640, 0.12 + 0.34 * Math.sin(t * 9), 420, 950, OPEN, 0.9), null],
-  explain: (t, talk) => [
-    pose(275, 850 - talk * 45, 0.55 + 0.18 * Math.sin(t * 3.1), 420, 1100, RELAXED, 0.7),
-    pose(290, 885 - talk * 35, 0.6 + 0.18 * Math.sin(t * 2.6 + 2), 430, 1130, RELAXED, 0.7),
+  wave: (t) => {
+    const swing = -0.08 + 0.3 * wobble(t - 0.35, 9.5) * clamp(t * 2);
+    return [pose([-340 + swing * 40, 690, 50], [Math.sin(swing), Math.cos(swing), 0.06], [0.18, 0, 1],
+      [0.1, 0.05, 0.08, 0.12, 0.17], 0.45, 0.65, [-420, 1060, -50]), null];
+  },
+  explain: (t, beat) => [
+    offer(t, 0, 885, beat + stroke(t, 0.55) + stroke(t, 1.75) * 0.7),
+    offer(t, 2.1, 925, beat * 0.6 + stroke(t, 0.68) * 0.8),
   ],
-  right: (t, talk) => [
-    pose(250 + 22 * Math.sin(t * 2.4), 805 - talk * 55, 0.25 + 0.22 * Math.sin(t * 2.9), 400, 1080, RELAXED, 0.7),
+  right: (t, beat) => [offer(t, 0.6, 850, beat + stroke(t, 0.55) + stroke(t, 1.5) * 0.6), null],
+  left: (t, beat) => [null, offer(t, 1.4, 850, beat + stroke(t, 0.55) + stroke(t, 1.5) * 0.6)],
+  point: (t, beat) => [
+    pose([-265, 800 + (beat + stroke(t, 0.6) + stroke(t, 1.25) * 0.7) * 34, 100], [0.08, 1, 0.14], [0.75, 0, 0.66],
+      [0.72, 0, 0.9, 0.95, 0.98], 0.1, 0.15, [-350, 1130, -10]),
     null,
   ],
-  left: (t, talk) => [
+  one: counting([0.02, 0.9, 0.95, 0.97, 1]), // Germans start counting with the thumb
+  two: counting([0.02, 0.02, 0.92, 0.97, 1]),
+  three: counting([0.02, 0.02, 0.05, 0.92, 0.95]),
+  thumbs: (t) => [
+    pose([-305, 800 + stroke(t, 0.55, 0.4) * 36, 60], [0.82, 0.04, 0.55], [0.55, 0, -0.83],
+      [-0.12, 0.92, 0.95, 0.98, 1], 0, 0.55, [-430, 1040, 0]),
     null,
-    pose(250 + 22 * Math.sin(t * 2.4), 805 - talk * 55, 0.25 + 0.22 * Math.sin(t * 2.9), 400, 1080, RELAXED, 0.7),
   ],
-  point: (t, talk) => [
-    pose(255, 735 - talk * 30 + 12 * Math.sin(t * 6), -0.04, 370, 1040, [0.7, 0, 1, 1, 1], 0.2, 0.5),
+  victory: (t) => [
+    pose([-295, 785 - stroke(t, 0.55) * 28, 70], [-0.06 + 0.03 * wobble(t, 5), 1, 0.1], [0.3, 0, 1],
+      [0.72, 0, 0, 0.93, 0.97], 1.25, 0.1, [-390, 1110, -20]),
     null,
   ],
-  thumbs: (t) => [pose(235, 745 - 22 * Math.abs(Math.sin(t * 4)) * Math.exp(-t), 1.45, 400, 990, [0, 1, 1, 1, 1], 0, 1.5), null],
-  victory: (t) => [pose(275, 690, 0.12 + 0.08 * Math.sin(t * 5), 400, 990, [0.85, 0, 0, 1, 1], 1.6, 0.3), null],
-  heart: (t) => [pose(140, 905 + 5 * Math.sin(t * 2), -1.0, 355, 1070, [0.1, 0.05, 0.08, 0.12, 0.18], 0.25, 0.6), null],
+  heart: (t) => [
+    pose([-160, 925 - 6 * wobble(t, 2.2), 150 - stroke(t, 0.55, 0.6) * 40], [0.93, 0.36, 0.02], [0, 0, -1],
+      [0.14, 0.1, 0.13, 0.18, 0.24], 0.15, 0.55, [-430, 1060, 90]),
+    null,
+  ],
   shrug: (t) => {
-    const hand = pose(330, 795 - 30 * Math.sin(Math.min(1, t * 1.5) * Math.PI / 2), 1.1, 405, 1070, OPEN, 0.8, 0.9);
+    const lift = ease(t / 0.8) - 0.35 * ease((t - 1.4) / 0.9);
+    const hand = pose([-335 - lift * 15, 935 - lift * 70, 100], [-0.66, 0.2, 0.72], [0.1, 0.95, 0.3],
+      [0.08, 0.12, 0.18, 0.25, 0.32], 0.45, 0.8, [-420, 1190, -20]);
     return [hand, hand];
   },
   surprised: (t) => {
-    const hand = pose(290, 660 + 6 * Math.sin(t * 14) * Math.exp(-t * 2), 0.22, 390, 980, OPEN, 1.5, 1.0);
-    return [hand, hand];
+    const hand = pose([-285, 735 - stroke(t, 0.1, 0.7) * 30, 90], [-0.24, 1, 0.12], [0.12, 0, 1],
+      [0.05, 0.03, 0.05, 0.08, 0.12], 1.1, 0.9, [-420, 1070, -30]);
+    return [hand, t > 0.07 ? hand : null];
   },
-  think: (t) => [pose(112, 738 + 4 * Math.sin(t * 2.2), -0.48, 250, 1060, [0.25, 0.05, 0.8, 0.9, 0.95], 0.2, 0.55), null],
-  listen: () => [pose(272, 985, 0.35, 400, 1220, RELAXED, 0.5), null],
+  think: (t) => [
+    pose([-128, 815 + 4 * wobble(t, 1.4), 185], [0.5, 0.86, 0.06], [0.55, -0.1, 0.83],
+      [0.3, 0.12 + 0.06 * Math.max(0, wobble(t, 3.3)) ** 6, 0.68, 0.8, 0.86], 0.05, 0.35, [-250, 1170, 80]),
+    null,
+  ],
+  listen: () => [pose([-300, 1000, 80], [-0.1, 0.75, 0.65], [0.35, 0.3, 0.88], RELAXED, 0.2, 0.45, [-400, 1300, 0]), null],
 };
 
-// Picks a gesture that suits a sentence; turn varies the neutral ones.
+// Picks a gesture that suits a sentence; turn varies the neutral ones. Not
+// every sentence gets one: people's hands also rest.
 export function gestureFor(sentence, mood, turn = 0) {
   const s = sentence.toLowerCase();
   const has = (words) => new RegExp(`(?<![a-zäöüß])(${words})`).test(s);
@@ -139,46 +330,33 @@ export function gestureFor(sentence, mood, turn = 0) {
   if (has('geschafft|juhu|hurra|gewonnen|bestanden')) return 'victory';
   if (has('super|toll|klasse|prima|perfekt|großartig|glückwunsch|gratul|gut gemacht|sehr gut|gerne?(?![a-zäöüß])')) return 'thumbs';
   if (has('wow|wahnsinn|unglaublich|echt\\?|wirklich\\?') || mood === 'surprised') return 'surprised';
-  if (has('wichtig|achtung|vorsicht|tipp|denk dran|merk|zuerst|erstens')) return 'point';
-  if (s.trim().endsWith('?') || has('vielleicht|keine ahnung|weiß nicht|nicht sicher')) return 'shrug';
-  return ['explain', 'right', 'explain', 'left'][turn % 4];
+  if (has('erstens|zum einen')) return 'one';
+  if (has('zweitens|zum anderen')) return 'two';
+  if (has('drittens')) return 'three';
+  if (has('wichtig|achtung|vorsicht|tipp|denk dran|merk')) return 'point';
+  if (has('vielleicht|keine ahnung|weiß nicht|nicht sicher')) return 'shrug';
+  if (s.trim().endsWith('?')) return turn % 2 ? 'shrug' : 'right';
+  return ['explain', 'right', '', 'explain', 'left', ''][turn % 6];
 }
 
-// ---------------------------------------------------------------- geometry
+// ------------------------------------------------------------------ motion
 
-// The rounded segments of one hand, from its pose.
-function build([x, y, angle, ex, ey, thumbCurl, c1, c2, c3, c4, spread, thumbAngle], side, segment, radius) {
-  const along = [Math.sin(angle), -Math.cos(angle)];
-  const across = [Math.cos(angle), Math.sin(angle)];
-  const at = (u, v) => [x + (along[0] * u + across[0] * v) * SIZE, y + (along[1] * u + across[1] * v) * SIZE];
-  const towards = (from, a, length) =>
-    [from[0] + Math.sin(a) * length * SIZE, from[1] - Math.cos(a) * length * SIZE];
-  let i = 0;
-  const add = (from, to, a, b) => {
-    segment.set([from[0] * side, from[1], to[0] * side, to[1]], i * 4);
-    radius.set([a * SIZE, b * SIZE], i * 2);
-    i++;
+// The hand between two poses; every part of it may be at its own point.
+function between(a, b, place, turn, fingers, arc) {
+  const s = ease(place);
+  const lift = Math.sin(s * Math.PI) * arc; // hands travel in arcs, not lines
+  const q = ease(turn);
+  const y = unit(a.y.map((v, i) => mix(v, b.y[i], q)));
+  const z = a.z.map((v, i) => mix(v, b.z[i], q));
+  return {
+    at: [mix(a.at[0], b.at[0], s) - lift * 0.3, mix(a.at[1], b.at[1], s), mix(a.at[2], b.at[2], s) + lift],
+    elbow: a.elbow.map((v, i) => mix(v, b.elbow[i], s)),
+    y,
+    z: unit(sub(z, scale(y, dot(z, y)))),
+    curl: a.curl.map((v, i) => mix(v, b.curl[i], ease(fingers[i]))),
+    spread: mix(a.spread, b.spread, ease(fingers[2])),
+    out: mix(a.out, b.out, ease(fingers[0])),
   };
-
-  add([ex, ey], [x, y], 54, 29);
-  add([x, y], at(80, 0), 34, 41);
-  add(at(6, -12), at(82, -28), 26, 17);
-  add(at(6, 12), at(80, 28), 26, 17);
-  [c1, c2, c3, c4].forEach((curl, finger) => {
-    const offset = (finger - 1.5) * 28;
-    const base = at(90 - Math.abs(offset) * 0.2, offset);
-    const direction = angle + (finger - 1.5) * spread * 0.13;
-    const length = [1, 1.09, 1.02, 0.8][finger];
-    const middle = towards(base, direction, 49 * length * (1 - 0.6 * curl));
-    const tip = towards(middle, direction, 40 * length * (1 - 1.9 * curl));
-    add(base, middle, 15, 13.5);
-    add(middle, tip, 13.5, 12);
-  });
-  const root = at(24, -28);
-  const out = angle - thumbAngle;
-  const knuckle = towards(root, out, 52 * (1 - 0.3 * thumbCurl));
-  add(root, knuckle, 22, 17);
-  add(knuckle, towards(knuckle, out + 0.3 + 0.9 * thumbCurl, 39 * (1 - 0.5 * thumbCurl)), 17, 13.5);
 }
 
 // ---------------------------------------------------------------- renderer
@@ -186,25 +364,68 @@ function build([x, y, angle, ex, ey, thumbCurl, c1, c2, c3, c4, spread, thumbAng
 export function createHands(gl, createProgram, calm) {
   const program = createProgram(gl, VERTEX, FRAGMENT);
   const u = {};
-  for (const name of ['box', 'viewScale', 'viewShift', 'segment', 'radius', 'wrist', 'toElbow', 'warmth']) {
+  for (const name of ['arm', 'bones', 'turn', 'wrist', 'elbow', 'side', 'viewScale', 'viewShift', 'warmth']) {
     u[name] = gl.getUniformLocation(program, name);
   }
-  const vao = gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-  const corner = gl.getAttribLocation(program, 'corner');
-  gl.enableVertexAttribArray(corner);
-  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  // Right and left; every number of the pose follows its target like a spring.
-  const hands = [1, -1].map((side) => ({ side, now: REST.slice(), speed: REST.map(() => 0) }));
-  const segment = new Float32Array(SEGMENTS * 4);
-  const radius = new Float32Array(SEGMENTS * 2);
+  const buffers = (attributes, indices) => {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    for (const [name, data, size, type] of attributes) {
+      const location = gl.getAttribLocation(program, name);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, size, type ?? gl.FLOAT, false, 0, 0);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: indices.length };
+  };
+
+  // The forearm: rings around the way from just inside the hand to the elbow.
+  const tube = [];
+  const faces = [];
+  const ROUND = 28, RINGS = 30;
+  for (let r = 0; r <= RINGS; r++) {
+    for (let s = 0; s <= ROUND; s++) {
+      const angle = (s / ROUND) * Math.PI * 2;
+      tube.push(Math.cos(angle), -0.05 + (r / RINGS) * 1.0, Math.sin(angle));
+      if (r < RINGS && s < ROUND) {
+        const a = r * (ROUND + 1) + s, b = a + ROUND + 1;
+        faces.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+  }
+  const forearm = buffers([['position', new Float32Array(tube), 3]], new Uint16Array(faces));
+
+  let model = null;
+  let hand = null;
+  let place = null;
+  fetch(new URL('hand.glb', import.meta.url))
+    .then((response) => {
+      if (!response.ok) throw new Error(`hand.glb: HTTP ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then((data) => {
+      model = readGlb(data);
+      place = upright(model);
+      hand = buffers([
+        ['position', model.positions, 3], ['normal', model.normals, 3],
+        ['joint', model.joints, 4, gl.UNSIGNED_BYTE], ['weight', model.weights, 4], ['nail', nails(model), 1],
+      ], model.indices);
+    })
+    .catch((error) => console.error(error)); // the figure then simply has no hands
+
   const queue = []; // gestures still to come: { name, seconds }
   let shown = ''; // the gesture being made
   let since = 0;
   let nextFidget = 9;
+  let loud = 0; // smoothed voice, to find its stresses
+  // For each hand: where it came from, and where it is.
+  const hands = [-1, 1].map(() => ({ from: REST, now: REST, started: -9, seconds: 0.6 }));
+  const sides = [1, -1]; // the second is mirrored
 
   function choose(now, state) {
     if (state === 'offline') return '';
@@ -214,68 +435,83 @@ export function createHands(gl, createProgram, calm) {
       queue[0].until ??= now + queue[0].seconds;
       return queue[0].name;
     }
-    if (state === 'speaking') return 'explain';
     if (state === 'listening') return 'listen';
     // Now and then a small movement of its own while resting.
-    if (now > nextFidget) {
+    if (state === 'idle' && now > nextFidget) {
       nextFidget = now + 14 + Math.random() * 12;
-      queue.push({ name: Math.random() < 0.5 ? 'listen' : 'right', seconds: 1.6 });
+      queue.push({ name: 'listen', seconds: 1.8 });
     }
     return '';
   }
 
   return {
-    // Queues a gesture; without a name, forgets everything queued.
+    // Queues a gesture ('' rests for that long); without a name, forgets all.
     gesture(name, seconds = 2) {
-      if (!name) queue.length = 0;
-      else if (queue.length < 6 && GESTURES[name]) queue.push({ name, seconds });
+      if (name === null || name === undefined) queue.length = 0;
+      else if (queue.length < 6 && (name === '' || GESTURES[name])) queue.push({ name, seconds });
     },
 
     draw({ now, dt, state, talk, viewScale, viewShift }) {
+      if (!hand) return;
       const name = choose(now, state);
       if (name !== shown) {
+        for (const each of hands) {
+          each.from = each.now;
+          each.started = now;
+        }
         shown = name;
         since = now;
       }
-      const t = calm.matches ? 1 : now - since;
-      const targets = name ? GESTURES[name](t, talk) : [null, null];
+      // A stress is where the voice suddenly gets louder than just before.
+      const beat = state === 'speaking' ? clamp((talk - loud) * 2.2) : 0;
+      loud += (talk - loud) * Math.min(1, dt * 6);
 
       gl.useProgram(program);
-      gl.bindVertexArray(vao);
-      gl.disable(gl.DEPTH_TEST);
+      gl.clear(gl.DEPTH_BUFFER_BIT); // the hands are in front of the bust
       gl.disable(gl.CULL_FACE);
       gl.uniform2f(u.viewScale, ...viewScale);
       gl.uniform1f(u.viewShift, viewShift);
       gl.uniform1f(u.warmth, talk);
 
-      hands.forEach((hand, index) => {
-        const target = targets[index] ?? REST;
-        // Two small steps keep the spring stable at 30 pictures a second.
-        for (let step = 0; step < 2; step++) {
-          for (let k = 0; k < target.length; k++) {
-            hand.speed[k] += ((target[k] - hand.now[k]) * 80 - hand.speed[k] * 14) * (dt / 2);
-            hand.now[k] += hand.speed[k] * (dt / 2);
-          }
-        }
-        if (hand.now[1] > 1230) return; // out of sight
-        build(hand.now, hand.side, segment, radius);
-        let left = Infinity, top = Infinity, right = -Infinity;
-        for (let i = 0; i < SEGMENTS; i++) {
-          const r = Math.max(radius[i * 2], radius[i * 2 + 1]) + 34;
-          left = Math.min(left, segment[i * 4] - r, segment[i * 4 + 2] - r);
-          right = Math.max(right, segment[i * 4] + r, segment[i * 4 + 2] + r);
-          top = Math.min(top, segment[i * 4 + 1] - r, segment[i * 4 + 3] - r);
-        }
-        const [x, y, , ex, ey] = hand.now;
-        gl.uniform4f(u.box, left, top, right, 1085);
-        gl.uniform4fv(u.segment, segment);
-        gl.uniform2fv(u.radius, radius);
-        gl.uniform2f(u.wrist, x * hand.side, y);
-        gl.uniform2f(u.toElbow, (ex - x) * hand.side, ey - y);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      const drawn = [];
+      hands.forEach((each, i) => {
+        const age = now - since;
+        const t = calm.matches ? 1 : age;
+        const target = (shown && GESTURES[shown](t, beat)[i]) || REST;
+        // Up comes quicker than down; the arm sinks back without any hurry.
+        const seconds = target === REST ? 0.85 : 0.56;
+        const passed = now - each.started - i * 0.05; // never quite in step
+        // The wrist leads, the hand turns after it, then finger after finger.
+        each.now = between(each.from, target, passed / seconds, (passed - 0.06) / seconds,
+          [0, 1, 2, 3, 4].map((f) => (passed - 0.09 - f * 0.028) / seconds),
+          target === REST ? 30 : 70);
+        if (each.now.at[1] > CENTER_PY - 1310) drawn.push([each.now, sides[i], i]);
       });
 
-      gl.enable(gl.DEPTH_TEST);
+      for (const [{ at, elbow, y, z, curl, spread, out }, side, i] of drawn) {
+        const x = cross(y, z);
+        const alive = calm.matches ? 0 : 1;
+        const fingers = curl.map((c, f) => c + alive * 0.022 * wobble(now, 1.3 + f * 0.23, f * 2 + i * 3));
+        const wrist = [at[0] + alive * 3 * wobble(now, 0.9, i), at[1] + alive * 4 * wobble(now, 1.5), at[2]];
+        gl.uniform1f(u.side, side);
+        gl.uniformMatrix3fv(u.turn, false, [...x, ...y, ...z]);
+        gl.uniform3f(u.wrist, ...wrist);
+        gl.uniform3f(u.elbow, ...elbow);
+        gl.uniformMatrix4fv(u.bones, false, skin(model, place, fingers, spread, out));
+        // First only the depth, then the colour of what is in front: soft
+        // edges and the fading arm never show what lies behind them twice.
+        for (const colour of [false, true]) {
+          gl.colorMask(colour, colour, colour, colour);
+          gl.depthFunc(colour ? gl.LEQUAL : gl.LESS);
+          for (const [mesh, isArm] of [[hand, 0], [forearm, 1]]) {
+            gl.uniform1i(u.arm, isArm);
+            gl.bindVertexArray(mesh.vao);
+            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+          }
+        }
+        gl.depthFunc(gl.LESS);
+      }
+      gl.bindVertexArray(null);
       gl.enable(gl.CULL_FACE);
     },
   };

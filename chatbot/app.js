@@ -119,8 +119,11 @@ function sayNewSentences(text, final = false) {
   if (!final && text.slice(0, spoken + cut).split('```').length % 2 === 0) return;
   spoken += cut;
   const part = rest.slice(0, cut);
+  const counted = part.match(/^\s*([123])\. /)?.[1]; // a numbered list
   // The hands keep roughly the pace of the voice (about 14 letters a second).
-  avatar.gesture(gestureFor(part, document.body.dataset.mood, gestures++), Math.max(1.6, part.length / 14));
+  const gesture = counted ? ['one', 'two', 'three'][counted - 1]
+    : gestureFor(part, document.body.dataset.mood, gestures++);
+  avatar.gesture(gesture, Math.max(1.8, part.length / 14));
   say(part);
 }
 
