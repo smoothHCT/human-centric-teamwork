@@ -6,6 +6,10 @@
 //   stream(messages, signal) yields the reply piece by piece
 //   action()                 runs the offered action (download the model)
 //   refresh()                checks the state again
+//   keys, search, open       online services, only in the app (else null):
+//     keys.watch({ tavily, elevenlabs }), keys.save({ tavily?, elevenlabs? })
+//     search(query, signal) resolves to [{ title, url, content }]
+//   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
 //   voice                    reads replies aloud:
 //     watch({ state, level, done }), load(), next(), say(text, speed), hush()
 //     state gets { state, index, count, name?, progress?, detail? }, with state
@@ -102,6 +106,9 @@ function ollamaBackend() {
 
   return {
     voice: browserVoice(),
+    keys: null,
+    search: null,
+    open: (url) => window.open(url, '_blank', 'noopener'),
     refresh,
     action() {},
     watch(onStatus) {
@@ -113,7 +120,14 @@ function ollamaBackend() {
       const response = await fetch(`${OLLAMA}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, messages, think: false, stream: true, keep_alive: '10m' }),
+        body: JSON.stringify({
+          model: MODEL,
+          messages: messages.map(({ role, content, image }) =>
+            (image ? { role, content, images: [image] } : { role, content })),
+          think: false,
+          stream: true,
+          keep_alive: '10m',
+        }),
         signal,
       });
       if (!response.ok) {
@@ -164,6 +178,8 @@ function nativeBackend(bridge) {
   let nextId = 0;
   let current = null; // the reply being generated
   let voice = null; // listener for the voice
+  let keyListener = () => {};
+  const searches = new Map(); // id → resolve/reject
 
   const post = (message) => bridge.postMessage(JSON.stringify(message));
 
@@ -173,6 +189,14 @@ function nativeBackend(bridge) {
     if (message.type === 'voice') return voice?.state(message);
     if (message.type === 'level') return voice?.level(message.level);
     if (message.type === 'spoken') return voice?.done();
+    if (message.type === 'notice') return voice?.notice(message.text);
+    if (message.type === 'keys') return keyListener(message);
+    if (message.type === 'results') {
+      const search = searches.get(message.id);
+      searches.delete(message.id);
+      if (message.error) return search?.reject(new Error(message.error));
+      return search?.resolve(message.results);
+    }
     if (current?.id !== message.id) return;
     if (message.type === 'token') current.queue.push(message.text);
     if (message.type === 'done') current.done = true;
@@ -188,6 +212,20 @@ function nativeBackend(bridge) {
       say: (text, speed) => post({ type: 'say', text, speed }),
       hush: () => post({ type: 'hush' }),
     },
+    keys: {
+      watch(callback) { keyListener = callback; },
+      save: (values) => post({ type: 'keys', ...values }),
+    },
+    search: (query, signal) => new Promise((resolve, reject) => {
+      const id = ++nextId;
+      searches.set(id, { resolve, reject });
+      signal.addEventListener('abort', () => {
+        searches.delete(id);
+        reject(new DOMException('Abgebrochen', 'AbortError'));
+      }, { once: true });
+      post({ type: 'search', id, query });
+    }),
+    open: (url) => post({ type: 'open', url }),
     refresh: () => post({ type: 'status' }),
     action: () => post({ type: 'setup' }),
     watch(onStatus) {
@@ -205,7 +243,14 @@ function nativeBackend(bridge) {
       signal.addEventListener('abort', abort, { once: true });
       const [system, ...history] = messages;
       const question = history.pop();
-      post({ type: 'generate', id: request.id, system: system.content, history, text: question.content });
+      post({
+        type: 'generate',
+        id: request.id,
+        system: system.content,
+        history: history.map(({ role, content }) => ({ role, content })),
+        text: question.content,
+        image: question.image,
+      });
       try {
         for (;;) {
           while (request.queue.length) yield request.queue.shift();

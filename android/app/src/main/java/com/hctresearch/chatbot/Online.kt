@@ -1,0 +1,140 @@
+package com.hctresearch.chatbot
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
+
+// The two online services, each used with the person's own key. Blocking; free
+// of Android classes so they can be tested on a desktop JVM.
+
+private fun connect(address: String, headers: Map<String, String>, body: JSONObject?): HttpURLConnection {
+    val connection = URL(address).openConnection() as HttpURLConnection
+    connection.connectTimeout = 10_000
+    connection.readTimeout = 30_000
+    headers.forEach(connection::setRequestProperty)
+    if (body != null) {
+        connection.requestMethod = "POST"
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.outputStream.use { it.write(body.toString().toByteArray()) }
+    }
+    return connection
+}
+
+private fun HttpURLConnection.check(service: String) {
+    val code = responseCode
+    if (code == 200) return
+    val text = errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
+    // {"detail": {"message": "…"}}, {"detail": {"error": "…"}} or {"detail": "…"}
+    val reason = runCatching {
+        val detail = JSONObject(text).get("detail")
+        if (detail is JSONObject) detail.optString("message", detail.optString("error")) else detail.toString()
+    }.getOrDefault("")
+    throw IOException("$service: ${reason.ifEmpty { "Fehler" }} (HTTP $code)")
+}
+
+/** Web search: https://docs.tavily.com */
+class Tavily(private val key: String, private val base: String = "https://api.tavily.com") {
+    fun search(query: String): JSONArray {
+        val body = JSONObject().put("query", query).put("max_results", 4).put("search_depth", "basic")
+        val connection = connect("$base/search", mapOf("Authorization" to "Bearer $key"), body)
+        try {
+            connection.check("Suche")
+            val answer = JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
+            val found = answer.getJSONArray("results")
+            return JSONArray(
+                List(found.length()) {
+                    val entry = found.getJSONObject(it)
+                    JSONObject()
+                        .put("title", entry.optString("title"))
+                        .put("url", entry.optString("url"))
+                        .put("content", entry.optString("content").take(400))
+                },
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+/** Speech: https://elevenlabs.io/docs */
+class ElevenLabs(private val key: String, private val base: String = "https://api.elevenlabs.io") {
+    class Speaker(val id: String, val name: String)
+
+    // The newest expressive model first. If the account or the service refuses
+    // it, the long-established one is used.
+    private var newest = true
+
+    /** The female voices of this account, those that speak German first. */
+    fun voices(): List<Speaker> {
+        val connection = connect("$base/v2/voices?page_size=100", mapOf("xi-api-key" to key), null)
+        try {
+            connection.check("ElevenLabs")
+            val all = JSONObject(connection.inputStream.use { it.readBytes().decodeToString() }).getJSONArray("voices")
+            return List(all.length()) { all.getJSONObject(it) }
+                .filter { it.optJSONObject("labels")?.optString("gender") == "female" }
+                .sortedByDescending { speaksGerman(it) }
+                .map { Speaker(it.getString("voice_id"), it.getString("name").substringBefore(" - ")) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Speaks [text], handing over 24 kHz sound while it arrives. */
+    fun speak(voice: String, text: String, stopped: () -> Boolean, play: (FloatArray) -> Unit) {
+        if (newest) {
+            val body = JSONObject()
+                .put("inputs", JSONArray().put(JSONObject().put("text", text).put("voice_id", voice)))
+                .put("model_id", "eleven_v4_turbo")
+                .put("language_code", "de")
+            val connection = connect("$base/v1/text-to-dialogue/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body)
+            try {
+                if (connection.responseCode !in listOf(400, 403, 404, 422)) return receive(connection, stopped, play)
+                newest = false
+            } finally {
+                connection.disconnect()
+            }
+        }
+        val body = JSONObject().put("text", text).put("model_id", "eleven_multilingual_v2")
+        val connection = connect("$base/v1/text-to-speech/$voice/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body)
+        try {
+            receive(connection, stopped, play)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    // 16-bit little-endian samples; a read may end in the middle of one.
+    private fun receive(connection: HttpURLConnection, stopped: () -> Boolean, play: (FloatArray) -> Unit) {
+        connection.check("ElevenLabs")
+        connection.inputStream.use { input ->
+            val buffer = ByteArray(9600) // 0.2 s
+            var held = 0
+            while (!stopped()) {
+                val count = input.read(buffer, held, buffer.size - held)
+                if (count >= 0) held += count
+                if (held == buffer.size || count < 0) {
+                    val samples = held / 2
+                    if (samples > 0) {
+                        play(FloatArray(samples) {
+                            val low = buffer[2 * it].toInt() and 255
+                            val high = buffer[2 * it + 1].toInt()
+                            ((high shl 8) or low) / 32768f
+                        })
+                    }
+                    if (held % 2 == 1) buffer[0] = buffer[held - 1]
+                    held %= 2
+                }
+                if (count < 0) break
+            }
+        }
+    }
+
+    private fun speaksGerman(voice: JSONObject): Boolean {
+        if (voice.optJSONObject("labels")?.optString("language") == "de") return true
+        val verified = voice.optJSONArray("verified_languages") ?: return false
+        return (0 until verified.length()).any { verified.getJSONObject(it).optString("language") == "de" }
+    }
+}

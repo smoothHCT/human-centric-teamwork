@@ -1,6 +1,9 @@
 package com.hctresearch.chatbot
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Base64
 import android.util.Log
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
@@ -26,6 +29,7 @@ class ChatController(private val context: Context, private val send: (String) ->
     private val voice = Voice(context, send)
     private val prefs = context.getSharedPreferences("engine", Context.MODE_PRIVATE)
     private val generation = Mutex()
+    private val keys = context.getSharedPreferences("keys", Context.MODE_PRIVATE)
 
     private var engine: Engine? = null
     private var session: ChatSession? = null
@@ -47,17 +51,58 @@ class ChatController(private val context: Context, private val send: (String) ->
             "status" -> {
                 send(state)
                 voice.report()
+                reportKeys()
             }
             "voice" -> voice.load()
             "nextVoice" -> voice.next()
             "say" -> voice.say(json.getString("text"))
             "hush" -> voice.hush()
+            "keys" -> {
+                // A missing entry stays as it is; an empty one is removed.
+                if (json.has("tavily")) keys.edit().putString(TAVILY, json.getString("tavily").trim()).apply()
+                if (json.has("elevenlabs")) voice.connect(json.getString("elevenlabs"))
+                reportKeys()
+            }
+            "search" -> search(json.getInt("id"), json.getString("query"))
+            "open" -> open(json.getString("url"))
             "setup" -> prepare()
             "generate" -> generate(json)
             "stop" -> if (json.getInt("id") == activeId) {
                 stoppedId = activeId
                 session?.cancel()
             }
+        }
+    }
+
+    // The page only learns whether there is a key, never the key itself.
+    private fun reportKeys() = send(
+        JSONObject()
+            .put("type", "keys")
+            .put("tavily", !keys.getString(TAVILY, "").isNullOrEmpty())
+            .put("elevenlabs", voice.hasKey)
+            .toString(),
+    )
+
+    private fun search(id: Int, query: String) {
+        scope.launch {
+            val answer = JSONObject().put("type", "results").put("id", id)
+            try {
+                val key = keys.getString(TAVILY, "").orEmpty()
+                answer.put("results", withContext(Dispatchers.IO) { Tavily(key).search(query) })
+            } catch (e: Exception) {
+                Log.w(TAG, "search failed", e)
+                answer.put("error", e.message ?: "Keine Verbindung.")
+            }
+            send(answer.toString())
+        }
+    }
+
+    // Sources found on the web open in the browser.
+    private fun open(url: String) {
+        val address = Uri.parse(url)
+        if (address.scheme != "https" && address.scheme != "http") return
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, address).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -104,10 +149,17 @@ class ChatController(private val context: Context, private val send: (String) ->
     // Prefers the GPU. If the driver ever crashed the app, stays on the CPU.
     private fun loadEngine(): Engine {
         if (!prefs.getBoolean("gpuBroken", false)) {
+            // Looking at photos runs on the GPU too, unless that ever crashed.
+            val eyes = if (prefs.getBoolean("visionBroken", false)) Backend.CPU() else Backend.GPU()
             val proven = prefs.getBoolean("gpuProven", false)
             if (!proven) prefs.edit().putBoolean("gpuBroken", true).commit()
             try {
-                val gpu = start(Backend.GPU())
+                val gpu = try {
+                    start(Backend.GPU(), eyes)
+                } catch (e: Exception) {
+                    Log.w(TAG, "GPU not usable for photos", e)
+                    start(Backend.GPU(), Backend.CPU())
+                }
                 prefs.edit().putBoolean("gpuBroken", false).commit()
                 onGpu = true
                 return gpu
@@ -117,14 +169,15 @@ class ChatController(private val context: Context, private val send: (String) ->
             }
         }
         onGpu = false
-        return start(Backend.CPU())
+        return start(Backend.CPU(), Backend.CPU())
     }
 
-    private fun start(backend: Backend): Engine {
+    private fun start(backend: Backend, vision: Backend): Engine {
         val engine = Engine(
             EngineConfig(
                 modelPath = store.file.path,
                 backend = backend,
+                visionBackend = vision,
                 maxNumTokens = 4096,
                 cacheDir = context.cacheDir.path,
             ),
@@ -148,6 +201,7 @@ class ChatController(private val context: Context, private val send: (String) ->
                 Turn(turn.getString("role"), turn.getString("content"))
             }
         }
+        val image = json.optString("image").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.DEFAULT) }
         activeId = id
         scope.launch {
             generation.withLock {
@@ -156,20 +210,31 @@ class ChatController(private val context: Context, private val send: (String) ->
                 // The first reply on a new GPU may crash inside the driver.
                 val trial = onGpu && !prefs.getBoolean("gpuProven", false)
                 if (trial) prefs.edit().putBoolean("gpuBroken", true).commit()
+                // Likewise the first photo.
+                val firstPhoto = image != null && onGpu && !prefs.getBoolean("visionProven", false) &&
+                    !prefs.getBoolean("visionBroken", false)
+                if (firstPhoto) prefs.edit().putBoolean("visionBroken", true).commit()
                 try {
-                    chat.reply(system, history, text).flowOn(Dispatchers.Default).collect { piece ->
+                    chat.reply(system, history, text, image).flowOn(Dispatchers.Default).collect { piece ->
                         // A stop can arrive before generation has really started.
                         if (id == stoppedId) chat.cancel() else reply(id, "token", "text", piece)
                     }
                     if (trial) prefs.edit().putBoolean("gpuProven", true).putBoolean("gpuBroken", false).commit()
+                    if (firstPhoto) prefs.edit().putBoolean("visionProven", true).putBoolean("visionBroken", false).commit()
                     reply(id, "done")
                 } catch (e: CancellationException) {
                     if (trial) prefs.edit().putBoolean("gpuBroken", false).commit()
+                    if (firstPhoto) prefs.edit().putBoolean("visionBroken", false).commit()
                     reply(id, "done")
                 } catch (e: Exception) {
                     Log.e(TAG, "generation failed", e)
                     reply(id, "error", "message", e.message.orEmpty())
-                    if (trial) reloadOnCpu()
+                    if (firstPhoto) {
+                        release()
+                        prepare() // visionBroken is still set
+                    } else if (trial) {
+                        reloadOnCpu()
+                    }
                 }
             }
         }
@@ -218,5 +283,6 @@ class ChatController(private val context: Context, private val send: (String) ->
 
     private companion object {
         const val TAG = "Chatbot"
+        const val TAVILY = "tavily"
     }
 }

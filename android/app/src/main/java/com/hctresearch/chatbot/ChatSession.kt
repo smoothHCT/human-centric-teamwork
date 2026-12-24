@@ -25,12 +25,18 @@ class ChatSession(private val engine: Engine) : AutoCloseable {
     private var system = ""
     private var known: List<Turn>? = null
 
-    fun reply(systemPrompt: String, history: List<Turn>, text: String): Flow<String> = flow {
+    /** [image] is a photo (JPEG) the person sends along with [text]. */
+    fun reply(systemPrompt: String, history: List<Turn>, text: String, image: ByteArray? = null): Flow<String> = flow {
         val chat = conversation?.takeIf { systemPrompt == system && history == known }
             ?: restart(systemPrompt, history)
         known = null // unusable until this reply has finished
         val answer = StringBuilder()
-        chat.sendMessageAsync(text).collect { message ->
+        val question = if (image == null) {
+            Contents.of(text)
+        } else {
+            Contents.of(Content.ImageBytes(image), Content.Text(text))
+        }
+        chat.sendMessageAsync(question).collect { message ->
             val piece = message.contents.contents
                 .filterIsInstance<Content.Text>()
                 .joinToString("") { it.text }

@@ -14,6 +14,9 @@
     <header>
       <p id="status" data-kind="off" role="status">Verbinde …</p>
       <div class="tools">
+        <button id="settings-button" class="round" type="button" aria-label="Einstellungen" title="Einstellungen" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg>
+        </button>
         <button id="next-voice" class="round" type="button" aria-label="Andere Stimme" title="Andere Stimme" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg>
         </button>
@@ -42,14 +45,23 @@
 
       <div id="greeting" hidden>
         <h1>Hallo! 👋</h1>
-        <p>Schreib mir, was dir durch den Kopf geht. Alles bleibt auf deinem Gerät.</p>
+        <p>Schreib mir oder zeig mir ein Foto.</p>
       </div>
 
       <div id="messages" aria-live="polite"></div>
 
       <button id="voice-note" type="button" hidden></button>
 
+      <div id="photo" hidden>
+        <img alt="Ausgewähltes Foto">
+        <button type="button" aria-label="Foto entfernen">×</button>
+      </div>
+
       <form id="composer">
+        <button id="attach" type="button" aria-label="Foto hinzufügen" title="Foto hinzufügen" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.500h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>
+        </button>
+        <input id="file" type="file" accept="image/*" hidden>
         <textarea id="input" rows="1" placeholder="Schreib mir etwas …" aria-label="Nachricht" autofocus></textarea>
         <button id="send" type="submit" aria-label="Senden" disabled>
           <svg class="icon-send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
@@ -58,6 +70,32 @@
       </form>
     </section>
   </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title">Einstellungen</h2>
+
+      <label for="key-elevenlabs">ElevenLabs-Schlüssel (menschliche Stimme)</label>
+      <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false">
+      <p>
+        <button type="button" class="link" data-url="https://elevenlabs.io/app/settings/api-keys">Schlüssel holen</button>
+        <button type="button" class="link" id="set-elevenlabs" hidden>Entfernen</button>
+      </p>
+
+      <label for="key-tavily">Tavily-Schlüssel (Websuche)</label>
+      <input id="key-tavily" type="password" autocomplete="off" spellcheck="false">
+      <p>
+        <button type="button" class="link" data-url="https://app.tavily.com">Schlüssel holen</button>
+        <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
+      </p>
+
+      <p class="note">Chat und Fotos bleiben auf dem Handy. Mit den Schlüsseln gehen die Antworten zum Vorlesen an ElevenLabs und Suchanfragen an Tavily.</p>
+      <div class="actions">
+        <button type="button" id="settings-close" class="link">Schließen</button>
+        <button type="submit" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

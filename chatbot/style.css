@@ -79,7 +79,7 @@ header > * { pointer-events: auto; }
 
 .tools { display: flex; gap: 8px; margin-left: auto; }
 
-#status, .round, .message.assistant, #setup, form {
+#status, .round, .message.assistant, #setup, #composer {
   border: 0;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -160,15 +160,15 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* ------------------------------------------------------------ composer */
 
-form {
+#composer {
   display: flex;
   align-items: flex-end;
   gap: 6px;
   margin: 4px 12px 14px;
-  padding: 5px 5px 5px 8px;
+  padding: 5px;
   border-radius: 28px;
 }
-form:focus-within { box-shadow: 0 0 0 1.5px var(--coral), var(--shadow); }
+#composer:focus-within { box-shadow: 0 0 0 1.5px var(--coral), var(--shadow); }
 
 textarea {
   flex: 1;
@@ -189,8 +189,10 @@ button:disabled { cursor: default; }
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-#send, .round { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%; }
+#send, #attach, .round { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%; }
 .round { color: var(--ink); }
+#attach { background: transparent; color: var(--muted); }
+#attach:disabled { opacity: 0.4; }
 #speaker .cross, #speaker[data-muted] .waves { display: none; }
 #speaker[data-muted] .cross { display: block; }
 #send { background: var(--primary); color: #fff; }
@@ -206,6 +208,47 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 }
 #voice-note { align-self: center; margin: 0 16px 10px; padding: 9px 18px; font-size: 13.5px; }
 #voice-note:disabled { opacity: 0.9; }
+
+/* ------------------------------------------------------ photos, sources */
+
+#photo { position: relative; align-self: flex-start; margin: 0 20px 6px; }
+#photo img { display: block; max-height: 84px; max-width: 160px; border-radius: 16px; box-shadow: var(--shadow); }
+#photo button {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  line-height: 1;
+}
+.message img { display: block; max-width: 100%; max-height: 220px; margin-bottom: 6px; border-radius: 14px; }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+.sources button { padding: 3px 10px; border-radius: 999px; background: #fff; color: var(--muted); font-size: 12px; box-shadow: var(--shadow); }
+
+/* ------------------------------------------------------------- settings */
+
+dialog {
+  width: min(92vw, 420px);
+  padding: 22px;
+  border: 0;
+  border-radius: 26px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 12px 48px rgb(47 36 56 / 0.28);
+}
+dialog::backdrop { background: rgb(47 36 56 / 0.3); }
+dialog h2 { margin: 0 0 14px; font-size: 19px; }
+dialog label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 13.5px; }
+dialog input { width: 100%; padding: 10px 13px; border: 1px solid #ddd6e4; border-radius: 14px; font: inherit; }
+dialog p { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+dialog p.note { display: block; color: var(--muted); font-size: 12.5px; }
+dialog .actions { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+button.link { padding: 2px 0; background: none; color: #a83a5c; font-size: 13.5px; text-decoration: underline; }
+button.primary { padding: 10px 20px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 600; }
 
 /* --------------------------------------------------------------- phone */
 
