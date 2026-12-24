@@ -55,6 +55,23 @@ Zeigefinger bei Wichtigem, Zählen ab dem Daumen, Hand am Kinn beim Nachdenken.
 Tippst du die Figur an, winkt sie.
 Keine Geste fällt zweimal gleich aus, und Kopf und Schultern gehen mit.
 
+## Gedächtnis, Persönlichkeiten, Eigenleben
+
+Über den Menü-Knopf:
+
+- **Chats** (`memory.js`): Jeder Chat wird gespeichert, beim Öffnen ist der
+  letzte wieder da. Fotos selbst werden nicht gespeichert.
+- **Charakter** (`personas.js`): fünf fertige Persönlichkeiten und eigene.
+- **Über dich:** was sie sich gemerkt hat, zum Löschen und Ergänzen. Das Modell
+  markiert Dauerhaftes mit `[merke: …]` (`reply.js`); für Name, Wohnort und
+  Allergien gibt es zusätzlich feste Satzmuster. Das kleine Modell kann etwas
+  übersehen oder falsch verstehen.
+
+Alles liegt im Speicher der App auf dem Gerät (`localStorage`) und geht beim
+Deinstallieren verloren. Passiert eine Weile nichts, schaut sie sich um, lockert
+die Schultern oder streckt sich, spätabends ist sie müde und gähnt; beim Tippen
+nickt sie (`life.js`).
+
 ## Fotos und Online-Dienste
 
 Über den Kamera-Knopf kannst du ein Foto mitschicken, das Modell beschreibt es.

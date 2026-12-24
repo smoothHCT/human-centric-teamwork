@@ -229,8 +229,10 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 .message img { display: block; max-width: 100%; max-height: 220px; margin-bottom: 6px; border-radius: 14px; }
 .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
 .sources button { padding: 3px 10px; border-radius: 999px; background: #fff; color: var(--muted); font-size: 12px; box-shadow: var(--shadow); }
+.learned { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 8px; white-space: normal; color: var(--muted); font-size: 12px; }
+.learned button { padding: 0; background: none; color: #a83a5c; font-size: 12px; text-decoration: underline; }
 
-/* ------------------------------------------------------------- settings */
+/* ----------------------------------------------------------------- menu */
 
 dialog {
   width: min(92vw, 420px);
@@ -242,11 +244,29 @@ dialog {
   box-shadow: 0 12px 48px rgb(47 36 56 / 0.28);
 }
 dialog::backdrop { background: rgb(47 36 56 / 0.3); }
-dialog h2 { margin: 0 0 14px; font-size: 19px; }
+dialog[open] { display: flex; flex-direction: column; max-height: min(86vh, 640px); padding: 16px; overflow: hidden; }
+dialog section { min-height: 260px; overflow-y: auto; padding: 2px; }
+dialog ul { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+dialog li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+dialog textarea { width: 100%; margin-bottom: 14px; padding: 10px 13px; border: 1px solid #ddd6e4; border-radius: 14px; font: inherit; color: inherit; resize: none; }
+.tabs { display: flex; gap: 2px; margin-bottom: 14px; padding: 4px; border-radius: 999px; background: #f3eef6; }
+.tabs button { flex: 1; padding: 7px 2px; border-radius: 999px; background: none; color: var(--muted); font-size: 13px; }
+.tabs button[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.entry { flex: 1; min-width: 0; padding: 9px 14px; border-radius: 16px; background: #f7f3f9; color: inherit; text-align: left; }
+.entry strong, .entry span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.entry span { color: var(--muted); font-size: 12px; }
+.entry[aria-pressed="true"] { background: linear-gradient(135deg, #ffe6da, #f5e4f4); box-shadow: inset 0 0 0 1.5px #e0909c; }
+.remove { flex: none; min-width: 34px; height: 34px; padding: 0 10px; border-radius: 999px; background: #f7f3f9; color: var(--muted); }
+.remove[data-sure] { background: #fdecea; color: #8c2f28; font-size: 12.5px; }
+.fact { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wide { width: 100%; }
+.close { align-self: center; margin-top: 12px; }
+#fact-form { display: flex; gap: 8px; }
+#persona-name { margin-bottom: 12px; }
 dialog label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 13.5px; }
 dialog input { width: 100%; padding: 10px 13px; border: 1px solid #ddd6e4; border-radius: 14px; font: inherit; }
-dialog p { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
-dialog p.note { display: block; color: var(--muted); font-size: 12.5px; }
+dialog p.row { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+dialog p.note { margin: 4px 0 14px; color: var(--muted); font-size: 12.5px; }
 dialog .actions { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
 button.link { padding: 2px 0; background: none; color: #a83a5c; font-size: 13.5px; text-decoration: underline; }
 button.primary { padding: 10px 20px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 600; }

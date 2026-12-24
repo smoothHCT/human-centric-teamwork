@@ -14,8 +14,8 @@
     <header>
       <p id="status" data-kind="off" role="status">Verbinde …</p>
       <div class="tools">
-        <button id="settings-button" class="round" type="button" aria-label="Einstellungen" title="Einstellungen" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg>
+        <button id="menu-button" class="round" type="button" aria-label="Menü" title="Menü">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>
         </button>
         <button id="next-voice" class="round" type="button" aria-label="Andere Stimme" title="Andere Stimme" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg>
@@ -71,30 +71,67 @@
     </section>
   </main>
 
-  <dialog id="settings" aria-labelledby="settings-title">
-    <form method="dialog">
-      <h2 id="settings-title">Einstellungen</h2>
+  <dialog id="menu" aria-label="Menü">
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="chats">Chats</button>
+      <button type="button" role="tab" data-tab="persona">Charakter</button>
+      <button type="button" role="tab" data-tab="facts">Über dich</button>
+      <button type="button" role="tab" data-tab="keys">Schlüssel</button>
+    </nav>
 
-      <label for="key-elevenlabs">ElevenLabs-Schlüssel (menschliche Stimme)</label>
-      <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false">
-      <p>
-        <button type="button" class="link" data-url="https://elevenlabs.io/app/developers/api-keys">Schlüssel holen</button>
-        <button type="button" class="link" id="set-elevenlabs" hidden>Entfernen</button>
-      </p>
+    <section data-panel="chats">
+      <button type="button" class="primary wide" id="new-chat">Neuer Chat</button>
+      <ul id="chat-list"></ul>
+      <p class="note" id="no-chats">Noch keine gespeicherten Chats.</p>
+    </section>
 
-      <label for="key-tavily">Tavily-Schlüssel (Websuche)</label>
-      <input id="key-tavily" type="password" autocomplete="off" spellcheck="false">
-      <p>
-        <button type="button" class="link" data-url="https://app.tavily.com">Schlüssel holen</button>
-        <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
-      </p>
+    <section data-panel="persona" hidden>
+      <ul id="persona-list"></ul>
+      <button type="button" class="link" id="persona-new">+ Eigene anlegen</button>
+      <form id="persona-form" hidden>
+        <label for="persona-name">Name</label>
+        <input id="persona-name" maxlength="30" autocomplete="off">
+        <label for="persona-prompt">So soll sie sein</label>
+        <textarea id="persona-prompt" rows="4" maxlength="400" placeholder="z. B. Du bist eine begeisterte Köchin und redest gern über Essen."></textarea>
+        <div class="actions">
+          <button type="button" class="link" id="persona-cancel">Abbrechen</button>
+          <button type="submit" class="primary">Speichern</button>
+        </div>
+      </form>
+    </section>
 
-      <p class="note">Chat und Fotos bleiben auf dem Handy. Mit den Schlüsseln gehen die Antworten zum Vorlesen an ElevenLabs und Suchanfragen an Tavily.</p>
-      <div class="actions">
-        <button type="button" id="settings-close" class="link">Schließen</button>
-        <button type="submit" class="primary">Speichern</button>
-      </div>
-    </form>
+    <section data-panel="facts" hidden>
+      <p class="note">Was sie über dich weiß. Es bleibt auf diesem Gerät gespeichert.</p>
+      <ul id="fact-list"></ul>
+      <p class="note" id="no-facts">Noch nichts gemerkt.</p>
+      <form id="fact-form">
+        <input id="fact-new" maxlength="120" autocomplete="off" aria-label="Neue Notiz" placeholder="z. B. Mag Tee">
+        <button type="submit" class="primary">Dazu</button>
+      </form>
+    </section>
+
+    <section data-panel="keys" hidden>
+      <form id="keys-form">
+        <label for="key-elevenlabs">ElevenLabs-Schlüssel (menschliche Stimme)</label>
+        <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false">
+        <p class="row">
+          <button type="button" class="link" data-url="https://elevenlabs.io/app/developers/api-keys">Schlüssel holen</button>
+          <button type="button" class="link" id="set-elevenlabs" hidden>Entfernen</button>
+        </p>
+
+        <label for="key-tavily">Tavily-Schlüssel (Websuche)</label>
+        <input id="key-tavily" type="password" autocomplete="off" spellcheck="false">
+        <p class="row">
+          <button type="button" class="link" data-url="https://app.tavily.com">Schlüssel holen</button>
+          <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
+        </p>
+
+        <p class="note">Chat und Fotos bleiben auf dem Handy. Mit den Schlüsseln gehen die Antworten zum Vorlesen an ElevenLabs und Suchanfragen an Tavily.</p>
+        <div class="actions"><button type="submit" class="primary">Speichern</button></div>
+      </form>
+    </section>
+
+    <button type="button" class="link close" id="menu-close">Schließen</button>
   </dialog>
   <script type="module" src="app.js"></script>
 </body>

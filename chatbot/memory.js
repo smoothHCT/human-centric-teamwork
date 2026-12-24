@@ -1,0 +1,126 @@
+// What the figure remembers: all chats, notes about the person, the chosen
+// character and the ones the person made. Everything stays on this device
+// (localStorage); nothing here talks to a network.
+
+const KEY = 'memory';
+const MAX_CHATS = 60;
+const MAX_FACTS = 30;
+export const FACT_LENGTH = 120;
+
+const empty = () => ({ chats: [], current: null, facts: [], persona: 'warm', personas: [] });
+
+// Notes that only differ in capitals or punctuation are the same note.
+const same = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+export function createMemory(storage = globalThis.localStorage) {
+  let data = empty();
+  try {
+    data = { ...data, ...JSON.parse(storage?.getItem(KEY) ?? '{}') };
+  } catch (error) {
+    console.error(error); // start afresh rather than not at all
+  }
+
+  // If the storage is full, the oldest chats make room.
+  function save() {
+    for (;;) {
+      try {
+        storage?.setItem(KEY, JSON.stringify(data));
+        return;
+      } catch (error) {
+        if (data.chats.length <= 1) return console.error(error);
+        data.chats.pop();
+      }
+    }
+  }
+
+  const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const chat = (id) => data.chats.find((each) => each.id === id);
+
+  return {
+    // ------------------------------------------------------------- chats
+
+    // Newest first.
+    chats: () => data.chats.map(({ id, title, updated }) => ({ id, title, updated })),
+    currentId: () => data.current,
+
+    // The messages of the chat that is open, [] for a new one.
+    messages: () => chat(data.current)?.messages.slice() ?? [],
+
+    // Stores the open chat and returns its id. A message is
+    // { role, content, text, photo?, sources? }.
+    keep(messages, now = Date.now()) {
+      if (!messages.length) return data.current;
+      let open = chat(data.current);
+      if (!open) {
+        const first = messages[0];
+        const title = (first.text || (first.photo ? 'Foto' : first.content)).replace(/\s+/g, ' ').slice(0, 60);
+        open = { id: newId(), title };
+        data.current = open.id;
+      }
+      open.messages = messages;
+      open.updated = now;
+      data.chats = [open, ...data.chats.filter((each) => each.id !== open.id)].slice(0, MAX_CHATS);
+      save();
+      return open.id;
+    },
+
+    startNew() {
+      data.current = null;
+      save();
+    },
+
+    open(id) {
+      if (chat(id)) data.current = id;
+      save();
+    },
+
+    remove(id) {
+      data.chats = data.chats.filter((each) => each.id !== id);
+      if (data.current === id) data.current = null;
+      save();
+    },
+
+    // --------------------------------------------------- about the person
+
+    facts: () => data.facts.slice(),
+
+    // Returns the note as stored, or null if there was nothing new.
+    learn(text) {
+      const fact = String(text).replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, FACT_LENGTH);
+      if (!same(fact) || data.facts.some((known) => same(known) === same(fact))) return null;
+      data.facts = [...data.facts, fact].slice(-MAX_FACTS);
+      save();
+      return fact;
+    },
+
+    forget(fact) {
+      data.facts = data.facts.filter((known) => known !== fact);
+      save();
+    },
+
+    // ------------------------------------------------------------ characters
+
+    persona: () => data.persona,
+    choosePersona(id) {
+      data.persona = id;
+      save();
+    },
+    ownPersonas: () => data.personas.slice(),
+
+    // Adds a character, or changes it if it has an id already.
+    savePersona({ id, name, prompt }) {
+      const persona = { id: id || `own-${newId()}`, name: name.trim().slice(0, 30), prompt: prompt.trim().slice(0, 400) };
+      const at = data.personas.findIndex((each) => each.id === persona.id);
+      if (at < 0) data.personas.push(persona);
+      else data.personas[at] = persona;
+      save();
+      return persona.id;
+    },
+
+    removePersona(id) {
+      data.personas = data.personas.filter((each) => each.id !== id);
+      if (data.persona === id) data.persona = 'warm';
+      save();
+    },
+  };
+}

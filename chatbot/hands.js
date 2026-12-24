@@ -318,6 +318,25 @@ const GESTURES = {
     pose([-330, 1100, 60], [-0.2, 0.65, 0.73], [0.35, 0.45, 0.82], RELAXED, 0.2, 0.45, [-430, 1390, -10]),
   ],
   listen: () => [pose([-300, 1000, 80], [-0.1, 0.75, 0.65], [0.35, 0.3, 0.88], RELAXED, 0.2, 0.45, [-400, 1300, 0]), null],
+  // What she does by herself when nothing happens (see life.js).
+  stretch: (t) => {
+    const reach = ease(t / 1.2);
+    const hand = pose([-300 + reach * 8, 900 - reach * 190, 30], [-0.2 - reach * 0.12, 1, 0.1], [0.15, 0.2, 1],
+      [0.3 - reach * 0.34, 0.25 - reach * 0.3, 0.3 - reach * 0.33, 0.35 - reach * 0.33, 0.4 - reach * 0.33],
+      0.2 + reach * 0.35, 0.7, [-440, 1070, -40]);
+    return [hand, t > 0.15 ? hand : null];
+  },
+  yawn: () => [
+    pose([-150, 640, 250], [0.86, 0.5, 0.05], [0.05, -0.1, -1], [0.2, 0.16, 0.24, 0.34, 0.42], 0.05, 0.3, [-330, 1040, 90]),
+    null,
+  ],
+  roll: () => [null, null], // only the shoulders move
+};
+
+// The words the model may use for a gesture, as in [winken].
+export const GESTURE_TAGS = {
+  winken: 'wave', daumen: 'thumbs', herz: 'heart', zeigen: 'point',
+  schultern: 'shrug', staunen: 'surprised', jubeln: 'victory', 'erklären': 'explain',
 };
 
 // Picks a gesture that suits a sentence; turn varies the neutral ones. Not
@@ -403,6 +422,15 @@ function bodyLanguage(name, t, beat, take) {
   } else if (name === 'surprised') Object.assign(b, { pitch: -0.11, right: 24, left: 24 });
   else if (name === 'think') b.right = 12;
   else if (name === 'listen') b.pitch = 0.03;
+  else if (name === 'stretch') {
+    const reach = ease(t / 1.2);
+    Object.assign(b, { pitch: -0.2 * reach, roll: 0.08 * take.tilt * reach, right: 30 * reach, left: 30 * reach });
+  } else if (name === 'yawn') Object.assign(b, { pitch: -0.14, roll: 0.06, right: 14, left: 8 });
+  else if (name === 'roll') {
+    // Up, back and down, one shoulder a little after the other.
+    const lift = (at) => 34 * Math.sin(clamp((t - at) / 1.5) * Math.PI) ** 2;
+    Object.assign(b, { right: lift(0), left: lift(0.25), roll: 0.1 * take.tilt * Math.sin(clamp(t / 2) * Math.PI * 2) });
+  }
   for (const key in b) b[key] *= take.strength;
   b.pitch += 0.06 * beat; // the head dips with the stresses of the voice
   if (take.swap) Object.assign(b, { yaw: -b.yaw, roll: -b.roll, right: b.left, left: b.right });
@@ -516,7 +544,7 @@ export function createHands(gl, createProgram, calm) {
   const queue = []; // gestures still to come: { name, seconds }
   let shown = ''; // the gesture being made
   let since = 0;
-  let nextFidget = 9;
+  let lively = 1; // how much she moves, depends on her character
   let loud = 0; // smoothed voice, to find its stresses
   // For each hand: where it came from, and where it is.
   const hands = [-1, 1].map(() => ({ from: REST, now: REST, started: -9, value: flatten(REST), speed: flatten(REST).map(() => 0) }));
@@ -535,23 +563,27 @@ export function createHands(gl, createProgram, calm) {
       queue[0].until ??= now + queue[0].seconds;
       return queue[0].name || (state === 'speaking' ? 'low' : '');
     }
-    if (state === 'listening') return 'listen';
-    // Now and then a small movement of its own while resting.
-    if (state === 'idle' && now > nextFidget) {
-      nextFidget = now + 14 + Math.random() * 12;
-      queue.push({ name: 'listen', seconds: 1.8, fidget: true });
-    }
-    return '';
+    return state === 'listening' ? 'listen' : '';
   }
 
   return {
     body,
 
     // Queues a gesture ('' rests for that long); without a name, forgets all.
-    gesture(name, seconds = 2) {
-      if (queue[0]?.fidget) queue.shift();
+    // An idle one (something of her own) makes way for any other.
+    gesture(name, seconds = 2, idle = false) {
+      if (queue[0]?.idle) queue.shift();
       if (name === null || name === undefined) queue.length = 0;
-      else if (queue.length < 6 && (name === '' || GESTURES[name])) queue.push({ name, seconds });
+      else if (queue.length < 6 && (name === '' || GESTURES[name])) queue.push({ name, seconds, idle });
+    },
+
+    // Stops what she was doing by herself, if anything.
+    stopIdle() {
+      if (queue[0]?.idle) queue.shift();
+    },
+
+    setLively(value) {
+      lively = value;
     },
 
     // Returns whether a hand is noticeably moving.
@@ -563,6 +595,8 @@ export function createHands(gl, createProgram, calm) {
       if (asked !== taken) {
         taken = asked;
         take = newTake(name);
+        take.strength *= lively;
+        take.tempo /= 0.7 + 0.3 * lively;
         for (const each of hands) {
           each.from = each.now;
           each.started = now;

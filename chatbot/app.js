@@ -1,17 +1,39 @@
 import { createAvatar } from './avatar.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
+import { readReply, newFacts } from './reply.js';
+import { createMemory } from './memory.js';
+import { findPersona } from './personas.js';
+import { createLife, greeting } from './life.js';
+import { createMenu } from './menu.js';
 
 // Keeps the conversation within the model's context window.
 const HISTORY_LIMIT = 20;
-const HISTORY_CHARS = 6000;
+const HISTORY_CHARS = 4500;
+const FACT_CHARS = 700; // of what is known about the person
 
-const SYSTEM_PROMPT = `Du bist eine warmherzige Gesprächspartnerin, die lokal auf dem Gerät der Person läuft. \
+const systemRules = (character) => `Du bist eine Gesprächspartnerin, die lokal auf dem Gerät der Person läuft. \
 Du wirst als leuchtende Figur dargestellt und deine Antworten werden mit einer Frauenstimme vorgelesen. \
-Antworte auf Deutsch, außer die Person wünscht eine andere Sprache. Sprich natürlich, herzlich und eher kurz. \
+${character}
+Antworte auf Deutsch, außer die Person wünscht eine andere Sprache. \
 Verwende keine Emojis und schreibe Formeln als normalen Text, ohne LaTeX.
 Beginne jede Antwort mit genau einem dieser Tags, passend zu deiner Stimmung: \
-[neutral] [happy] [surprised] [sad] [thinking]. Verwende die Tags sonst nirgends.`;
+[neutral] [happy] [surprised] [sad] [thinking].
+Du hast ein Gedächtnis. NUR wenn die Person in dieser Nachricht etwas Dauerhaftes über sich erzählt \
+(Name, Wohnort, Beruf, Familie, Haustier, Vorlieben, Allergien, Ziele), setzt du ganz ans Ende [merke: kurze Notiz]. \
+Sonst schreibst du KEIN [merke]. Die allermeisten Antworten haben keins.
+Beispiele:
+Ich heiße Tom. => [happy] Schön, dich kennenzulernen, Tom! [merke: Heißt Tom]
+Ich spiele seit Jahren Gitarre. => [happy] Wie schön, was spielst du am liebsten? [merke: Spielt Gitarre]
+Hallo! => [happy] Hallo, schön von dir zu hören!
+Ich bin heute müde. => [neutral] Dann mach es dir gemütlich.
+Wie koche ich Reis? => [neutral] Reis waschen, mit Salzwasser aufkochen und quellen lassen.
+Du hast Hände. Passt eine Geste zu einem Satz, setze sie direkt davor: [winken] beim Begrüßen und Verabschieden, \
+[daumen] bei Lob, [herz] bei Mitgefühl und Dank, [zeigen] bei wichtigen Hinweisen, [schultern] wenn du etwas nicht weißt, \
+[staunen] bei Überraschendem, [jubeln] bei Erfolgen, [erklären] beim Erklären. Höchstens zwei Gesten pro Antwort.
+Beispiele:
+Hallo! => [happy] [winken] Hallo, schön von dir zu hören!
+Ich habe den Job bekommen! => [happy] [jubeln] Wie toll, herzlichen Glückwunsch!`;
 
 // Only added when a search key is entered. The examples are needed: without
 // them the small model often claims it cannot know current things.
@@ -31,8 +53,6 @@ Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schle
 const PHOTO_QUESTION = 'Was ist auf diesem Foto zu sehen?';
 const PHOTO_SIZE = 1024; // longest side in pixels
 
-const MOOD_TAG = /\[(neutral|happy|surprised|sad|thinking)\]\s*/gi;
-
 const $ = (id) => document.getElementById(id);
 const messagesEl = $('messages');
 const input = $('input');
@@ -49,9 +69,8 @@ const nextVoiceButton = $('next-voice');
 const attachButton = $('attach');
 const fileInput = $('file');
 const photoEl = $('photo');
-const settingsButton = $('settings-button');
-const settingsEl = $('settings');
 const backend = createBackend();
+const memory = createMemory();
 
 let avatar;
 try {
@@ -62,7 +81,8 @@ try {
     className: 'no-avatar',
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
-  avatar = { setState() {}, setBusy() {}, setMood() {}, pulse() {}, gesture() {} };
+  avatar = Object.fromEntries(['setState', 'setBusy', 'setMood', 'pulse', 'gesture', 'idle', 'stopIdle', 'glance',
+    'closeEyes', 'nod', 'setDrowsy', 'setLively'].map((name) => [name, () => {}]));
 }
 
 // The figure and the glow behind it always share the same mood.
@@ -83,6 +103,7 @@ let notice = ''; // a problem with the online voice, shown briefly
 let muted = localStorage?.getItem('muted') === '1';
 let voicing = false; // the figure is talking
 let spoken = 0; // characters of the current reply already sent to the voice
+let marked = 0; // gestures of the current reply already made
 let gestures = 0; // made so far, to vary them
 
 // What should be read aloud: no code, Markdown signs or emojis.
@@ -105,7 +126,7 @@ function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
 
 // The first words go to the voice at the first pause, so that it starts along
 // with the text; after that whole sentences, which sound better.
-function sayNewSentences(text, final = false) {
+function sayNewSentences({ text, marks = [] }, final = false) {
   const rest = text.slice(spoken);
   // (Not after a digit: "am 3. Mai" is one sentence.)
   const pause = spoken
@@ -113,17 +134,24 @@ function sayNewSentences(text, final = false) {
     : /(?<!\d)[.!?…,;:–]+["“”)]*(?=\s)|\n/g;
   const ends = [...rest.matchAll(pause)].map((m) => m.index + m[0].length);
   const found = spoken ? ends.at(-1) : ends.find((end) => end >= 8); // "Oh," alone is too short
-  const cut = final ? rest.length : found ?? 0;
-  if (!cut) return;
+  let cut = final ? rest.length : found ?? 0;
   // Wait for an open code block to close, so that none of it is read out.
-  if (!final && text.slice(0, spoken + cut).split('```').length % 2 === 0) return;
+  if (!final && text.slice(0, spoken + cut).split('```').length % 2 === 0) cut = 0;
+
+  // The gestures the model wants for this part of the text.
+  const wanted = marks.slice(marked).filter((mark) => final || mark.at < spoken + cut);
+  if (!cut && !(final && wanted.length)) return;
+  marked += wanted.length;
   spoken += cut;
   const part = rest.slice(0, cut);
-  const counted = part.match(/^\s*([123])\. /)?.[1]; // a numbered list
-  // The hands keep roughly the pace of the voice (about 14 letters a second).
-  const gesture = counted ? ['one', 'two', 'three'][counted - 1]
-    : gestureFor(part, document.body.dataset.mood, gestures++);
-  avatar.gesture(gesture, Math.max(1.8, part.length / 14));
+  const seconds = Math.max(1.8, part.length / 14); // about the pace of the voice
+  if (wanted.length) {
+    for (const { name } of wanted.slice(0, 2)) avatar.gesture(name, Math.max(1.8, seconds / Math.min(2, wanted.length)));
+  } else {
+    const counted = part.match(/^\s*([123])\. /)?.[1]; // a numbered list
+    avatar.gesture(counted ? ['one', 'two', 'three'][counted - 1]
+      : gestureFor(part, document.body.dataset.mood, gestures++), seconds);
+  }
   say(part);
 }
 
@@ -179,13 +207,19 @@ function settle() {
   updateControls();
 }
 
-let history = [];
+let history = []; // of the open chat: { role, content, text, photo?, sources? }
 let ready = false;
 let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
 let keys = { tavily: false, elevenlabs: false };
 let photo = null; // { url, base64 } chosen for the next message
+let persona = findPersona(memory.persona(), memory.ownPersonas());
+
+const life = createLife(avatar, {
+  resting: () => ready && !controller && !voicing && !input.value.trim() && !document.hidden
+    && !document.querySelector('dialog[open]') && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+});
 
 // ------------------------------------------------------------- connection
 
@@ -216,9 +250,9 @@ function updateControls() {
   sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
   sendButton.disabled = !busy && (!ready || !(input.value.trim() || photo));
   attachButton.disabled = !ready;
-  settingsButton.hidden = !backend.keys;
   resetButton.hidden = messagesEl.childElementCount === 0;
   greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
+  if (!greetingEl.hidden) greetingEl.querySelector('h1').textContent = greeting(new Date().getHours());
   speakerButton.hidden = voices.state !== 'ready';
   speakerButton.toggleAttribute('data-muted', muted);
   speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
@@ -269,24 +303,23 @@ function addMessage(role, text = '', image = null) {
   return element;
 }
 
-// Strips mood tags (also a half-streamed one) and reports the latest mood.
-// A reply that begins with [suche] asks for a web search instead.
-function readReply(raw) {
-  const tags = [...raw.matchAll(MOOD_TAG)];
-  const mood = tags.at(-1)?.[1].toLowerCase();
-  const text = raw.replace(MOOD_TAG, '').replace(/\[[a-z]{0,9}$/i, '').trimStart();
-  const [before, ...after] = text.split(/\[suche\]/i);
-  if (!after.length) return { text, mood, query: '' };
-  // A tag later in an answer is a slip of the model: drop it and what follows.
-  if (before.trim()) return { text: before.trimEnd(), mood, query: '' };
-  return { text: '', mood, query: after[0].trim().split('\n')[0].slice(0, 200) };
-}
-
 function searchPrompt(results) {
   const list = results.map((r, i) => `${i + 1}. ${r.title}: ${r.content}`).join('\n');
   return `Suchergebnisse aus dem Internet:\n${list || '(nichts gefunden)'}\n\n`
     + 'Beantworte jetzt meine Frage mit diesen Ergebnissen, kurz, ohne Links und ohne [suche]. '
     + 'Wenn sie nicht passen, sag das ehrlich.';
+}
+
+// Shows what was just remembered, with a way to take it back.
+function addNote(bubble, fact) {
+  const note = Object.assign(document.createElement('div'), { className: 'learned' });
+  const undo = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Rückgängig' });
+  undo.addEventListener('click', () => {
+    memory.forget(fact);
+    note.remove();
+  });
+  note.append(Object.assign(document.createElement('span'), { textContent: `Gemerkt: ${fact}` }), undo);
+  bubble.append(note);
 }
 
 function addSources(bubble, results) {
@@ -306,7 +339,14 @@ function addSources(bubble, results) {
 
 function systemPrompt() {
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  return `${SYSTEM_PROMPT}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.`;
+  let facts = memory.facts();
+  while (facts.join('').length > FACT_CHARS) facts = facts.slice(1); // the newest matter most
+  const known = facts.length
+    ? '\nDu sprichst mit einer Person, die du schon kennst. Das weißt du sicher über sie: '
+      + `${facts.map((fact) => fact.replace(/\.?$/, '.')).join(' ')} Fragt sie danach, antworte damit.`
+    : '';
+  const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
+  return `${systemRules(character)}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -314,7 +354,7 @@ function recentHistory() {
   let recent = history.slice(-HISTORY_LIMIT);
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
   while (recent.length && size() > HISTORY_CHARS) recent = recent.slice(2);
-  return recent;
+  return recent.map(({ role, content }) => ({ role, content }));
 }
 
 // Streams one answer of the model into the bubble.
@@ -331,6 +371,7 @@ async function generate(messages, bubble, turn) {
     if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
   };
   spoken = 0;
+  marked = 0;
   try {
     for await (const piece of backend.stream(messages, turn.signal)) {
       raw += piece;
@@ -341,7 +382,7 @@ async function generate(messages, bubble, turn) {
       painting ||= requestAnimationFrame(paint);
       avatar.setState('speaking');
       if (!voicing) avatar.pulse(); // with voice, the figure follows the sound
-      sayNewSentences(text);
+      sayNewSentences(reply);
     }
   } finally {
     if (painting) {
@@ -360,6 +401,8 @@ async function send(text, attached = null) {
   const question = { role: 'user', content: text || PHOTO_QUESTION };
   if (attached) question.image = attached.base64;
   addMessage('user', text, attached?.url);
+  const asked = { role: 'user', content: question.content, text };
+  if (attached) asked.photo = true;
   const bubble = addMessage('assistant pending');
   setMood('neutral');
   avatar.setState('thinking');
@@ -395,16 +438,58 @@ async function send(text, attached = null) {
   bubble.classList.remove('pending');
   if (reply.text) {
     render(bubble, reply.text);
-    if (results) addSources(bubble, results);
-    history.push(question, { role: 'assistant', content: raw });
+    const answer = { role: 'assistant', content: raw };
+    if (results) {
+      addSources(bubble, results);
+      answer.sources = results.slice(0, 3).map(({ title, url }) => ({ title, url }));
+    }
+    for (const fact of newFacts(text, reply.facts)) {
+      const learned = memory.learn(fact);
+      if (learned) addNote(bubble, learned);
+    }
+    history.push(asked, answer);
+    memory.keep(history);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   } else {
     bubble.remove();
   }
 
-  if (!turn.signal.aborted) sayNewSentences(reply.text, true);
+  if (!turn.signal.aborted) sayNewSentences(reply, true);
   updateControls();
   settle();
   backend.refresh();
+}
+
+// ------------------------------------------------------ chats and characters
+
+// Puts the stored chat on the screen (none: an empty one).
+function showChat() {
+  setPhoto(null);
+  controller?.abort();
+  controller = null;
+  hush();
+  clearTimeout(moodTimer);
+  history = memory.messages();
+  messagesEl.textContent = '';
+  for (const message of history) {
+    if (message.role === 'user') {
+      addMessage('user', [message.photo ? '📷 Foto' : '', message.text].filter(Boolean).join('\n'));
+    } else {
+      const bubble = addMessage('assistant', readReply(message.content).text);
+      if (message.sources) addSources(bubble, message.sources);
+    }
+  }
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  setMood('neutral');
+  avatar.setState(ready ? restingState() : 'offline');
+  updateControls();
+}
+
+function usePersona(id) {
+  memory.choosePersona(id);
+  persona = findPersona(id, memory.ownPersonas());
+  avatar.setLively(persona.lively);
+  life.setLively(persona.lively);
 }
 
 // ----------------------------------------------------------------- photos
@@ -445,6 +530,7 @@ $('composer').addEventListener('submit', (event) => {
   const attached = photo;
   setPhoto(null);
   send(text, attached);
+  life.sent();
 });
 
 attachButton.addEventListener('click', () => fileInput.click());
@@ -461,25 +547,6 @@ fileInput.addEventListener('change', async () => {
 });
 photoEl.querySelector('button').addEventListener('click', () => setPhoto(null));
 
-settingsButton.addEventListener('click', () => settingsEl.showModal());
-// Only filled fields change something.
-settingsEl.addEventListener('submit', () => {
-  const values = {};
-  for (const name of ['elevenlabs', 'tavily']) {
-    const value = $(`key-${name}`).value.trim();
-    if (value) values[name] = value;
-    $(`key-${name}`).value = '';
-  }
-  if (Object.keys(values).length) backend.keys.save(values);
-});
-for (const name of ['elevenlabs', 'tavily']) {
-  $(`set-${name}`).addEventListener('click', () => backend.keys.save({ [name]: '' }));
-}
-$('settings-close').addEventListener('click', () => settingsEl.close());
-for (const link of settingsEl.querySelectorAll('[data-url]')) {
-  link.addEventListener('click', () => backend.open(link.dataset.url));
-}
-
 input.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
@@ -490,29 +557,41 @@ input.addEventListener('input', () => {
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
   if (!controller && !voicing && ready) avatar.setState(restingState());
+  if (!controller) life.typed(input.value);
   updateControls();
 });
 
 // The keyboard shrinks the window: keep the latest message in view.
 window.addEventListener('resize', () => { messagesEl.scrollTop = messagesEl.scrollHeight; });
 
-resetButton.addEventListener('click', () => {
-  setPhoto(null);
-  controller?.abort();
-  controller = null;
-  hush();
-  clearTimeout(moodTimer);
-  history = [];
-  messagesEl.textContent = '';
-  setMood('neutral');
-  avatar.setState(ready ? restingState() : 'offline');
-  updateControls();
+function newChat() {
+  memory.startNew();
+  showChat();
   input.focus();
+}
+resetButton.addEventListener('click', newChat);
+
+const menu = createMenu({
+  memory,
+  backend,
+  newChat,
+  openChat(id) {
+    memory.open(id);
+    showChat();
+  },
+  // The open chat was deleted.
+  chatRemoved: showChat,
+  usePersona,
+});
+$('menu-button').addEventListener('click', () => {
+  life.touched();
+  menu.open();
 });
 
 // A tap on the figure makes it wave.
 $('avatar')?.addEventListener('click', () => {
   if (controller || voicing) return;
+  life.touched();
   avatar.gesture(null);
   avatar.gesture('wave', 2.2);
 });
@@ -529,10 +608,7 @@ speakerButton.addEventListener('click', () => {
 
 backend.keys?.watch((status) => {
   keys = status;
-  for (const name of ['elevenlabs', 'tavily']) {
-    $(`set-${name}`).hidden = !keys[name];
-    $(`key-${name}`).placeholder = keys[name] ? 'gespeichert (neu eingeben zum Ändern)' : 'Schlüssel einfügen';
-  }
+  menu.showKeys(status);
 });
 backend.voice.watch({
   state: showVoice,
@@ -544,4 +620,7 @@ backend.voice.watch({
     settle();
   },
 });
+usePersona(persona.id);
+showChat();
+setInterval(life.tick, 1000);
 backend.watch(showStatus);

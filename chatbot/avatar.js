@@ -441,7 +441,7 @@ export function createAvatar(canvas) {
     hands = createHands(gl, createProgram, calm);
   } catch (error) {
     console.error(error); // better without hands than without the figure
-    hands = { gesture() {}, draw() {}, body: [0, 0, 0, 0, 0] };
+    hands = { gesture() {}, draw() {}, stopIdle() {}, setLively() {}, body: [0, 0, 0, 0, 0] };
   }
   gl.useProgram(program);
   const pose = { yaw: 0, pitch: 0, roll: 0, smile: 0, sad: 0, lids: 0, eyeScale: 1 };
@@ -455,6 +455,11 @@ export function createAvatar(canvas) {
   let nextBlink = 1.5;
   let blinkStart = -1;
   let wink = 0;
+  let drowsy = 0; // 0 awake … 1 late at night
+  let nodAt = -9;
+  let nodDepth = 1;
+  let glance = { x: 0, y: 0, until: 0 }; // where she looks by herself
+  let shutUntil = 0; // eyes closed until then
   let busy = false; // the model is writing
   let last = performance.now() / 1000;
   let size = null; // wanted canvas size
@@ -482,6 +487,10 @@ export function createAvatar(canvas) {
     if (following) {
       target.yaw = pointer.x * 0.55;
       target.pitch = pointer.y * 0.28;
+    } else if (now < glance.until) {
+      target.yaw = glance.x * 0.55;
+      target.pitch = glance.y * 0.28;
+      target.roll = -glance.x * 0.05;
     } else {
       target.yaw = (Math.sin(now * 0.41) + Math.sin(now * 0.23 + 2)) * 0.09 * motion;
       target.pitch = Math.sin(now * 0.31 + 1) * 0.05 * motion;
@@ -500,6 +509,12 @@ export function createAvatar(canvas) {
       target.eyeScale *= 1.06;
     }
     if (state === 'offline') Object.assign(target, { yaw: 0, pitch: 0.24, roll: 0.06, lids: 0.9 });
+    // Tired: heavy lids and a heavier head, though not while she talks.
+    if (state === 'idle') {
+      target.lids += 0.3 * drowsy;
+      target.pitch += 0.07 * drowsy;
+    }
+    if (now < shutUntil) target.lids = 1;
 
     const follow = 1 - Math.exp(-dt * 5);
     for (const key in pose) pose[key] += (target[key] - pose[key]) * follow;
@@ -512,7 +527,7 @@ export function createAvatar(canvas) {
     }
     let lid = 0;
     if (blinkStart >= 0) {
-      const t = (now - blinkStart) / (wink ? 0.45 : 0.18);
+      const t = (now - blinkStart) / (wink ? 0.45 : 0.18 + 0.24 * drowsy);
       if (t >= 1) {
         blinkStart = -1;
         nextBlink = now + 1.8 + Math.random() * 3.8;
@@ -529,7 +544,9 @@ export function createAvatar(canvas) {
     // Head and shoulders go along with the gestures (from the last picture).
     const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
     const yaw = pose.yaw + turned;
-    const pitch = pose.pitch + dipped + Math.sin(now * 9) * 0.025 * talk * motion;
+    // A nod is one soft dip of the head.
+    const nodding = now - nodAt < 0.5 ? Math.sin(((now - nodAt) / 0.5) * Math.PI) ** 2 : 0;
+    const pitch = pose.pitch + dipped + 0.2 * nodding * nodDepth * motion + Math.sin(now * 9) * 0.025 * talk * motion;
     const roll = pose.roll + tilted + Math.sin(now * 3.1) * 0.025 * talk * motion;
 
     if (size && (canvas.width !== size[0] || canvas.height !== size[1])) [canvas.width, canvas.height] = size;
@@ -580,6 +597,24 @@ export function createAvatar(canvas) {
     setState(value) { state = value; },
     setBusy(value) { busy = value; },
     gesture: (name, seconds) => hands.gesture(name, seconds), // see hands.js
+    // What she does by herself; gives way as soon as something happens.
+    idle: (name, seconds) => hands.gesture(name, seconds, true),
+    stopIdle() {
+      hands.stopIdle();
+      glance.until = 0;
+      shutUntil = 0;
+    },
+    // x, y: -1 … 1 from her left to right and from top to bottom.
+    glance(x, y, seconds) { glance = { x, y, until: performance.now() / 1000 + seconds }; },
+    closeEyes(seconds) { shutUntil = performance.now() / 1000 + seconds; },
+    nod(depth = 1) {
+      const now = performance.now() / 1000;
+      if (now - nodAt < 0.5) return;
+      nodAt = now;
+      nodDepth = depth;
+    },
+    setDrowsy(value) { drowsy = value; },
+    setLively(value) { hands.setLively(value); },
     setMood(value) { mood = MOODS[value] ? value : 'neutral'; },
     // A bump for each new piece of text, or the loudness of the voice (0 … 1).
     pulse(level) { energy = level === undefined ? Math.min(1, energy + 0.45) : Math.max(energy, level); },
