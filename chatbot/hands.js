@@ -298,7 +298,7 @@ const GESTURES = {
   ],
   shrug: (t) => {
     const lift = ease(t / 0.8) - 0.35 * ease((t - 1.4) / 0.9);
-    const hand = pose([-300 - lift * 12, 935 - lift * 70, 100], [-0.66, 0.2, 0.72], [0.1, 0.95, 0.3],
+    const hand = pose([-268 - lift * 6, 935 - lift * 70, 100], [-0.66, 0.2, 0.72], [0.1, 0.95, 0.3],
       [0.08, 0.12, 0.18, 0.25, 0.32], 0.45, 0.8, [-420, 1190, -20]);
     return [hand, hand];
   },
@@ -339,6 +339,76 @@ export function gestureFor(sentence, mood, turn = 0) {
   return ['explain', 'right', '', 'explain', 'left', ''][turn % 6];
 }
 
+// --------------------------------------------------------------- variation
+
+// People never make a gesture the same way twice. Each time one begins, it
+// gets its own tempo, timing, strength, place and finger posture.
+// Some have a contact or a shape to keep, so they vary less.
+const FREEDOM = { think: 0.35, heart: 0.5, one: 0.6, two: 0.6, three: 0.6 };
+const EITHER_HAND = ['wave', 'point', 'thumbs', 'victory']; // now and then the other one
+
+function newTake(name) {
+  const any = () => Math.random() * 2 - 1;
+  const free = FREEDOM[name] ?? 1;
+  return {
+    tempo: 1 + 0.14 * any(),
+    delay: 0.14 * Math.random(),
+    strength: 1 + 0.3 * any(),
+    swap: EITHER_HAND.includes(name) && Math.random() < 0.15,
+    tilt: Math.random() < 0.5 ? -1 : 1,
+    hands: [0, 1].map(() => ({
+      // x > 0 is inwards: more room that way than towards the edge.
+      at: [(8 + 16 * any()) * free, 26 * any() * free, 26 * any() * free],
+      turn: [0.11 * any() * free, 0.16 * any() * free, 0.11 * any() * free],
+      curl: [0, 1, 2, 3, 4].map(() => 0.035 * any() * free),
+      spread: 0.14 * any() * free,
+    })),
+  };
+}
+
+function vary(p, v) {
+  const x = cross(p.y, p.z);
+  const y = unit(add(add(p.y, scale(x, v.turn[0])), scale(p.z, v.turn[2])));
+  const z = add(p.z, scale(x, v.turn[1]));
+  return {
+    ...p,
+    at: add(p.at, v.at),
+    y,
+    z: unit(sub(z, scale(y, dot(z, y)))),
+    curl: p.curl.map((c, f) => Math.max(-0.12, Math.min(1, c + v.curl[f]))),
+    spread: p.spread + v.spread,
+  };
+}
+
+// ------------------------------------------------------------- body language
+
+// Head and shoulders go along with the hands. In radians: yaw > 0 looks to the
+// viewer's right, pitch > 0 down, roll > 0 tilts towards the viewer's left.
+// right and left lift the figure's shoulders (its right is the viewer's left).
+const nod = (t, at) => Math.max(0, stroke(t, at + 0.05, 0.5));
+function bodyLanguage(name, t, beat, take) {
+  const b = { yaw: 0, pitch: 0, roll: 0, right: 0, left: 0 };
+  if (name === 'wave') Object.assign(b, { yaw: -0.09, roll: 0.12, pitch: -0.04, right: 18 });
+  else if (name === 'explain') Object.assign(b, { pitch: 0.02 + 0.07 * (nod(t, 0.55) + nod(t, 1.75)), roll: 0.03 * take.tilt, right: 9, left: 7 });
+  else if (name === 'right') Object.assign(b, { yaw: -0.1, roll: -0.04, pitch: 0.07 * nod(t, 0.55), right: 12 });
+  else if (name === 'left') Object.assign(b, { yaw: 0.1, roll: 0.04, pitch: 0.07 * nod(t, 0.55), left: 12 });
+  else if (name === 'point') Object.assign(b, { pitch: 0.05 + 0.1 * (nod(t, 0.6) + nod(t, 1.25)), roll: -0.03, right: 11 });
+  else if (name === 'one' || name === 'two' || name === 'three') Object.assign(b, { yaw: -0.07, pitch: 0.02 + 0.09 * nod(t, 0.55), right: 9 });
+  else if (name === 'thumbs') Object.assign(b, { pitch: 0.14 * nod(t, 0.55), roll: 0.09, right: 14 });
+  else if (name === 'victory') Object.assign(b, { pitch: -0.09, roll: 0.08, right: 16, left: 8 });
+  else if (name === 'heart') Object.assign(b, { pitch: 0.1, roll: 0.11, right: -9, left: -11 });
+  else if (name === 'shrug') {
+    const lift = ease(t / 0.8) - 0.55 * ease((t - 1.4) / 0.9);
+    Object.assign(b, { roll: 0.16 * take.tilt * lift, pitch: -0.03 * lift, right: 36 * lift, left: 36 * lift });
+  } else if (name === 'surprised') Object.assign(b, { pitch: -0.11, right: 24, left: 24 });
+  else if (name === 'think') b.right = 12;
+  else if (name === 'listen') b.pitch = 0.03;
+  for (const key in b) b[key] *= take.strength;
+  b.pitch += 0.06 * beat; // the head dips with the stresses of the voice
+  if (take.swap) Object.assign(b, { yaw: -b.yaw, roll: -b.roll, right: b.left, left: b.right });
+  return [b.yaw, b.pitch, b.roll, b.right, b.left];
+}
+
 // ------------------------------------------------------------------ motion
 
 // The hand between two poses; every part of it may be at its own point.
@@ -372,8 +442,8 @@ function unflatten(v) {
 
 // Inertia: each number is pulled towards its target like a well damped spring,
 // so speed never changes abruptly. In small steps, to stay stable.
-function follow(value, speed, target, dt) {
-  const pull = 19, damping = 0.9;
+function follow(value, speed, target, dt, pull = 19) {
+  const damping = 0.9;
   const steps = Math.max(1, Math.ceil(dt / 0.008));
   const h = dt / steps;
   for (let step = 0; step < steps; step++) {
@@ -451,6 +521,11 @@ export function createHands(gl, createProgram, calm) {
   // For each hand: where it came from, and where it is.
   const hands = [-1, 1].map(() => ({ from: REST, now: REST, started: -9, value: flatten(REST), speed: flatten(REST).map(() => 0) }));
   const sides = [1, -1]; // the second is mirrored
+  let take = newTake('');
+  let taken = ''; // what the take was made for
+  // yaw, pitch, roll and the two shoulders, read by avatar.js
+  const body = [0, 0, 0, 0, 0];
+  const bodySpeed = [0, 0, 0, 0, 0];
 
   function choose(now, state) {
     if (state === 'offline') return '';
@@ -470,6 +545,8 @@ export function createHands(gl, createProgram, calm) {
   }
 
   return {
+    body,
+
     // Queues a gesture ('' rests for that long); without a name, forgets all.
     gesture(name, seconds = 2) {
       if (queue[0]?.fidget) queue.shift();
@@ -481,7 +558,11 @@ export function createHands(gl, createProgram, calm) {
     draw({ now, dt, state, talk, viewScale, viewShift }) {
       if (!hand) return false;
       const name = choose(now, state);
-      if (name !== shown) {
+      // The same gesture asked for again is a new take of it.
+      const asked = queue[0]?.name === name ? queue[0] : name;
+      if (asked !== taken) {
+        taken = asked;
+        take = newTake(name);
         for (const each of hands) {
           each.from = each.now;
           each.started = now;
@@ -500,13 +581,17 @@ export function createHands(gl, createProgram, calm) {
       gl.uniform1f(u.viewShift, viewShift);
       gl.uniform1f(u.warmth, talk);
 
+      const age = now - since;
+      const t = calm.matches ? 1 : Math.max(0, age - take.delay);
+      const made = shown ? GESTURES[shown](t, beat * take.strength) : [];
+      if (take.swap) made.reverse();
+      follow(body, bodySpeed, bodyLanguage(shown, t, beat, take), dt, 9);
+
       const drawn = [];
       hands.forEach((each, i) => {
-        const age = now - since;
-        const t = calm.matches ? 1 : age;
-        const target = (shown && GESTURES[shown](t, beat)[i]) || REST;
+        const target = made[i] ? vary(made[i], take.hands[i]) : REST;
         // Up comes quicker than down; the arm sinks back without any hurry.
-        const seconds = target === REST ? 0.85 : 0.56;
+        const seconds = (target === REST ? 0.85 : 0.56) * take.tempo;
         const passed = now - each.started - i * 0.05; // never quite in step
         // The wrist leads, the hand turns after it, then finger after finger.
         const wanted = between(each.from, target, passed / seconds, (passed - 0.06) / seconds,

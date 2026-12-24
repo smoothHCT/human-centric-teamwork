@@ -222,6 +222,7 @@ uniform vec3 headRot;   // yaw, pitch, roll
 uniform vec3 neckRot;
 uniform float torsoYaw;
 uniform float breath;
+uniform vec2 shoulders;  // lift on the viewer's left and right
 uniform vec2 viewScale;
 uniform float viewShift;
 out vec3 vObject;
@@ -254,6 +255,10 @@ void main() {
   mat3 bend = rotation(neckRot * w);
   p = bend * (p - base) + base;
   n = bend * n;
+
+  // The shoulders rise and drop with the gestures; the neck stays.
+  float band = smoothstep(620.0, 760.0, py) * (1.0 - smoothstep(860.0, 1060.0, py));
+  if (!isHead) p.y += band * (shoulders.x * smoothstep(40.0, 300.0, -position.x) + shoulders.y * smoothstep(40.0, 300.0, position.x));
 
   // Slight turn and breathing of the whole bust.
   mat3 turn = rotation(vec3(torsoYaw, 0.0, 0.0));
@@ -417,7 +422,7 @@ export function createAvatar(canvas) {
   texture(gl, 2, 33, bodyColours());
 
   const u = {};
-  for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'viewScale', 'viewShift',
+  for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'shoulders', 'viewScale', 'viewShift',
     'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth']) {
     u[name] = gl.getUniformLocation(program, name);
   }
@@ -436,7 +441,7 @@ export function createAvatar(canvas) {
     hands = createHands(gl, createProgram, calm);
   } catch (error) {
     console.error(error); // better without hands than without the figure
-    hands = { gesture() {}, draw() {} };
+    hands = { gesture() {}, draw() {}, body: [0, 0, 0, 0, 0] };
   }
   gl.useProgram(program);
   const pose = { yaw: 0, pitch: 0, roll: 0, smile: 0, sad: 0, lids: 0, eyeScale: 1 };
@@ -521,9 +526,11 @@ export function createAvatar(canvas) {
     const settle = 1 - Math.exp(-dt * 13);
     swell += ((state === 'speaking' ? energy : 0) - swell) * settle;
     talk += (swell - talk) * settle;
-    const yaw = pose.yaw;
-    const pitch = pose.pitch + Math.sin(now * 9) * 0.05 * talk * motion;
-    const roll = pose.roll + Math.sin(now * 3.1) * 0.025 * talk * motion;
+    // Head and shoulders go along with the gestures (from the last picture).
+    const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
+    const yaw = pose.yaw + turned;
+    const pitch = pose.pitch + dipped + Math.sin(now * 9) * 0.025 * talk * motion;
+    const roll = pose.roll + tilted + Math.sin(now * 3.1) * 0.025 * talk * motion;
 
     if (size && (canvas.width !== size[0] || canvas.height !== size[1])) [canvas.width, canvas.height] = size;
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -543,6 +550,7 @@ export function createAvatar(canvas) {
     gl.uniform3f(u.neckRot, yaw * 0.3, pitch * 0.25, roll * 0.45);
     gl.uniform1f(u.torsoYaw, yaw * 0.14);
     gl.uniform1f(u.breath, Math.sin(now * 1.5) * 4 * motion);
+    gl.uniform2f(u.shoulders, rightShoulder, leftShoulder);
     gl.uniform2f(u.blink, blinkLeft, blinkRight);
     gl.uniform1f(u.smile, pose.smile);
     gl.uniform1f(u.sad, pose.sad);

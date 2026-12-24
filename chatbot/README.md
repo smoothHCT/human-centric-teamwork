@@ -53,6 +53,7 @@ kommen von unten ins Bild und zeigen Gesten, die zum Satz passen: Winken beim
 Gruß, offene Hände beim Erklären, Daumen hoch beim Lob, Hand aufs Herz,
 Zeigefinger bei Wichtigem, Zählen ab dem Daumen, Hand am Kinn beim Nachdenken.
 Tippst du die Figur an, winkt sie.
+Keine Geste fällt zweimal gleich aus, und Kopf und Schultern gehen mit.
 
 ## Fotos und Online-Dienste
 
