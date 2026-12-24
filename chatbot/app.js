@@ -1,9 +1,9 @@
 import { createAvatar } from './avatar.js';
+import { createBackend } from './backend.js';
 
-// Everything stays on this computer: the page only talks to the local Ollama server.
-const OLLAMA = 'http://127.0.0.1:11434';
-const MODEL = 'gemma4:e2b';
+// Keeps the conversation within the model's context window.
 const HISTORY_LIMIT = 20;
+const HISTORY_CHARS = 6000;
 
 const SYSTEM_PROMPT = `Du bist ein freundlicher Chatbot, der lokal auf dem Computer der Person läuft. \
 Du wirst als leuchtende Figur dargestellt. Antworte in der Sprache der Person, natürlich und eher kurz. \
@@ -20,6 +20,8 @@ const sendButton = $('send');
 const resetButton = $('reset');
 const statusEl = $('status');
 const hintEl = $('hint');
+const actionButton = $('action');
+const backend = createBackend();
 
 let avatar;
 try {
@@ -40,26 +42,15 @@ let moodTimer = 0;
 
 // ------------------------------------------------------------- connection
 
-function setStatus(kind, text, hint = '') {
-  statusEl.dataset.kind = kind;
+function showStatus({ state, text, hint = '', action = '' }) {
+  statusEl.dataset.kind = { ready: 'ok', missing: 'warn', busy: 'warn' }[state] ?? 'off';
   statusEl.textContent = text;
   hintEl.textContent = hint;
   hintEl.hidden = !hint;
-}
-
-async function checkConnection() {
-  if (controller) return;
-  try {
-    const response = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(3000) });
-    if (!response.ok) throw new Error(response.statusText);
-    const { models = [] } = await response.json();
-    ready = models.some((model) => model.name === MODEL);
-    if (ready) setStatus('ok', 'Gemma 4 E2B · läuft lokal');
-    else setStatus('warn', 'Modell fehlt', `ollama pull ${MODEL}`);
-  } catch {
-    ready = false;
-    setStatus('off', 'Ollama ist nicht erreichbar', 'ollama serve');
-  }
+  hintEl.classList.toggle('command', hint.startsWith('ollama '));
+  actionButton.textContent = action;
+  actionButton.hidden = !action;
+  ready = state === 'ready';
   if (!controller) avatar.setState(ready ? restingState() : 'offline');
   updateControls();
 }
@@ -114,34 +105,12 @@ function readReply(raw) {
   return { text, mood: tags.at(-1)?.[1].toLowerCase() };
 }
 
-async function* stream(messages, signal) {
-  const response = await fetch(`${OLLAMA}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, messages, think: false, stream: true, keep_alive: '10m' }),
-    signal,
-  });
-  if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.error || `HTTP ${response.status}`);
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split('\n');
-    buffer = lines.pop();
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      const chunk = JSON.parse(line);
-      if (chunk.error) throw new Error(chunk.error);
-      if (chunk.message?.content) yield chunk.message.content;
-      if (chunk.done) return;
-    }
-  }
-  throw new Error('Die Verbindung wurde unterbrochen.');
+// The most recent messages that still fit, always starting with a question.
+function recentHistory() {
+  let recent = history.slice(-HISTORY_LIMIT);
+  const size = () => recent.reduce((total, message) => total + message.content.length, 0);
+  while (recent.length && size() > HISTORY_CHARS) recent = recent.slice(2);
+  return recent;
 }
 
 async function send(text) {
@@ -157,8 +126,8 @@ async function send(text) {
 
   let raw = '';
   try {
-    const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...history.slice(-HISTORY_LIMIT), question];
-    for await (const piece of stream(messages, turn.signal)) {
+    const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...recentHistory(), question];
+    for await (const piece of backend.stream(messages, turn.signal)) {
       raw += piece;
       const reply = readReply(raw);
       if (reply.mood) avatar.setMood(reply.mood);
@@ -190,7 +159,7 @@ async function send(text) {
   avatar.setState(restingState());
   moodTimer = setTimeout(() => avatar.setMood('neutral'), 8000);
   updateControls();
-  checkConnection();
+  backend.refresh();
 }
 
 // ----------------------------------------------------------------- events
@@ -230,5 +199,6 @@ resetButton.addEventListener('click', () => {
   input.focus();
 });
 
-checkConnection();
-setInterval(checkConnection, 5000);
+actionButton.addEventListener('click', () => backend.action());
+
+backend.watch(showStatus);

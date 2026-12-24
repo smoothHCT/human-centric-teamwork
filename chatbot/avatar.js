@@ -537,13 +537,15 @@ export function createAvatar(canvas) {
   }
   requestAnimationFrame(frame);
 
-  window.addEventListener('pointermove', (event) => {
+  const lookAt = (event) => {
     const box = canvas.getBoundingClientRect();
     const clamp = (v) => Math.max(-1, Math.min(1, v));
     pointer.x = clamp((event.clientX - box.left - box.width / 2) / (window.innerWidth / 2));
     pointer.y = clamp((event.clientY - box.top - box.height * 0.3) / (window.innerHeight / 2));
     pointer.at = performance.now() / 1000;
-  });
+  };
+  window.addEventListener('pointermove', lookAt);
+  window.addEventListener('pointerdown', lookAt); // taps on touch screens
 
   return {
     setState(value) { state = value; },

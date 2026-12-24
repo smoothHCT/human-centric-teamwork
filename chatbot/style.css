@@ -103,7 +103,10 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.35; cursor: default; }
-#reset { padding: 6px 12px; background: var(--soft); color: var(--ink); font-size: 13px; }
+#action { margin-top: 8px; }
+#hint { display: block; }
+#hint:not(.command) { color: var(--muted); font: 12px/1.5 ui-sans-serif, system-ui, sans-serif; }
+#reset { flex: none; padding: 6px 12px; background: var(--soft); color: var(--ink); font-size: 13px; }
 
 @media (max-width: 760px) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 38%) minmax(0, 1fr); }

@@ -4,6 +4,8 @@ Ein Chatbot mit animierter Figur, der komplett auf dem eigenen Rechner läuft.
 Das Sprachmodell kommt von [Ollama](https://ollama.com), die Oberfläche ist
 reines HTML, CSS und JavaScript (WebGL2) ohne Abhängigkeiten.
 
+Für Android gibt es dieselbe Oberfläche als App, siehe [`../android`](../android/README.md).
+
 ## Starten
 
 1. Ollama installieren: <https://ollama.com/download> (aktuelle Version).
