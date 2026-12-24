@@ -50,6 +50,7 @@ class MainActivity : Activity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true // remembers that the voice is muted
         web.settings.allowFileAccess = false
         web.settings.allowContentAccess = false
         web.webViewClient = object : WebViewClient() {

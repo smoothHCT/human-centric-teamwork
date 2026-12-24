@@ -50,7 +50,8 @@ function setMood(mood) {
 
 const SPEEDS = { sad: 0.92, happy: 1.05, surprised: 1.05 };
 let voiceState = 'unavailable';
-let muted = localStorage.getItem('muted') === '1';
+// (Android's WebView has no localStorage unless the app switches it on.)
+let muted = localStorage?.getItem('muted') === '1';
 let voicing = false; // the figure is talking
 let spoken = 0; // characters of the current reply already sent to the voice
 
@@ -301,7 +302,7 @@ actionButton.addEventListener('click', () => backend.action());
 voiceLoadButton.addEventListener('click', () => backend.voice.load());
 speakerButton.addEventListener('click', () => {
   muted = !muted;
-  localStorage.setItem('muted', muted ? '1' : '0');
+  localStorage?.setItem('muted', muted ? '1' : '0');
   if (muted) hush();
   updateControls();
 });
