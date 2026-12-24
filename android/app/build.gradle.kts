@@ -13,8 +13,8 @@ android {
         applicationId = "com.hctresearch.chatbot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         ndk { abiFilters += "arm64-v8a" } // phones; keeps the APK small
     }
 
@@ -43,4 +43,5 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0") // the voice
 }

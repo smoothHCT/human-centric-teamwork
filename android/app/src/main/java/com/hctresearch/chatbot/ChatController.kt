@@ -48,9 +48,9 @@ class ChatController(private val context: Context, private val send: (String) ->
                 send(state)
                 voice.report()
             }
-            "voice" -> voice.install()
+            "voice" -> voice.load()
             "nextVoice" -> voice.next()
-            "say" -> voice.say(json.getString("text"), json.optDouble("speed", 1.0).toFloat())
+            "say" -> voice.say(json.getString("text"))
             "hush" -> voice.hush()
             "setup" -> prepare()
             "generate" -> generate(json)
@@ -188,8 +188,6 @@ class ChatController(private val context: Context, private val send: (String) ->
     }
 
     fun pause() = voice.hush(tell = true)
-
-    fun resume() = voice.rescan()
 
     fun close() {
         voice.close()

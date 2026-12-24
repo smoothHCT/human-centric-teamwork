@@ -7,8 +7,9 @@
 //   action()                 runs the offered action (download the model)
 //   refresh()                checks the state again
 //   voice                    reads replies aloud:
-//     watch({ state, level, done }), install(), next(), say(text, speed), hush()
-//     state gets { state: 'unavailable' | 'missing' | 'ready', index, count }
+//     watch({ state, level, done }), load(), next(), say(text, speed), hush()
+//     state gets { state, index, count, name?, progress?, detail? }, with state
+//     'unavailable' | 'missing' | 'downloading' | 'ready' | 'error'
 
 const OLLAMA = 'http://127.0.0.1:11434';
 const MODEL = 'gemma4:e2b';
@@ -54,7 +55,7 @@ function browserVoice() {
       synth.addEventListener('voiceschanged', pick);
       pick();
     },
-    install() {},
+    load() {},
     next() {
       if (!voices.length) return;
       chosen = (chosen + 1) % voices.length;
@@ -182,7 +183,7 @@ function nativeBackend(bridge) {
   return {
     voice: {
       watch(callbacks) { voice = callbacks; },
-      install: () => post({ type: 'voice' }),
+      load: () => post({ type: 'voice' }),
       next: () => post({ type: 'nextVoice' }),
       say: (text, speed) => post({ type: 'say', text, speed }),
       hush: () => post({ type: 'hush' }),

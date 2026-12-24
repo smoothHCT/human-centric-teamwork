@@ -24,13 +24,13 @@ weicht auf den Prozessor aus, falls das nicht klappt.
 
 ## Stimme
 
-Die Figur liest Antworten mit der Sprachausgabe des Handys vor und beginnt
-schon beim ersten Satzteil. Benutzt werden nur deutsche Stimmen, die ohne
-Internet funktionieren. Der Knopf mit den zwei Pfeilen wechselt die Stimme
-(Android verrät nicht, welche weiblich ist, also nach Gehör wählen), der
-Lautsprecher schaltet stumm. Fehlt eine deutsche Stimme, bietet die App an, sie
-zu installieren. Mehr Auswahl gibt es mit
-[Speech Services by Google](https://play.google.com/store/apps/details?id=com.google.android.tts).
+[Pocket TTS](https://huggingface.co/kyutai/pocket-tts) von Kyutai, deutsches
+Modell in der ONNX-Fassung von
+[KevinAHM](https://huggingface.co/KevinAHM/pocket-tts-onnx) (beides CC BY 4.0),
+ausgeführt mit ONNX Runtime; die Stimmen „Anna“ und „Mary“ stammen aus
+[Kyutais Stimmsammlung](https://huggingface.co/kyutai/tts-voices). In der App
+einmal auf **Stimme laden** tippen (140 MB). Der Knopf mit den zwei Pfeilen
+wechselt zwischen Anna und Mary, der Lautsprecher schaltet stumm.
 
 ## Selbst bauen
 

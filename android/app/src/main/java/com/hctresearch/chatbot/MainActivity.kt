@@ -68,11 +68,6 @@ class MainActivity : Activity() {
         web.loadUrl("$ORIGIN/assets/index.html")
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (::controller.isInitialized) controller.resume()
-    }
-
     override fun onStop() {
         // No talking from the background.
         if (::controller.isInitialized) controller.pause()

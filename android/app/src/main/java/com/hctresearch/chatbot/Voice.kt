@@ -1,75 +1,102 @@
 package com.hctresearch.chatbot
 
 import android.content.Context
-import android.content.Intent
 import android.media.AudioAttributes
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.util.Log
 import java.io.File
-import java.util.Locale
-import kotlin.random.Random
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import android.speech.tts.Voice as SystemVoice
 
 /**
- * The figure's voice: the phone's own speech output, using only German voices
- * that work on the device. It starts almost at once. Main thread only.
+ * The figure's voice. The speech model runs on the phone; sound is played
+ * while it is still being made. Main thread only.
  */
 class Voice(private val context: Context, private val send: (String) -> Unit) {
-    // voice is null if an engine does not list its voices
-    private class Option(val id: String, val engine: TextToSpeech, val voice: SystemVoice?)
+    // epoch -1: only loads the model
+    private class Line(val epoch: Int, val text: String, val voice: String)
+    private class Chunk(val epoch: Int, val samples: FloatArray?, val rate: Int) // no samples: line finished
 
     private val scope = MainScope()
     private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
-    private val engines = mutableListOf<Pair<String, TextToSpeech>>() // package to engine
-    private var options = emptyList<Option>()
-    private var chosen = 0
-    private var opening = 0 // engines still starting
-
-    private var epoch = 0 // raised to ignore callbacks of silenced speech
-    private var count = 0
+    private val store = VoiceStore(context)
+    private val lines = Channel<Line>(Channel.UNLIMITED)
+    private val chunks = Channel<Chunk>(Channel.UNLIMITED)
+    private var chosen = prefs.getInt(CHOICE, 0).coerceIn(VOICES.indices)
     private var pending = 0
-    private var ticker: Job? = null
+
+    @Volatile
+    private var epoch = 0 // raised to silence everything queued before
+
+    @Volatile
+    private var track: AudioTrack? = null
+
+    private var state = if (runCatching { store.isComplete }.getOrDefault(false)) "ready" else "missing"
+    private var progress = 0.0
+    private var detail = ""
 
     init {
-        // Version 1.2 downloaded a voice model of its own; free that space.
+        // Still set: the app died while the voice was loading or first speaking.
+        if (state == "ready" && prefs.getBoolean(TRIAL, false)) {
+            state = "error"
+            detail = "Die Stimme hat die App beendet."
+        }
+        // Version 1.2 downloaded another voice model; free that space.
         scope.launch(Dispatchers.IO) {
             context.getExternalFilesDir(null)?.let { File(it, "voice").deleteRecursively() }
         }
-        open(null)
+        scope.launch(Dispatchers.Default) { synthesize() }
+        scope.launch(Dispatchers.IO) { play() }
+        if (state == "ready") warmUp()
     }
 
     fun report() = send(
         JSONObject()
             .put("type", "voice")
-            .put(
-                "state",
-                when {
-                    options.isNotEmpty() -> "ready"
-                    opening == 0 && engines.isNotEmpty() -> "missing"
-                    else -> "unavailable"
-                },
-            )
+            .put("state", state)
+            .put("progress", progress)
+            .put("detail", detail)
             .put("index", chosen + 1)
-            .put("count", options.size)
+            .put("count", VOICES.size)
+            .put("name", VOICES[chosen].second)
             .toString(),
     )
 
-    fun say(text: String, speed: Float) {
-        val option = options.getOrNull(chosen) ?: return
-        val engine = option.engine
-        if (option.voice != null) engine.voice = option.voice else engine.language = Locale.GERMANY
-        engine.setSpeechRate(speed)
-        val id = "$epoch:${count++}"
+    fun load() {
+        if (state == "downloading") return
+        prefs.edit().putBoolean(TRIAL, false).apply() // asked for by hand: try again
+        if (store.isComplete) {
+            show("ready")
+            warmUp()
+            return
+        }
+        show("downloading")
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    store.download { fraction ->
+                        scope.launch { if (state == "downloading") show("downloading", fraction) }
+                    }
+                }
+                show("ready")
+                warmUp()
+            } catch (e: Exception) {
+                Log.e(TAG, "voice download failed", e)
+                show("error", detail = e.message.orEmpty())
+            }
+        }
+    }
+
+    fun say(text: String) {
+        if (text.isBlank() || state != "ready") return
         pending++
-        if (engine.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) done(id)
+        lines.trySend(Line(epoch, text, VOICES[chosen].first))
     }
 
     /** [tell] the page, unless it asked for this itself. */
@@ -77,147 +104,146 @@ class Voice(private val context: Context, private val send: (String) -> Unit) {
         val talking = pending > 0
         epoch++
         pending = 0
-        stopTicker()
-        engines.forEach { it.second.stop() }
+        track?.let { runCatching { it.pause(); it.flush() } }
         if (talking && tell) spoken()
     }
 
     fun next() {
-        if (options.isEmpty()) return
         hush()
-        chosen = (chosen + 1) % options.size
-        prefs.edit().putString(CHOICE, options[chosen].id).apply()
+        chosen = (chosen + 1) % VOICES.size
+        prefs.edit().putInt(CHOICE, chosen).apply()
         report()
     }
 
-    /** Opens the system's dialog to install German speech data. */
-    fun install() {
-        for (action in listOf(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA, "com.android.settings.TTS_SETTINGS")) {
-            val opened = runCatching {
-                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.isSuccess
-            if (opened) return
+    /** Lets running native calls finish before the model is freed. */
+    fun close() {
+        hush()
+        lines.close()
+    }
+
+    // Loading takes a moment; do it before the first reply needs it.
+    private fun warmUp() {
+        lines.trySend(Line(-1, "", VOICES[chosen].first))
+    }
+
+    private suspend fun synthesize() {
+        var engine: PocketTts? = null
+        val speakers = HashMap<String, PocketTts.Speaker>()
+        try {
+            for (line in lines) {
+                try {
+                    if (line.epoch == -1 || line.epoch == epoch) {
+                        val first = engine == null
+                        if (first) prefs.edit().putBoolean(TRIAL, true).commit()
+                        val tts = engine ?: PocketTts(store.folder, THREADS).also { engine = it }
+                        val speaker = speakers.getOrPut(line.voice) { tts.speaker(line.voice) }
+                        // A first short sentence proves that speaking works.
+                        if (first) tts.speak("Hallo.", speaker, { false }) {}
+                        if (first) prefs.edit().putBoolean(TRIAL, false).commit()
+                        if (line.text.isNotEmpty()) {
+                            tts.speak(line.text, speaker, { line.epoch != epoch }) {
+                                chunks.trySend(Chunk(line.epoch, it, tts.sampleRate))
+                            }
+                        }
+                    }
+                } catch (e: Throwable) { // also a missing native library or too little memory
+                    Log.e(TAG, "speech synthesis failed", e)
+                    prefs.edit().putBoolean(TRIAL, false).apply() // it did not crash
+                    val message = "Stimme: ${e.message ?: e.javaClass.simpleName}"
+                    scope.launch { show("error", detail = message.take(120)) }
+                }
+                chunks.trySend(Chunk(line.epoch, null, 0))
+            }
+        } finally {
+            speakers.values.forEach { it.close() }
+            engine?.close()
+            chunks.close()
         }
     }
 
-    /** Voices may have been installed while the app was in the background. */
-    fun rescan() {
-        if (opening == 0 && options.isEmpty()) scan()
+    // Writes the audio in short slices and reports how loud each one is, for the figure.
+    private suspend fun play() {
+        try {
+            for (chunk in chunks) {
+                try {
+                    val samples = chunk.samples
+                    if (samples == null) {
+                        if (chunk.epoch == epoch) track?.stop() // plays out what is buffered
+                        scope.launch { done(chunk.epoch) }
+                    } else if (chunk.epoch == epoch) {
+                        val output = track ?: createTrack(chunk.rate).also { track = it }
+                        output.play()
+                        write(output, samples, chunk.epoch)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "playback failed", e)
+                    track?.release()
+                    track = null
+                }
+            }
+        } finally {
+            track?.release()
+            track = null
+        }
     }
 
-    fun close() {
-        scope.cancel()
-        engines.forEach { it.second.shutdown() }
+    private fun write(output: AudioTrack, samples: FloatArray, of: Int) {
+        var at = 0
+        while (at < samples.size && of == epoch) {
+            val count = minOf(SLICE, samples.size - at)
+            var sum = 0f
+            for (i in at until at + count) sum += samples[i] * samples[i]
+            level(sqrt(sum / count))
+            val written = output.write(samples, at, count, AudioTrack.WRITE_BLOCKING)
+            if (written <= 0) break
+            at += written
+        }
     }
 
-    private fun open(name: String?) {
-        opening++
-        lateinit var engine: TextToSpeech
-        // Posted, because the callback can run before the constructor returns.
-        engine = TextToSpeech(context, { status -> scope.launch { opened(name, engine, status) } }, name)
-    }
-
-    private fun opened(name: String?, engine: TextToSpeech, status: Int) {
-        opening--
-        if (status == TextToSpeech.SUCCESS) {
-            engine.setOnUtteranceProgressListener(progress)
-            engine.setAudioAttributes(
+    private fun createTrack(rate: Int): AudioTrack {
+        val format = AudioFormat.Builder()
+            .setSampleRate(rate)
+            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        return AudioTrack.Builder()
+            .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
-            val own = name ?: engine.defaultEngine.orEmpty()
-            engines += own to engine
-            // Google's voices are usually the most natural; offer them too if the
-            // phone's default is another engine (Samsung phones, for example).
-            if (name == null && own != GOOGLE && engine.engines.any { it.name == GOOGLE }) open(GOOGLE)
-        } else {
-            Log.w(TAG, "speech engine ${name ?: "(default)"} failed to start: $status")
-            engine.shutdown()
-        }
-        if (opening == 0) scan()
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(maxOf(minimum, SLICE * 4 * 4))
+            .build()
     }
 
-    private fun scan() {
-        options = engines
-            .sortedByDescending { it.first == GOOGLE }
-            .flatMap { (name, engine) -> voicesOf(name, engine) }
-        chosen = options.indexOfFirst { it.id == prefs.getString(CHOICE, null) }.coerceAtLeast(0)
-        report()
+    private fun done(of: Int) {
+        if (of != epoch || pending == 0) return
+        if (--pending == 0) spoken()
     }
 
-    private fun voicesOf(name: String, engine: TextToSpeech): List<Option> {
-        if (engine.isLanguageAvailable(Locale.GERMANY) < TextToSpeech.LANG_AVAILABLE) return emptyList()
-        val all = runCatching { engine.voices }.getOrNull().orEmpty()
-        if (all.isEmpty()) return listOf(Option("$name/", engine, null))
-        return all
-            .filter {
-                it.locale.language in GERMAN &&
-                    !it.isNetworkConnectionRequired && // nothing leaves the phone
-                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
-            }
-            .sortedWith(compareBy({ rank(it.name) }, { it.name }))
-            .map { Option("$name/${it.name}", engine, it) }
-    }
-
-    // Android does not tell whether a voice is female. These are tried first; the
-    // person can switch in the app.
-    private fun rank(name: String) = PREFERRED.indexOf(name).let { if (it < 0) PREFERRED.size else it }
-
-    private val progress = object : UtteranceProgressListener() {
-        // Called on the engine's own thread.
-        override fun onStart(id: String) {
-            scope.launch { if (isCurrent(id)) startTicker() }
-        }
-
-        override fun onDone(id: String) {
-            scope.launch { done(id) }
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onError(id: String) {
-            scope.launch { done(id) }
-        }
-
-        override fun onStop(id: String, interrupted: Boolean) {
-            scope.launch { done(id) }
-        }
-    }
-
-    private fun isCurrent(id: String) = id.substringBefore(':') == epoch.toString()
-
-    private fun done(id: String) {
-        if (!isCurrent(id) || pending == 0) return
-        if (--pending == 0) {
-            stopTicker()
-            spoken()
-        }
-    }
-
-    // The engine gives no loudness, so the figure moves in a speech-like rhythm.
-    private fun startTicker() {
-        if (ticker != null) return
-        ticker = scope.launch {
-            while (true) {
-                send(JSONObject().put("type", "level").put("level", 0.3 + Random.nextDouble() * 0.6).toString())
-                delay(130)
-            }
-        }
-    }
-
-    private fun stopTicker() {
-        ticker?.cancel()
-        ticker = null
+    private fun level(rms: Float) {
+        val json = JSONObject().put("type", "level").put("level", minOf(1.0, rms * 5.0)).toString()
+        scope.launch { send(json) }
     }
 
     private fun spoken() = send(JSONObject().put("type", "spoken").toString())
 
+    private fun show(state: String, progress: Double = 0.0, detail: String = "") {
+        this.state = state
+        this.progress = progress
+        this.detail = detail
+        report()
+    }
+
     private companion object {
         const val TAG = "Chatbot"
-        const val CHOICE = "choice"
-        const val GOOGLE = "com.google.android.tts"
-        val GERMAN = setOf("de", "deu")
-        val PREFERRED = listOf("de-de-x-nfh-local", "de-de-x-dea-local", "de-DE-language")
+        const val CHOICE = "pocket"
+        const val TRIAL = "trying"
+        const val SLICE = 2048
+        val VOICES = listOf("anna" to "Anna", "mary" to "Mary") // file name to label
+        val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
     }
 }

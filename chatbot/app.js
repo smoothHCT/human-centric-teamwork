@@ -103,8 +103,10 @@ function hush() {
 }
 
 function showVoice(status) {
+  const loaded = voices.state === 'downloading' && status.state === 'ready';
   voices = status;
   updateControls();
+  if (loaded) say('Hallo! Schön, dass du da bist.', 1);
 }
 
 // Switches to the next voice and lets it introduce itself.
@@ -166,11 +168,15 @@ function updateControls() {
   speakerButton.toggleAttribute('data-muted', muted);
   speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
   nextVoiceButton.hidden = voices.state !== 'ready' || voices.count < 2;
-  voiceNote.hidden = !ready || !(voices.state === 'missing' || showingChoice);
-  voiceNote.disabled = showingChoice;
-  voiceNote.textContent = showingChoice
-    ? `Stimme ${voices.index} von ${voices.count}`
-    : 'Deutsche Stimme installieren';
+  const choosing = showingChoice && voices.state === 'ready';
+  voiceNote.hidden = !ready || !(choosing || ['missing', 'downloading', 'error'].includes(voices.state));
+  voiceNote.disabled = choosing || voices.state === 'downloading';
+  voiceNote.textContent = choosing
+    ? voices.name ?? `Stimme ${voices.index} von ${voices.count}`
+    : {
+      downloading: `Stimme wird geladen … ${Math.floor((voices.progress ?? 0) * 100)} %`,
+      error: `${voices.detail || 'Stimme fehlt.'} Erneut versuchen`,
+    }[voices.state] ?? 'Stimme laden (140 MB)';
 }
 
 // --------------------------------------------------------------- messages
@@ -320,7 +326,7 @@ resetButton.addEventListener('click', () => {
 });
 
 actionButton.addEventListener('click', () => backend.action());
-voiceNote.addEventListener('click', () => backend.voice.install());
+voiceNote.addEventListener('click', () => backend.voice.load());
 nextVoiceButton.addEventListener('click', nextVoice);
 speakerButton.addEventListener('click', () => {
   muted = !muted;
