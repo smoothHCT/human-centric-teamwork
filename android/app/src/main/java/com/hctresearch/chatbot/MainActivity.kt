@@ -2,6 +2,7 @@ package com.hctresearch.chatbot
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.media.AudioManager
 import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -25,6 +26,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC // volume keys control the voice
         web = WebView(this)
         val root = FrameLayout(this).apply { addView(web) }
         setContentView(root)
@@ -63,6 +65,12 @@ class MainActivity : Activity() {
             message.data?.let(controller::handle)
         }
         web.loadUrl("$ORIGIN/assets/index.html")
+    }
+
+    override fun onStop() {
+        // No talking from the background.
+        if (::controller.isInitialized) controller.hush()
+        super.onStop()
     }
 
     override fun onDestroy() {

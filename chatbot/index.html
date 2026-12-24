@@ -13,9 +13,18 @@
   <main>
     <header>
       <p id="status" data-kind="off" role="status">Verbinde …</p>
-      <button id="reset" type="button" aria-label="Neuer Chat" title="Neuer Chat" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
+      <div class="tools">
+        <button id="speaker" class="round" type="button" aria-label="Stimme ausschalten" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4z"/>
+            <path class="waves" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>
+            <path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/>
+          </svg>
+        </button>
+        <button id="reset" class="round" type="button" aria-label="Neuer Chat" title="Neuer Chat" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
     </header>
 
     <section class="stage">
@@ -34,6 +43,8 @@
       </div>
 
       <div id="messages" aria-live="polite"></div>
+
+      <button id="voice-load" type="button" hidden>Stimme laden (145 MB)</button>
 
       <form id="composer">
         <textarea id="input" rows="1" placeholder="Schreib mir etwas …" aria-label="Nachricht" autofocus></textarea>

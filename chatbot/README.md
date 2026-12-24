@@ -39,6 +39,10 @@ geöffneten Tab und ist nach dem Neuladen weg.
 | Stimmung der Antwort | lachende, große oder traurige Augen |
 | Ollama nicht erreichbar | Augen fast geschlossen |
 
+Antworten werden vorgelesen, wenn auf dem Rechner eine deutsche Systemstimme
+installiert ist (es werden nur lokale Stimmen benutzt). Der Klang hängt vom
+Betriebssystem ab; die natürlichere Stimme gibt es in der Android-App.
+
 Die Stimmung wählt das Modell selbst: Es beginnt jede Antwort mit einem Tag wie
 `[happy]`, das die Oberfläche auswertet und ausblendet.
 

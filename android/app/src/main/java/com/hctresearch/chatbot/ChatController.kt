@@ -23,6 +23,7 @@ import org.json.JSONObject
 class ChatController(private val context: Context, private val send: (String) -> Unit) {
     private val scope = MainScope()
     private val store = ModelStore(context)
+    private val voice = Voice(context, send)
     private val prefs = context.getSharedPreferences("engine", Context.MODE_PRIVATE)
     private val generation = Mutex()
 
@@ -43,7 +44,13 @@ class ChatController(private val context: Context, private val send: (String) ->
     fun handle(message: String) {
         val json = JSONObject(message)
         when (json.getString("type")) {
-            "status" -> send(state)
+            "status" -> {
+                send(state)
+                voice.report()
+            }
+            "voice" -> voice.load()
+            "say" -> voice.say(json.getString("text"), json.optDouble("speed", 1.0).toFloat())
+            "hush" -> voice.hush()
             "setup" -> prepare()
             "generate" -> generate(json)
             "stop" -> if (json.getInt("id") == activeId) {
@@ -179,7 +186,10 @@ class ChatController(private val context: Context, private val send: (String) ->
         engine = null
     }
 
+    fun hush() = voice.hush()
+
     fun close() {
+        voice.close()
         stoppedId = activeId
         session?.cancel()
         scope.cancel()

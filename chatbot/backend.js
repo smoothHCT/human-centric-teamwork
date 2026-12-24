@@ -6,9 +6,65 @@
 //   stream(messages, signal) yields the reply piece by piece
 //   action()                 runs the offered action (download the model)
 //   refresh()                checks the state again
+//   voice                    reads replies aloud:
+//     watch({ state, level, done }), load(), say(text, speed), hush()
+//     state is 'unavailable', 'missing', 'downloading', 'ready' or 'error'
 
 const OLLAMA = 'http://127.0.0.1:11434';
 const MODEL = 'gemma4:e2b';
+
+// On the desktop the system's own German voices are used, only ones that run
+// on this computer (some browser voices would send the text to a server).
+function browserVoice() {
+  const synth = window.speechSynthesis;
+  const female = /anna|petra|katja|hedda|helena|marlene|vicki|seraphina|amala|female|weiblich/i;
+  const male = /thorsten|markus|stefan|conrad|yannick|martin|viktor|\bmale\b|männlich/i;
+  let listener = null;
+  let voice = null;
+  let pending = 0;
+  let ticker = 0;
+
+  const pick = () => {
+    const local = synth.getVoices().filter((v) => v.lang.startsWith('de') && v.localService && !male.test(v.name));
+    voice = local.find((v) => female.test(v.name)) ?? local[0] ?? null;
+    listener?.state({ state: voice ? 'ready' : 'unavailable' });
+  };
+
+  const settle = () => {
+    if (pending > 0) return;
+    clearInterval(ticker);
+    ticker = 0;
+    listener?.done();
+  };
+
+  return {
+    watch(callbacks) {
+      listener = callbacks;
+      if (!synth) return listener.state({ state: 'unavailable' });
+      synth.addEventListener('voiceschanged', pick);
+      pick();
+    },
+    load() {},
+    say(text, speed) {
+      if (!voice) return;
+      const utterance = Object.assign(new SpeechSynthesisUtterance(text), { voice, lang: voice.lang, rate: speed });
+      // Browsers give no loudness, so the figure nods in a speech-like rhythm.
+      ticker ||= setInterval(() => listener?.level(0.3 + Math.random() * 0.6), 130);
+      pending += 1;
+      utterance.onend = utterance.onerror = () => {
+        pending = Math.max(0, pending - 1);
+        settle();
+      };
+      synth.speak(utterance);
+    },
+    hush() {
+      if (!synth || !pending) return;
+      pending = 0;
+      synth.cancel();
+      settle();
+    },
+  };
+}
 
 function ollamaBackend() {
   let report = () => {};
@@ -27,6 +83,7 @@ function ollamaBackend() {
   }
 
   return {
+    voice: browserVoice(),
     refresh,
     action() {},
     watch(onStatus) {
@@ -88,12 +145,16 @@ function nativeBackend(bridge) {
   let report = () => {};
   let nextId = 0;
   let current = null; // the reply being generated
+  let voice = null; // listener for the voice
 
   const post = (message) => bridge.postMessage(JSON.stringify(message));
 
   bridge.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.type === 'status') return report(nativeStatus(message));
+    if (message.type === 'voice') return voice?.state(message);
+    if (message.type === 'level') return voice?.level(message.level);
+    if (message.type === 'spoken') return voice?.done();
     if (current?.id !== message.id) return;
     if (message.type === 'token') current.queue.push(message.text);
     if (message.type === 'done') current.done = true;
@@ -102,6 +163,12 @@ function nativeBackend(bridge) {
   };
 
   return {
+    voice: {
+      watch(callbacks) { voice = callbacks; },
+      load: () => post({ type: 'voice' }),
+      say: (text, speed) => post({ type: 'say', text, speed }),
+      hush: () => post({ type: 'hush' }),
+    },
     refresh: () => post({ type: 'status' }),
     action: () => post({ type: 'setup' }),
     watch(onStatus) {

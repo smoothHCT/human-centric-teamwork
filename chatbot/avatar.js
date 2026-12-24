@@ -550,6 +550,7 @@ export function createAvatar(canvas) {
   return {
     setState(value) { state = value; },
     setMood(value) { mood = MOODS[value] ? value : 'neutral'; },
-    pulse() { energy = Math.min(1, energy + 0.45); },
+    // A bump for each new piece of text, or the loudness of the voice (0 … 1).
+    pulse(level) { energy = level === undefined ? Math.min(1, energy + 0.45) : Math.max(energy, level); },
   };
 }
