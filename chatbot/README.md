@@ -1,0 +1,47 @@
+# Lokaler Chatbot mit Gemma 4 E2B
+
+Ein Chatbot mit animierter Figur, der komplett auf dem eigenen Rechner läuft.
+Das Sprachmodell kommt von [Ollama](https://ollama.com), die Oberfläche ist
+reines HTML, CSS und JavaScript (WebGL2) ohne Abhängigkeiten.
+
+## Starten
+
+1. Ollama installieren: <https://ollama.com/download> (aktuelle Version).
+2. Modell einmalig herunterladen (ca. 4,6 GB):
+
+   ```sh
+   ollama pull gemma4:e2b
+   ```
+
+3. Falls Ollama nicht schon im Hintergrund läuft: `ollama serve`
+4. In diesem Ordner einen kleinen Webserver starten:
+
+   ```sh
+   python3 -m http.server 8000 --bind 127.0.0.1
+   ```
+
+5. <http://localhost:8000> öffnen.
+
+Nach dem Download wird keine Internetverbindung mehr gebraucht. Die Seite
+spricht nur mit Ollama auf `127.0.0.1:11434`; der Verlauf liegt nur im
+geöffneten Tab und ist nach dem Neuladen weg.
+
+## Was die Figur macht
+
+| Situation | Verhalten |
+| --- | --- |
+| Ruhe | atmet, blinzelt, folgt dem Mauszeiger |
+| Du tippst | neigt den Kopf und hört zu |
+| Modell rechnet | schaut nachdenklich zur Seite |
+| Antwort erscheint | nickt im Takt des Textes |
+| Stimmung der Antwort | lachende, große oder traurige Augen |
+| Ollama nicht erreichbar | Augen fast geschlossen |
+
+Die Stimmung wählt das Modell selbst: Es beginnt jede Antwort mit einem Tag wie
+`[happy]`, das die Oberfläche auswertet und ausblendet.
+
+## Anpassen
+
+- Modell, Adresse und Persönlichkeit: Konstanten oben in `app.js`
+  (bei anderer Adresse auch `connect-src` in `index.html` ändern).
+- Form, Farben und Bewegungen der Figur: `avatar.js`.

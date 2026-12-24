@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' http://127.0.0.1:11434; img-src 'self' data:">
+  <title>Lokaler Chatbot · Gemma 4</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <section class="stage">
+      <canvas id="avatar" role="img" aria-label="Figur des Chatbots"></canvas>
+    </section>
+
+    <section class="chat" aria-label="Chat">
+      <header>
+        <div>
+          <p id="status" data-kind="off" role="status">Verbinde …</p>
+          <code id="hint" hidden></code>
+        </div>
+        <button id="reset" type="button" hidden>Neuer Chat</button>
+      </header>
+
+      <div id="messages" aria-live="polite"></div>
+
+      <form id="composer">
+        <textarea id="input" rows="1" placeholder="Schreib mir etwas …" aria-label="Nachricht" autofocus></textarea>
+        <button id="send" type="submit" disabled>Senden</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
