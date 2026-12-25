@@ -473,6 +473,7 @@ export function createAvatar(canvas) {
   let swell = 0; // energy without its sudden jumps, in two stages
   let talk = 0;
   let speaking = 0; // how much of her mouth is there
+  let opened = 0; // and how far it is open
   let gesturing = false; // the hands are on the move
   let nextBlink = 1.5;
   let blinkStart = -1;
@@ -492,13 +493,14 @@ export function createAvatar(canvas) {
     size = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
   }).observe(canvas);
 
-  function frame() {
+  function frame(time) {
     requestAnimationFrame(frame);
-    const now = performance.now() / 1000;
-    // 60 pictures a second are enough (some screens ask for 120). While the
-    // model writes, it needs the graphics chip more than the figure does, but
-    // moving hands look jerky below 60.
-    if (now - last < (busy && !gesturing ? 1 / 30 : 1 / 60) - 0.004) return;
+    const now = time / 1000;
+    // Every picture up to about 100 a second (a 90 Hz screen gets all of its
+    // own, a 120 Hz one every other). Half as many only where little moves:
+    // while she thinks, or behind an open menu.
+    const resting = (busy && state === 'thinking' && !gesturing) || document.querySelector('dialog[open]');
+    if (now - last < (resting ? 1 / 30 - 0.004 : 0.0095)) return;
     const dt = Math.min(0.05, now - last);
     last = now;
     const motion = calm.matches ? 0.15 : 1;
@@ -567,7 +569,7 @@ export function createAvatar(canvas) {
     // loud as the voice, with a quicker open and shut on top.
     speaking += ((state === 'speaking' ? 1 : 0) - speaking) * (1 - Math.exp(-dt * 8));
     const syllable = Math.abs(Math.sin(now * 11) * Math.sin(now * 4.3 + 1));
-    const openness = Math.min(1, talk * 1.5) * (0.25 + 0.75 * syllable);
+    opened += (Math.min(1, talk * 1.5) * (0.25 + 0.75 * syllable) - opened) * (1 - Math.exp(-dt * 22));
     // Head and shoulders go along with the gestures (from the last picture).
     const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
     const yaw = pose.yaw + turned;
@@ -600,7 +602,7 @@ export function createAvatar(canvas) {
     gl.uniform1f(u.sad, pose.sad);
     gl.uniform1f(u.eyeScale, pose.eyeScale * (1 + 0.05 * talk));
     gl.uniform1f(u.warmth, talk);
-    gl.uniform2f(u.mouth, speaking, openness);
+    gl.uniform2f(u.mouth, speaking, opened);
 
     for (const [mesh, isHead] of [[body, 0], [head, 1]]) {
       gl.uniform1i(u.isHead, isHead);

@@ -435,6 +435,28 @@ function render(element, text) {
   });
 }
 
+// The list moves to its end in one soft motion instead of jumping there.
+let gliding = 0;
+const stopGliding = () => {
+  cancelAnimationFrame(gliding);
+  gliding = 0;
+};
+function glide() {
+  if (gliding) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = () => {
+    const gap = messagesEl.scrollHeight - messagesEl.clientHeight - messagesEl.scrollTop;
+    const before = messagesEl.scrollTop;
+    messagesEl.scrollTop += still ? gap : Math.max(1, gap * 0.2);
+    gliding = gap > 1 && messagesEl.scrollTop !== before ? requestAnimationFrame(step) : 0;
+  };
+  gliding = requestAnimationFrame(step);
+}
+// A finger on the list takes over.
+messagesEl.addEventListener('pointerdown', stopGliding);
+messagesEl.addEventListener('wheel', stopGliding, { passive: true });
+const atEnd = () => gliding !== 0 || messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+
 function addMessage(role, text = '', image = null) {
   const element = document.createElement('div');
   element.className = `message ${role}`;
@@ -442,7 +464,7 @@ function addMessage(role, text = '', image = null) {
   render(element, text);
   if (image) element.prepend(Object.assign(new Image(), { src: image, alt: 'Dein Foto' }));
   messagesEl.append(element);
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+  glide();
   return element;
 }
 
@@ -516,7 +538,7 @@ function showActions(bubble) {
   if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
   bubble.after(row);
   actions = row;
-  row.scrollIntoView({ block: 'nearest' });
+  row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 messagesEl.addEventListener('click', (event) => {
@@ -609,13 +631,25 @@ async function generate(messages, bubble, turn) {
   let raw = '';
   let text = '';
   let painting = 0;
-  // The text is drawn at most once per screen refresh, however fast it arrives.
-  const paint = () => {
-    painting = 0;
-    const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+  // The model delivers in uneven lumps. On screen the letters follow at an even
+  // pace, faster the further they are behind.
+  let shown = 0;
+  let drawn = 0;
+  const draw = (length) => {
+    const follow = atEnd();
     bubble.classList.remove('pending');
-    render(bubble, text);
-    if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+    render(bubble, text.slice(0, length));
+    if (follow) glide();
+  };
+  const paint = (time) => {
+    const dt = drawn ? Math.min(0.1, (time - drawn) / 1000) : 0.016;
+    drawn = time;
+    shown = Math.min(text.length, shown + Math.max(1, Math.round(Math.max(45, (text.length - shown) * 5) * dt)));
+    // (Not between the two halves of an emoji.)
+    if (/[\uD800-\uDBFF]/.test(text[shown - 1] ?? '')) shown += 1;
+    draw(shown);
+    painting = shown < text.length ? requestAnimationFrame(paint) : 0;
+    if (!painting) drawn = 0;
   };
   spoken = 0;
   marked = 0;
@@ -634,10 +668,8 @@ async function generate(messages, bubble, turn) {
       sayNewSentences(reply);
     }
   } finally {
-    if (painting) {
-      cancelAnimationFrame(painting);
-      paint();
-    }
+    cancelAnimationFrame(painting);
+    if (text) draw(text.length);
   }
   return raw;
 }
@@ -720,7 +752,7 @@ async function send(text, attached = null, replaced = null) {
     }
     history.push(asked, answer);
     memory.keep(history);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    glide();
   } else {
     bubble.remove();
     if (replaced) restore(replaced);
@@ -930,9 +962,9 @@ input.addEventListener('input', () => {
 // The conversation runs on underneath the input bar, which keeps its own height free.
 const dock = document.querySelector('.dock');
 new ResizeObserver(() => {
-  const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+  const follow = atEnd();
   dock.parentElement.style.setProperty('--dock', `${dock.offsetHeight}px`);
-  if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (follow) glide();
 }).observe(dock);
 
 const glass = createGlass([...document.querySelectorAll('.field, #attach, #voice-note')]);
