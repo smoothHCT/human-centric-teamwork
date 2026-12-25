@@ -5,6 +5,7 @@ import { readReply, newFacts } from './reply.js';
 import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
 import { createLife, greeting } from './life.js';
+import { createGlass } from './glass.js';
 import { createMenu } from './menu.js';
 import { confirmation, parseReminder } from './reminders.js';
 
@@ -851,6 +852,23 @@ input.addEventListener('input', () => {
   if (!controller && !voicing && ready) avatar.setState(restingState());
   if (!controller) life.typed(input.value);
   updateControls();
+});
+
+// The conversation runs on underneath the input bar, which keeps its own height free.
+const dock = document.querySelector('.dock');
+new ResizeObserver(() => {
+  const atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+  dock.parentElement.style.setProperty('--dock', `${dock.offsetHeight}px`);
+  if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+}).observe(dock);
+
+const glass = createGlass([...document.querySelectorAll('.round, .contact, .field, #attach, #voice-note')]);
+const glassSwitch = $('glass-effect');
+glassSwitch.checked = localStorage?.getItem('glass') !== '0';
+glass.set(glassSwitch.checked);
+glassSwitch.addEventListener('change', () => {
+  localStorage?.setItem('glass', glassSwitch.checked ? '1' : '0');
+  glass.set(glassSwitch.checked);
 });
 
 // The keyboard shrinks the window: keep the latest message in view.

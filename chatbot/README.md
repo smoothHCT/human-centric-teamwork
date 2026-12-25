@@ -113,6 +113,8 @@ Eine Akzentfarbe, gruppierte Listen, ein Blatt von unten (wegwischbar), Hell und
 Dunkel nach der Einstellung des Geräts. Schrift ist Inter (`fonts/`, SIL Open
 Font License), weil Apples eigene nicht mitgeliefert werden darf.
 
+**Liquid Glass:** Knöpfe, Eingabefeld und Menü sind nach Apples Regeln aus Glas, der Inhalt (die Nachrichten) bleibt fest und läuft darunter durch. Den Rand, der das Bild wie eine Linse bricht, zeichnet `glass.js`. Unter „Optionen“ lässt sich der Effekt abschalten; bei reduzierter Transparenz ist er aus.
+
 ## Fotos und Online-Dienste
 
 Über den Kamera-Knopf kannst du ein Foto mitschicken, das Modell beschreibt es.

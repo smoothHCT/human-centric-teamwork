@@ -25,6 +25,13 @@
   --glass: rgb(255 255 255 / 0.78);
   --edge: rgb(255 255 255 / 0.9);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 18px rgb(0 0 0 / 0.08);
+  /* Liquid Glass: how much it tints, and the light caught on its rim. */
+  --pane: rgb(255 255 255 / 0.5);
+  --pane-sheet: rgb(242 242 247 / 0.78);
+  --sheen: rgb(255 255 255 / 0.55);
+  --rim: rgb(255 255 255 / 0.95);
+  --rim-low: rgb(255 255 255 / 0.6);
+  --lift: 0 0 0 0.5px rgb(0 0 0 / 0.07), 0 8px 24px rgb(0 0 0 / 0.12);
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -44,6 +51,12 @@
     --glass: rgb(44 44 46 / 0.82);
     --edge: rgb(255 255 255 / 0.1);
     --shadow: 0 4px 18px rgb(0 0 0 / 0.5);
+    --pane: rgb(52 52 58 / 0.5);
+    --pane-sheet: rgb(28 28 30 / 0.78);
+    --sheen: rgb(255 255 255 / 0.12);
+    --rim: rgb(255 255 255 / 0.34);
+    --rim-low: rgb(255 255 255 / 0.14);
+    --lift: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -126,7 +139,8 @@ header {
 header button { pointer-events: auto; }
 .tools { display: flex; gap: 8px; }
 
-/* Glass without a blur: a blur would be computed anew for every frame of the figure. */
+/* How they look with the glass switched off (a blur is computed anew for every
+   frame of the figure, which not every phone can spare). */
 .round, .contact {
   background: var(--glass);
   box-shadow: inset 0 0 0 0.5px var(--edge), var(--shadow);
@@ -173,10 +187,11 @@ header button { pointer-events: auto; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 64px 14px 10px;
+  padding: 64px 14px calc(var(--dock, 68px) + 4px);
+  scroll-padding-bottom: var(--dock, 68px);
   /* Older messages dissolve instead of being cut off. */
-  -webkit-mask-image: linear-gradient(transparent, #000 56px);
-  mask-image: linear-gradient(transparent, #000 56px);
+  -webkit-mask-image: linear-gradient(transparent, #000 56px, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(transparent, #000 56px, #000 calc(100% - 26px), transparent);
 }
 
 .message {
@@ -204,6 +219,8 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; lette
 
 /* ------------------------------------------------------------ composer */
 
+.dock { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; pointer-events: none; }
+.dock > * { pointer-events: auto; }
 #composer { display: flex; align-items: flex-end; gap: 8px; margin: 4px 12px 12px; }
 .field {
   flex: 1;
@@ -232,7 +249,7 @@ textarea {
 }
 textarea::placeholder, input::placeholder { color: var(--secondary); }
 
-#attach { width: 44px; height: 44px; color: var(--secondary); }
+#attach { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--secondary); }
 #attach:disabled { opacity: 0.4; }
 #send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: var(--tint-fill); color: #fff; }
 #send svg { stroke-width: 2.4; }
@@ -343,7 +360,7 @@ button.link { min-height: 32px; padding: 0; background: none; color: var(--tint)
   canvas { top: 44px; height: calc(100% - 44px); }
   /* The chat starts where the shoulders fade out. */
   .chat { flex: 1; margin-top: -28px; }
-  #messages { padding-top: 36px; -webkit-mask-image: linear-gradient(transparent, #000 36px); mask-image: linear-gradient(transparent, #000 36px); }
+  #messages { padding-top: 36px; scroll-padding-top: 36px; -webkit-mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 26px), transparent); }
   #setup, #greeting { margin-top: 40px; }
   dialog { width: 100%; margin: auto 0 0; border-radius: 28px 28px 0 0; }
 }
@@ -364,8 +381,30 @@ button.link { min-height: 32px; padding: 0; background: none; color: var(--tint)
   dialog section { min-height: 0; }
 }
 
+/* -------------------------------------------------------- liquid glass */
+
+/* Only what floats above the content is glass, and never glass on glass: the
+   buttons inside the field and everything inside the sheet keep plain fills. */
+body.glass :is(.round, .contact, .field, #attach, #voice-note) {
+  background: linear-gradient(135deg, var(--sheen), transparent 38%, transparent 68%, color-mix(in srgb, var(--sheen) 55%, transparent)), var(--pane);
+  -webkit-backdrop-filter: blur(9px) saturate(1.8);
+  backdrop-filter: blur(9px) saturate(1.8);
+  box-shadow: inset 1px 1px 0.5px var(--rim), inset -1px -1px 0.5px var(--rim-low), inset 0 0 9px var(--rim-low), var(--lift);
+}
+body.glass .field:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 28%, transparent), inset 1px 1px 0.5px var(--rim), var(--lift); }
+/* Under the finger the glass swells and springs back. */
+body.glass :is(.round, .contact, #attach):active:not(:disabled) { transform: scale(1.12); opacity: 1; }
+body.glass dialog {
+  background: var(--pane-sheet);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 1px 0.5px var(--rim), 0 -8px 40px rgb(0 0 0 / 0.2);
+}
+body.glass dialog::backdrop { background: rgb(0 0 0 / 0.16); }
+
 @media (prefers-reduced-transparency: reduce) {
   .round, .contact, .field { background: var(--card); }
+  body.glass :is(.round, .contact, .field, #attach, #voice-note, dialog) { background: var(--card); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
