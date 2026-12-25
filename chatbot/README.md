@@ -55,6 +55,8 @@ Zeigefinger bei Wichtigem, Zählen ab dem Daumen, Hand am Kinn beim Nachdenken.
 Tippst du die Figur an, winkt sie.
 Keine Geste fällt zweimal gleich aus, und Kopf und Schultern gehen mit.
 
+**Berühren:** Sie folgt deinem Finger mit dem Blick. Streichelst du über ihren Kopf, schließt sie lächelnd die Augen; ein Tipper auf den Kopf gibt ein Nicken, einer auf den Körper ein Winken.
+
 ## Gedächtnis, Persönlichkeiten, Eigenleben
 
 Über den Menü-Knopf:

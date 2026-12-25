@@ -888,12 +888,48 @@ $('title').addEventListener('click', () => {
   menu.open('persona');
 });
 
-// A tap on the figure makes it wave.
-$('avatar')?.addEventListener('click', () => {
-  if (controller || voicing) return;
+// Touching her: a tap on the head gets a nod, stroking it makes her close her
+// eyes and smile, and a tap anywhere else a wave.
+const figure = $('avatar');
+let touch = null; // the finger on the figure: { x, y, path, head, stroked }
+
+function onHead({ clientX, clientY }) {
+  const box = figure.getBoundingClientRect();
+  return clientY - box.top < box.height * 0.55 && Math.abs(clientX - box.left - box.width / 2) < box.height * 0.2;
+}
+
+// A smile that fades again by itself.
+function delight(seconds) {
+  setMood('happy');
+  clearTimeout(moodTimer);
+  moodTimer = setTimeout(() => setMood('neutral'), seconds * 1000);
+}
+
+figure?.addEventListener('pointerdown', (event) => {
+  touch = { x: event.clientX, y: event.clientY, path: 0, head: onHead(event), stroked: false };
+});
+figure?.addEventListener('pointermove', (event) => {
+  if (!touch || !event.buttons) return;
+  touch.path += Math.hypot(event.clientX - touch.x, event.clientY - touch.y);
+  Object.assign(touch, { x: event.clientX, y: event.clientY });
+  if (!touch.head || touch.path < 90 || !onHead(event) || controller || voicing) return;
+  if (!touch.stroked) {
+    touch.stroked = true;
+    life.touched();
+  }
+  delight(3);
+  avatar.closeEyes(0.9); // for as long as the stroking goes on
+});
+figure?.addEventListener('click', (event) => {
+  const stroked = touch?.stroked;
+  const head = onHead(event);
+  touch = null;
+  if (stroked || controller || voicing) return;
   life.touched();
   avatar.gesture(null);
-  avatar.gesture('wave', 2.2);
+  if (!head) return avatar.gesture('wave', 2.2);
+  delight(3);
+  avatar.nod(1.3);
 });
 
 // A text or picture another app shared with her. It waits in the field: only

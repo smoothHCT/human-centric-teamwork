@@ -228,7 +228,8 @@ class ChatController(
                     Log.w(TAG, "GPU not usable for photos", e)
                     start(Backend.GPU(), Backend.CPU())
                 }
-                if (trial) gpu.end() // the first reply is the real test
+                // The first reply is the real test; later, a good load clears old strikes.
+                if (trial) gpu.end() else gpu.success()
                 onGpu = true
                 return loaded
             } catch (e: Exception) {
