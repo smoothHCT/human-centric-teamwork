@@ -109,6 +109,7 @@ class MainActivity : Activity() {
                 JSONObject().put("type", "alarmed").put("id", json.getInt("id")).put("error", clock.set(json)).toString(),
             )
             "clock" -> clock.show(json.optBoolean("timers"))
+            "awake" -> web.keepScreenOn = json.optBoolean("on")
             else -> controller.handle(message)
         }
     }

@@ -74,7 +74,7 @@ class Voice(
 
     /** Takes the ElevenLabs key, or forgets it if [newKey] is empty. */
     fun connect(newKey: String) {
-        hush()
+        hush(tell = true) // the page waits for the end of what was being said
         key = newKey.trim()
         prefs.edit().putString(KEY, key).apply()
         online = null

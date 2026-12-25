@@ -41,7 +41,7 @@ const PROVIDERS = {
 
 // A choice of OpenRouter's models that can all look at photos.
 const MODELS = {
-  'google/gemma-4-31b-it:free': ['Gemma 4 31B', 'kostenlos, mit Tageslimit'],
+  'google/gemma-4-31b-it:free': ['Gemma 4 31B', 'kostenlos, mit Tageslimit, weniger privat'],
   '~deepseek/deepseek-flash-latest': ['DeepSeek Flash', 'sehr günstig'],
   '~openai/gpt-terra-latest': ['ChatGPT (GPT Terra)', 'klug, kostet mehr'],
   '~google/gemini-flash-latest': ['Gemini Flash', 'klug, kostet mehr'],

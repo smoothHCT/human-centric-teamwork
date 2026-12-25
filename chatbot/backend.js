@@ -255,6 +255,7 @@ function nativeBackend(bridge) {
       post({ type: 'search', id, query });
     }),
     open: (url) => post({ type: 'open', url }),
+    awake: (on) => post({ type: 'awake', on }),
     refresh: () => post({ type: 'status' }),
     action: () => post({ type: 'setup' }),
     watch(onStatus) {

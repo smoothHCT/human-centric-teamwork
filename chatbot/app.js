@@ -213,6 +213,7 @@ function speakable(text) {
 function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
   const words = speakable(text);
   if (voices.state !== 'ready' || muted || !/\p{L}|\d/u.test(words)) return;
+  if (document.hidden && backend.ears) return;
   voicing = true;
   avatar.setState('speaking');
   backend.voice.say(words, speed);
@@ -337,7 +338,11 @@ function showStatus({ state, text, hint = '', action = '' }) {
 
 const restingState = () => (input.value.trim() ? 'listening' : 'idle');
 
+let awake = false;
+
 function updateControls() {
+  const talking = listening || (handsfree && conversing);
+  if (talking !== awake) backend.awake?.(awake = talking);
   avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim());
   sendButton.toggleAttribute('data-busy', busy);
@@ -440,6 +445,20 @@ function addSources(bubble, results) {
 const online = () => keys.provider !== 'gemma';
 const limits = () => LIMITS[online() ? 'online' : 'gemma'];
 
+// The small model on the phone often overlooks what the rules say about the
+// person, but not what stands next to a question about them.
+const THEMSELVES = /(?<!\p{L})(?:ich|mich|mein\p{L}{0,2})(?!\p{L})/iu;
+const QUESTION = /\?|^\s*(?:wie|wo|was|wer|wann|welche\p{L}*|woher|weißt|kennst|bin|habe?|mag|darf|kann)(?!\p{L})/iu;
+const ADVICE = /schlag\p{L}*\s.*vor|empf(?:ie|e)hl|(?<!\p{L})(?:ideen?|tipps?|rezepte?)(?!\p{L})/iu;
+
+function reminded(question) {
+  const facts = memory.facts();
+  const asks = ADVICE.test(question.content) || (THEMSELVES.test(question.content) && QUESTION.test(question.content));
+  if (online() || !facts.length || !asks) return question;
+  const known = facts.slice(-12).map((fact) => fact.replace(/[.!?]*$/, '.')).join(' ');
+  return { ...question, content: `${question.content}\n(Du weißt über mich: ${known})` };
+}
+
 function systemPrompt() {
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   let facts = memory.facts();
@@ -479,9 +498,11 @@ async function generate(messages, bubble, turn) {
   };
   spoken = 0;
   marked = 0;
+  turn.raw = ''; // kept, should the reply be stopped or cut off
   try {
     for await (const piece of backend.stream(messages, turn.signal)) {
       raw += piece;
+      turn.raw = raw;
       const reply = readReply(raw);
       if (reply.mood) setMood(reply.mood);
       if (!reply.text) continue;
@@ -521,12 +542,13 @@ async function send(text, attached = null) {
   const reminder = backend.clock && !attached ? parseReminder(text) : null;
   let timer = null; // was one set?
   try {
-    const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(), question];
+    const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(), reminded(question)];
     if (reminder) {
       if (reminder.kind === 'timer' || reminder.kind === 'alarm') {
         await backend.clock.set(reminder);
         timer = reminder.kind === 'timer';
       }
+      if (reminder.kind === 'cancel') timer = reminder.timers;
       raw = confirmation(reminder);
     } else {
       raw = await generate(messages, bubble, turn);
@@ -534,6 +556,7 @@ async function send(text, attached = null) {
     const { query } = readReply(raw);
     if (query && backend.search && keys.tavily && !turn.signal.aborted) {
       bubble.textContent = `Ich suche im Internet: ${query}`;
+      turn.raw = '';
       avatar.setState('thinking');
       results = await backend.search(query, turn.signal);
       messages.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results) });
@@ -541,6 +564,7 @@ async function send(text, attached = null) {
       if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
     }
   } catch (error) {
+    raw = turn.raw ?? '';
     if (error.name !== 'AbortError') {
       conversing = false;
       console.error(error);
@@ -717,6 +741,7 @@ const menu = createMenu({
   backend,
   newChat,
   openChat(id) {
+    if (id === memory.currentId()) return; // a reply may be on its way
     memory.open(id);
     showChat();
   },

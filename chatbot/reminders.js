@@ -1,53 +1,118 @@
 // Reminders and timers are read straight from the sentence, not left to the
 // model: a clock that rings at the wrong time, or never, is worse than none.
 
+const ONES = ['ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'];
 const NUMBERS = {
-  ein: 1, eine: 1, einer: 1, einem: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7,
-  acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, fünfzehn: 15, zwanzig: 20, dreißig: 30,
-  fünfundvierzig: 45, sechzig: 60,
+  ...Object.fromEntries(ONES.map((word, i) => [word, i + 1])),
+  eine: 1, einer: 1, einem: 1, eins: 1, zehn: 10, elf: 11, zwölf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15,
+  sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60,
 };
-const NUMBER = `(\\d+(?:[.,]\\d+)?|${Object.keys(NUMBERS).join('|')})`;
-const value = (word) => NUMBERS[word.toLowerCase()] ?? Number(word.replace(',', '.'));
+// einundzwanzig … neunundfünfzig
+for (const [tens, value] of [['zwanzig', 20], ['dreißig', 30], ['vierzig', 40], ['fünfzig', 50]]) {
+  ONES.forEach((one, i) => { NUMBERS[`${one}und${tens}`] = value + i + 1; });
+}
 
-// "Erinnere mich …", "Kannst du mich … erinnern?", "Stell einen Timer …", "Weck mich …".
-// Not "Erinnerst du dich …", which asks about memory.
-const ASKS = /\berinner(?:e|)\s+(?:mich|uns)\b|\b(?:mich|uns)\b[^.!?]*\berinnern\b|\b(?:timer|wecker)\b|\bweck(?:e|)\s+mich\b/i;
-const WANTS = /\b(?:erinner|stell|mach|setz|start|kannst du|bitte\b|weck(?:e)?\b|(?:timer|wecker) (?:auf|um|für|in)\b)/i;
-const NOT = /\b(?:nicht|kaum|nie) (?:mehr )?erinnern\b/i;
+// Letters like ü and ß are part of a word, which \b does not know.
+const START = '(?<![\\p{L}\\d])';
+const END = '(?![\\p{L}\\d])';
+const WORDS = Object.keys(NUMBERS).sort((a, b) => b.length - a.length).join('|');
+const NUMBER = `(\\d+(?:[.,]\\d+)?|${WORDS})${END}`;
+const value = (word) => NUMBERS[word.toLowerCase()] ?? Number(word.replace(',', '.'));
+const re = (source) => new RegExp(source, 'iu');
+
+// Is it about an alarm, a timer or being reminded at all?
+// ("Erinnerst du dich …" asks about memory and is not.)
+const ABOUT = re(`${START}(?:erinner(?:e|st)?\\s+(?:du\\s+)?(?:mich|uns)|timer|wecker|weck(?:e|st)?\\s+(?:du\\s+)?mich)${END}`
+  + `|${START}(?:mich|uns)${END}[^.!?]*${START}(?:erinnern|wecken)${END}|${START}ich${END}[^.!?]*(?:erinnert|geweckt) werden`
+  + `|${START}sag\\p{L}*\\s+mir${END}[^.!?]*${START}bescheid${END}|${START}meld(?:e|est)?\\s+dich${END}|nicht verschlaf`);
+const ORDER = re(`(?:^|[.!?,:;]\\s*|${START}(?:bitte|und|dann|also|hey|ok|okay)\\s+)(?:erinner|weck|stell(?!e?\\s+dir\\s+vor)|mach|setz|start|sag|meld)e?${END}`);
+const WISH = re(`${START}(?:kannst|könntest|würdest|magst|erinnerst|weckst) du${END}|${START}bitte${END}`
+  + `|^\\s*(?:\\d+\\s*(?:sekunden?|minuten?|stunden?)[\\s-]*)?(?:timer|wecker)${END}|${START}(?:timer|wecker) (?:auf|um|für|in)${END}`
+  + `|${START}ich (?:möchte|will|muss|brauche)${END}[^.!?]*(?:erinner|timer|wecker|geweckt)`);
+// Telling what happened asks for nothing.
+const PAST = re(`${START}(?:habe?|hast|hat|hatte\\p{L}*|haben|bin|ist|war)${END}[^.!?]*${START}(?:ge\\p{L}+(?:t|en)|verschlafen|überhört)${END}`);
+const NOT = re(`(?:nicht|kaum|nie) (?:mehr )?erinnern|${START}erinnere?\\s+(?:mich\\s+)?nicht${END}`);
+const THING = '(?:wecker|timer|erinnerung)';
+const OFF = '(?:lösch\\p{L}*|abstell\\p{L}*|abbrech\\p{L}*|deaktivier\\p{L}*|ausschalt\\p{L}*|entfern\\p{L}*|stopp\\p{L}*|beend\\p{L}*)';
+const CANCEL = re(`${START}${OFF}[^.!?]*${START}${THING}|${THING}[^.!?]*${START}${OFF}`
+  + `|${START}(?:stell|schalt|mach|brich)\\p{L}*${END}[^.!?]*${THING}[^.!?]*${START}(?:aus|ab)${END}(?=\\s*(?:[.!?,]|$))`);
+// Days other than today and tomorrow: more than the clock app can do.
+const FAR = re(`übermorgen|(?:nächste|kommende)[nr]? (?:woche|monat|jahr)|${START}in \\S+ (?:tage?n?|wochen?|monate?n?|jahre?n?)${END}`
+  + `|${START}(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|wochenende)${END}`
+  + `|\\d{1,2}\\.\\s*(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)|${START}am \\d{1,2}\\.\\s*\\d{1,2}\\.`);
 
 const units = { sekunde: 1, minute: 60, min: 60, stunde: 3600 };
+const UNIT = '(sekunde|minute|min|stunde)n?';
 const DURATIONS = [
-  [/\bin\s+(?:einer\s+)?(?:halben?\s+stunde)\b/i, () => 1800],
-  [/\bin\s+(?:einer\s+)?viertelstunde\b/i, () => 900],
-  [/\bin\s+anderthalb\s+stunden\b/i, () => 5400],
-  [new RegExp(`\\b(?:in|auf|für|von|über)\\s+${NUMBER}\\s*(sekunde|minute|min|stunde)n?\\b(?:\\s+(?:und\\s+)?${NUMBER}\\s*(sekunde|minute|min)n?\\b)?`, 'i'),
-    (m) => value(m[1]) * units[m[2].toLowerCase()] + (m[3] ? value(m[3]) * units[m[4].toLowerCase()] : 0)],
-  [new RegExp(`\\b${NUMBER}[\\s-]*(sekunden|minuten|min|stunden)[\\s-]*timer\\b`, 'i'),
+  [re(`${START}in\\s+(?:einer\\s+)?halben?\\s+stunde${END}`), () => 1800],
+  [re(`${START}in\\s+(?:einer\\s+)?viertelstunde${END}`), () => 900],
+  [re(`${START}(?:in|auf|für)\\s+(?:anderthalb|eineinhalb)\\s+stunden${END}`), () => 5400],
+  // "in 1 Stunde und 30 Minuten", also "in 1 Stunde 30"
+  [re(`${START}(?:in|auf|für|von|über)\\s+${NUMBER}\\s*${UNIT}${END}(?:\\s+(?:und\\s+)?(?:${NUMBER}\\s*(sekunde|minute|min)n?${END}|(\\d{2})${END}))?`),
+    (m) => value(m[1]) * units[m[2].toLowerCase()] + (m[3] ? value(m[3]) * units[m[4].toLowerCase()] : 0)
+      + (m[5] && m[2].toLowerCase() === 'stunde' ? Number(m[5]) * 60 : 0)],
+  [re(`${START}${NUMBER}[\\s-]*(sekunden|minuten|min|stunden)[\\s-]*timer${END}`),
     (m) => value(m[1]) * units[m[2].toLowerCase().replace(/n$/, '')]],
 ];
 
-const CLOCK = new RegExp(`\\b(?:um|auf|für)\\s+(?:(halb|viertel vor|viertel nach)\\s+)?(\\d{1,2}|${Object.keys(NUMBERS).join('|')})(?:[:.](\\d{2}))?(?:\\s*uhr(?:\\s+(\\d{1,2}))?)?(?![\\d.,]|\\s*(?:sekunde|minute|min|stunde|euro|%))`, 'i');
+const NO_UNIT = '(?![\\d.,]*\\d|\\s*(?:sekunde|minute|min|stunde|euro|%))';
+// "um 20 nach 7", "um zehn vor acht"
+const PAST_THE_HOUR = re(`${START}(?:um|auf|für|gegen)\\s+${NUMBER}\\s+(nach|vor)\\s+${NUMBER}(?:\\s*uhr)?${NO_UNIT}`);
+const CLOCK = new RegExp(`${START}(um|gegen|auf|für)\\s+(?:(halb|viertel vor|viertel nach)\\s+)?${NUMBER}(?:[:.](\\d{2}))?(\\s*uhr${END}(?:\\s+(\\d{1,2}))?)?${NO_UNIT}`, 'giu');
+const BARE = re(`${START}${NUMBER}(?:[:.](\\d{2}))?\\s*uhr${END}(?:\\s+(\\d{1,2}))?`);
 
 // What it is about: "an die Pizza", "daran, Mama anzurufen", "dass ich …".
 function label(text, timePart) {
   const rest = text.replace(timePart, ' ').replace(/\s+/g, ' ');
-  const about = rest.match(/\b(?:daran,?\s+dass?|daran,?|dass|ans|an|zum|zur|wegen|für)\s+(.+)$/i)?.[1] ?? '';
+  const about = rest.match(/(?<![\p{L}])(?:daran,?\s+dass?|daran,?|dass|ans|an|zum|zur|wegen|für)\s+(.+)$/iu)?.[1] ?? '';
   const clean = about
-    .replace(/\b(?:zu\s+)?erinnern\b|\bbitte\b|\bheute\b|\bmorgen\b(?:\s+früh)?|\babends?\b|\bfrüh\b/gi, '')
-    .replace(/^(?:die|das|den|dem|der|meine[nmr]?|mein)\s+/i, '')
+    .replace(/(?<![\p{L}])(?:(?:zu\s+)?erinnern|bitte|heute|morgen(?:\s+früh)?|abends?|früh)(?![\p{L}])/giu, '')
+    .replace(/^(?:ich\s+)?(?:die|das|den|dem|der|eine[nmr]?|ein|meine[nmr]?|mein)\s+|^ich\s+/i, '')
     .replace(/[\s.!?,]+$/, '')
+    .replace(/\s+(?:soll|muss|will)$/i, '')
     .trim();
   return clean.charAt(0).toUpperCase() + clean.slice(1, 80);
 }
 
+// The time of day named in the message: { hour, minute, found } or null.
+function timeNamed(text) {
+  const relative = text.match(PAST_THE_HOUR);
+  if (relative) {
+    const [found, minutes, side, hour] = relative;
+    const after = side.toLowerCase() === 'nach';
+    return { found, hour: value(hour) - (after ? 0 : 1), minute: after ? value(minutes) : 60 - value(minutes) };
+  }
+  const all = [...text.matchAll(CLOCK)]
+    // "für eine Freundin" is no time; "um ein Uhr" and "um eins" are.
+    .filter((m) => !/^eine?[rm]?$/i.test(m[3]) || m[5]);
+  // The time said after "erinnere mich" or "Wecker" is the one meant; "um" goes before "für".
+  const asked = text.match(ABOUT)?.index ?? 0;
+  const at = all.filter((m) => /um|gegen/i.test(m[1]));
+  const match = at.find((m) => m.index > asked) ?? at[0] ?? all[0];
+  if (match) {
+    const [found, , part, hourWord, minutes, , afterUhr] = match;
+    const time = { found, hour: value(hourWord), minute: Number(minutes ?? afterUhr ?? 0) };
+    const kind = part?.toLowerCase();
+    if (kind === 'halb') { time.hour -= 1; time.minute = 30; }
+    if (kind === 'viertel vor') { time.hour -= 1; time.minute = 45; }
+    if (kind === 'viertel nach') time.minute = 15;
+    return time;
+  }
+  const bare = text.match(BARE);
+  if (!bare) return null;
+  return { found: bare[0], hour: value(bare[1]), minute: Number(bare[2] ?? bare[3] ?? 0) };
+}
+
 // Returns null if the message asks for no reminder; otherwise
 // { kind: 'timer', seconds, label }, { kind: 'alarm', hour, minute, tomorrow, label },
-// { kind: 'unclear' } (no time named) or { kind: 'far' } (more than a day ahead).
+// { kind: 'unclear' } (no time named), { kind: 'far' } (more than a day ahead)
+// or { kind: 'cancel', timers } (switching off is left to the clock app).
 export function parseReminder(text, now = new Date()) {
-  if (!ASKS.test(text) || !WANTS.test(text) || NOT.test(text)) return null;
-  if (/\b(?:übermorgen|nächste[nr]? woche|am (?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|in \S+ (?:tag|woche|monat))/i.test(text)) {
-    return { kind: 'far' };
-  }
+  if (!ABOUT.test(text) || NOT.test(text)) return null;
+  const ordered = ORDER.test(text);
+  if (!ordered && PAST.test(text)) return null;
+  if (CANCEL.test(text)) return { kind: 'cancel', timers: /timer/i.test(text) };
+  if (!ordered && !WISH.test(text)) return null;
 
   for (const [pattern, seconds] of DURATIONS) {
     const found = text.match(pattern);
@@ -57,33 +122,33 @@ export function parseReminder(text, now = new Date()) {
     if (length > 86400) return { kind: 'far' };
     return { kind: 'timer', seconds: length, label: label(text, found[0]) };
   }
+  if (FAR.test(text)) return { kind: 'far' };
 
-  const found = text.match(CLOCK);
-  if (!found) return { kind: 'unclear' };
-  const [, part, hourWord, minutes, afterUhr] = found;
-  let hour = value(hourWord);
-  let minute = Number(minutes ?? afterUhr ?? 0);
-  if (part) {
-    const kind = part.toLowerCase();
-    if (kind === 'halb') { hour -= 1; minute = 30; }
-    if (kind === 'viertel vor') { hour -= 1; minute = 45; }
-    if (kind === 'viertel nach') minute = 15;
-  }
+  const time = timeNamed(text);
+  if (!time) return { kind: 'unclear' };
+  let { hour } = time;
+  const { minute, found } = time;
   if (hour === 24) hour = 0;
-  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || minute > 59) return { kind: 'unclear' };
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !(minute >= 0 && minute <= 59)) return { kind: 'unclear' };
 
-  const tomorrow = /\bmorgen\b/i.test(text.replace(/\bguten morgen\b/i, ''));
-  const evening = /\b(?:abends?|nachmittags?|heute abend|nachts)\b/i.test(text) && !/\bmorgens?\b|\bfrüh\b/i.test(text);
+  const has = (words) => re(`${START}(?:${words})${END}`).test(text);
+  const tomorrow = has('morgen') && !/guten morgen/i.test(text);
+  const morning = has('morgens|früh|vormittags?');
+  const night = has('nachts|in der nacht|heute nacht');
+  const evening = !morning && has('abends?|nachmittags?');
   if (evening && hour >= 1 && hour < 12) hour += 12;
+  if (night && hour >= 9 && hour <= 12) hour = (hour + 12) % 24; // but 3 "nachts" stays 3
   const minutesNow = now.getHours() * 60 + now.getMinutes();
-  // "um 8" said at 10 means 20:00, the next time the hand points there.
-  if (!tomorrow && !evening && hour >= 1 && hour <= 12 && hour * 60 + minute <= minutesNow
-    && (hour % 12 + 12) * 60 + minute > minutesNow && !/\bmorgens?\b|\bfrüh\b/i.test(text)) {
+  // "um 8" said at 10 means 20:00, the next time the hand points there; an alarm
+  // clock ("weck mich", "Wecker") is meant for the morning.
+  const waking = /weck|verschlaf|aufsteh/i.test(text);
+  if (!tomorrow && !evening && !night && !morning && !waking && hour >= 1 && hour <= 12
+    && hour * 60 + minute <= minutesNow && (hour % 12 + 12) * 60 + minute > minutesNow) {
     hour = hour % 12 + 12;
   }
   // The clock app rings at the next time it shows these figures.
   if (tomorrow && hour * 60 + minute > minutesNow) return { kind: 'far' };
-  return { kind: 'alarm', hour, minute, tomorrow: hour * 60 + minute <= minutesNow, label: label(text, found[0]) };
+  return { kind: 'alarm', hour, minute, tomorrow: hour * 60 + minute <= minutesNow, label: label(text, found) };
 }
 
 const spoken = (seconds) => {
@@ -101,6 +166,7 @@ export function confirmation(reminder) {
     const time = `${reminder.hour}:${String(reminder.minute).padStart(2, '0')} Uhr`;
     return `[happy] Alles klar, ${reminder.tomorrow ? 'morgen' : 'heute'} um ${time} klingelt der Wecker${about}.`;
   }
+  if (reminder.kind === 'cancel') return '[neutral] Ausschalten kann ich Wecker und Timer nicht. Das geht in deiner Uhr-App.';
   if (reminder.kind === 'far') return '[neutral] Ich kann nur Wecker für die nächsten 24 Stunden stellen. Trag das lieber in deinen Kalender ein.';
   return '[neutral] Wann soll ich mich melden? Sag zum Beispiel: „Erinnere mich in 10 Minuten an die Pizza.“';
 }
