@@ -287,6 +287,7 @@ uniform float smile;
 uniform float sad;
 uniform float eyeScale;
 uniform float warmth;    // extra glow while speaking
+uniform vec2 mouth;      // there at all, and how far open: both 0 … 1
 out vec4 color;
 
 float rampV(float py) {
@@ -318,6 +319,20 @@ float eye(vec2 p, float side, float closed) {
   return d;
 }
 
+// Signed distance to the mouth: a soft line that opens to an oval. Its corners
+// follow her mood.
+float lips(vec2 p) {
+  float open = mouth.y;
+  float u = p.x / 38.0;
+  // A little upwards even when she is neutral: a flat line looks cross.
+  p.y -= 80.0 - (6.0 + 6.0 * smile - 12.0 * sad) * (u * u - 0.4);
+  // It opens downwards, as a jaw does: the lower half is the deeper one.
+  vec2 size = vec2(38.0 - 6.0 * open, p.y > 0.0 ? 3.2 + 15.0 * open : 3.2 + 2.0 * open);
+  float radius = min(size.x, size.y);
+  vec2 b = abs(p) - size + radius;
+  return length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - radius;
+}
+
 void main() {
   float py = ${CENTER_PY.toFixed(1)} - vObject.y;
   vec3 n = normalize(vNormal);
@@ -346,6 +361,12 @@ void main() {
       float aa = max(fwidth(d), 0.8);
       c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(d, 0.0) / 7.0) * 0.55);
       c = mix(c, vec3(1.0), 1.0 - smoothstep(-aa, aa, d));
+      if (mouth.x > 0.001) {
+        float m = lips(p);
+        float soft = max(fwidth(m), 0.8);
+        c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(m, 0.0) / 7.0) * 0.45 * mouth.x);
+        c = mix(c, vec3(1.0, 0.98, 0.96), (1.0 - smoothstep(-soft, soft, m)) * mouth.x);
+      }
     }
   } else {
     alpha = 1.0 - smoothstep(0.55, 1.0, edge) * mix(0.15, 0.85, smoothstep(680.0, 860.0, py));
@@ -423,7 +444,7 @@ export function createAvatar(canvas) {
 
   const u = {};
   for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'shoulders', 'viewScale', 'viewShift',
-    'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth']) {
+    'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth']) {
     u[name] = gl.getUniformLocation(program, name);
   }
   gl.uniform1i(u.headRamp, 0);
@@ -451,6 +472,7 @@ export function createAvatar(canvas) {
   let energy = 0;
   let swell = 0; // energy without its sudden jumps, in two stages
   let talk = 0;
+  let speaking = 0; // how much of her mouth is there
   let gesturing = false; // the hands are on the move
   let nextBlink = 1.5;
   let blinkStart = -1;
@@ -541,6 +563,11 @@ export function createAvatar(canvas) {
     const settle = 1 - Math.exp(-dt * 13);
     swell += ((state === 'speaking' ? energy : 0) - swell) * settle;
     talk += (swell - talk) * settle;
+    // The mouth is there only while she speaks, and moves like syllables: as
+    // loud as the voice, with a quicker open and shut on top.
+    speaking += ((state === 'speaking' ? 1 : 0) - speaking) * (1 - Math.exp(-dt * 8));
+    const syllable = Math.abs(Math.sin(now * 11) * Math.sin(now * 4.3 + 1));
+    const openness = Math.min(1, talk * 1.5) * (0.25 + 0.75 * syllable);
     // Head and shoulders go along with the gestures (from the last picture).
     const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
     const yaw = pose.yaw + turned;
@@ -573,6 +600,7 @@ export function createAvatar(canvas) {
     gl.uniform1f(u.sad, pose.sad);
     gl.uniform1f(u.eyeScale, pose.eyeScale * (1 + 0.05 * talk));
     gl.uniform1f(u.warmth, talk);
+    gl.uniform2f(u.mouth, speaking, openness);
 
     for (const [mesh, isHead] of [[body, 0], [head, 1]]) {
       gl.uniform1i(u.isHead, isHead);
