@@ -23,7 +23,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** Answers the messages of the web interface (see backend.js). Main thread only. */
-class ChatController(private val context: Context, private val send: (String) -> Unit) {
+class ChatController(
+    private val context: Context,
+    private val deepSeek: (String) -> DeepSeek = { DeepSeek(it) },
+    private val send: (String) -> Unit,
+) {
     private val scope = MainScope()
     private val store = ModelStore(context)
     private val voice = Voice(context, send)
@@ -38,10 +42,16 @@ class ChatController(private val context: Context, private val send: (String) ->
     private var state = status("missing")
     private var activeId = 0
     private var stoppedId = 0
+    private var remote: DeepSeek? = null // the online reply being received
+
+    private val deepSeekKey get() = keys.getString(DEEPSEEK, "").orEmpty()
+
+    // DeepSeek answers only if it was chosen and a key is there.
+    private val online get() = keys.getString(PROVIDER, "") == DEEPSEEK && deepSeekKey.isNotEmpty()
 
     init {
         runCatching {
-            if (store.isComplete || store.isDownloading) prepare()
+            if (!online && (store.isComplete || store.isDownloading)) prepare()
         }.onFailure { show(status("error", detail = it.message.orEmpty())) }
     }
 
@@ -49,7 +59,7 @@ class ChatController(private val context: Context, private val send: (String) ->
         val json = JSONObject(message)
         when (json.getString("type")) {
             "status" -> {
-                send(state)
+                send(current())
                 voice.report()
                 reportKeys()
             }
@@ -61,6 +71,13 @@ class ChatController(private val context: Context, private val send: (String) ->
                 // A missing entry stays as it is; an empty one is removed.
                 if (json.has("tavily")) keys.edit().putString(TAVILY, json.getString("tavily").trim()).apply()
                 if (json.has("elevenlabs")) voice.connect(json.getString("elevenlabs"))
+                if (json.has(DEEPSEEK) || json.has(PROVIDER)) {
+                    val edit = keys.edit()
+                    if (json.has(DEEPSEEK)) edit.putString(DEEPSEEK, json.getString(DEEPSEEK).trim())
+                    if (json.has(PROVIDER)) edit.putString(PROVIDER, json.getString(PROVIDER))
+                    edit.apply()
+                    switched()
+                }
                 reportKeys()
             }
             "search" -> search(json.getInt("id"), json.getString("query"))
@@ -70,6 +87,7 @@ class ChatController(private val context: Context, private val send: (String) ->
             "stop" -> if (json.getInt("id") == activeId) {
                 stoppedId = activeId
                 session?.cancel()
+                stopRemote()
             }
         }
     }
@@ -80,8 +98,33 @@ class ChatController(private val context: Context, private val send: (String) ->
             .put("type", "keys")
             .put("tavily", !keys.getString(TAVILY, "").isNullOrEmpty())
             .put("elevenlabs", voice.hasKey)
+            .put(DEEPSEEK, deepSeekKey.isNotEmpty())
+            .put(PROVIDER, if (online) DEEPSEEK else "gemma")
             .toString(),
     )
+
+    // Who answers has changed. The model on the phone is only kept in memory
+    // while it is in use.
+    private fun switched() {
+        stopRemote()
+        if (online) {
+            session?.cancel()
+            scope.launch { generation.withLock { if (online) release() } }
+        } else if (engine == null && setup?.isActive != true) {
+            state = status("missing")
+            runCatching {
+                if (store.isComplete || store.isDownloading) prepare()
+            }.onFailure { state = status("error", detail = it.message.orEmpty()) }
+        }
+        send(current())
+    }
+
+    private fun current() = if (online) status("ready", engine = DEEPSEEK) else state
+
+    private fun stopRemote() {
+        val reply = remote ?: return
+        scope.launch(Dispatchers.IO) { reply.cancel() }
+    }
 
     private fun search(id: Int, query: String) {
         scope.launch {
@@ -112,8 +155,14 @@ class ChatController(private val context: Context, private val send: (String) ->
         setup = scope.launch {
             try {
                 if (!store.isComplete) download()
+                if (online) return@launch // loaded once it is wanted again
                 show(status("loading"))
                 val loaded = withContext(Dispatchers.Default) { loadEngine() }
+                if (online) {
+                    loaded.close()
+                    state = status("missing")
+                    return@launch
+                }
                 engine = loaded
                 session = ChatSession(loaded)
                 show(status("ready"))
@@ -203,6 +252,7 @@ class ChatController(private val context: Context, private val send: (String) ->
         }
         val image = json.optString("image").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.DEFAULT) }
         activeId = id
+        if (online) return answerOnline(id, system, history, text, json.optString("image").takeIf { it.isNotEmpty() })
         scope.launch {
             generation.withLock {
                 if (id != activeId || id == stoppedId) return@withLock
@@ -240,6 +290,29 @@ class ChatController(private val context: Context, private val send: (String) ->
         }
     }
 
+    private fun answerOnline(id: Int, system: String, history: List<Turn>, text: String, image: String?) {
+        stopRemote()
+        val service = deepSeek(deepSeekKey)
+        remote = service
+        scope.launch {
+            try {
+                if (id != stoppedId) {
+                    service.reply(system, history, text, image).collect { piece ->
+                        if (id != stoppedId) reply(id, "token", "text", piece)
+                    }
+                }
+                reply(id, "done")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "DeepSeek failed", e)
+                reply(id, "error", "message", e.message ?: "Keine Verbindung.")
+            } finally {
+                if (remote === service) remote = null
+            }
+        }
+    }
+
     private fun reloadOnCpu() {
         release()
         prepare() // gpuBroken is still set
@@ -258,21 +331,24 @@ class ChatController(private val context: Context, private val send: (String) ->
         voice.close()
         stoppedId = activeId
         session?.cancel()
+        remote?.let { CoroutineScope(Dispatchers.IO).launch { it.cancel() } }
         scope.cancel()
         // Never free the model while native code is still generating.
         CoroutineScope(Dispatchers.Main).launch { generation.withLock { release() } }
     }
 
-    private fun status(state: String, progress: Double = 0.0, detail: String = "") = JSONObject()
+    private fun status(state: String, progress: Double = 0.0, detail: String = "", engine: String = "gemma") = JSONObject()
         .put("type", "status")
         .put("state", state)
+        .put("engine", engine)
         .put("progress", progress)
         .put("detail", detail.ifEmpty { if (state == "missing") "Am besten im WLAN laden." else "" })
         .toString()
 
+    // The state of the model on the phone; only shown while it is in use.
     private fun show(status: String) {
         state = status
-        send(status)
+        if (!online) send(status)
     }
 
     private fun reply(id: Int, type: String, key: String? = null, value: String? = null) {
@@ -284,5 +360,7 @@ class ChatController(private val context: Context, private val send: (String) ->
     private companion object {
         const val TAG = "Chatbot"
         const val TAVILY = "tavily"
+        const val DEEPSEEK = "deepseek"
+        const val PROVIDER = "provider"
     }
 }

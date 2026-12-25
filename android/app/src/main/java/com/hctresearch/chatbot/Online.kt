@@ -3,10 +3,15 @@ package com.hctresearch.chatbot
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.UnknownHostException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import org.json.JSONArray
 import org.json.JSONObject
 
-// The two online services, each used with the person's own key. Blocking; free
+// The online services, each used with the person's own key. Blocking; free
 // of Android classes so they can be tested on a desktop JVM.
 
 private fun connect(address: String, headers: Map<String, String>, body: JSONObject?): HttpURLConnection {
@@ -131,5 +136,101 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
         if (voice.optJSONObject("labels")?.optString("language") == "de") return true
         val verified = voice.optJSONArray("verified_languages") ?: return false
         return (0 until verified.length()).any { verified.getJSONObject(it).optString("language") == "de" }
+    }
+}
+
+/** Answers instead of the model on the phone: https://api-docs.deepseek.com */
+class DeepSeek(private val key: String, private val base: String = "https://api.deepseek.com") {
+    @Volatile
+    private var cancelled = false
+
+    @Volatile
+    private var connection: HttpURLConnection? = null
+
+    /** The reply, piece by piece. [image] is a JPEG in base64 sent along with [text]. */
+    fun reply(systemPrompt: String, history: List<Turn>, text: String, image: String? = null): Flow<String> = flow {
+        val messages = JSONArray().put(message("system", systemPrompt))
+        history.forEach { messages.put(message(if (it.role == "user") "user" else "assistant", it.content)) }
+        messages.put(
+            message(
+                "user",
+                if (image == null) {
+                    text
+                } else {
+                    JSONArray()
+                        .put(JSONObject().put("type", "text").put("text", text))
+                        .put(
+                            JSONObject().put("type", "image_url")
+                                .put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$image")),
+                        )
+                },
+            ),
+        )
+        val body = JSONObject()
+            .put("model", MODEL)
+            .put("messages", messages)
+            .put("stream", true)
+            .put("max_tokens", 1500)
+            // Thinking first would delay every reply.
+            .put("thinking", JSONObject().put("type", "disabled"))
+        try {
+            val open = connect("$base/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
+            connection = open
+            if (cancelled) return@flow
+            refuse(open)
+            var finished = false
+            open.inputStream.bufferedReader().use { lines ->
+                while (!finished && !cancelled) {
+                    val line = lines.readLine() ?: break
+                    if (!line.startsWith("data:")) continue // empty, or keeping the line open
+                    val data = line.removePrefix("data:").trim()
+                    if (data == "[DONE]") {
+                        finished = true
+                        continue
+                    }
+                    val delta = JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
+                    if (delta != null && !delta.isNull("content")) {
+                        val piece = delta.getString("content")
+                        if (piece.isNotEmpty()) emit(piece)
+                    }
+                }
+            }
+            if (!finished && !cancelled) throw IOException("DeepSeek: Die Verbindung wurde unterbrochen.")
+        } catch (e: UnknownHostException) {
+            if (!cancelled) throw IOException("DeepSeek ist nicht erreichbar. Bist du online?")
+        } catch (e: IOException) {
+            if (!cancelled) throw e // closing the connection to stop also ends up here
+        } finally {
+            connection?.disconnect()
+            connection = null
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /** Stops the reply. Not for the main thread. */
+    fun cancel() {
+        cancelled = true
+        connection?.disconnect()
+    }
+
+    private fun message(role: String, content: Any) = JSONObject().put("role", role).put("content", content)
+
+    private fun refuse(connection: HttpURLConnection) {
+        val code = connection.responseCode
+        if (code == 200) return
+        val reason = when (code) {
+            401 -> "Der Schlüssel ist ungültig."
+            402 -> "Dein Guthaben ist aufgebraucht."
+            429 -> "Zu viele Anfragen. Warte einen Moment."
+            in 500..599 -> "Der Dienst ist gerade überlastet."
+            else -> runCatching {
+                val text = connection.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
+                JSONObject(text).getJSONObject("error").getString("message")
+            }.getOrDefault("Fehler")
+        }
+        throw IOException("DeepSeek: $reason (HTTP $code)")
+    }
+
+    private companion object {
+        const val MODEL = "deepseek-flash"
     }
 }

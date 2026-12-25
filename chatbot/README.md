@@ -72,6 +72,14 @@ Deinstallieren verloren. Passiert eine Weile nichts, schaut sie sich um, lockert
 die Schultern oder streckt sich, spätabends ist sie müde und gähnt; beim Tippen
 nickt sie (`life.js`).
 
+## DeepSeek statt Gemma (nur in der App)
+
+Im Menü unter **KI** kann statt des Modells auf dem Handy auch DeepSeek
+antworten (`deepseek-flash`, eigener Schlüssel, braucht Internet und Guthaben).
+Dann gehen Nachrichten, Fotos und das Gemerkte an DeepSeek, gespeichert laut
+Anbieter in China. Der Schlüssel bleibt im nativen Teil der App; Gemma wird
+währenddessen nicht in den Speicher geladen und muss nicht heruntergeladen sein.
+
 ## Fotos und Online-Dienste
 
 Über den Kamera-Knopf kannst du ein Foto mitschicken, das Modell beschreibt es.

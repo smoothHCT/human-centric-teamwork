@@ -30,6 +30,8 @@ function deleteButton(label, onSure) {
   return element;
 }
 
+const SERVICES = ['deepseek', 'elevenlabs', 'tavily'];
+
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
 export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona }) {
@@ -37,7 +39,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   const form = $('persona-form');
   let tab = 'chats';
   let editing = ''; // id of the own character in the form
-  let keys = { tavily: false, elevenlabs: false };
+  let keys = { tavily: false, elevenlabs: false, deepseek: false, provider: 'gemma' };
+  let wanted = false; // DeepSeek was tapped before there was a key
 
   const item = (main, ...extras) => make('li', {}, main, ...extras);
 
@@ -111,8 +114,27 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     $('no-facts').hidden = facts.length > 0;
   }
 
+  function drawProviders() {
+    const choose = (provider) => {
+      if (provider === 'deepseek' && !keys.deepseek) {
+        wanted = true;
+        $('need-key').hidden = false;
+        $('key-deepseek').focus();
+        return;
+      }
+      wanted = false;
+      backend.keys.save({ provider });
+    };
+    $('provider-list').replaceChildren(
+      item(entry('Gemma · auf dem Handy', 'privat, auch ohne Internet', keys.provider !== 'deepseek', () => choose('gemma'))),
+      item(entry('DeepSeek · online', 'klüger, Daten gehen nach China', keys.provider === 'deepseek', () => choose('deepseek'))),
+    );
+    if (keys.deepseek) $('need-key').hidden = true;
+  }
+
   function drawKeys() {
-    for (const name of ['elevenlabs', 'tavily']) {
+    drawProviders();
+    for (const name of SERVICES) {
       $(`set-${name}`).hidden = !keys[name];
       $(`key-${name}`).placeholder = keys[name] ? 'gespeichert (neu eingeben zum Ändern)' : 'Schlüssel einfügen';
     }
@@ -164,15 +186,18 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   $('keys-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const values = {};
-    for (const name of ['elevenlabs', 'tavily']) {
+    for (const name of SERVICES) {
       const value = $(`key-${name}`).value.trim();
       if (value) values[name] = value;
       $(`key-${name}`).value = '';
     }
+    // The key was entered because DeepSeek was tapped: use it.
+    if (values.deepseek && wanted) values.provider = 'deepseek';
+    wanted = false;
     if (Object.keys(values).length) backend.keys.save(values);
     dialog.close();
   });
-  for (const name of ['elevenlabs', 'tavily']) {
+  for (const name of SERVICES) {
     $(`set-${name}`).addEventListener('click', () => backend.keys.save({ [name]: '' }));
   }
   for (const link of dialog.querySelectorAll('[data-url]')) {
@@ -181,6 +206,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
 
   return {
     open() {
+      wanted = false;
+      $('need-key').hidden = true;
       closeForm();
       draw();
       dialog.showModal();

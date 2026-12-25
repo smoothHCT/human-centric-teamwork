@@ -76,7 +76,7 @@
       <button type="button" role="tab" data-tab="chats">Chats</button>
       <button type="button" role="tab" data-tab="persona">Charakter</button>
       <button type="button" role="tab" data-tab="facts">Über dich</button>
-      <button type="button" role="tab" data-tab="keys">Schlüssel</button>
+      <button type="button" role="tab" data-tab="keys">KI</button>
     </nav>
 
     <section data-panel="chats">
@@ -101,7 +101,7 @@
     </section>
 
     <section data-panel="facts" hidden>
-      <p class="note">Was sie über dich weiß. Es bleibt auf diesem Gerät gespeichert.</p>
+      <p class="note">Was sie über dich weiß. Es ist auf diesem Gerät gespeichert. Antwortet DeepSeek, wird es mitgeschickt.</p>
       <ul id="fact-list"></ul>
       <p class="note" id="no-facts">Noch nichts gemerkt.</p>
       <form id="fact-form">
@@ -111,7 +111,17 @@
     </section>
 
     <section data-panel="keys" hidden>
+      <p class="note">Wer antwortet?</p>
+      <ul id="provider-list"></ul>
+      <p class="note" id="need-key" hidden>Trag zuerst deinen DeepSeek-Schlüssel ein und tippe auf Speichern.</p>
       <form id="keys-form">
+        <label for="key-deepseek">DeepSeek-Schlüssel (online antworten)</label>
+        <input id="key-deepseek" type="password" autocomplete="off" spellcheck="false">
+        <p class="row">
+          <button type="button" class="link" data-url="https://platform.deepseek.com/api_keys">Schlüssel holen</button>
+          <button type="button" class="link" id="set-deepseek" hidden>Entfernen</button>
+        </p>
+
         <label for="key-elevenlabs">ElevenLabs-Schlüssel (menschliche Stimme)</label>
         <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false">
         <p class="row">
@@ -126,7 +136,7 @@
           <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
         </p>
 
-        <p class="note">Chat und Fotos bleiben auf dem Handy. Mit den Schlüsseln gehen die Antworten zum Vorlesen an ElevenLabs und Suchanfragen an Tavily.</p>
+        <p class="note">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek gehen Nachrichten, Fotos und das Gemerkte an DeepSeek (Server in China). ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen.</p>
         <div class="actions"><button type="submit" class="primary">Speichern</button></div>
       </form>
     </section>

@@ -8,11 +8,16 @@ import { createLife, greeting } from './life.js';
 import { createMenu } from './menu.js';
 
 // Keeps the conversation within the model's context window.
-const HISTORY_LIMIT = 20;
-const HISTORY_CHARS = 4500;
-const FACT_CHARS = 700; // of what is known about the person
+// The small model on the phone takes much less of it than DeepSeek.
+const LIMITS = {
+  gemma: { messages: 20, history: 4500, facts: 700 }, // facts: of what is known about the person
+  deepseek: { messages: 40, history: 16000, facts: 2000 },
+};
 
-const systemRules = (character) => `Du bist eine Gesprächspartnerin, die lokal auf dem Gerät der Person läuft. \
+const ON_DEVICE = 'Du bist eine Gesprächspartnerin, die lokal auf dem Gerät der Person läuft.';
+const ONLINE = 'Du bist eine Gesprächspartnerin in einer App auf dem Handy der Person.';
+
+const systemRules = (character, who = ON_DEVICE) => `${who} \
 Du wirst als leuchtende Figur dargestellt und deine Antworten werden mit einer Frauenstimme vorgelesen. \
 ${character}
 Antworte auf Deutsch, außer die Person wünscht eine andere Sprache. \
@@ -212,7 +217,7 @@ let ready = false;
 let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
-let keys = { tavily: false, elevenlabs: false };
+let keys = { tavily: false, elevenlabs: false, deepseek: false, provider: 'gemma' };
 let photo = null; // { url, base64 } chosen for the next message
 let persona = findPersona(memory.persona(), memory.ownPersonas());
 
@@ -337,23 +342,26 @@ function addSources(bubble, results) {
   bubble.append(list);
 }
 
+const limits = () => LIMITS[keys.provider === 'deepseek' ? 'deepseek' : 'gemma'];
+
 function systemPrompt() {
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   let facts = memory.facts();
-  while (facts.join('').length > FACT_CHARS) facts = facts.slice(1); // the newest matter most
+  while (facts.join('').length > limits().facts) facts = facts.slice(1); // the newest matter most
   const known = facts.length
     ? '\nDu sprichst mit einer Person, die du schon kennst. Das weißt du sicher über sie: '
       + `${facts.map((fact) => fact.replace(/\.?$/, '.')).join(' ')} Fragt sie danach, antworte damit.`
     : '';
   const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
-  return `${systemRules(character)}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
+  const who = keys.provider === 'deepseek' ? ONLINE : ON_DEVICE;
+  return `${systemRules(character, who)}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
 function recentHistory() {
-  let recent = history.slice(-HISTORY_LIMIT);
+  let recent = history.slice(-limits().messages);
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
-  while (recent.length && size() > HISTORY_CHARS) recent = recent.slice(2);
+  while (recent.length && size() > limits().history) recent = recent.slice(2);
   return recent.map(({ role, content }) => ({ role, content }));
 }
 
