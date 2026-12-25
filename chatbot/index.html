@@ -101,7 +101,7 @@
     </section>
 
     <section data-panel="facts" hidden>
-      <p class="note">Was sie über dich weiß. Es ist auf diesem Gerät gespeichert. Antwortet DeepSeek, wird es mitgeschickt.</p>
+      <p class="note">Was sie über dich weiß. Es ist auf diesem Gerät gespeichert. Antwortet ein Online-Dienst, wird es mitgeschickt.</p>
       <ul id="fact-list"></ul>
       <p class="note" id="no-facts">Noch nichts gemerkt.</p>
       <form id="fact-form">
@@ -113,8 +113,19 @@
     <section data-panel="keys" hidden>
       <p class="note">Wer antwortet?</p>
       <ul id="provider-list"></ul>
-      <p class="note" id="need-key" hidden>Trag zuerst deinen DeepSeek-Schlüssel ein und tippe auf Speichern.</p>
+      <p class="note" id="need-key" hidden></p>
+      <p class="note openrouter-only" hidden>Welches Modell?</p>
+      <ul id="model-list" class="openrouter-only" hidden></ul>
       <form id="keys-form">
+        <label for="key-openrouter">OpenRouter-Schlüssel (online antworten)</label>
+        <input id="key-openrouter" type="password" autocomplete="off" spellcheck="false">
+        <p class="row">
+          <button type="button" class="link" data-url="https://openrouter.ai/settings/keys">Schlüssel holen</button>
+          <button type="button" class="link" id="set-openrouter" hidden>Entfernen</button>
+        </p>
+        <label for="other-model" class="openrouter-only" hidden>Anderes Modell (Kennung von openrouter.ai)</label>
+        <input id="other-model" class="openrouter-only" hidden autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="z. B. anbieter/modell">
+
         <label for="key-deepseek">DeepSeek-Schlüssel (online antworten)</label>
         <input id="key-deepseek" type="password" autocomplete="off" spellcheck="false">
         <p class="row">
@@ -136,7 +147,7 @@
           <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
         </p>
 
-        <p class="note">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek gehen Nachrichten, Fotos und das Gemerkte an DeepSeek (Server in China). ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen.</p>
+        <p class="note">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen.</p>
         <div class="actions"><button type="submit" class="primary">Speichern</button></div>
       </form>
     </section>

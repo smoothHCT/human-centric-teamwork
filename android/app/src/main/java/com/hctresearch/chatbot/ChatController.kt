@@ -25,7 +25,9 @@ import org.json.JSONObject
 /** Answers the messages of the web interface (see backend.js). Main thread only. */
 class ChatController(
     private val context: Context,
-    private val deepSeek: (String) -> DeepSeek = { DeepSeek(it) },
+    private val cloudModel: (provider: String, key: String, model: String) -> CloudModel = { provider, key, model ->
+        if (provider == OPENROUTER) CloudModel.openRouter(key, model) else CloudModel.deepSeek(key)
+    },
     private val send: (String) -> Unit,
 ) {
     private val scope = MainScope()
@@ -42,12 +44,14 @@ class ChatController(
     private var state = status("missing")
     private var activeId = 0
     private var stoppedId = 0
-    private var remote: DeepSeek? = null // the online reply being received
+    private var remote: CloudModel? = null // the online reply being received
 
-    private val deepSeekKey get() = keys.getString(DEEPSEEK, "").orEmpty()
+    private fun keyFor(provider: String) = keys.getString(provider, "").orEmpty()
 
-    // DeepSeek answers only if it was chosen and a key is there.
-    private val online get() = keys.getString(PROVIDER, "") == DEEPSEEK && deepSeekKey.isNotEmpty()
+    // The service that answers instead of the phone: only one that was chosen and has a key.
+    private val cloud get() = keys.getString(PROVIDER, "").orEmpty().takeIf { it in CLOUD && keyFor(it).isNotEmpty() }
+    private val online get() = cloud != null
+    private val openRouterModel get() = keys.getString(MODEL_CHOICE, "").orEmpty().ifEmpty { DEFAULT_MODEL }
 
     init {
         runCatching {
@@ -71,10 +75,10 @@ class ChatController(
                 // A missing entry stays as it is; an empty one is removed.
                 if (json.has("tavily")) keys.edit().putString(TAVILY, json.getString("tavily").trim()).apply()
                 if (json.has("elevenlabs")) voice.connect(json.getString("elevenlabs"))
-                if (json.has(DEEPSEEK) || json.has(PROVIDER)) {
+                val answering = listOf(DEEPSEEK, OPENROUTER, PROVIDER, MODEL_CHOICE).filter(json::has)
+                if (answering.isNotEmpty()) {
                     val edit = keys.edit()
-                    if (json.has(DEEPSEEK)) edit.putString(DEEPSEEK, json.getString(DEEPSEEK).trim())
-                    if (json.has(PROVIDER)) edit.putString(PROVIDER, json.getString(PROVIDER))
+                    answering.forEach { edit.putString(it, json.getString(it).trim()) }
                     edit.apply()
                     switched()
                 }
@@ -98,8 +102,10 @@ class ChatController(
             .put("type", "keys")
             .put("tavily", !keys.getString(TAVILY, "").isNullOrEmpty())
             .put("elevenlabs", voice.hasKey)
-            .put(DEEPSEEK, deepSeekKey.isNotEmpty())
-            .put(PROVIDER, if (online) DEEPSEEK else "gemma")
+            .put(DEEPSEEK, keyFor(DEEPSEEK).isNotEmpty())
+            .put(OPENROUTER, keyFor(OPENROUTER).isNotEmpty())
+            .put(PROVIDER, cloud ?: "gemma")
+            .put(MODEL_CHOICE, openRouterModel)
             .toString(),
     )
 
@@ -119,7 +125,7 @@ class ChatController(
         send(current())
     }
 
-    private fun current() = if (online) status("ready", engine = DEEPSEEK) else state
+    private fun current() = cloud?.let { status("ready", engine = it) } ?: state
 
     private fun stopRemote() {
         val reply = remote ?: return
@@ -292,7 +298,8 @@ class ChatController(
 
     private fun answerOnline(id: Int, system: String, history: List<Turn>, text: String, image: String?) {
         stopRemote()
-        val service = deepSeek(deepSeekKey)
+        val provider = cloud ?: return reply(id, "done")
+        val service = cloudModel(provider, keyFor(provider), openRouterModel)
         remote = service
         scope.launch {
             try {
@@ -305,7 +312,7 @@ class ChatController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "DeepSeek failed", e)
+                Log.w(TAG, "Online model failed", e)
                 reply(id, "error", "message", e.message ?: "Keine Verbindung.")
             } finally {
                 if (remote === service) remote = null
@@ -361,6 +368,10 @@ class ChatController(
         const val TAG = "Chatbot"
         const val TAVILY = "tavily"
         const val DEEPSEEK = "deepseek"
+        const val OPENROUTER = "openrouter"
+        val CLOUD = listOf(DEEPSEEK, OPENROUTER)
+        const val MODEL_CHOICE = "openrouterModel"
+        const val DEFAULT_MODEL = "google/gemma-4-31b-it:free"
         const val PROVIDER = "provider"
     }
 }

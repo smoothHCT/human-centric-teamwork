@@ -72,13 +72,17 @@ Deinstallieren verloren. Passiert eine Weile nichts, schaut sie sich um, lockert
 die Schultern oder streckt sich, spätabends ist sie müde und gähnt; beim Tippen
 nickt sie (`life.js`).
 
-## DeepSeek statt Gemma (nur in der App)
+## DeepSeek oder OpenRouter statt Gemma (nur in der App)
 
-Im Menü unter **KI** kann statt des Modells auf dem Handy auch DeepSeek
-antworten (`deepseek-flash`, eigener Schlüssel, braucht Internet und Guthaben).
-Dann gehen Nachrichten, Fotos und das Gemerkte an DeepSeek, gespeichert laut
-Anbieter in China. Der Schlüssel bleibt im nativen Teil der App; Gemma wird
-währenddessen nicht in den Speicher geladen und muss nicht heruntergeladen sein.
+Im Menü unter **KI** kann statt des Modells auf dem Handy ein Online-Dienst
+antworten, jeweils mit eigenem Schlüssel: DeepSeek (`deepseek-flash`, laut
+Anbieter in China gespeichert) oder OpenRouter mit wählbarem Modell
+(Voreinstellung `google/gemma-4-31b-it:free`, weitere in `menu.js`, eigene
+Kennung möglich). Dann gehen Nachrichten, Fotos und das Gemerkte dorthin. Bei
+kostenpflichtigen OpenRouter-Modellen werden nur Anbieter zugelassen, die nichts
+behalten (`data_collection: deny`); für kostenlose gilt das nicht. Die Schlüssel
+bleiben im nativen Teil der App; Gemma wird währenddessen nicht in den Speicher
+geladen und muss nicht heruntergeladen sein.
 
 ## Fotos und Online-Dienste
 

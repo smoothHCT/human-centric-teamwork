@@ -139,8 +139,19 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
     }
 }
 
-/** Answers instead of the model on the phone: https://api-docs.deepseek.com */
-class DeepSeek(private val key: String, private val base: String = "https://api.deepseek.com") {
+/**
+ * A model online that answers instead of the one on the phone, spoken to the way
+ * of OpenAI. [options] complete the request; they are tried in this order until
+ * one is not refused as a bad request.
+ */
+class CloudModel private constructor(
+    private val name: String,
+    private val base: String,
+    private val key: String,
+    private val model: String,
+    private val maxTokens: Int,
+    private val options: List<JSONObject.() -> Unit>,
+) {
     @Volatile
     private var cancelled = false
 
@@ -166,20 +177,25 @@ class DeepSeek(private val key: String, private val base: String = "https://api.
                 },
             ),
         )
-        val body = JSONObject()
-            .put("model", MODEL)
-            .put("messages", messages)
-            .put("stream", true)
-            .put("max_tokens", 1500)
-            // Thinking first would delay every reply.
-            .put("thinking", JSONObject().put("type", "disabled"))
         try {
-            val open = connect("$base/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
-            connection = open
-            if (cancelled) return@flow
-            refuse(open)
+            var open: HttpURLConnection? = null
+            for (option in options) {
+                open?.disconnect()
+                val body = JSONObject()
+                    .put("model", model)
+                    .put("messages", messages)
+                    .put("stream", true)
+                    .put("max_tokens", maxTokens)
+                    .apply(option)
+                open = connect("$base/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
+                connection = open
+                if (cancelled) return@flow
+                if (open.responseCode != 400) break
+            }
+            val answering = checkNotNull(open)
+            refuse(answering)
             var finished = false
-            open.inputStream.bufferedReader().use { lines ->
+            answering.inputStream.bufferedReader().use { lines ->
                 while (!finished && !cancelled) {
                     val line = lines.readLine() ?: break
                     if (!line.startsWith("data:")) continue // empty, or keeping the line open
@@ -188,16 +204,19 @@ class DeepSeek(private val key: String, private val base: String = "https://api.
                         finished = true
                         continue
                     }
-                    val delta = JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
+                    val chunk = JSONObject(data)
+                    // Something went wrong after the reply had already begun.
+                    chunk.optJSONObject("error")?.let { throw IOException("$name: ${it.optString("message", "Fehler")}") }
+                    val delta = chunk.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
                     if (delta != null && !delta.isNull("content")) {
                         val piece = delta.getString("content")
                         if (piece.isNotEmpty()) emit(piece)
                     }
                 }
             }
-            if (!finished && !cancelled) throw IOException("DeepSeek: Die Verbindung wurde unterbrochen.")
+            if (!finished && !cancelled) throw IOException("$name: Die Verbindung wurde unterbrochen.")
         } catch (e: UnknownHostException) {
-            if (!cancelled) throw IOException("DeepSeek ist nicht erreichbar. Bist du online?")
+            if (!cancelled) throw IOException("$name ist nicht erreichbar. Bist du online?")
         } catch (e: IOException) {
             if (!cancelled) throw e // closing the connection to stop also ends up here
         } finally {
@@ -217,20 +236,41 @@ class DeepSeek(private val key: String, private val base: String = "https://api.
     private fun refuse(connection: HttpURLConnection) {
         val code = connection.responseCode
         if (code == 200) return
-        val reason = when (code) {
-            401 -> "Der Schlüssel ist ungültig."
-            402 -> "Dein Guthaben ist aufgebraucht."
-            429 -> "Zu viele Anfragen. Warte einen Moment."
-            in 500..599 -> "Der Dienst ist gerade überlastet."
-            else -> runCatching {
-                val text = connection.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
-                JSONObject(text).getJSONObject("error").getString("message")
-            }.getOrDefault("Fehler")
+        val said = runCatching {
+            val text = connection.errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
+            JSONObject(text).getJSONObject("error").getString("message")
+        }.getOrDefault("")
+        val reason = when {
+            code == 401 -> "Der Schlüssel ist ungültig."
+            code == 402 -> "Dein Guthaben ist aufgebraucht."
+            code == 429 && model.endsWith(":free") -> "Das Limit für kostenlose Modelle ist erreicht. Versuch es später oder wähle ein anderes."
+            code == 429 -> "Zu viele Anfragen. Warte einen Moment."
+            "data policy" in said -> "Deine Datenschutz-Einstellung lässt für dieses Modell keinen Anbieter zu (openrouter.ai/settings/privacy)."
+            code in 500..599 -> "Der Dienst ist gerade überlastet."
+            else -> said.ifEmpty { "Fehler" }
         }
-        throw IOException("DeepSeek: $reason (HTTP $code)")
+        throw IOException("$name: $reason (HTTP $code)")
     }
 
-    private companion object {
-        const val MODEL = "deepseek-flash"
+    companion object {
+        /** https://api-docs.deepseek.com */
+        fun deepSeek(key: String, base: String = "https://api.deepseek.com") = CloudModel(
+            "DeepSeek", base, key, "deepseek-flash", 1500,
+            // Thinking first would delay every reply.
+            listOf<JSONObject.() -> Unit>({ put("thinking", JSONObject().put("type", "disabled")) }),
+        )
+
+        /** https://openrouter.ai/docs */
+        fun openRouter(key: String, model: String, base: String = "https://openrouter.ai/api/v1") = CloudModel(
+            // Room for some thinking by the models that cannot do without it.
+            "OpenRouter", base, key, model, 4000,
+            listOf("none", "low").map<String, JSONObject.() -> Unit> { effort ->
+                {
+                    put("reasoning", JSONObject().put("effort", effort))
+                    // Only providers that keep nothing for themselves; free models have no such one.
+                    if (!model.endsWith(":free")) put("provider", JSONObject().put("data_collection", "deny"))
+                }
+            },
+        )
     }
 }

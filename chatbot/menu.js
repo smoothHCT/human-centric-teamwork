@@ -30,7 +30,23 @@ function deleteButton(label, onSure) {
   return element;
 }
 
-const SERVICES = ['deepseek', 'elevenlabs', 'tavily'];
+const SERVICES = ['deepseek', 'openrouter', 'elevenlabs', 'tavily'];
+
+// Who can answer: name, what to say about it, and what its key is called.
+const PROVIDERS = {
+  gemma: ['Gemma · auf dem Handy', 'privat, auch ohne Internet'],
+  deepseek: ['DeepSeek · online', 'klüger, Daten gehen nach China', 'DeepSeek'],
+  openrouter: ['OpenRouter · online', 'viele Modelle zur Auswahl', 'OpenRouter'],
+};
+
+// A choice of OpenRouter's models that can all look at photos.
+const MODELS = {
+  'google/gemma-4-31b-it:free': ['Gemma 4 31B', 'kostenlos, mit Tageslimit'],
+  '~deepseek/deepseek-flash-latest': ['DeepSeek Flash', 'sehr günstig'],
+  '~openai/gpt-terra-latest': ['ChatGPT (GPT Terra)', 'klug, kostet mehr'],
+  '~google/gemini-flash-latest': ['Gemini Flash', 'klug, kostet mehr'],
+  '~anthropic/claude-sonnet-latest': ['Claude Sonnet', 'sehr klug, am teuersten'],
+};
 
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
@@ -39,8 +55,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   const form = $('persona-form');
   let tab = 'chats';
   let editing = ''; // id of the own character in the form
-  let keys = { tavily: false, elevenlabs: false, deepseek: false, provider: 'gemma' };
-  let wanted = false; // DeepSeek was tapped before there was a key
+  let keys = { tavily: false, elevenlabs: false, provider: 'gemma' };
+  let wanted = ''; // the service tapped before there was a key for it
 
   const item = (main, ...extras) => make('li', {}, main, ...extras);
 
@@ -114,26 +130,42 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     $('no-facts').hidden = facts.length > 0;
   }
 
+  function choose(provider) {
+    if (provider !== 'gemma' && !keys[provider]) {
+      wanted = provider;
+      drawKeys();
+      $(`key-${provider}`).focus();
+      return;
+    }
+    wanted = '';
+    backend.keys.save({ provider });
+  }
+
   function drawProviders() {
-    const choose = (provider) => {
-      if (provider === 'deepseek' && !keys.deepseek) {
-        wanted = true;
-        $('need-key').hidden = false;
-        $('key-deepseek').focus();
-        return;
-      }
-      wanted = false;
-      backend.keys.save({ provider });
-    };
-    $('provider-list').replaceChildren(
-      item(entry('Gemma · auf dem Handy', 'privat, auch ohne Internet', keys.provider !== 'deepseek', () => choose('gemma'))),
-      item(entry('DeepSeek · online', 'klüger, Daten gehen nach China', keys.provider === 'deepseek', () => choose('deepseek'))),
-    );
-    if (keys.deepseek) $('need-key').hidden = true;
+    const chosen = keys.provider ?? 'gemma';
+    $('provider-list').replaceChildren(...Object.entries(PROVIDERS).map(([id, [name, about]]) => (
+      item(entry(name, about, id === chosen, () => choose(id)))
+    )));
+    if (wanted && keys[wanted]) wanted = '';
+    $('need-key').hidden = !wanted;
+    if (wanted) $('need-key').textContent = `Trag zuerst deinen ${PROVIDERS[wanted][2]}-Schlüssel ein und tippe auf Speichern.`;
+  }
+
+  // Shown only for OpenRouter. A model typed in by hand joins the list.
+  function drawModels() {
+    const shown = keys.provider === 'openrouter' || wanted === 'openrouter';
+    for (const each of dialog.querySelectorAll('.openrouter-only')) each.hidden = !shown;
+    const chosen = keys.openrouterModel ?? Object.keys(MODELS)[0];
+    const models = MODELS[chosen] ? MODELS : { ...MODELS, [chosen]: [chosen, 'selbst eingetragen'] };
+    $('model-list').replaceChildren(...Object.entries(models).map(([id, [name, about]]) => (
+      item(entry(name, about, id === chosen, () => backend.keys.save({ openrouterModel: id })))
+    )));
   }
 
   function drawKeys() {
+    if (!backend.keys) return;
     drawProviders();
+    drawModels();
     for (const name of SERVICES) {
       $(`set-${name}`).hidden = !keys[name];
       $(`key-${name}`).placeholder = keys[name] ? 'gespeichert (neu eingeben zum Ändern)' : 'Schlüssel einfügen';
@@ -191,9 +223,12 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
       if (value) values[name] = value;
       $(`key-${name}`).value = '';
     }
-    // The key was entered because DeepSeek was tapped: use it.
-    if (values.deepseek && wanted) values.provider = 'deepseek';
-    wanted = false;
+    const model = $('other-model').value.trim();
+    if (model) values.openrouterModel = model;
+    $('other-model').value = '';
+    // The key was entered because its service was tapped: use it.
+    if (values[wanted]) values.provider = wanted;
+    wanted = '';
     if (Object.keys(values).length) backend.keys.save(values);
     dialog.close();
   });
@@ -206,8 +241,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
 
   return {
     open() {
-      wanted = false;
-      $('need-key').hidden = true;
+      wanted = '';
       closeForm();
       draw();
       dialog.showModal();

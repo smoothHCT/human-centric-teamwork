@@ -7,8 +7,8 @@
 //   action()                 runs the offered action (download the model)
 //   refresh()                checks the state again
 //   keys, search, open       online services, only in the app (else null):
-//     keys.watch({ tavily, elevenlabs, deepseek, provider }),
-//     keys.save({ tavily?, elevenlabs?, deepseek?, provider?: 'gemma' | 'deepseek' })
+//     keys.watch({ tavily, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
+//     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
 //     search(query, signal) resolves to [{ title, url, content }]
 //   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
 //   voice                    reads replies aloud:
@@ -156,11 +156,13 @@ function ollamaBackend() {
   };
 }
 
+const ONLINE_NAMES = { deepseek: 'DeepSeek · online', openrouter: 'OpenRouter · online' };
+
 function nativeStatus({ state, progress = 0, detail = '', engine }) {
   const percent = `${Math.floor(progress * 100)} %`;
   switch (state) {
     case 'ready':
-      return { state, text: engine === 'deepseek' ? 'DeepSeek · online' : 'Gemma 4 · lokal' };
+      return { state, text: ONLINE_NAMES[engine] ?? 'Gemma 4 · lokal' };
     case 'missing':
       return { state, text: 'Modell noch nicht geladen', hint: detail, action: 'Modell laden (2,5 GB)' };
     case 'downloading':

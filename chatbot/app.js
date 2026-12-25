@@ -8,10 +8,10 @@ import { createLife, greeting } from './life.js';
 import { createMenu } from './menu.js';
 
 // Keeps the conversation within the model's context window.
-// The small model on the phone takes much less of it than DeepSeek.
+// The small model on the phone takes much less of it than one online.
 const LIMITS = {
   gemma: { messages: 20, history: 4500, facts: 700 }, // facts: of what is known about the person
-  deepseek: { messages: 40, history: 16000, facts: 2000 },
+  online: { messages: 40, history: 16000, facts: 2000 },
 };
 
 const ON_DEVICE = 'Du bist eine Gesprächspartnerin, die lokal auf dem Gerät der Person läuft.';
@@ -217,7 +217,7 @@ let ready = false;
 let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
-let keys = { tavily: false, elevenlabs: false, deepseek: false, provider: 'gemma' };
+let keys = { tavily: false, elevenlabs: false, provider: 'gemma' };
 let photo = null; // { url, base64 } chosen for the next message
 let persona = findPersona(memory.persona(), memory.ownPersonas());
 
@@ -342,7 +342,8 @@ function addSources(bubble, results) {
   bubble.append(list);
 }
 
-const limits = () => LIMITS[keys.provider === 'deepseek' ? 'deepseek' : 'gemma'];
+const online = () => keys.provider !== 'gemma';
+const limits = () => LIMITS[online() ? 'online' : 'gemma'];
 
 function systemPrompt() {
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -353,7 +354,7 @@ function systemPrompt() {
       + `${facts.map((fact) => fact.replace(/\.?$/, '.')).join(' ')} Fragt sie danach, antworte damit.`
     : '';
   const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
-  const who = keys.provider === 'deepseek' ? ONLINE : ON_DEVICE;
+  const who = online() ? ONLINE : ON_DEVICE;
   return `${systemRules(character, who)}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
