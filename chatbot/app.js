@@ -918,6 +918,14 @@ input.addEventListener('blur', () => setTimeout(() => {
 }, 150));
 // (Sending must not close the keyboard.)
 sendButton.addEventListener('pointerdown', (event) => event.preventDefault());
+const lipShift = $('lip-shift');
+lipShift.value = localStorage?.getItem('lipShift') ?? '0';
+lipShift.addEventListener('input', () => localStorage?.setItem('lipShift', lipShift.value));
+$('lip-test').addEventListener('click', () => {
+  $('menu').close();
+  if (voices.state !== 'ready') return showNotice('Lade zuerst ihre Stimme, dann geht der Probesatz.');
+  readOut('Mama, Papa, bitte mehr Apfelsaft! Und wie war dein Tag?');
+});
 fieldSwitch.addEventListener('change', () => {
   localStorage?.setItem('field', fieldSwitch.checked ? '1' : '0');
   updateControls();
@@ -1095,7 +1103,8 @@ backend.voice.watch({
   state: showVoice,
   notice: showNotice,
   level: (level) => avatar.pulse(level),
-  mouth: (shapes) => avatar.lips(shapes),
+  // (Plus what the person set: no phone says exactly when its sound is heard.)
+  mouth: (shapes) => avatar.lips({ ...shapes, in: shapes.in + Number(lipShift.value) }),
   done() {
     voicing = false;
     avatar.quiet();

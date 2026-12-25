@@ -389,6 +389,9 @@ button.link { min-height: 32px; padding: 0; background: none; color: var(--tint)
 #fact-form button { flex: none; }
 .row-button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; align-items: center; padding: 0 16px; border-radius: 14px; background: var(--card); text-align: left; }
 .row-button span { color: var(--secondary); }
+dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(--tint); }
+.range-ends { display: flex; justify-content: space-between; margin-top: 4px; font-weight: 400; }
+#lip-test { margin-top: 8px; }
 
 /* --------------------------------------------------------------- phone */
 

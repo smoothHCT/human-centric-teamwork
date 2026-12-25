@@ -220,6 +220,7 @@ in vec3 position;
 in vec3 normal;
 uniform bool isHead;
 uniform vec3 headRot;   // yaw, pitch, roll
+uniform vec3 mouth;      // see the fragment shader
 uniform vec3 neckRot;
 uniform float torsoYaw;
 uniform float breath;
@@ -244,6 +245,8 @@ void main() {
   vec3 n = normal;
 
   if (isHead) {
+    // The chin goes down a little with the open mouth.
+    p.y -= 11.0 * mouth.x * mouth.y * smoothstep(455.0, 545.0, py);
     vec3 pivot = vec3(0.0, ${(CENTER_PY - HEAD_PIVOT).toFixed(1)}, 20.0);
     mat3 m = rotation(headRot);
     p = m * (p - pivot) + pivot;
@@ -320,21 +323,30 @@ float eye(vec2 p, float side, float closed) {
   return d;
 }
 
-// Signed distance to the mouth: a soft line that opens to an oval. Its corners
-// follow her mood.
-float lips(vec2 p) {
+// The mouth: two lips that meet in soft corners, around an opening with teeth
+// and tongue. p is measured from the middle between the eyes. Returns the
+// distance to the lips' outer edge, the distance to the opening, and how deep
+// down in the opening this point lies (0 top … 1 bottom).
+vec3 lips(vec2 p) {
   float open = mouth.y;
   // Spread for an i or e, pursed and rounder for an o or u.
-  float reach = 38.0 - 4.0 * open + mouth.z * (mouth.z > 0.0 ? 9.0 : 15.0);
+  float pursed = max(0.0, -mouth.z) * min(1.0, open * 3.0);
+  float reach = 38.0 - 3.0 * open + mouth.z * (mouth.z > 0.0 ? 9.0 : 17.0);
   float u = p.x / reach;
   // A little upwards even when she is neutral: a flat line looks cross.
-  p.y -= 80.0 - (6.0 + 6.0 * smile - 12.0 * sad) * (u * u - 0.4);
-  // It opens downwards, as a jaw does: the lower half is the deeper one.
-  float pursed = max(0.0, -mouth.z) * min(1.0, open * 3.0);
-  vec2 size = vec2(reach, p.y > 0.0 ? 3.2 + (21.0 + 9.0 * pursed) * open : 3.2 + (2.0 + 6.0 * pursed) * open);
-  float radius = min(size.x, size.y);
-  vec2 b = abs(p) - size + radius;
-  return length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - radius;
+  float y = p.y - (80.0 - (6.0 + 6.0 * smile - 12.0 * sad) * (min(u * u, 1.0) - 0.4));
+  // It opens downwards, as a jaw does.
+  float across = max(0.0, 1.0 - u * u);
+  float curve = pow(across, mix(0.75, 0.5, pursed));
+  float top = (4.0 + 5.0 * pursed) * open * curve;
+  float bottom = (23.0 + 8.0 * pursed) * open * curve;
+  float hole = y < 0.0 ? -y - top : y - bottom;
+  // The upper lip has its small dip in the middle, the lower one is fuller.
+  float dip = 1.2 * exp(-u * u * 28.0);
+  float thick = (y < 0.0 ? 3.4 - dip : 4.3) * (0.35 + 0.65 * sqrt(across));
+  float beyond = max(abs(p.x) - reach, 0.0);
+  float outer = beyond > 0.0 ? length(vec2(beyond, y)) - 1.2 : hole - thick;
+  return vec3(outer, beyond > 0.0 ? 1.0 : hole, clamp((y + top) / max(top + bottom, 0.001), 0.0, 1.0));
 }
 
 void main() {
@@ -366,10 +378,17 @@ void main() {
       c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(d, 0.0) / 7.0) * 0.55);
       c = mix(c, vec3(1.0), 1.0 - smoothstep(-aa, aa, d));
       if (mouth.x > 0.001) {
-        float m = lips(p);
-        float soft = max(fwidth(m), 0.8);
-        c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(m, 0.0) / 7.0) * 0.45 * mouth.x);
-        c = mix(c, vec3(1.0, 0.98, 0.96), (1.0 - smoothstep(-soft, soft, m)) * mouth.x);
+        vec3 m = lips(p);
+        float soft = max(fwidth(p.y), 0.8);
+        c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(m.x, 0.0) / 7.0) * 0.4 * mouth.x);
+        // Upper lip a shade rosier than the lower one.
+        vec3 lip = mix(vec3(1.0, 0.76, 0.76), vec3(1.0, 0.97, 0.95), smoothstep(0.15, 0.7, m.z));
+        c = mix(c, lip, (1.0 - smoothstep(-soft, soft, m.x)) * mouth.x);
+        // Inside: dark, the tongue below, a hint of teeth above.
+        float inside = (1.0 - smoothstep(-soft, soft, m.y)) * smoothstep(0.04, 0.2, mouth.y) * mouth.x;
+        vec3 throat = mix(vec3(0.5, 0.07, 0.2), vec3(0.86, 0.29, 0.36), smoothstep(0.55, 0.9, m.z));
+        float teeth = (1.0 - smoothstep(0.2, 0.3, m.z)) * smoothstep(0.22, 0.5, mouth.y) * (1.0 - max(0.0, -mouth.z));
+        c = mix(c, mix(throat, vec3(1.0, 0.99, 0.97), teeth), inside);
       }
     }
   } else {

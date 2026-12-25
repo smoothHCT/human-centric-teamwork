@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import java.io.File
@@ -310,7 +311,7 @@ class Voice(
             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
             .build()
         val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-        return AudioTrack.Builder()
+        val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -320,6 +321,10 @@ class Voice(
             .setAudioFormat(format)
             .setBufferSizeInBytes(maxOf(minimum, SLICE * 4 * 4))
             .build()
+        // Left alone, playing starts only once the whole buffer is full, later than the
+        // mouth assumes.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { track.setStartThresholdInFrames(SLICE * 2) }
+        return track
     }
 
     private fun done(of: Int) {

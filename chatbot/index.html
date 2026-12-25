@@ -173,6 +173,12 @@
         <label class="switch-row" id="voice-on-row" for="voice-on" hidden>Ihre Stimme
           <input id="voice-on" type="checkbox" role="switch" checked>
         </label>
+        <label class="range-row" for="lip-shift">Mund früher oder später als die Stimme
+          <input id="lip-shift" type="range" min="-300" max="300" step="25" value="0">
+          <span class="range-ends"><span>früher</span><span>später</span></span>
+        </label>
+        <button type="button" class="row-button" id="lip-test">Probesatz ansehen</button>
+        <p class="note">Besonders mit Bluetooth kommt der Ton oft später an. Dann schiebe den Regler Richtung „später“.</p>
         <label class="switch-row" for="always-field">Textfeld immer zeigen
           <input id="always-field" type="checkbox" role="switch">
         </label>
