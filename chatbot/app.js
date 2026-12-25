@@ -111,9 +111,25 @@ let handsfree = localStorage?.getItem('handsfree') === '1';
 let conversing = false; // the person began to talk and has not stopped
 let heardSomething = false;
 
+// Speaking comes first: a big microphone between the camera and the keyboard.
+// The text field appears when asked for, or when there is something in it.
+const composer = $('composer');
+const talkBar = $('talk');
+const talkMic = $('talk-mic');
+const fieldSwitch = $('always-field');
+let keyboard = false; // the field was asked for
+fieldSwitch.checked = localStorage?.getItem('field') === '1';
+
+function showHeard() {
+  $('heard').hidden = !listening;
+  $('heard').textContent = listening ? input.value || input.placeholder : '';
+}
+
 function listen() {
   if (!backend.ears || !ready || controller) return;
   hush();
+  keyboard = false;
+  input.blur();
   listening = true;
   heardSomething = false;
   input.value = '';
@@ -129,6 +145,7 @@ function quiet() {
   if (!listening) return;
   listening = false;
   micButton.style.removeProperty('--level');
+  talkMic.style.removeProperty('--level');
   input.placeholder = 'Schreib mir etwas …';
   if (!controller && !voicing && ready) avatar.setState(restingState());
   updateControls();
@@ -160,13 +177,16 @@ backend.ears?.watch({
     }
     if (!listening) return;
     micButton.style.setProperty('--level', level);
+    talkMic.style.setProperty('--level', level);
     input.placeholder = onDevice ? 'Ich höre zu (auf dem Handy) …' : 'Ich höre zu …';
+    showHeard();
   },
   heard(text, final) {
     if (!listening) return;
     input.value = text;
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight}px`;
+    showHeard();
     if (!final) return life.typed(text); // she nods along
     heardSomething = Boolean(text);
     quiet();
@@ -174,11 +194,12 @@ backend.ears?.watch({
   },
 });
 
-micButton.addEventListener('click', () => {
+function toggleMic() {
   if (listening) return stopListening();
   conversing = true;
   listen();
-});
+}
+micButton.addEventListener('click', toggleMic);
 handsfreeSwitch.checked = handsfree;
 handsfreeSwitch.addEventListener('change', () => {
   handsfree = handsfreeSwitch.checked;
@@ -324,6 +345,7 @@ const life = createLife(avatar, {
 function showStatus({ state, text, hint = '', action = '' }) {
   statusEl.dataset.kind = { ready: 'ok', missing: 'warn', busy: 'warn' }[state] ?? 'off';
   statusEl.textContent = text;
+  statusEl.toggleAttribute('data-quiet', state === 'ready' && text.endsWith('lokal'));
   hintEl.textContent = hint;
   hintEl.hidden = !hint;
   hintEl.classList.toggle('command', hint.startsWith('ollama '));
@@ -348,6 +370,15 @@ function updateControls() {
   if (talking !== awake) backend.awake?.(awake = talking);
   avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim());
+  const typing = !backend.ears || fieldSwitch.checked || keyboard || (!listening && (input.value.trim() !== '' || photo !== null));
+  composer.hidden = !typing;
+  talkBar.hidden = typing;
+  talkMic.disabled = !busy && !ready;
+  talkMic.dataset.state = busy ? 'stop' : listening ? 'listen' : 'idle';
+  talkMic.setAttribute('aria-label', busy ? 'Stopp' : listening ? 'Zuhören beenden' : 'Sprechen');
+  $('talk-attach').disabled = !ready;
+  showHeard();
+  document.body.dataset.time = new Date().getHours() >= 18 || new Date().getHours() < 6 ? 'night' : 'day';
   sendButton.toggleAttribute('data-busy', busy);
   // The microphone stands where the arrow comes once there is something to send.
   micButton.hidden = !backend.ears || !ready || busy || (!listening && input.value.trim() !== '');
@@ -360,7 +391,10 @@ function updateControls() {
   resetButton.hidden = messagesEl.childElementCount === 0;
   greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
   if (!greetingEl.hidden) greetingEl.querySelector('h1').textContent = greeting(new Date().getHours());
-  speakerButton.hidden = voices.state !== 'ready';
+  // (In the app the switch for her voice is in the menu; the browser has no such tab.)
+  speakerButton.hidden = voices.state !== 'ready' || Boolean(backend.keys);
+  $('voice-on-row').hidden = voices.state !== 'ready';
+  $('voice-on').checked = !muted;
   speakerButton.toggleAttribute('data-muted', muted);
   speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
   voiceGroup.hidden = voices.state !== 'ready' || voices.count < 2;
@@ -826,6 +860,45 @@ $('composer').addEventListener('submit', (event) => {
 });
 
 attachButton.addEventListener('click', () => fileInput.click());
+$('talk-attach').addEventListener('click', () => fileInput.click());
+
+// While something runs, the big button stops it, as the arrow in the field does.
+talkMic.addEventListener('click', () => {
+  if (talkMic.dataset.state === 'stop') return composer.requestSubmit();
+  toggleMic();
+});
+function openField() {
+  stopListening();
+  keyboard = true;
+  updateControls();
+  input.focus();
+}
+$('talk-type').addEventListener('click', openField);
+// A field that was tapped stays, also once it has been emptied by sending.
+input.addEventListener('focus', () => { keyboard = true; });
+// Tapping next to an empty field brings the big button back.
+input.addEventListener('blur', () => setTimeout(() => {
+  if (composer.contains(document.activeElement)) return;
+  keyboard = false;
+  updateControls();
+}, 150));
+// (Sending must not close the keyboard.)
+sendButton.addEventListener('pointerdown', (event) => event.preventDefault());
+fieldSwitch.addEventListener('change', () => {
+  localStorage?.setItem('field', fieldSwitch.checked ? '1' : '0');
+  updateControls();
+});
+
+// The three ways to begin.
+$('idea-talk').addEventListener('click', () => {
+  if (!backend.ears) return input.focus();
+  conversing = true;
+  listen();
+});
+$('idea-decide').addEventListener('click', () => {
+  if (ready && !controller) send('Hilf mir, eine Entscheidung zu treffen.');
+});
+$('idea-photo').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', async () => {
   const [file] = fileInput.files;
   fileInput.value = '';
@@ -862,7 +935,7 @@ new ResizeObserver(() => {
   if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
 }).observe(dock);
 
-const glass = createGlass([...document.querySelectorAll('.round, .contact, .field, #attach, #voice-note')]);
+const glass = createGlass([...document.querySelectorAll('.field, #attach, #voice-note')]);
 const glassSwitch = $('glass-effect');
 glassSwitch.checked = localStorage?.getItem('glass') !== '0';
 glass.set(glassSwitch.checked);
@@ -877,7 +950,7 @@ window.addEventListener('resize', () => { messagesEl.scrollTop = messagesEl.scro
 function newChat() {
   memory.startNew();
   showChat();
-  input.focus();
+  if (!backend.ears) input.focus();
 }
 resetButton.addEventListener('click', newChat);
 
@@ -971,12 +1044,14 @@ backend.shared?.(async ({ text, image }) => {
 actionButton.addEventListener('click', () => backend.action());
 voiceNote.addEventListener('click', () => backend.voice.load());
 nextVoiceButton.addEventListener('click', nextVoice);
-speakerButton.addEventListener('click', () => {
-  muted = !muted;
+function setMuted(value) {
+  muted = value;
   localStorage?.setItem('muted', muted ? '1' : '0');
   if (muted) hush();
   updateControls();
-});
+}
+speakerButton.addEventListener('click', () => setMuted(!muted));
+$('voice-on').addEventListener('change', (event) => setMuted(!event.target.checked));
 
 backend.keys?.watch((status) => {
   keys = status;
@@ -995,5 +1070,6 @@ backend.voice.watch({
 });
 usePersona(persona.id);
 showChat();
+if (!backend.ears) input.focus();
 setInterval(life.tick, 1000);
 backend.watch(showStatus);

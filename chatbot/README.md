@@ -113,7 +113,9 @@ Eine Akzentfarbe, gruppierte Listen, ein Blatt von unten (wegwischbar), Hell und
 Dunkel nach der Einstellung des Geräts. Schrift ist Inter (`fonts/`, SIL Open
 Font License), weil Apples eigene nicht mitgeliefert werden darf.
 
-**Liquid Glass:** Knöpfe, Eingabefeld und Menü sind nach Apples Regeln aus Glas, der Inhalt (die Nachrichten) bleibt fest und läuft darunter durch. Den Rand, der das Bild wie eine Linse bricht, zeichnet `glass.js`. Unter „Optionen“ lässt sich der Effekt abschalten; bei reduzierter Transparenz ist er aus.
+**Aussehen:** eine warme Farbe, dahinter nur eine große Scheibe (tagsüber Sonne, ab 18 Uhr Mond, ihre Stimmung färbt sie), ihre Antworten ohne Sprechblase. **Sprechen steht vorn:** unten ein großer Mikrofonknopf zwischen Kamera und Tastatur. Wer lieber schreibt, stellt unter „Optionen“ → „Textfeld immer zeigen“ ein. Dort wird auch ihre Stimme ein- und ausgeschaltet.
+
+**Liquid Glass:** Eingabefeld und Menü sind nach Apples Regeln aus Glas, der Inhalt (die Nachrichten) bleibt fest und läuft darunter durch. Den Rand, der das Bild wie eine Linse bricht, zeichnet `glass.js`. Unter „Optionen“ lässt sich der Effekt abschalten; bei reduzierter Transparenz ist er aus.
 
 ## Fotos und Online-Dienste
 
