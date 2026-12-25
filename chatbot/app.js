@@ -1,4 +1,5 @@
 import { createAvatar } from './avatar.js';
+import { faceFor } from './face.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { readReply, newFacts } from './reply.js';
@@ -94,7 +95,7 @@ try {
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
   avatar = Object.fromEntries(['setState', 'setBusy', 'setMood', 'pulse', 'gesture', 'idle', 'stopIdle', 'glance',
-    'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet'].map((name) => [name, () => {}]));
+    'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet', 'express'].map((name) => [name, () => {}]));
 }
 
 // The figure and the glow behind it always share the same mood.
@@ -270,6 +271,7 @@ function sayNewSentences({ text, marks = [] }, final = false) {
     avatar.gesture(counted ? ['one', 'two', 'three'][counted - 1]
       : gestureFor(part, document.body.dataset.mood, gestures++), seconds);
   }
+  avatar.express(faceFor(part), seconds);
   say(part);
 }
 
@@ -493,6 +495,7 @@ function readOut(text) {
     if (!/\p{L}|\d/u.test(part)) return;
     voicing = true;
     avatar.setState('speaking');
+    avatar.express(faceFor(part), part.length / 14);
     backend.voice.say(part.trim(), 1);
     part = '';
   };

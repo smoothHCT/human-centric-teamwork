@@ -4,6 +4,7 @@
 
 import { createHands } from './hands.js';
 import { createLips } from './lips.js';
+import { createFace } from './face.js';
 
 const CENTER_PY = 600;
 const CAMERA = 1500;
@@ -292,6 +293,7 @@ uniform float sad;
 uniform float eyeScale;
 uniform float warmth;    // extra glow while speaking
 uniform vec3 mouth;      // there at all and how far open (0 … 1), round -1 … 1 spread
+uniform vec2 gaze;       // where the eyes have wandered to
 out vec4 color;
 
 float rampV(float py) {
@@ -301,7 +303,7 @@ float rampV(float py) {
 
 // Signed distance to one eye, including lids.
 float eye(vec2 p, float side, float closed) {
-  p -= vec2(side * 60.0, 0.0);
+  p -= vec2(side * 60.0, 0.0) + gaze;
   float a = side * -0.14;
   vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
   float t = smoothstep(0.0, 0.6, closed);
@@ -336,7 +338,7 @@ vec3 lips(vec2 p) {
   // A little upwards even when she is neutral: a flat line looks cross.
   float y = p.y - (80.0 - (6.0 + 6.0 * smile - 12.0 * sad) * (min(u * u, 1.0) - 0.4));
   // It opens downwards, as a jaw does.
-  float across = max(0.0, 1.0 - u * u);
+  float across = max(0.0001, 1.0 - u * u);
   float curve = pow(across, mix(0.75, 0.5, pursed));
   float top = (4.0 + 5.0 * pursed) * open * curve;
   float bottom = (23.0 + 8.0 * pursed) * open * curve;
@@ -346,11 +348,12 @@ vec3 lips(vec2 p) {
   float thick = (y < 0.0 ? 3.4 - dip : 4.3) * (0.35 + 0.65 * sqrt(across));
   float beyond = max(abs(p.x) - reach, 0.0);
   float outer = beyond > 0.0 ? length(vec2(beyond, y)) - 1.2 : hole - thick;
-  return vec3(outer, beyond > 0.0 ? 1.0 : hole, clamp((y + top) / max(top + bottom, 0.001), 0.0, 1.0));
+  return vec3(outer, beyond > 0.0 ? 20.0 : hole, clamp((y + top) / max(top + bottom, 0.001), 0.0, 1.0));
 }
 
 void main() {
   float py = ${CENTER_PY.toFixed(1)} - vObject.y;
+  float pixel = fwidth(vObject.y); // here, where every pixel passes
   vec3 n = normalize(vNormal);
   float facing = clamp(dot(n, normalize(vView)), 0.0, 1.0);
   float edge = 1.0 - facing;
@@ -377,15 +380,20 @@ void main() {
       float aa = max(fwidth(d), 0.8);
       c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(d, 0.0) / 7.0) * 0.55);
       c = mix(c, vec3(1.0), 1.0 - smoothstep(-aa, aa, d));
-      if (mouth.x > 0.001) {
+      // Nothing of the mouth may reach beyond this oval: some graphics chips
+      // showed a chequered face when its sums ran everywhere.
+      float near = 1.0 - smoothstep(0.7, 1.0, length(vec2(p.x / 66.0, (p.y - 90.0) / 44.0)));
+      if (mouth.x > 0.001 && near > 0.0) {
         vec3 m = lips(p);
-        float soft = max(fwidth(p.y), 0.8);
-        c = mix(c, vec3(1.0, 0.9, 0.86), exp(-max(m.x, 0.0) / 7.0) * 0.4 * mouth.x);
+        float soft = max(pixel, 0.8);
+        float show = mouth.x * near;
+        float glow = 1.0 - smoothstep(0.0, 14.0, m.x);
+        c = mix(c, vec3(1.0, 0.9, 0.86), glow * glow * 0.4 * show);
         // Upper lip a shade rosier than the lower one.
         vec3 lip = mix(vec3(1.0, 0.76, 0.76), vec3(1.0, 0.97, 0.95), smoothstep(0.15, 0.7, m.z));
-        c = mix(c, lip, (1.0 - smoothstep(-soft, soft, m.x)) * mouth.x);
+        c = mix(c, lip, (1.0 - smoothstep(-soft, soft, m.x)) * show);
         // Inside: dark, the tongue below, a hint of teeth above.
-        float inside = (1.0 - smoothstep(-soft, soft, m.y)) * smoothstep(0.04, 0.2, mouth.y) * mouth.x;
+        float inside = (1.0 - smoothstep(-soft, soft, m.y)) * smoothstep(0.04, 0.2, mouth.y) * show;
         vec3 throat = mix(vec3(0.5, 0.07, 0.2), vec3(0.86, 0.29, 0.36), smoothstep(0.55, 0.9, m.z));
         float teeth = (1.0 - smoothstep(0.2, 0.3, m.z)) * smoothstep(0.22, 0.5, mouth.y) * (1.0 - max(0.0, -mouth.z));
         c = mix(c, mix(throat, vec3(1.0, 0.99, 0.97), teeth), inside);
@@ -467,7 +475,7 @@ export function createAvatar(canvas) {
 
   const u = {};
   for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'shoulders', 'viewScale', 'viewShift',
-    'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth']) {
+    'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth', 'gaze']) {
     u[name] = gl.getUniformLocation(program, name);
   }
   gl.uniform1i(u.headRamp, 0);
@@ -499,6 +507,7 @@ export function createAvatar(canvas) {
   let opened = 0; // and how far it is open
   let spread = 0; // and whether round or spread
   const lips = createLips();
+  const face = createFace();
   let gesturing = false; // the hands are on the move
   let nextBlink = 1.5;
   let blinkStart = -1;
@@ -584,8 +593,6 @@ export function createAvatar(canvas) {
         lid = Math.sin(t * Math.PI);
       }
     }
-    const blinkLeft = Math.max(pose.lids, wink === 1 ? 0 : lid);
-    const blinkRight = Math.max(pose.lids, wink === -1 ? 0 : lid);
 
     const settle = 1 - Math.exp(-dt * 13);
     swell += ((state === 'speaking' ? energy : 0) - swell) * settle;
@@ -604,13 +611,18 @@ export function createAvatar(canvas) {
       opened += (Math.min(1, talk * 1.5) * (0.25 + 0.75 * syllable) - opened) * (1 - Math.exp(-dt * 22));
       spread *= Math.exp(-dt * 8);
     }
+    const alive = face.step(now, dt, { state, loud: heard.synced ? heard.loud : talk, open: opened });
+    if (alive.blink && blinkStart < 0) blinkStart = now;
+    const blinkLeft = Math.min(1, Math.max(pose.lids + alive.lids, wink === 1 ? 0 : lid));
+    const blinkRight = Math.min(1, Math.max(pose.lids + alive.lids, wink === -1 ? 0 : lid));
+
     // Head and shoulders go along with the gestures (from the last picture).
     const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
     const yaw = pose.yaw + turned;
     // A nod is one soft dip of the head.
     const nodding = now - nodAt < 0.5 ? Math.sin(((now - nodAt) / 0.5) * Math.PI) ** 2 : 0;
-    const pitch = pose.pitch + dipped + 0.2 * nodding * nodDepth * motion + Math.sin(now * 9) * 0.025 * talk * motion;
-    const roll = pose.roll + tilted + Math.sin(now * 3.1) * 0.025 * talk * motion;
+    const pitch = pose.pitch + dipped + (0.2 * nodding * nodDepth + alive.pitch) * motion;
+    const roll = pose.roll + tilted + alive.roll * motion;
 
     if (size && (canvas.width !== size[0] || canvas.height !== size[1])) [canvas.width, canvas.height] = size;
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -632,9 +644,10 @@ export function createAvatar(canvas) {
     gl.uniform1f(u.breath, Math.sin(now * 1.5) * 4 * motion);
     gl.uniform2f(u.shoulders, rightShoulder, leftShoulder);
     gl.uniform2f(u.blink, blinkLeft, blinkRight);
-    gl.uniform1f(u.smile, pose.smile);
+    gl.uniform1f(u.smile, Math.min(1, pose.smile + alive.smile));
     gl.uniform1f(u.sad, pose.sad);
-    gl.uniform1f(u.eyeScale, pose.eyeScale * (1 + 0.05 * talk));
+    gl.uniform1f(u.eyeScale, pose.eyeScale * (1 + alive.eyeScale));
+    gl.uniform2f(u.gaze, alive.gazeX * motion, alive.gazeY * motion);
     gl.uniform1f(u.warmth, talk);
     gl.uniform3f(u.mouth, speaking, opened, spread);
 
@@ -682,7 +695,11 @@ export function createAvatar(canvas) {
     setMood(value) { mood = MOODS[value] ? value : 'neutral'; },
     // The shapes of the mouth for a stretch of speech that is about to be heard.
     lips(shapes) { lips.push(shapes, performance.now() / 1000); },
-    quiet() { lips.quiet(); }, // nothing more is coming
+    quiet() { // nothing more is coming
+      lips.quiet();
+      face.quiet();
+    },
+    express: (name, seconds) => face.express(name, seconds), // see face.js
     // A bump for each new piece of text, or the loudness of the voice (0 … 1).
     pulse(level) { energy = level === undefined ? Math.min(1, energy + 0.45) : Math.max(energy, level); },
   };
