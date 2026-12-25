@@ -114,6 +114,7 @@ function ollamaBackend() {
     keys: null,
     search: null,
     open: (url) => window.open(url, '_blank', 'noopener'),
+    copy: (text) => navigator.clipboard?.writeText(text),
     refresh,
     action() {},
     watch(onStatus) {
@@ -192,6 +193,8 @@ function nativeBackend(bridge) {
 
   const post = (message) => bridge.postMessage(JSON.stringify(message));
 
+  let onShared = null; // for what other apps hand over
+
   bridge.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.type === 'status') return report(nativeStatus(message));
@@ -201,6 +204,7 @@ function nativeBackend(bridge) {
     if (message.type === 'notice') return voice?.notice(message.text);
     if (message.type === 'keys') return keyListener(message);
     if (message.type === 'mic') return ears?.mic(message);
+    if (message.type === 'shared') return onShared?.(message);
     if (message.type === 'heard') return ears?.heard(message.text, message.final);
     if (message.type === 'alarmed') {
       const alarm = alarms.get(message.id);
@@ -256,6 +260,9 @@ function nativeBackend(bridge) {
     }),
     open: (url) => post({ type: 'open', url }),
     awake: (on) => post({ type: 'awake', on }),
+    copy: (text) => post({ type: 'copy', text }),
+    share: (text) => post({ type: 'share', text }),
+    shared(listener) { onShared = listener; },
     refresh: () => post({ type: 'status' }),
     action: () => post({ type: 'setup' }),
     watch(onStatus) {

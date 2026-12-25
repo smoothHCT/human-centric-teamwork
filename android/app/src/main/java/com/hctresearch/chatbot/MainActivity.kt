@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -28,6 +29,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
+import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /** Shows the web interface from the APK's assets and connects it to the model. */
@@ -38,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var ears: Ears
     private val clock = PhoneClock(this)
     private var page: JavaScriptReplyProxy? = null
+    private var shared: JSONObject? = null // from another app, waiting for the page
     private var chosenFiles: ValueCallback<Array<Uri>>? = null // waiting for a photo
     private val cameraFile get() = File(cacheDir, "photos/camera.jpg")
 
@@ -97,11 +100,13 @@ class MainActivity : Activity() {
             message.data?.let(::handle)
         }
         web.loadUrl("$ORIGIN/assets/index.html")
+        if (savedInstanceState == null) receive(intent)
     }
 
     // The microphone and the clock belong to the screen, everything else to the controller.
     private fun handle(message: String) {
         val json = runCatching { JSONObject(message) }.getOrNull() ?: return
+        deliverShared() // the page is listening now
         when (json.optString("type")) {
             "listen" -> listen()
             "unlisten" -> ears.stop()
@@ -110,8 +115,46 @@ class MainActivity : Activity() {
             )
             "clock" -> clock.show(json.optBoolean("timers"))
             "awake" -> web.keepScreenOn = json.optBoolean("on")
+            "copy" -> copy(json.optString("text"))
+            "share" -> share(json.optString("text"))
             else -> controller.handle(message)
         }
+    }
+
+    private fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Nachricht", text))
+    }
+
+    private fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, "Teilen"))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    private fun receive(intent: Intent?) {
+        val offer = Incoming.read(intent) ?: return
+        intent?.action = null // only once, also after the screen is rebuilt
+        val picture = offer.picture ?: return offer(offer.text, "")
+        thread {
+            val image = Incoming.dataUrl(contentResolver, picture, offer.type)
+            runOnUiThread { offer(offer.text, image) }
+        }
+    }
+
+    private fun offer(text: String, image: String) {
+        shared = JSONObject().put("type", "shared").put("text", text).put("image", image)
+        deliverShared()
+    }
+
+    private fun deliverShared() {
+        val waiting = shared ?: return
+        val listener = page ?: return
+        shared = null
+        listener.postMessage(waiting.toString())
     }
 
     private fun listen() {

@@ -188,6 +188,11 @@ header button { pointer-events: auto; }
   animation: arrive 0.36s var(--spring);
 }
 .message.user { align-self: flex-end; transform-origin: bottom right; background: var(--tint-fill); color: #fff; border-bottom-right-radius: 6px; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }
+.msg-actions.user { align-self: flex-end; }
+.msg-actions.assistant { align-self: flex-start; }
+.msg-actions button, .message.error button { min-height: 34px; padding: 6px 14px; border-radius: 999px; background: var(--fill); color: var(--tint); font-size: 14px; }
+.message.error button { display: inline-block; margin-top: 8px; background: var(--card); }
 .message.assistant { align-self: flex-start; transform-origin: bottom left; background: var(--fill); border-bottom-left-radius: 6px; }
 .message.error { align-self: stretch; max-width: none; background: color-mix(in srgb, var(--danger) 12%, var(--bg)); color: var(--danger); font-size: 15px; }
 .message.pending::after { content: "• • •"; color: var(--secondary); animation: pulse 1.1s ease-in-out infinite; }

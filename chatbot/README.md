@@ -72,6 +72,11 @@ Deinstallieren verloren. Passiert eine Weile nichts, schaut sie sich um, lockert
 die Schultern oder streckt sich, spätabends ist sie müde und gähnt; beim Tippen
 nickt sie (`life.js`).
 
+## Nachrichten und Teilen
+
+- **Nachricht antippen:** Kopieren, Teilen, bei ihren Antworten auch Vorlesen und bei der letzten „Nochmal“ (neu antworten). Schlägt eine Antwort fehl, steht „Nochmal senden“ beim Fehler.
+- **Teilen aus anderen Apps** (nur in der App): In Galerie oder Browser auf „Teilen“ und diese App wählen. Foto oder Text liegen dann im Eingabefeld; abgeschickt wird erst, wenn du auf Senden tippst.
+
 ## DeepSeek oder OpenRouter statt Gemma (nur in der App)
 
 Im Menü unter **KI** kann statt des Modells auf dem Handy ein Online-Dienst

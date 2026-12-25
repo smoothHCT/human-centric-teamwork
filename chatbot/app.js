@@ -309,6 +309,7 @@ let controller = null;
 let moodTimer = 0;
 let keys = { tavily: false, elevenlabs: false, provider: 'gemma' };
 let photo = null; // { url, base64 } chosen for the next message
+let lastPhoto = null; // { question, photo } of the latest one sent
 let persona = findPersona(memory.persona(), memory.ownPersonas());
 
 const life = createLife(avatar, {
@@ -401,12 +402,94 @@ function render(element, text) {
 function addMessage(role, text = '', image = null) {
   const element = document.createElement('div');
   element.className = `message ${role}`;
+  if (role !== 'error') element.said = text; // for copying and sharing
   render(element, text);
   if (image) element.prepend(Object.assign(new Image(), { src: image, alt: 'Dein Foto' }));
   messagesEl.append(element);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   return element;
 }
+
+// ---------------------------------------------------- what to do with one
+
+let actions = null; // the row under the tapped message
+
+function closeActions() {
+  actions?.remove();
+  actions = null;
+}
+
+function button(label, run) {
+  const element = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+  element.addEventListener('click', () => run(element));
+  return element;
+}
+
+// Long answers go to the voice piece by piece: it takes only so much at once.
+function readOut(text) {
+  hush();
+  const pieces = speakable(text).match(/[^.!?…]+[.!?…]*\s*/g) ?? [];
+  let part = '';
+  const out = () => {
+    if (!/\p{L}|\d/u.test(part)) return;
+    voicing = true;
+    avatar.setState('speaking');
+    backend.voice.say(part.trim(), 1);
+    part = '';
+  };
+  for (const piece of pieces) {
+    if (part.length + piece.length > 400) out();
+    part += piece;
+  }
+  out();
+  updateControls();
+}
+
+// The last answer can be given again, unless it set an alarm.
+function canRetry(bubble) {
+  const [asked, answer] = history.slice(-2);
+  if (controller || !answer || bubble.said !== readReply(answer.content).text) return false;
+  if (bubble !== [...messagesEl.querySelectorAll('.message.assistant')].at(-1)) return false;
+  if (asked.photo && lastPhoto?.question !== asked) return false; // the picture is gone
+  return !(backend.clock && parseReminder(asked.text ?? asked.content));
+}
+
+function retry() {
+  const [asked, answer] = history.splice(-2);
+  const attached = asked.photo ? lastPhoto.photo : null;
+  const bubbles = [...messagesEl.querySelectorAll('.message:not(.error)')].slice(-2);
+  for (const element of [...messagesEl.querySelectorAll('.message.error'), ...bubbles]) element.remove();
+  memory.keep(history);
+  send(asked.text ?? asked.content, attached, [asked, answer]);
+}
+
+function showActions(bubble) {
+  const open = actions?.previousElementSibling === bubble;
+  closeActions();
+  if (open || !bubble.said || bubble.classList.contains('pending')) return;
+  const mine = bubble.classList.contains('user');
+  const row = document.createElement('div');
+  row.className = `msg-actions ${mine ? 'user' : 'assistant'}`;
+  const text = bubble.said;
+  row.append(button('Kopieren', (element) => {
+    backend.copy(text);
+    element.textContent = 'Kopiert';
+  }));
+  if (backend.share) row.append(button('Teilen', () => { closeActions(); backend.share(text); }));
+  if (!mine && voices.state === 'ready') row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
+  if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
+  bubble.after(row);
+  actions = row;
+  row.scrollIntoView({ block: 'nearest' });
+}
+
+messagesEl.addEventListener('click', (event) => {
+  if (event.target.closest('button, a, .msg-actions')) return;
+  if (String(getSelection())) return; // text is being marked
+  const bubble = event.target.closest('.message.user, .message.assistant');
+  if (bubble) showActions(bubble);
+  else closeActions();
+});
 
 function searchPrompt(results) {
   const list = results.map((r, i) => `${i + 1}. ${r.title}: ${r.content}`).join('\n');
@@ -521,8 +604,10 @@ async function generate(messages, bubble, turn) {
   return raw;
 }
 
-async function send(text, attached = null) {
+// replaced: the exchange this one answers anew, put back if that fails.
+async function send(text, attached = null, replaced = null) {
   hush();
+  closeActions();
   clearTimeout(moodTimer);
   const turn = new AbortController();
   controller = turn;
@@ -530,7 +615,10 @@ async function send(text, attached = null) {
   if (attached) question.image = attached.base64;
   addMessage('user', text, attached?.url);
   const asked = { role: 'user', content: question.content, text };
-  if (attached) asked.photo = true;
+  if (attached) {
+    asked.photo = true;
+    lastPhoto = { question: asked, photo: attached };
+  }
   const bubble = addMessage('assistant pending');
   setMood('neutral');
   avatar.setState('thinking');
@@ -580,6 +668,7 @@ async function send(text, attached = null) {
   const reply = readReply(raw);
   bubble.classList.remove('pending');
   if (reply.text) {
+    bubble.said = reply.text;
     render(bubble, reply.text);
     const answer = { role: 'assistant', content: raw };
     if (results) {
@@ -596,6 +685,8 @@ async function send(text, attached = null) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   } else {
     bubble.remove();
+    if (replaced) restore(replaced);
+    else if (!turn.signal.aborted) offerResend(text, attached);
   }
 
   if (!turn.signal.aborted) sayNewSentences(reply, true);
@@ -603,6 +694,27 @@ async function send(text, attached = null) {
   settle();
   backend.refresh();
   listenAgain();
+}
+
+// Nothing better came: the earlier answer stands.
+function restore([asked, answer]) {
+  history.push(asked, answer);
+  memory.keep(history);
+  const last = [...messagesEl.querySelectorAll('.message.user')].at(-1);
+  const bubble = addMessage('assistant', readReply(answer.content).text);
+  last?.after(bubble);
+}
+
+// After an error the message need not be typed again.
+function offerResend(text, attached) {
+  const error = [...messagesEl.querySelectorAll('.message.error')].at(-1);
+  if (!error || error.nextElementSibling) return;
+  error.append(' ', button('Nochmal senden', () => {
+    if (controller || !ready) return;
+    error.previousElementSibling?.matches('.message.user') && error.previousElementSibling.remove();
+    error.remove();
+    send(text, attached);
+  }));
 }
 
 // Where the alarm or timer can be seen and deleted.
@@ -629,6 +741,7 @@ function showChat() {
   clearTimeout(moodTimer);
   history = memory.messages();
   messagesEl.textContent = '';
+  actions = null;
   for (const message of history) {
     if (message.role === 'user') {
       addMessage('user', [message.photo ? '📷 Foto' : '', message.text].filter(Boolean).join('\n'));
@@ -767,6 +880,24 @@ $('avatar')?.addEventListener('click', () => {
   life.touched();
   avatar.gesture(null);
   avatar.gesture('wave', 2.2);
+});
+
+// A text or picture another app shared with her. It waits in the field: only
+// the person sends it.
+backend.shared?.(async ({ text, image }) => {
+  document.querySelector('dialog[open]')?.close();
+  if (text) {
+    input.value = [input.value.trim(), text.slice(0, 4000)].filter(Boolean).join('\n');
+    input.dispatchEvent(new Event('input'));
+  }
+  if (!image) return;
+  try {
+    const bytes = Uint8Array.from(atob(image.slice(image.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    await choosePhoto(new Blob([bytes]));
+  } catch (error) {
+    console.error(error);
+    addMessage('error', 'Dieses Bild kann ich nicht öffnen.');
+  }
 });
 
 actionButton.addEventListener('click', () => backend.action());
