@@ -94,7 +94,7 @@ try {
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
   avatar = Object.fromEntries(['setState', 'setBusy', 'setMood', 'pulse', 'gesture', 'idle', 'stopIdle', 'glance',
-    'closeEyes', 'nod', 'setDrowsy', 'setLively'].map((name) => [name, () => {}]));
+    'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet'].map((name) => [name, () => {}]));
 }
 
 // The figure and the glow behind it always share the same mood.
@@ -278,6 +278,7 @@ function hush() {
   if (!voicing) return;
   voicing = false;
   backend.voice.hush();
+  avatar.quiet();
   settle();
 }
 
@@ -664,7 +665,8 @@ async function generate(messages, bubble, turn) {
       text = reply.text;
       painting ||= requestAnimationFrame(paint);
       avatar.setState('speaking');
-      if (!voicing) avatar.pulse(); // with voice, the figure follows the sound
+      // With her voice on, the figure follows the sound and not the text.
+      if (!voicing && (voices.state !== 'ready' || muted)) avatar.pulse();
       sayNewSentences(reply);
     }
   } finally {
@@ -1093,8 +1095,10 @@ backend.voice.watch({
   state: showVoice,
   notice: showNotice,
   level: (level) => avatar.pulse(level),
+  mouth: (shapes) => avatar.lips(shapes),
   done() {
     voicing = false;
+    avatar.quiet();
     updateControls();
     settle();
     listenAgain();

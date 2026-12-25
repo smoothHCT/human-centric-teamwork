@@ -199,7 +199,7 @@ function nativeBackend(bridge) {
     const message = JSON.parse(data);
     if (message.type === 'status') return report(nativeStatus(message));
     if (message.type === 'voice') return voice?.state(message);
-    if (message.type === 'level') return voice?.level(message.level);
+    if (message.type === 'mouth') return voice?.mouth(message);
     if (message.type === 'spoken') return voice?.done();
     if (message.type === 'notice') return voice?.notice(message.text);
     if (message.type === 'keys') return keyListener(message);

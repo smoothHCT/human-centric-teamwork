@@ -115,7 +115,7 @@ Font License), weil Apples eigene nicht mitgeliefert werden darf.
 
 **Bewegung:** Text fließt gleichmäßig ein, auch wenn das Modell ihn stoßweise liefert, und die Liste gleitet mit. Menü, Textfeld und Meldungen gleiten statt zu springen. Bei „Bewegung reduzieren“ entfällt das.
 
-**Mund:** nur während sie spricht, ein leuchtender Mund wie ihre Augen. Er bewegt sich mit der Lautstärke, ohne Stimme mit dem erscheinenden Text.
+**Mund:** Spricht sie mit ihrer Stimme, liest die App aus dem Ton alle 20 ms, wie weit der Mund offen ist, ob die Lippen breit oder rund sind und wann er zu ist (`Mouth.kt`), und spielt das passend zum Gehörten ab (`lips.js`). Das ist eine Schätzung aus dem Klang, kein Lippenlesen: m, b und p schließen nur meistens. Ohne Ton (Stimme aus, Browser-Version) bewegt er sich im Sprechrhythmus.
 
 **Aussehen:** eine warme Farbe, dahinter nur eine große Scheibe (tagsüber Sonne, ab 18 Uhr Mond, ihre Stimmung färbt sie), ihre Antworten ohne Sprechblase. **Sprechen steht vorn:** unten ein großer Mikrofonknopf zwischen Kamera und Tastatur. Wer lieber schreibt, stellt unter „Optionen“ → „Textfeld immer zeigen“ ein. Dort wird auch ihre Stimme ein- und ausgeschaltet.
 

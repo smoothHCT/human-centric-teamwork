@@ -4,14 +4,17 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
-import kotlin.math.sqrt
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -254,7 +257,12 @@ class Voice(
         }
     }
 
-    // Writes the audio in short slices and reports how loud each one is, for the figure.
+    private var mouth: Mouth? = null
+    private var mouthRate = 0
+    private var heardUntil = 0L // when what has been written so far will have been heard
+    private var heardEpoch = -1
+
+    // Writes the audio in short slices and tells the figure what its mouth does with each one.
     private suspend fun play() {
         try {
             for (chunk in chunks) {
@@ -262,11 +270,15 @@ class Voice(
                     val samples = chunk.samples
                     if (samples == null) {
                         if (chunk.epoch == epoch) track?.stop() // plays out what is buffered
-                        scope.launch { done(chunk.epoch) }
+                        val left = if (chunk.epoch == heardEpoch) heardUntil - SystemClock.elapsedRealtime() else 0L
+                        scope.launch {
+                            if (left > 0) delay(left) // not before it has been heard
+                            done(chunk.epoch)
+                        }
                     } else if (chunk.epoch == epoch) {
                         val output = track ?: createTrack(chunk.rate).also { track = it }
                         output.play()
-                        write(output, samples, chunk.epoch)
+                        write(output, samples, chunk.rate, chunk.epoch)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "playback failed", e)
@@ -280,13 +292,11 @@ class Voice(
         }
     }
 
-    private fun write(output: AudioTrack, samples: FloatArray, of: Int) {
+    private fun write(output: AudioTrack, samples: FloatArray, rate: Int, of: Int) {
         var at = 0
         while (at < samples.size && of == epoch) {
             val count = minOf(SLICE, samples.size - at)
-            var sum = 0f
-            for (i in at until at + count) sum += samples[i] * samples[i]
-            level(sqrt(sum / count))
+            shape(samples, at, count, rate, of)
             val written = output.write(samples, at, count, AudioTrack.WRITE_BLOCKING)
             if (written <= 0) break
             at += written
@@ -317,8 +327,33 @@ class Voice(
         if (--pending == 0) spoken()
     }
 
-    private fun level(rms: Float) {
-        val json = JSONObject().put("type", "level").put("level", minOf(1.0, rms * 5.0)).toString()
+    // The writing runs ahead of the sound by what the buffer holds. So each shape goes to the
+    // page with the time until its sound leaves the speaker.
+    private fun shape(samples: FloatArray, at: Int, count: Int, rate: Int, of: Int) {
+        val analysis = mouth?.takeIf { mouthRate == rate } ?: Mouth(rate).also {
+            mouth = it
+            mouthRate = rate
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (of != heardEpoch || heardUntil < now + OUTPUT_MS) { // a fresh start
+            heardEpoch = of
+            heardUntil = now + OUTPUT_MS
+        }
+        val hop = rate * STEP_MS / 1000
+        val open = JSONArray()
+        val wide = JSONArray()
+        val loud = JSONArray()
+        val shapes = maxOf(1, (count + hop / 2) / hop)
+        val width = count / shapes
+        repeat(shapes) {
+            val shape = analysis.shape(samples, at + it * width + width / 2)
+            open.put((shape.open * 100).roundToInt() / 100.0)
+            wide.put((shape.wide * 100).roundToInt() / 100.0)
+            loud.put((shape.loud * 100).roundToInt() / 100.0)
+        }
+        val json = JSONObject().put("type", "mouth").put("in", heardUntil - now).put("step", count * 1000.0 / rate / shapes)
+            .put("open", open).put("wide", wide).put("loud", loud).toString()
+        heardUntil += count * 1000L / rate
         scope.launch { send(json) }
     }
 
@@ -338,6 +373,8 @@ class Voice(
         const val ONLINE_CHOICE = "elevenlabsVoice"
         const val ONLINE_RATE = 24000
         const val SLICE = 2048
+        const val STEP_MS = 20
+        const val OUTPUT_MS = 80L // about how long a phone takes from buffer to speaker
         const val LETTERS_PER_SECOND = 14.0 // how fast the voices talk
         val VOICES = listOf("anna" to "Anna", "mary" to "Mary") // file name to label
         val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)

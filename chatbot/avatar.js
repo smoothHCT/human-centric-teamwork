@@ -3,6 +3,7 @@
 // x is the offset from the centre line, py grows downwards.
 
 import { createHands } from './hands.js';
+import { createLips } from './lips.js';
 
 const CENTER_PY = 600;
 const CAMERA = 1500;
@@ -287,7 +288,7 @@ uniform float smile;
 uniform float sad;
 uniform float eyeScale;
 uniform float warmth;    // extra glow while speaking
-uniform vec2 mouth;      // there at all, and how far open: both 0 … 1
+uniform vec3 mouth;      // there at all and how far open (0 … 1), round -1 … 1 spread
 out vec4 color;
 
 float rampV(float py) {
@@ -323,11 +324,14 @@ float eye(vec2 p, float side, float closed) {
 // follow her mood.
 float lips(vec2 p) {
   float open = mouth.y;
-  float u = p.x / 38.0;
+  // Spread for an i or e, pursed and rounder for an o or u.
+  float reach = 38.0 - 4.0 * open + mouth.z * (mouth.z > 0.0 ? 9.0 : 15.0);
+  float u = p.x / reach;
   // A little upwards even when she is neutral: a flat line looks cross.
   p.y -= 80.0 - (6.0 + 6.0 * smile - 12.0 * sad) * (u * u - 0.4);
   // It opens downwards, as a jaw does: the lower half is the deeper one.
-  vec2 size = vec2(38.0 - 6.0 * open, p.y > 0.0 ? 3.2 + 15.0 * open : 3.2 + 2.0 * open);
+  float pursed = max(0.0, -mouth.z) * min(1.0, open * 3.0);
+  vec2 size = vec2(reach, p.y > 0.0 ? 3.2 + (21.0 + 9.0 * pursed) * open : 3.2 + (2.0 + 6.0 * pursed) * open);
   float radius = min(size.x, size.y);
   vec2 b = abs(p) - size + radius;
   return length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - radius;
@@ -474,6 +478,8 @@ export function createAvatar(canvas) {
   let talk = 0;
   let speaking = 0; // how much of her mouth is there
   let opened = 0; // and how far it is open
+  let spread = 0; // and whether round or spread
+  const lips = createLips();
   let gesturing = false; // the hands are on the move
   let nextBlink = 1.5;
   let blinkStart = -1;
@@ -569,7 +575,16 @@ export function createAvatar(canvas) {
     // loud as the voice, with a quicker open and shut on top.
     speaking += ((state === 'speaking' ? 1 : 0) - speaking) * (1 - Math.exp(-dt * 8));
     const syllable = Math.abs(Math.sin(now * 11) * Math.sin(now * 4.3 + 1));
-    opened += (Math.min(1, talk * 1.5) * (0.25 + 0.75 * syllable) - opened) * (1 - Math.exp(-dt * 22));
+    const heard = lips.step(now, dt);
+    if (heard.synced) {
+      // She speaks aloud: the mouth does what the sound says.
+      opened = heard.open;
+      spread = heard.wide;
+      energy = Math.max(energy, heard.loud);
+    } else {
+      opened += (Math.min(1, talk * 1.5) * (0.25 + 0.75 * syllable) - opened) * (1 - Math.exp(-dt * 22));
+      spread *= Math.exp(-dt * 8);
+    }
     // Head and shoulders go along with the gestures (from the last picture).
     const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
     const yaw = pose.yaw + turned;
@@ -602,7 +617,7 @@ export function createAvatar(canvas) {
     gl.uniform1f(u.sad, pose.sad);
     gl.uniform1f(u.eyeScale, pose.eyeScale * (1 + 0.05 * talk));
     gl.uniform1f(u.warmth, talk);
-    gl.uniform2f(u.mouth, speaking, opened);
+    gl.uniform3f(u.mouth, speaking, opened, spread);
 
     for (const [mesh, isHead] of [[body, 0], [head, 1]]) {
       gl.uniform1i(u.isHead, isHead);
@@ -646,6 +661,9 @@ export function createAvatar(canvas) {
     setDrowsy(value) { drowsy = value; },
     setLively(value) { hands.setLively(value); },
     setMood(value) { mood = MOODS[value] ? value : 'neutral'; },
+    // The shapes of the mouth for a stretch of speech that is about to be heard.
+    lips(shapes) { lips.push(shapes, performance.now() / 1000); },
+    quiet() { lips.quiet(); }, // nothing more is coming
     // A bump for each new piece of text, or the loudness of the voice (0 … 1).
     pulse(level) { energy = level === undefined ? Math.min(1, energy + 0.45) : Math.max(energy, level); },
   };
