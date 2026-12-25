@@ -92,6 +92,13 @@ im Feld), sonst den Dienst des Handys, der den Ton meist an Google schickt.
 Unter Optionen → Sprechen lässt sich „Gespräch ohne Hände“ einschalten: nach
 ihrer Antwort hört sie wieder zu, bis man schweigt oder auf Stopp tippt.
 
+## Wecker und Timer (nur in der App)
+
+„Erinnere mich in 10 Minuten an die Pizza“ oder „Weck mich um halb 7“ liest die
+App selbst (`reminders.js`), nicht das Modell, und stellt Wecker oder Timer in
+der Uhr-App des Handys (`PhoneClock.kt`). Höchstens 24 Stunden im Voraus; für
+spätere Termine verweist sie auf den Kalender.
+
 ## Gestaltung
 
 Nach Apples Grundsätzen: Die Figur ist der Inhalt, alles andere tritt zurück.

@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var controller: ChatController
     private lateinit var ears: Ears
+    private val clock = PhoneClock(this)
     private var page: JavaScriptReplyProxy? = null
     private var chosenFiles: ValueCallback<Array<Uri>>? = null // waiting for a photo
     private val cameraFile get() = File(cacheDir, "photos/camera.jpg")
@@ -98,11 +99,16 @@ class MainActivity : Activity() {
         web.loadUrl("$ORIGIN/assets/index.html")
     }
 
-    // The microphone belongs to the screen, everything else to the controller.
+    // The microphone and the clock belong to the screen, everything else to the controller.
     private fun handle(message: String) {
-        when (runCatching { JSONObject(message).optString("type") }.getOrNull()) {
+        val json = runCatching { JSONObject(message) }.getOrNull() ?: return
+        when (json.optString("type")) {
             "listen" -> listen()
             "unlisten" -> ears.stop()
+            "alarm" -> page?.postMessage(
+                JSONObject().put("type", "alarmed").put("id", json.getInt("id")).put("error", clock.set(json)).toString(),
+            )
+            "clock" -> clock.show(json.optBoolean("timers"))
             else -> controller.handle(message)
         }
     }

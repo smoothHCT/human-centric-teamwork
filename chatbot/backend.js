@@ -10,6 +10,7 @@
 //     keys.watch({ tavily, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
 //     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
 //     ears.watch({ mic, heard }), ears.listen(), ears.stop(): speech recognition
+//     clock.set(reminder) (see reminders.js), clock.show(timers): the phone's clock app
 //     search(query, signal) resolves to [{ title, url, content }]
 //   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
 //   voice                    reads replies aloud:
@@ -109,6 +110,7 @@ function ollamaBackend() {
   return {
     voice: browserVoice(),
     ears: null, // the browser's recognition would send the sound to its maker
+    clock: null,
     keys: null,
     search: null,
     open: (url) => window.open(url, '_blank', 'noopener'),
@@ -186,6 +188,7 @@ function nativeBackend(bridge) {
   let keyListener = () => {};
   let ears = null; // listener for the speech recognition
   const searches = new Map(); // id → resolve/reject
+  const alarms = new Map(); // id → resolve/reject
 
   const post = (message) => bridge.postMessage(JSON.stringify(message));
 
@@ -199,6 +202,11 @@ function nativeBackend(bridge) {
     if (message.type === 'keys') return keyListener(message);
     if (message.type === 'mic') return ears?.mic(message);
     if (message.type === 'heard') return ears?.heard(message.text, message.final);
+    if (message.type === 'alarmed') {
+      const alarm = alarms.get(message.id);
+      alarms.delete(message.id);
+      return message.error ? alarm?.reject(new Error(message.error)) : alarm?.resolve();
+    }
     if (message.type === 'results') {
       const search = searches.get(message.id);
       searches.delete(message.id);
@@ -224,6 +232,14 @@ function nativeBackend(bridge) {
       watch(callbacks) { ears = callbacks; },
       listen: () => post({ type: 'listen' }),
       stop: () => post({ type: 'unlisten' }),
+    },
+    clock: {
+      set: (reminder) => new Promise((resolve, reject) => {
+        const id = ++nextId;
+        alarms.set(id, { resolve, reject });
+        post({ ...reminder, type: 'alarm', id });
+      }),
+      show: (timers) => post({ type: 'clock', timers }),
     },
     keys: {
       watch(callback) { keyListener = callback; },

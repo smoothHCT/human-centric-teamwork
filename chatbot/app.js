@@ -6,6 +6,7 @@ import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
 import { createLife, greeting } from './life.js';
 import { createMenu } from './menu.js';
+import { confirmation, parseReminder } from './reminders.js';
 
 // Keeps the conversation within the model's context window.
 // The small model on the phone takes much less of it than one online.
@@ -449,7 +450,10 @@ function systemPrompt() {
     : '';
   const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
   const who = online() ? ONLINE : ON_DEVICE;
-  return `${systemRules(character, who)}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
+  const clock = backend.clock
+    ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
+    : '';
+  return `${systemRules(character, who)}${clock}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -513,9 +517,20 @@ async function send(text, attached = null) {
 
   let raw = '';
   let results = null;
+  // A wish for an alarm or timer is carried out by the app, not by the model.
+  const reminder = backend.clock && !attached ? parseReminder(text) : null;
+  let timer = null; // was one set?
   try {
     const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(), question];
-    raw = await generate(messages, bubble, turn);
+    if (reminder) {
+      if (reminder.kind === 'timer' || reminder.kind === 'alarm') {
+        await backend.clock.set(reminder);
+        timer = reminder.kind === 'timer';
+      }
+      raw = confirmation(reminder);
+    } else {
+      raw = await generate(messages, bubble, turn);
+    }
     const { query } = readReply(raw);
     if (query && backend.search && keys.tavily && !turn.signal.aborted) {
       bubble.textContent = `Ich suche im Internet: ${query}`;
@@ -547,7 +562,8 @@ async function send(text, attached = null) {
       addSources(bubble, results);
       answer.sources = results.slice(0, 3).map(({ title, url }) => ({ title, url }));
     }
-    for (const fact of newFacts(text, reply.facts)) {
+    if (timer !== null) addClockLink(bubble, timer);
+    for (const fact of reminder ? [] : newFacts(text, reply.facts)) {
       const learned = memory.learn(fact);
       if (learned) addNote(bubble, learned);
     }
@@ -563,6 +579,18 @@ async function send(text, attached = null) {
   settle();
   backend.refresh();
   listenAgain();
+}
+
+// Where the alarm or timer can be seen and deleted.
+function addClockLink(bubble, timers) {
+  const row = document.createElement('div');
+  row.className = 'sources';
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.textContent = 'In der Uhr ansehen';
+  link.addEventListener('click', () => backend.clock.show(timers));
+  row.append(link);
+  bubble.append(row);
 }
 
 // ------------------------------------------------------ chats and characters
