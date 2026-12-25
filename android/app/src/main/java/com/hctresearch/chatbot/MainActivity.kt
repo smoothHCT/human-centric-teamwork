@@ -1,9 +1,11 @@
 package com.hctresearch.chatbot
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
@@ -26,12 +28,14 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
+import org.json.JSONObject
 
 /** Shows the web interface from the APK's assets and connects it to the model. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private lateinit var controller: ChatController
+    private lateinit var ears: Ears
     private var page: JavaScriptReplyProxy? = null
     private var chosenFiles: ValueCallback<Array<Uri>>? = null // waiting for a photo
     private val cameraFile get() = File(cacheDir, "photos/camera.jpg")
@@ -59,6 +63,7 @@ class MainActivity : Activity() {
         }
 
         controller = ChatController(applicationContext) { page?.postMessage(it) }
+        ears = Ears(this) { page?.postMessage(it) }
 
         val assets = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -88,9 +93,33 @@ class MainActivity : Activity() {
         // Only our bundled page may talk to the model.
         WebViewCompat.addWebMessageListener(web, "GemmaNative", setOf(ORIGIN)) { _, message, _, _, reply ->
             page = reply
-            message.data?.let(controller::handle)
+            message.data?.let(::handle)
         }
         web.loadUrl("$ORIGIN/assets/index.html")
+    }
+
+    // The microphone belongs to the screen, everything else to the controller.
+    private fun handle(message: String) {
+        when (runCatching { JSONObject(message).optString("type") }.getOrNull()) {
+            "listen" -> listen()
+            "unlisten" -> ears.stop()
+            else -> controller.handle(message)
+        }
+    }
+
+    private fun listen() {
+        controller.pause() // she must not hear herself
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            ears.listen()
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MICROPHONE || !::ears.isInitialized) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ears.listen() else ears.refused()
     }
 
     // Light or dark as the phone is set, also when that changes while running.
@@ -150,14 +179,16 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        // No talking from the background.
+        // No talking or listening from the background.
         if (::controller.isInitialized) controller.pause()
+        if (::ears.isInitialized) ears.abandon()
         super.onStop()
     }
 
     override fun onDestroy() {
         page = null
         if (::controller.isInitialized) controller.close()
+        if (::ears.isInitialized) ears.stop()
         web.destroy()
         super.onDestroy()
     }
@@ -165,6 +196,7 @@ class MainActivity : Activity() {
     private companion object {
         const val ORIGIN = "https://appassets.androidplatform.net"
         const val PHOTO = 1
+        const val MICROPHONE = 2
         const val CLOSE_SHEET = "(() => { const sheet = document.querySelector('dialog[open]'); sheet?.close(); return !!sheet; })()"
     }
 }

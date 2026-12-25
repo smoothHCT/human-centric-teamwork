@@ -9,6 +9,7 @@
 //   keys, search, open       online services, only in the app (else null):
 //     keys.watch({ tavily, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
 //     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
+//     ears.watch({ mic, heard }), ears.listen(), ears.stop(): speech recognition
 //     search(query, signal) resolves to [{ title, url, content }]
 //   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
 //   voice                    reads replies aloud:
@@ -107,6 +108,7 @@ function ollamaBackend() {
 
   return {
     voice: browserVoice(),
+    ears: null, // the browser's recognition would send the sound to its maker
     keys: null,
     search: null,
     open: (url) => window.open(url, '_blank', 'noopener'),
@@ -182,6 +184,7 @@ function nativeBackend(bridge) {
   let current = null; // the reply being generated
   let voice = null; // listener for the voice
   let keyListener = () => {};
+  let ears = null; // listener for the speech recognition
   const searches = new Map(); // id → resolve/reject
 
   const post = (message) => bridge.postMessage(JSON.stringify(message));
@@ -194,6 +197,8 @@ function nativeBackend(bridge) {
     if (message.type === 'spoken') return voice?.done();
     if (message.type === 'notice') return voice?.notice(message.text);
     if (message.type === 'keys') return keyListener(message);
+    if (message.type === 'mic') return ears?.mic(message);
+    if (message.type === 'heard') return ears?.heard(message.text, message.final);
     if (message.type === 'results') {
       const search = searches.get(message.id);
       searches.delete(message.id);
@@ -214,6 +219,11 @@ function nativeBackend(bridge) {
       next: () => post({ type: 'nextVoice' }),
       say: (text, speed) => post({ type: 'say', text, speed }),
       hush: () => post({ type: 'hush' }),
+    },
+    ears: {
+      watch(callbacks) { ears = callbacks; },
+      listen: () => post({ type: 'listen' }),
+      stop: () => post({ type: 'unlisten' }),
     },
     keys: {
       watch(callback) { keyListener = callback; },

@@ -84,6 +84,14 @@ behalten (`data_collection: deny`); für kostenlose gilt das nicht. Die Schlüss
 bleiben im nativen Teil der App; Gemma wird währenddessen nicht in den Speicher
 geladen und muss nicht heruntergeladen sein.
 
+## Sprechen (nur in der App)
+
+Das Mikrofon im Eingabefeld nutzt die Spracherkennung von Android (`Ears.kt`):
+die auf dem Gerät, wenn es eine für Deutsch gibt (dann steht „auf dem Handy“
+im Feld), sonst den Dienst des Handys, der den Ton meist an Google schickt.
+Unter Optionen → Sprechen lässt sich „Gespräch ohne Hände“ einschalten: nach
+ihrer Antwort hört sie wieder zu, bis man schweigt oder auf Stopp tippt.
+
 ## Gestaltung
 
 Nach Apples Grundsätzen: Die Figur ist der Inhalt, alles andere tritt zurück.

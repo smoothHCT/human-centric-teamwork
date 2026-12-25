@@ -72,6 +72,8 @@ const speakerButton = $('speaker');
 const voiceNote = $('voice-note');
 const nextVoiceButton = $('next-voice');
 const voiceGroup = $('voice-group');
+const micButton = $('mic');
+const handsfreeSwitch = $('handsfree');
 const personaTitle = $('persona-title');
 const attachButton = $('attach');
 const fileInput = $('file');
@@ -97,6 +99,90 @@ function setMood(mood) {
   avatar.setMood(mood);
   document.body.dataset.mood = mood;
 }
+
+// ---------------------------------------------------------------- hearing
+
+let listening = false;
+// Hands-free: after her answer the microphone opens again by itself.
+let handsfree = localStorage?.getItem('handsfree') === '1';
+let conversing = false; // the person began to talk and has not stopped
+let heardSomething = false;
+
+function listen() {
+  if (!backend.ears || !ready || controller) return;
+  hush();
+  listening = true;
+  heardSomething = false;
+  input.value = '';
+  input.placeholder = 'Ich höre zu …';
+  life.touched();
+  avatar.setState('listening');
+  backend.ears.listen();
+  updateControls();
+}
+
+// The microphone is closed, whatever it heard so far stays in the field.
+function quiet() {
+  if (!listening) return;
+  listening = false;
+  micButton.style.removeProperty('--level');
+  input.placeholder = 'Schreib mir etwas …';
+  if (!controller && !voicing && ready) avatar.setState(restingState());
+  updateControls();
+}
+
+function stopListening() {
+  conversing = false;
+  if (!listening) return;
+  backend.ears.stop();
+  quiet();
+}
+
+// Called whenever she has finished answering.
+function listenAgain() {
+  if (!handsfree || !conversing) return;
+  setTimeout(() => {
+    if (conversing && !listening && !controller && !voicing && !input.value && !photo && !document.hidden
+      && !document.querySelector('dialog[open]')) listen();
+  }, 350);
+}
+
+backend.ears?.watch({
+  mic({ state, level = 0, error = '', onDevice }) {
+    if (state === 'off') {
+      if (!heardSomething) conversing = false; // silence or a problem ends the talk
+      quiet();
+      if (error) showNotice(error);
+      return;
+    }
+    if (!listening) return;
+    micButton.style.setProperty('--level', level);
+    input.placeholder = onDevice ? 'Ich höre zu (auf dem Handy) …' : 'Ich höre zu …';
+  },
+  heard(text, final) {
+    if (!listening) return;
+    input.value = text;
+    input.style.height = 'auto';
+    input.style.height = `${input.scrollHeight}px`;
+    if (!final) return life.typed(text); // she nods along
+    heardSomething = Boolean(text);
+    quiet();
+    if (text) $('composer').requestSubmit();
+  },
+});
+
+micButton.addEventListener('click', () => {
+  if (listening) return stopListening();
+  conversing = true;
+  listen();
+});
+handsfreeSwitch.checked = handsfree;
+handsfreeSwitch.addEventListener('change', () => {
+  handsfree = handsfreeSwitch.checked;
+  localStorage?.setItem('handsfree', handsfree ? '1' : '0');
+});
+$('talk-group').hidden = !backend.ears;
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopListening(); });
 
 // ----------------------------------------------------------------- voice
 
@@ -207,7 +293,7 @@ function nextVoice() {
 
 // Back to resting once neither writing nor talking; the mood then fades.
 function settle() {
-  if (controller || voicing) return;
+  if (controller || voicing || listening) return;
   avatar.setState(ready ? restingState() : 'offline');
   clearTimeout(moodTimer);
   moodTimer = setTimeout(() => setMood('neutral'), 8000);
@@ -254,6 +340,11 @@ function updateControls() {
   avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim());
   sendButton.toggleAttribute('data-busy', busy);
+  // The microphone stands where the arrow comes once there is something to send.
+  micButton.hidden = !backend.ears || !ready || busy || (!listening && input.value.trim() !== '');
+  micButton.toggleAttribute('data-on', listening);
+  micButton.setAttribute('aria-label', listening ? 'Zuhören beenden' : 'Sprechen');
+  sendButton.hidden = listening;
   sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
   sendButton.disabled = !busy && (!ready || !(input.value.trim() || photo));
   attachButton.disabled = !ready;
@@ -436,6 +527,7 @@ async function send(text, attached = null) {
     }
   } catch (error) {
     if (error.name !== 'AbortError') {
+      conversing = false;
       console.error(error);
       setMood('sad');
       addMessage('error', `Fehler: ${error.message}`);
@@ -470,12 +562,14 @@ async function send(text, attached = null) {
   updateControls();
   settle();
   backend.refresh();
+  listenAgain();
 }
 
 // ------------------------------------------------------ chats and characters
 
 // Puts the stored chat on the screen (none: an empty one).
 function showChat() {
+  stopListening();
   setPhoto(null);
   controller?.abort();
   controller = null;
@@ -531,12 +625,17 @@ function setPhoto(chosen) {
 
 $('composer').addEventListener('submit', (event) => {
   event.preventDefault();
+  if (listening) stopListening(); // e.g. Enter while the microphone is open
   const text = input.value.trim();
   if (controller) {
+    conversing = false;
     controller.abort();
     return hush();
   }
-  if (!text && !photo) return hush();
+  if (!text && !photo) {
+    conversing = false; // the stop button while she is talking
+    return hush();
+  }
   if (!ready) return;
   input.value = '';
   input.style.height = '';
@@ -567,6 +666,7 @@ input.addEventListener('keydown', (event) => {
 });
 
 input.addEventListener('input', () => {
+  stopListening(); // typing takes over
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
   if (!controller && !voicing && ready) avatar.setState(restingState());
@@ -597,11 +697,13 @@ const menu = createMenu({
   usePersona,
 });
 $('menu-button').addEventListener('click', () => {
+  stopListening();
   life.touched();
   menu.open();
 });
 // Her name leads to the choice of character, like a contact's in Messages.
 $('title').addEventListener('click', () => {
+  stopListening();
   life.touched();
   menu.open('persona');
 });
@@ -636,6 +738,7 @@ backend.voice.watch({
     voicing = false;
     updateControls();
     settle();
+    listenAgain();
   },
 });
 usePersona(persona.id);

@@ -232,6 +232,13 @@ textarea::placeholder, input::placeholder { color: var(--secondary); }
 #send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: var(--tint-fill); color: #fff; }
 #send svg { stroke-width: 2.4; }
 #send:disabled { background: var(--control); color: var(--secondary); }
+#mic { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; color: var(--secondary); }
+#mic .icon-halt, #mic[data-on] .icon-mic { display: none; }
+#mic[data-on] .icon-halt { display: block; fill: currentColor; }
+#mic[data-on] { background: var(--tint-fill); color: #fff; }
+/* A ring that breathes with the voice. */
+#mic[data-on]::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--tint); border-radius: 50%; opacity: calc(0.25 + var(--level, 0) * 0.75); scale: calc(1 + var(--level, 0) * 0.18); transition: scale 0.12s, opacity 0.12s; }
+#mic + #send:disabled { display: none; }
 #speaker .cross, #speaker[data-muted] .waves { display: none; }
 #speaker[data-muted] .cross { display: block; }
 #send .icon-stop, #send[data-busy] .icon-send { display: none; }
@@ -303,6 +310,12 @@ dialog li + li::before { content: ""; position: absolute; top: 0; left: 16px; ri
 .fact { flex: 1; min-width: 0; padding: 12px 8px 12px 16px; overflow-wrap: anywhere; }
 
 dialog label { display: block; margin: 16px 16px 6px; color: var(--secondary); font-size: 13px; font-weight: 600; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; border-radius: 14px; background: var(--card); color: var(--label); font-size: 17px; font-weight: 400; }
+/* A switch as on a phone. */
+dialog input[role="switch"] { appearance: none; flex: none; position: relative; width: 51px; min-height: 0; height: 31px; margin: 0; padding: 0; border-radius: 16px; background: var(--control); cursor: pointer; transition: background 0.25s; }
+input[role="switch"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / 0.25); transition: translate 0.25s var(--spring); }
+dialog input[role="switch"]:checked { background: #34c759; }
+input[role="switch"]:checked::after { translate: 20px 0; }
 dialog input, dialog textarea { width: 100%; min-height: 46px; padding: 10px 16px; border: 0; border-radius: 14px; background: var(--card); color: var(--label); font: inherit; letter-spacing: inherit; }
 dialog textarea { display: block; margin-bottom: 14px; }
 dialog input:focus-visible, dialog textarea:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }

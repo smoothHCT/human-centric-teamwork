@@ -4,6 +4,14 @@
     <!-- Only needed to download the model once. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Only while the person talks to her; asked for at the first tap on the microphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
