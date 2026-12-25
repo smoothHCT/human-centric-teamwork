@@ -53,6 +53,18 @@ const PATTERNS = [
 ];
 const NOT_A_VALUE = /^(dich|euch|sie|ihn|es|so|nicht|ja|der|die|das|den|dem|ein\w*|mein\w*|wie|auch|jetzt)$/i;
 
+// The words of a note that only say what kind of thing follows.
+const LABELS = /^(heißt|heisst|name\p{L}*|vorname|wohnt|wohnort|wohnen|lebt|allergisch|allergie\p{L}*|gegen|arbeitet|beruf|ist|hat|mag|liebt|spielt|möchte|will|ziel|der|die|das|den|dem|ein\p{L}*|und|als|von|mit|bei|seit|für|in|im|am|an|zu|er|sie|es|gern\p{L}*)$/iu;
+
+// Is anything the note says to be found in the message? The model likes to
+// write down again what it was told about the person.
+function fromMessage(note, message) {
+  const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const said = words(message);
+  // Beginnings are compared, so that "Gitarren" still counts for "Gitarre".
+  return words(note).some((word) => !LABELS.test(word) && said.some((other) => other.startsWith(word.slice(0, 4))));
+}
+
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
 /**
@@ -69,7 +81,8 @@ export function newFacts(message, noted = []) {
   if (!/(?<!\p{L})(ich|mein\p{L}*|wir|unser\p{L}*|i|my|i'm)(?!\p{L})/iu.test(statements)) return [];
   // Moods and how a day went are not for keeping.
   if (/(?<!\p{L})(heute|gerade|momentan|müde|traurig|gestresst|anstrengend\p{L}*|\p{L}*tag)(?!\p{L})/iu.test(statements)) return [];
-  const facts = noted.filter((fact) => fact && !/^(keine?|nichts)(?!\p{L})/iu.test(fact));
+  const facts = noted.filter((fact) => fact && !/^(keine?|nichts)(?!\p{L})/iu.test(fact)
+    && fromMessage(fact, statements));
   for (const [pattern, note] of PATTERNS) {
     const value = statements.match(pattern)?.[1];
     if (!value || NOT_A_VALUE.test(value)) continue;
