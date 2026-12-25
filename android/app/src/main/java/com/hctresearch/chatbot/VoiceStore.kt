@@ -19,7 +19,10 @@ class VoiceStore(private val context: Context) {
     val isComplete get() = PARTS.all { File(folder, it.name).length() == it.size }
 
     /** Blocking. Finished files are kept, so an interrupted download continues with the next one. */
-    fun download(progress: (Double) -> Unit) {
+    fun download(progress: (Double) -> Unit) = synchronized(DOWNLOAD) { fetchAll(progress) }
+
+    // A second screen waits here and then finds the files in place.
+    private fun fetchAll(progress: (Double) -> Unit) {
         folder.mkdirs()
         check(folder.usableSpace > TOTAL + 100_000_000) { "Zu wenig Speicher für die Stimme." }
         var done = 0L
@@ -66,6 +69,7 @@ class VoiceStore(private val context: Context) {
     }
 
     private companion object {
+        val DOWNLOAD = Any()
         const val MODEL = "https://huggingface.co/KevinAHM/pocket-tts-onnx/resolve/" +
             "58a6d00cf13d239b6748cb0769f35c580a8f606c/onnx/german/"
         const val VOICES = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/" +

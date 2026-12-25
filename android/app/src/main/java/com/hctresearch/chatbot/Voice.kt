@@ -31,6 +31,7 @@ class Voice(
     private val scope = MainScope()
     private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
     private val store = VoiceStore(context)
+    private val trial = Guard(context, prefs, "voice")
     private val lines = Channel<Line>(Channel.UNLIMITED)
     private val chunks = Channel<Chunk>(Channel.UNLIMITED)
     private var chosen = prefs.getInt(CHOICE, 0).coerceIn(VOICES.indices)
@@ -56,7 +57,7 @@ class Voice(
 
     init {
         // Still set: the app died while the voice was loading or first speaking.
-        if (state == "ready" && prefs.getBoolean(TRIAL, false)) {
+        if (state == "ready" && trial.broken) {
             state = "error"
             detail = "Die Stimme hat die App beendet."
         }
@@ -135,7 +136,7 @@ class Voice(
         // After a failed connection, "try again" means: connect to ElevenLabs again.
         if (hasKey && online == null && onlineError.isNotEmpty()) return signIn()
         if (state == "downloading") return
-        prefs.edit().putBoolean(TRIAL, false).apply() // asked for by hand: try again
+        trial.reset() // asked for by hand: try again
         if (store.isComplete) {
             show("ready")
             warmUp()
@@ -224,12 +225,12 @@ class Voice(
                 try {
                     if (local && (line.epoch == -1 || line.epoch == epoch)) {
                         val first = engine == null
-                        if (first) prefs.edit().putBoolean(TRIAL, true).commit()
+                        if (first) trial.begin()
                         val tts = engine ?: PocketTts(store.folder, THREADS).also { engine = it }
                         val speaker = loaded.getOrPut(voice) { tts.speaker(voice) }
                         // A first short sentence proves that speaking works.
                         if (first) tts.speak("Hallo.", speaker, { false }) {}
-                        if (first) prefs.edit().putBoolean(TRIAL, false).commit()
+                        if (first) trial.success()
                         if (line.text.isNotEmpty()) {
                             val pacer = Pacer(line.text.length / LETTERS_PER_SECOND, tts.sampleRate, { sound ->
                                 chunks.trySend(Chunk(line.epoch, sound, tts.sampleRate))
@@ -240,7 +241,7 @@ class Voice(
                     }
                 } catch (e: Throwable) { // also a missing native library or too little memory
                     Log.e(TAG, "speech synthesis failed", e)
-                    prefs.edit().putBoolean(TRIAL, false).apply() // it did not crash
+                    trial.end() // it did not crash
                     val message = "Stimme: ${e.message ?: e.javaClass.simpleName}"
                     scope.launch { show("error", detail = message.take(120)) }
                 }
@@ -333,7 +334,6 @@ class Voice(
     private companion object {
         const val TAG = "Chatbot"
         const val CHOICE = "pocket"
-        const val TRIAL = "trying"
         const val KEY = "elevenlabs"
         const val ONLINE_CHOICE = "elevenlabsVoice"
         const val ONLINE_RATE = 24000

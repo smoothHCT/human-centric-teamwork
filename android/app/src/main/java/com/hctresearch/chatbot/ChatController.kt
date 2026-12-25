@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOn
@@ -45,6 +46,11 @@ class ChatController(
     private var activeId = 0
     private var stoppedId = 0
     private var remote: CloudModel? = null // the online reply being received
+    private val gpu = Guard(context, prefs, "gpu")
+    private val vision = Guard(context, prefs, "vision") // looking at photos, on the GPU
+    private var avoidGpu = false // after a failure: the CPU until the next start
+    private var avoidVision = false
+    private var closed = false
 
     private fun keyFor(provider: String) = keys.getString(provider, "").orEmpty()
 
@@ -163,15 +169,22 @@ class ChatController(
                 if (!store.isComplete) download()
                 if (online) return@launch // loaded once it is wanted again
                 show(status("loading"))
-                val loaded = withContext(Dispatchers.Default) { loadEngine() }
-                if (online) {
-                    loaded.close()
-                    state = status("missing")
-                    return@launch
+                // One load at a time in the whole app, and a load is seen to its end
+                // even if the screen is gone: the model must then be freed again.
+                LOADING.withLock {
+                    if (closed) return@withLock
+                    withContext(NonCancellable) {
+                        val loaded = withContext(Dispatchers.Default) { loadEngine() }
+                        if (closed || online) {
+                            loaded.close()
+                            state = status("missing")
+                        } else {
+                            engine = loaded
+                            session = ChatSession(loaded)
+                            show(status("ready"))
+                        }
+                    }
                 }
-                engine = loaded
-                session = ChatSession(loaded)
-                show(status("ready"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -201,26 +214,26 @@ class ChatController(
         withContext(Dispatchers.IO) { store.install() }
     }
 
-    // Prefers the GPU. If the driver ever crashed the app, stays on the CPU.
+    // Prefers the GPU. If the driver keeps crashing the app, stays on the CPU.
     private fun loadEngine(): Engine {
-        if (!prefs.getBoolean("gpuBroken", false)) {
+        if (!gpu.broken && !avoidGpu) {
             // Looking at photos runs on the GPU too, unless that ever crashed.
-            val eyes = if (prefs.getBoolean("visionBroken", false)) Backend.CPU() else Backend.GPU()
-            val proven = prefs.getBoolean("gpuProven", false)
-            if (!proven) prefs.edit().putBoolean("gpuBroken", true).commit()
+            val eyes = if (vision.broken || avoidVision) Backend.CPU() else Backend.GPU()
+            val trial = !gpu.proven
+            if (trial) gpu.begin()
             try {
-                val gpu = try {
+                val loaded = try {
                     start(Backend.GPU(), eyes)
                 } catch (e: Exception) {
                     Log.w(TAG, "GPU not usable for photos", e)
                     start(Backend.GPU(), Backend.CPU())
                 }
-                prefs.edit().putBoolean("gpuBroken", false).commit()
+                if (trial) gpu.end() // the first reply is the real test
                 onGpu = true
-                return gpu
+                return loaded
             } catch (e: Exception) {
                 Log.w(TAG, "GPU not usable, falling back to CPU", e)
-                prefs.edit().putBoolean("gpuBroken", true).commit()
+                gpu.fail()
             }
         }
         onGpu = false
@@ -264,32 +277,44 @@ class ChatController(
                 if (id != activeId || id == stoppedId) return@withLock
                 val chat = session ?: return@withLock reply(id, "error", "message", "Das Modell ist noch nicht bereit.")
                 // The first reply on a new GPU may crash inside the driver.
-                val trial = onGpu && !prefs.getBoolean("gpuProven", false)
-                if (trial) prefs.edit().putBoolean("gpuBroken", true).commit()
+                val trial = onGpu && !gpu.proven
+                if (trial) gpu.begin()
                 // Likewise the first photo.
-                val firstPhoto = image != null && onGpu && !prefs.getBoolean("visionProven", false) &&
-                    !prefs.getBoolean("visionBroken", false)
-                if (firstPhoto) prefs.edit().putBoolean("visionBroken", true).commit()
+                val firstPhoto = image != null && onGpu && !vision.proven && !vision.broken && !avoidVision
+                if (firstPhoto) vision.begin()
                 try {
                     chat.reply(system, history, text, image).flowOn(Dispatchers.Default).collect { piece ->
                         // A stop can arrive before generation has really started.
                         if (id == stoppedId) chat.cancel() else reply(id, "token", "text", piece)
                     }
-                    if (trial) prefs.edit().putBoolean("gpuProven", true).putBoolean("gpuBroken", false).commit()
-                    if (firstPhoto) prefs.edit().putBoolean("visionProven", true).putBoolean("visionBroken", false).commit()
+                    if (trial) gpu.success()
+                    if (firstPhoto) vision.success()
                     reply(id, "done")
                 } catch (e: CancellationException) {
-                    if (trial) prefs.edit().putBoolean("gpuBroken", false).commit()
-                    if (firstPhoto) prefs.edit().putBoolean("visionBroken", false).commit()
+                    if (trial) gpu.end()
+                    if (firstPhoto) vision.end()
                     reply(id, "done")
                 } catch (e: Exception) {
                     Log.e(TAG, "generation failed", e)
+                    // Too much text says nothing about the GPU.
+                    if (e.message.orEmpty().contains("too long", ignoreCase = true)) {
+                        if (trial) gpu.end()
+                        if (firstPhoto) vision.end()
+                        reply(id, "error", "message", TOO_LONG)
+                        return@withLock
+                    }
                     reply(id, "error", "message", e.message.orEmpty())
                     if (firstPhoto) {
+                        vision.fail()
+                        if (trial) gpu.end()
+                        avoidVision = true
                         release()
-                        prepare() // visionBroken is still set
+                        prepare()
                     } else if (trial) {
-                        reloadOnCpu()
+                        gpu.fail()
+                        avoidGpu = true
+                        release()
+                        prepare()
                     }
                 }
             }
@@ -320,11 +345,6 @@ class ChatController(
         }
     }
 
-    private fun reloadOnCpu() {
-        release()
-        prepare() // gpuBroken is still set
-    }
-
     private fun release() {
         runCatching { session?.close() }
         runCatching { engine?.close() }
@@ -335,6 +355,7 @@ class ChatController(
     fun pause() = voice.hush(tell = true)
 
     fun close() {
+        closed = true
         voice.close()
         stoppedId = activeId
         session?.cancel()
@@ -365,6 +386,8 @@ class ChatController(
     }
 
     private companion object {
+        val LOADING = Mutex()
+        const val TOO_LONG = "Das war zu lang für das Modell auf dem Handy. Kürze den Text."
         const val TAG = "Chatbot"
         const val TAVILY = "tavily"
         const val DEEPSEEK = "deepseek"

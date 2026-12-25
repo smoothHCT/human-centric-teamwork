@@ -41,6 +41,7 @@ class ModelStore(private val context: Context) {
     }
 
     fun progress(): Progress {
+        if (isComplete) return Progress.Finished // another screen has checked it already
         val id = prefs.getLong(KEY, -1)
         manager.query(DownloadManager.Query().setFilterById(id)).use { row ->
             if (!row.moveToFirst()) return fail("Der Download wurde abgebrochen.")
@@ -58,7 +59,11 @@ class ModelStore(private val context: Context) {
     }
 
     /** Checks the finished download against the published checksum. Slow. */
-    fun install() {
+    fun install() = synchronized(INSTALL) {
+        if (!isComplete) verify()
+    }
+
+    private fun verify() {
         val digest = MessageDigest.getInstance("SHA-256")
         part.inputStream().use { input ->
             val buffer = ByteArray(1 shl 20)
@@ -86,6 +91,7 @@ class ModelStore(private val context: Context) {
     }
 
     private companion object {
+        val INSTALL = Any() // one check at a time in the whole app
         const val KEY = "download"
         const val NAME = "gemma-4-E2B-it.litertlm"
         const val SIZE = 2_481_831_936L

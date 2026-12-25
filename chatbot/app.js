@@ -57,6 +57,7 @@ Frage: Wie heißt die Hauptstadt von Spanien? Antwort: [neutral] Das ist Madrid.
 Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.`;
 
 const PHOTO_QUESTION = 'Was ist auf diesem Foto zu sehen?';
+const MAX_QUESTION = 8000; // characters; more does not fit into the model on the phone
 const PHOTO_SIZE = 1024; // longest side in pixels
 
 const $ = (id) => document.getElementById(id);
@@ -559,10 +560,12 @@ function systemPrompt() {
 }
 
 // The most recent messages that still fit, always starting with a question.
-function recentHistory() {
+function recentHistory(asking = 0) {
   let recent = history.slice(-limits().messages);
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
-  while (recent.length && size() > limits().history) recent = recent.slice(2);
+  // A long question takes room from what came before it.
+  const room = limits().history - Math.max(0, asking - 500);
+  while (recent.length && size() > room) recent = recent.slice(2);
   return recent.map(({ role, content }) => ({ role, content }));
 }
 
@@ -630,7 +633,7 @@ async function send(text, attached = null, replaced = null) {
   const reminder = backend.clock && !attached ? parseReminder(text) : null;
   let timer = null; // was one set?
   try {
-    const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(), reminded(question)];
+    const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(question.content.length), reminded(question)];
     if (reminder) {
       if (reminder.kind === 'timer' || reminder.kind === 'alarm') {
         await backend.clock.set(reminder);
@@ -805,6 +808,14 @@ $('composer').addEventListener('submit', (event) => {
     return hush();
   }
   if (!ready) return;
+  if (!online() && text.length > MAX_QUESTION) {
+    // It stays in the field, to be shortened.
+    if (!messagesEl.querySelector('.message.error:last-child')) {
+      addMessage('error', `Das ist zu lang für das Modell auf dem Handy (${text.length} Zeichen, höchstens ${MAX_QUESTION}). Kürze den Text.`);
+    }
+    updateControls();
+    return;
+  }
   input.value = '';
   input.style.height = '';
   const attached = photo;

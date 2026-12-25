@@ -224,8 +224,18 @@ class MainActivity : Activity() {
             data?.data ?: cameraFile.takeIf { it.length() > 0 }
                 ?.let { FileProvider.getUriForFile(this, "$packageName.photos", it) }
         }
-        chosenFiles?.onReceiveValue(photo?.let { arrayOf(it) })
+        val waiting = chosenFiles
         chosenFiles = null
+        if (waiting != null) {
+            waiting.onReceiveValue(photo?.let { arrayOf(it) })
+        } else if (photo != null) {
+            // Android closed the app while the camera was open: hand the photo
+            // to the new page the way a shared picture comes.
+            thread {
+                val image = Incoming.dataUrl(contentResolver, photo, "image/jpeg")
+                runOnUiThread { offer("", image) }
+            }
+        }
     }
 
     override fun onStop() {
