@@ -84,6 +84,13 @@ behalten (`data_collection: deny`); für kostenlose gilt das nicht. Die Schlüss
 bleiben im nativen Teil der App; Gemma wird währenddessen nicht in den Speicher
 geladen und muss nicht heruntergeladen sein.
 
+## Gestaltung
+
+Nach Apples Grundsätzen: Die Figur ist der Inhalt, alles andere tritt zurück.
+Eine Akzentfarbe, gruppierte Listen, ein Blatt von unten (wegwischbar), Hell und
+Dunkel nach der Einstellung des Geräts. Schrift ist Inter (`fonts/`, SIL Open
+Font License), weil Apples eigene nicht mitgeliefert werden darf.
+
 ## Fotos und Online-Dienste
 
 Über den Kamera-Knopf kannst du ein Foto mitschicken, das Modell beschreibt es.

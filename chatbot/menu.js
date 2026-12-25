@@ -149,6 +149,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     if (wanted && keys[wanted]) wanted = '';
     $('need-key').hidden = !wanted;
     if (wanted) $('need-key').textContent = `Trag zuerst deinen ${PROVIDERS[wanted][2]}-Schlüssel ein und tippe auf Speichern.`;
+    // Only the key of the service in use (or about to be) is asked for.
+    for (const each of dialog.querySelectorAll('[data-for]')) each.hidden = ![chosen, wanted].includes(each.dataset.for);
   }
 
   // Shown only for OpenRouter. A model typed in by hand joins the list.
@@ -191,6 +193,32 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     });
   }
   $('menu-close').addEventListener('click', () => dialog.close());
+  // Like any sheet: a tap beside it or a pull at its top closes it.
+  dialog.addEventListener('click', (event) => {
+    const box = dialog.getBoundingClientRect();
+    if (event.target === dialog && event.clientY < box.top) dialog.close();
+  });
+  const head = dialog.querySelector('.sheet-head');
+  let grabbed = null; // where the pull began
+  const release = (event) => {
+    if (grabbed === null) return;
+    const far = event.type === 'pointerup' && event.clientY - grabbed > 90;
+    grabbed = null;
+    dialog.style.translate = '';
+    dialog.style.transition = '';
+    if (far) dialog.close();
+  };
+  head.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('button')) return;
+    grabbed = event.clientY;
+    head.setPointerCapture(event.pointerId);
+    dialog.style.transition = 'none';
+  });
+  head.addEventListener('pointermove', (event) => {
+    if (grabbed !== null) dialog.style.translate = `0 ${Math.max(0, event.clientY - grabbed)}px`;
+  });
+  head.addEventListener('pointerup', release);
+  head.addEventListener('pointercancel', release);
   $('new-chat').addEventListener('click', () => {
     dialog.close();
     newChat();
@@ -240,7 +268,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   }
 
   return {
-    open() {
+    open(panel) {
+      if (panel) tab = panel;
       wanted = '';
       closeForm();
       draw();

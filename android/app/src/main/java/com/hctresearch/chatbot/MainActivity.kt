@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewAssetLoader
@@ -28,6 +30,7 @@ import java.io.File
 /** Shows the web interface from the APK's assets and connects it to the model. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private lateinit var controller: ChatController
     private var page: JavaScriptReplyProxy? = null
     private var chosenFiles: ValueCallback<Array<Uri>>? = null // waiting for a photo
@@ -38,8 +41,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         volumeControlStream = AudioManager.STREAM_MUSIC // volume keys control the voice
         web = WebView(this)
-        val root = FrameLayout(this).apply { addView(web) }
+        root = FrameLayout(this).apply { addView(web) }
         setContentView(root)
+        matchColours()
 
         // Keep clear of the status bar, navigation bar and keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -89,6 +93,34 @@ class MainActivity : Activity() {
         web.loadUrl("$ORIGIN/assets/index.html")
     }
 
+    // Light or dark as the phone is set, also when that changes while running.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        theme.applyStyle(R.style.Theme_Chatbot, true) // before the page is told
+        super.onConfigurationChanged(newConfig)
+        if (::root.isInitialized) matchColours()
+    }
+
+    private fun matchColours() {
+        val background = getColor(R.color.background)
+        root.setBackgroundColor(background) // shows behind the system bars
+        web.setBackgroundColor(background)
+        val light = resources.getBoolean(R.bool.light_bars)
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+
+    // Back first closes an open sheet.
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (!::controller.isInitialized) return leave()
+        web.evaluateJavascript(CLOSE_SHEET) { closed -> if (closed != "true") leave() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun leave() = super.onBackPressed()
+
     // From the gallery, or taken now with the camera.
     private fun pickPhoto() {
         val gallery = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
@@ -133,5 +165,6 @@ class MainActivity : Activity() {
     private companion object {
         const val ORIGIN = "https://appassets.androidplatform.net"
         const val PHOTO = 1
+        const val CLOSE_SHEET = "(() => { const sheet = document.querySelector('dialog[open]'); sheet?.close(); return !!sheet; })()"
     }
 }

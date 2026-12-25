@@ -71,6 +71,8 @@ const greetingEl = $('greeting');
 const speakerButton = $('speaker');
 const voiceNote = $('voice-note');
 const nextVoiceButton = $('next-voice');
+const voiceGroup = $('voice-group');
+const personaTitle = $('persona-title');
 const attachButton = $('attach');
 const fileInput = $('file');
 const photoEl = $('photo');
@@ -261,7 +263,8 @@ function updateControls() {
   speakerButton.hidden = voices.state !== 'ready';
   speakerButton.toggleAttribute('data-muted', muted);
   speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
-  nextVoiceButton.hidden = voices.state !== 'ready' || voices.count < 2;
+  voiceGroup.hidden = voices.state !== 'ready' || voices.count < 2;
+  $('voice-name').textContent = voices.name ?? `Stimme ${voices.index} von ${voices.count}`;
   const choosing = showingChoice && voices.state === 'ready';
   voiceNote.hidden = !ready || !(notice || choosing || ['missing', 'downloading', 'error'].includes(voices.state));
   voiceNote.disabled = Boolean(notice) || choosing || voices.state === 'downloading';
@@ -497,6 +500,7 @@ function showChat() {
 function usePersona(id) {
   memory.choosePersona(id);
   persona = findPersona(id, memory.ownPersonas());
+  personaTitle.textContent = persona.name;
   avatar.setLively(persona.lively);
   life.setLively(persona.lively);
 }
@@ -595,6 +599,11 @@ const menu = createMenu({
 $('menu-button').addEventListener('click', () => {
   life.touched();
   menu.open();
+});
+// Her name leads to the choice of character, like a contact's in Messages.
+$('title').addEventListener('click', () => {
+  life.touched();
+  menu.open('persona');
 });
 
 // A tap on the figure makes it wave.
