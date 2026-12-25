@@ -57,7 +57,7 @@ export function createMemory(storage = globalThis.localStorage) {
         open = { id: newId(), title };
         data.current = open.id;
       }
-      open.messages = messages;
+      open.messages = messages.slice(); // the caller goes on changing its own list
       open.updated = now;
       data.chats = [open, ...data.chats.filter((each) => each.id !== open.id)].slice(0, MAX_CHATS);
       save();

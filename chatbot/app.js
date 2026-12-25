@@ -449,7 +449,8 @@ function readOut(text) {
 function canRetry(bubble) {
   const [asked, answer] = history.slice(-2);
   if (controller || !answer || bubble.said !== readReply(answer.content).text) return false;
-  if (bubble !== [...messagesEl.querySelectorAll('.message.assistant')].at(-1)) return false;
+  // (A later message that failed or was stopped stands below: leave that alone.)
+  if (bubble !== [...messagesEl.querySelectorAll('.message:not(.error)')].at(-1)) return false;
   if (asked.photo && lastPhoto?.question !== asked) return false; // the picture is gone
   return !(backend.clock && parseReminder(asked.text ?? asked.content));
 }
@@ -459,7 +460,6 @@ function retry() {
   const attached = asked.photo ? lastPhoto.photo : null;
   const bubbles = [...messagesEl.querySelectorAll('.message:not(.error)')].slice(-2);
   for (const element of [...messagesEl.querySelectorAll('.message.error'), ...bubbles]) element.remove();
-  memory.keep(history);
   send(asked.text ?? asked.content, attached, [asked, answer]);
 }
 
@@ -699,9 +699,10 @@ async function send(text, attached = null, replaced = null) {
 // Nothing better came: the earlier answer stands.
 function restore([asked, answer]) {
   history.push(asked, answer);
-  memory.keep(history);
+  if (asked.photo && lastPhoto) lastPhoto.question = asked; // it was never replaced
   const last = [...messagesEl.querySelectorAll('.message.user')].at(-1);
   const bubble = addMessage('assistant', readReply(answer.content).text);
+  if (answer.sources) addSources(bubble, answer.sources);
   last?.after(bubble);
 }
 
@@ -709,9 +710,11 @@ function restore([asked, answer]) {
 function offerResend(text, attached) {
   const error = [...messagesEl.querySelectorAll('.message.error')].at(-1);
   if (!error || error.nextElementSibling) return;
+  const question = error.previousElementSibling; // the message that failed
   error.append(' ', button('Nochmal senden', () => {
     if (controller || !ready) return;
-    error.previousElementSibling?.matches('.message.user') && error.previousElementSibling.remove();
+    closeActions();
+    if (question?.matches('.message.user')) question.remove();
     error.remove();
     send(text, attached);
   }));

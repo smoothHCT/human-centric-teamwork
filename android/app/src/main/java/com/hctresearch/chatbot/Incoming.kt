@@ -1,6 +1,7 @@
 package com.hctresearch.chatbot
 
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
@@ -14,6 +15,16 @@ object Incoming {
     const val MAX_PICTURE = 20 * 1024 * 1024
 
     class Offer(val text: String, val picture: Uri?, val type: String)
+
+    // The same share, addressed to the chat. The permission to read the picture goes along.
+    fun forward(context: Context, share: Intent): Intent {
+        val old = share.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val intent = if (old) Intent() else Intent(share)
+        return intent.setClass(context, MainActivity::class.java).setFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
+    }
 
     fun read(intent: Intent?): Offer? {
         if (intent?.action != Intent.ACTION_SEND) return null
