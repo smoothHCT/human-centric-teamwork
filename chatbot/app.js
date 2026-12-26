@@ -955,15 +955,11 @@ fieldSwitch.addEventListener('change', () => {
 });
 
 // The three ways to begin.
-$('idea-talk').addEventListener('click', () => {
-  if (!backend.ears) return input.focus();
-  conversing = true;
-  listen();
-});
-$('idea-decide').addEventListener('click', () => {
-  if (ready && !controller) send('Hilf mir, eine Entscheidung zu treffen.');
-});
-$('idea-photo').addEventListener('click', () => fileInput.click());
+for (const idea of [$('idea-day'), $('idea-nice')]) {
+  idea.addEventListener('click', () => {
+    if (ready && !controller) send(idea.textContent);
+  });
+}
 fileInput.addEventListener('change', async () => {
   const [file] = fileInput.files;
   fileInput.value = '';
