@@ -26,9 +26,10 @@ const re = (source) => new RegExp(source, 'iu');
 // ("Erinnerst du dich …" asks about memory and is not.)
 const ABOUT = re(`${START}(?:erinner(?:e|st)?\\s+(?:du\\s+)?(?:mich|uns)|timer|wecker|weck(?:e|st)?\\s+(?:du\\s+)?mich)${END}`
   + `|${START}(?:mich|uns)${END}[^.!?]*${START}(?:erinnern|wecken)${END}|${START}ich${END}[^.!?]*(?:erinnert|geweckt) werden`
-  + `|${START}sag\\p{L}*\\s+mir${END}[^.!?]*${START}bescheid${END}|${START}meld(?:e|est)?\\s+dich${END}|nicht verschlaf`
+  + `|${START}(?:sag|gib|geb)\\p{L}*(?:\\s+du)?\\s+mir${END}[^.!?]*${START}bescheid${END}|${START}meld(?:e|est)?\\s+dich${END}|nicht verschlaf`
+  + `|${START}mir${END}[^.!?]*${START}bescheid\\s+(?:geben|sagen)(?=,?\\s*(?:wenn|sobald)${END}|\\s*[.?!]|\\s*$)`
   + `|${START}bitte${END}[^.!?]*${START}wecken${END}|${START}wecken${END}[^.!?]*${START}bitte${END}`);
-const ORDER = re(`(?:^|[.!?,:;]\\s*|${START}(?:bitte|und|dann|also|hey|ok|okay)\\s+)(?:erinner|weck|stell(?!e?\\s+dir\\s+vor)|mach|setz|start|sag|meld|lass|vergiss nicht|vergesst nicht)e?${END}`);
+const ORDER = re(`(?:^|[.!?,:;]\\s*|${START}(?:bitte|und|dann|also|hey|ok|okay)\\s+)(?:erinner|weck|stell(?!e?\\s+dir\\s+vor)|mach|setz|start|sag|gib|meld|lass|vergiss nicht|vergesst nicht)e?${END}`);
 const WISH = re(`${START}(?:kannst|könntest|würdest|magst|erinnerst|weckst) du${END}|${START}bitte${END}`
   + `|^\\s*(?:\\d+\\s*(?:sekunden?|minuten?|min|stunden?)[\\s-]*)?(?:timer|wecker)${END}|${START}(?:timer|wecker):? (?:auf|um|für|in|\\d)`
   + `|${START}(?:bitte|um \\S+(?: uhr)?) wecken${END}|${START}wecken bitte${END}`
@@ -190,6 +191,35 @@ export function parseReminder(text, now = new Date()) {
   return { kind: 'alarm', hour, minute, tomorrow: hour * 60 + minute <= minutesNow, label: label(text, found) };
 }
 
+// The model cannot know what time it is, and mangles it when told. Only a
+// message that asks for nothing else is answered here.
+const WHAT_TIME = /^\s*(?:(?:hallo|hey|sag mal)[,!]?\s+)?(?:wie spät ist es|wie ?viel uhr (?:ist es|haben wir)|wie ?viel uhr ist|(?:weißt du|kannst du mir sagen),? wie spät es ist|sag mir (?:bitte )?(?:die uhrzeit|wie spät es ist))(?:\s+(?:gerade|jetzt|eigentlich|denn|bitte))*\s*[?.!]*\s*$/iu;
+export const timeAsked = (text, now = new Date()) =>
+  WHAT_TIME.test(text) ? { kind: 'time', hour: now.getHours(), minute: now.getMinutes() } : null;
+
+// An answer the app gave about the clock.
+const FROM_CLOCK = /^\[happy\] (?:Läuft! Der Timer|Alles klar, (?:heute|morgen) um)|^\[neutral\] Wann soll ich mich melden\?/;
+export const clockAnswer = (answer = '') => FROM_CLOCK.test(answer);
+
+/**
+ * "Sieben Minuten bitte." after "Wann soll ich mich melden?", or "Und noch in
+ * einer halben Stunde an die Wäsche." after a timer: parts of an order that
+ * only make sense with the answer before them.
+ */
+export function followUp(text, before, now = new Date()) {
+  if (!clockAnswer(before) || text.length > 100 || /\?\s*$/.test(text)) return null;
+  // "Noch einen für die Eier." names another one, but no time.
+  if (/^\s*(?:und\s+)?(?:auch\s+)?noch\s+eine[nr]?(?:\s+(?:timer|wecker))?(?:\s+für\s+[^.!?]*)?\s*[.!]*$/iu.test(text) && !/\d/.test(text)) {
+    return { kind: 'unclear' };
+  }
+  const asked = before.startsWith('[neutral]');
+  const bare = new RegExp(`^\\s*(?:(?:und|dann|so|in|um|auf)\\s+)*${NUMBER}(?:[:.]\\d{2})?\\s*(?:uhr|sekunden?|minuten?|stunden?)?(?:\\s+bitte)?\\s*[.!]*$`, 'iu').test(text);
+  if (!asked && !bare && !/^\s*(?:und|auch|noch|dann|außerdem)(?!\p{L})/iu.test(text)) return null;
+  const rest = text.trim().replace(/,?\s+so(?=\s+(?:in|um|eine))/iu, '').replace(new RegExp(`^(${NUMBER}[\\s-]*(?:sekunden?|minuten?|stunden?))`, 'iu'), 'in $1');
+  const found = parseReminder(`Erinnere mich ${rest}`, now);
+  return found && (found.kind === 'timer' || found.kind === 'alarm') ? found : null;
+}
+
 const spoken = (seconds) => {
   const parts = [[Math.floor(seconds / 3600), 'Stunde', 'Stunden'], [Math.floor(seconds / 60) % 60, 'Minute', 'Minuten'], [seconds % 60, 'Sekunde', 'Sekunden']]
     .filter(([count]) => count)
@@ -199,6 +229,7 @@ const spoken = (seconds) => {
 
 // What she says about it.
 export function confirmation(reminder) {
+  if (reminder.kind === 'time') return `[neutral] Es ist ${reminder.hour}:${String(reminder.minute).padStart(2, '0')} Uhr.`;
   const about = reminder.label ? `: ${reminder.label}` : '';
   if (reminder.kind === 'timer') return `[happy] Läuft! Der Timer klingelt in ${spoken(reminder.seconds)}${about}.`;
   if (reminder.kind === 'alarm') {

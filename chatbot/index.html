@@ -38,10 +38,13 @@
     </header>
 
     <section class="stage">
+      <!-- Light behind her: says when she thinks and speaks. -->
+      <div id="light" aria-hidden="true"><i id="think-light"></i><i id="voice-light"></i><i id="bloom"></i></div>
       <canvas id="avatar" role="img" aria-label="Figur des Chatbots"></canvas>
     </section>
 
     <section class="chat" aria-label="Chat">
+      <i id="wave" aria-hidden="true"></i>
       <div id="setup" hidden>
         <p id="hint" hidden></p>
         <button id="action" type="button" hidden></button>
@@ -188,7 +191,7 @@
         <label class="switch-row" for="glass-effect">Glas-Effekt
           <input id="glass-effect" type="checkbox" role="switch" checked>
         </label>
-        <p class="note">Liquid Glass auf Eingabefeld und Menü. Schalte es aus, falls die Figur ruckelt.</p>
+        <p class="note">Durchscheinendes Glas für das Menü und ein Glanzrand am Eingabefeld. Schalte es aus, falls die Figur ruckelt.</p>
 
         <div id="talk-group" hidden>
           <h3>Sprechen</h3>

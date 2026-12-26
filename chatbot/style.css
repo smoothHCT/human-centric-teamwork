@@ -1,6 +1,6 @@
-/* Light and air: a soft morning sky, the figure as the one strong colour, her
-   words on a frosted card, and a white bar with a black button to speak. It
-   stays light when the phone is dark. */
+/* One sky and one light: the colour behind her drifts from blue over violet to
+   orange-red, every text stands below her on a pale veil, and what she does is
+   said with light. It stays light when the phone is dark. */
 
 /* Inter (see fonts/LICENSE-Inter.txt) is close to Apple's own typeface. */
 @font-face { font-family: "Inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -14,7 +14,7 @@
   --grouped: #f3f1f8;
   --card: #ffffff;
   --label: #1a1722;
-  --secondary: #6f6980;
+  --secondary: #625c74;          /* still 4.5 : 1 on the veil */
   --separator: rgb(60 50 100 / 0.16);
   --fill: #eeebf6;             /* quiet buttons */
   --control: rgb(90 80 130 / 0.12);
@@ -31,6 +31,8 @@
   --rim-low: rgb(255 255 255 / 0.6);
   --lift: 0 0 0 0.5px rgb(60 50 100 / 0.07), 0 10px 26px rgb(75 60 140 / 0.14);
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --veil: 248 246 251;           /* --bg, to be made see-through */
+  --u: min(52vw, 74vh);          /* the measure of the light around her */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -80,29 +82,26 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 
 /* ------------------------------------------------------------- figure */
 
-.stage { position: relative; min-height: 0; transition: height 0.32s var(--spring); }
+.stage { position: relative; min-height: 0; }
 
-/* The colour behind her goes from blue over violet to orange-red and back. It
-   ends in the plain floor below, so that dark words stay easy to read there.
+/* The colour behind her goes from blue over violet to orange-red and back. Each
+   of the three keeps a band of the other side across the whole width: rose in
+   the blue, blue in the red. It ends in the plain floor below.
    Only the opacity of two layers moves: that costs the phone next to nothing. */
 #sky, #sky i { position: absolute; inset: 0; pointer-events: none; }
 #sky { z-index: -2; }
 #sky, #sky i {
   background:
-    radial-gradient(90% 34% at 100% 28%, var(--accent), transparent 72%),
-    linear-gradient(var(--c1), var(--c12) 11%, var(--c2) 23%, var(--c23) 34%, var(--c3) 45%, var(--c34) 55%, var(--c4) 65%, var(--c45) 74%, var(--bg) 84%);
+    linear-gradient(transparent calc(var(--at) - 24%), var(--counter) var(--at), transparent calc(var(--at) + 26%)),
+    linear-gradient(var(--c1), var(--c12) 14%, var(--c2) 29%, var(--c23) 43%, var(--c3) 58%, var(--c34) 70%, var(--c4) 82%, var(--c45) 91%, var(--bg));
   --c12: color-mix(in oklab, var(--c1), var(--c2)); --c23: color-mix(in oklab, var(--c2), var(--c3));
   --c34: color-mix(in oklab, var(--c3), var(--c4)); --c45: color-mix(in oklab, var(--c4), var(--bg));
 }
-#sky { --c1: #1d4b9e; --c2: #3b7fd4; --c3: #93c6f5; --c4: #dcecfb; --accent: rgb(140 120 240 / 0.35); }
-#sky .violet { --c1: #4f2a86; --c2: #9d4ea6; --c3: #eea0c4; --c4: #f9e2ee; --accent: rgb(255 140 110 / 0.3); animation: violet 40s ease-in-out infinite; }
-#sky .ember { --c1: #93271c; --c2: #d9552c; --c3: #f8ac85; --c4: #fce5da; --accent: rgb(90 120 230 / 0.28); animation: ember 40s ease-in-out infinite; }
+#sky { --c1: #173a8c; --c2: #2268c8; --c3: #59a6ea; --c4: #b7dbfa; --counter: rgb(255 84 104 / 0.36); --at: 44%; }
+#sky .violet { --c1: #3c1c7a; --c2: #86309f; --c3: #dc6c9e; --c4: #f8c6da; --counter: rgb(60 110 255 / 0.32); --at: 32%; animation: violet 40s ease-in-out infinite; }
+#sky .ember { --c1: #962616; --c2: #d24a20; --c3: #f68a52; --c4: #fcceb4; --counter: rgb(72 76 255 / 0.36); --at: 24%; animation: ember 40s ease-in-out infinite; }
 @keyframes violet { 0%, 6% { opacity: 0; } 25%, 75% { opacity: 1; } 94%, 100% { opacity: 0; } }
 @keyframes ember { 0%, 30% { opacity: 0; } 46%, 58% { opacity: 1; } 74%, 100% { opacity: 0; } }
-
-/* Behind the sheet the sky holds still: each step of it would make the glass
-   blur the whole screen again, at the screen's full rate. */
-body:has(dialog[open]) #sky i { animation-play-state: paused; }
 
 /* A soft light behind her. */
 main::before {
@@ -117,10 +116,37 @@ main::before {
   translate: -50% 0;
   background: radial-gradient(closest-side, var(--disc), transparent);
   opacity: 0.6;
-  transition: top 0.32s var(--spring), width 0.32s var(--spring), height 0.32s var(--spring);
 }
-.stage canvas { position: absolute; top: 24px; left: 0; width: 100%; height: calc(100% - 24px); } /* the soft lower edge is drawn in avatar.js */
+.stage canvas { position: absolute; top: 24px; left: 0; width: 100%; height: calc(100% - 24px); animation: step-in 0.9s var(--spring) 0.08s backwards; } /* the soft lower edge is drawn in avatar.js */
 .no-avatar { margin: 30% auto 0; max-width: 32ch; text-align: center; color: var(--secondary); }
+
+/* -------------------------------------------------------------- light */
+
+/* What she does, said with light behind her head. body[data-light] follows the
+   figure's state (see pose() in app.js). Only opacity and transform move. */
+#light { position: absolute; z-index: -1; left: 50%; top: calc(24px + (100% - 24px) * 0.32); width: 0; height: 0; pointer-events: none; }
+#light i { position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); border-radius: 50%; opacity: 0; }
+/* The first second: light opens and she steps out of it. */
+#bloom { --s: calc(var(--u) * 1.4); background: radial-gradient(closest-side, #fff, rgb(255 236 204 / 0.85) 28%, rgb(255 176 156 / 0.35) 58%, transparent); animation: bloom 1.25s var(--spring) both; }
+/* Her voice: as bright as it is loud (app.js sets opacity and size). */
+#voice-light { --s: calc(var(--u) * 1.16); background: radial-gradient(closest-side, rgb(255 244 232) 22%, rgb(255 216 198 / 0.72) 44%, rgb(255 168 180 / 0.26) 68%, transparent); will-change: transform, opacity; }
+/* Thinking: a violet light that comes and goes, slowly. */
+#think-light { --s: calc(var(--u) * 1.24); background: radial-gradient(closest-side, rgb(214 186 255) 24%, rgb(158 112 255 / 0.78) 48%, rgb(130 100 255 / 0.28) 72%, transparent); transition: opacity 0.5s; }
+body[data-light="thinking"] #light #think-light { opacity: 0.92; animation: think 2.6s ease-in-out 0.5s infinite; }
+/* Your words go up to her. */
+#wave { position: absolute; z-index: -1; left: -30%; right: -30%; bottom: 0; height: 46%; opacity: 0; pointer-events: none; background: radial-gradient(50% 50% at 50% 50%, rgb(188 164 255 / 0.62), rgb(188 164 255 / 0.34) 42%, rgb(255 160 150 / 0.14) 72%, transparent); }
+
+@keyframes bloom { 0% { opacity: 0; transform: scale(0.45); } 22% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes step-in { from { opacity: 0; transform: translateY(22px) scale(0.96); } }
+@keyframes think { 50% { opacity: 0.28; } }
+
+/* Behind the sheet everything holds still: each step would make the glass blur
+   the whole screen again, at the screen's full rate. (The button wears the sky's
+   colour and has to stop with it, or the two would drift apart.) */
+body:has(dialog[open]) #sky i,
+body:has(dialog[open]) #talk-mic::before,
+body:has(dialog[open]) #talk-mic::after,
+body:has(dialog[open]) #light i { animation-play-state: paused; }
 
 /* -------------------------------------------------------------- header */
 
@@ -157,7 +183,7 @@ header button { pointer-events: auto; }
   border-radius: 22px;
 }
 #persona-title, #status { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#persona-title { font-size: 15px; font-weight: 500; line-height: 20px; color: rgb(255 255 255 / 0.88); text-shadow: 0 1px 6px rgb(0 0 30 / 0.3); }
+#persona-title { font-size: 15px; font-weight: 500; line-height: 20px; color: #fff; text-shadow: 0 1px 6px rgb(0 0 30 / 0.3); }
 /* "All well, on the phone" need not be said; anything else is. */
 #status[data-quiet] { display: none; }
 #status { color: #fff; text-shadow: 0 1px 6px rgb(0 0 40 / 0.55); font-size: 11.5px; line-height: 15px; }
@@ -169,17 +195,24 @@ header button { pointer-events: auto; }
 /* ---------------------------------------------------------------- chat */
 
 .chat { position: relative; display: flex; flex-direction: column; min-height: 0; }
+/* The veil every text stands on: at least 91 % of it wherever words are, clear
+   only at its upper edge. It lies behind the figure, which rests on it. */
+.chat::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: rgb(var(--veil) / 0.93); }
+/* (Beside her: soft towards her, and under the menu button.) */
+@media (min-width: 761px) {
+  .chat::before { left: -72px; -webkit-mask: linear-gradient(90deg, transparent, #000 88px), linear-gradient(transparent 56px, #000 108px); mask: linear-gradient(90deg, transparent, #000 88px), linear-gradient(transparent 56px, #000 108px); -webkit-mask-composite: source-in; mask-composite: intersect; }
+}
 
 #setup { margin: 72px 16px 0; padding: 20px; border-radius: 20px; background: var(--grouped); text-align: center; }
 #hint { margin: 0; color: var(--secondary); font-size: 15px; }
 #hint.command { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--label); }
 #hint:not([hidden]) + #action { margin-top: 16px; }
 
-#greeting { margin: 72px 24px 0; text-align: center; }
-#greeting h1 { margin: 0 0 6px; font-size: 34px; font-weight: 700; line-height: 41px; letter-spacing: -0.022em; }
-.ideas { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 20px; }
-.ideas button { min-height: 44px; padding: 0 24px; border-radius: 99px; color: #5d5770; font-size: 18px; animation: fade-up 0.6s var(--spring) backwards; }
-.ideas button:nth-child(2) { animation-delay: 0.12s; }
+#greeting { margin: 112px 28px 0; }
+#greeting h1 { margin: 0 4px 14px; font-size: 40px; font-weight: 300; line-height: 1.12; letter-spacing: -0.03em; animation: fade-up 0.55s var(--spring) 0.25s backwards; }
+.ideas { display: flex; flex-direction: column; gap: 8px; }
+.ideas button { min-height: 50px; padding: 0 20px; border-radius: 25px; background: var(--card); box-shadow: 0 6px 18px rgb(75 60 140 / 0.09), 0 0 0 0.5px rgb(60 50 100 / 0.08); text-align: left; font-size: 17px; animation: fade-up 0.55s var(--spring) 0.38s backwards; }
+.ideas button:nth-child(2) { animation-delay: 0.46s; }
 
 #messages {
   flex: 1;
@@ -188,7 +221,7 @@ header button { pointer-events: auto; }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 64px 22px calc(var(--dock, 68px) + 4px);
+  padding: 104px 22px calc(var(--dock, 68px) + 4px);
   scroll-padding-bottom: var(--dock, 68px);
   /* Older messages dissolve instead of being cut off. */
   -webkit-mask-image: linear-gradient(transparent, #000 56px, #000 calc(100% - 26px), transparent);
@@ -203,7 +236,7 @@ header button { pointer-events: auto; }
   overflow-wrap: anywhere;
   animation: arrive 0.36s var(--spring);
 }
-.message.user { align-self: flex-start; transform-origin: bottom left; margin: 0 4px; padding: 0; border-radius: 0; color: #4d4763; font-size: 15px; }
+.message.user { align-self: flex-end; transform-origin: bottom right; margin: 0; padding: 8px 14px; border-radius: 18px 18px 6px 18px; background: #ebe8f5; color: #2f2a3d; font-size: 15px; }
 .msg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }
 .msg-actions.user { align-self: flex-end; }
 .msg-actions.assistant { align-self: flex-start; }
@@ -226,21 +259,39 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; lette
 #heard { display: flex; flex-direction: column; justify-content: flex-end; margin: 0 14px 34px; max-height: 3.6em; overflow: hidden; text-align: left; font-size: 34px; font-weight: 400; line-height: 1.18; letter-spacing: -0.03em; }
 #heard i { font-style: normal; color: #847e92; }
 #heard .cursor { display: inline-block; width: 3px; height: 0.95em; margin-left: 3px; vertical-align: -0.14em; border-radius: 3px; background: linear-gradient(#3fc6b4, #ff6fae, #8d6cf5); animation: pulse 1.1s ease-in-out infinite; }
-.talk-row { display: flex; align-items: center; justify-content: center; gap: 48px; }
+.talk-row { display: flex; align-items: center; justify-content: center; gap: 40px; }
 #talk button { display: grid; place-items: center; padding: 0; border-radius: 50%; }
-#talk .side { width: 48px; height: 48px; color: #6a6478; }
+#talk .side { width: 50px; height: 50px; background: var(--card); color: #4a4460; box-shadow: 0 6px 16px rgb(75 60 140 / 0.11), 0 0 0 0.5px rgb(60 50 100 / 0.12); }
 #talk .side svg { width: 24px; height: 24px; stroke-width: 1.5; }
-#talk-mic { position: relative; width: 74px; height: 74px; background: var(--tint-fill); color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.9), 0 0 0 7px rgb(255 255 255 / 0.55), 0 14px 32px rgb(40 30 90 / 0.24); }
+/* The button to speak wears the colour of the sky (the two layers on top fade
+   with it, see also app.js), with one thin quiet ring around it. */
+#talk-mic { position: relative; isolation: isolate; width: 74px; height: 74px; background: linear-gradient(160deg, #1f68d6, #0c2c7c); color: #fff; box-shadow: 0 0 0 4px #fff, 0 0 0 5px rgb(60 50 100 / 0.14), 0 14px 30px rgb(40 30 90 / 0.22); }
+#talk-mic::before, #talk-mic::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; }
+#talk-mic::before { background: linear-gradient(160deg, #92309c, #3a156c); animation: violet 40s ease-in-out infinite; }
+#talk-mic::after { background: linear-gradient(160deg, #dc4a24, #a31f16); animation: ember 40s ease-in-out infinite; }
+/* Listening or stopping it is plain ink: nothing that looks like recording. */
+#talk-mic:is([data-state="listen"], [data-state="stop"]) { background: #231e31; }
+#talk-mic:is([data-state="listen"], [data-state="stop"])::before,
+#talk-mic:is([data-state="listen"], [data-state="stop"])::after { visibility: hidden; }
 #talk-mic svg { width: 28px; height: 28px; stroke-width: 1.6; }
 #talk button:disabled { opacity: 0.4; }
 #talk-mic .icon-halt, #talk-mic[data-state="listen"] .icon-mic, #talk-mic[data-state="stop"] .icon-mic { display: none; }
 #talk-mic[data-state="listen"] .icon-halt, #talk-mic[data-state="stop"] .icon-halt { display: block; fill: currentColor; }
-/* While she listens, colour rises behind the words and swells with the voice. */
-.dock::before { content: ""; position: absolute; z-index: -1; left: 22px; right: 22px; bottom: 26px; height: 170px; border-radius: 50px; background: linear-gradient(#63d8c6, #ffb45c 40%, #ff8fc4 68%, #a78bfa); filter: blur(44px); opacity: 0; translate: 0 30px; pointer-events: none; transition: opacity 0.4s, translate 0.5s var(--spring), scale 0.12s; }
-.dock:has(#talk-mic[data-state="listen"]:not([hidden])):has(#talk:not([hidden]))::before { opacity: calc(0.4 + var(--level, 0) * 0.4); translate: 0 0; scale: 1 calc(1 + var(--level, 0) * 0.22); }
-#messages, #greeting .ideas { transition: opacity 0.3s; }
+/* While she listens, light rises behind the words and swells with the voice. */
+.dock::before {
+  content: ""; position: absolute; z-index: -1; left: -25%; right: -25%; bottom: 0; height: 270px; pointer-events: none;
+  background:
+    radial-gradient(30% 72% at 36% 100%, rgb(52 206 214 / 0.6), rgb(52 206 214 / 0.22) 55%, transparent),
+    radial-gradient(30% 66% at 64% 100%, rgb(255 104 168 / 0.5), rgb(255 104 168 / 0.18) 55%, transparent),
+    radial-gradient(26% 92% at 50% 100%, rgb(134 112 255 / 0.4), rgb(134 112 255 / 0.14) 55%, transparent);
+  opacity: 0; transform: translateY(40%) scaleY(0.5); transform-origin: 50% 100%; transition: opacity 0.45s, transform 0.14s linear;
+}
+body[data-light="listening"] .dock::before { opacity: 1; transform: scaleY(calc(0.72 + var(--level, 0) * 0.42)); }
+#messages, #greeting { transition: opacity 0.3s; }
 #messages:empty { visibility: hidden; } /* it would lie over the suggestions */
-.chat:has(#talk:not([hidden]) #talk-mic[data-state="listen"]) :is(#messages, #greeting .ideas) { opacity: 0; pointer-events: none; }
+.chat:has(#talk:not([hidden]) #talk-mic[data-state="listen"]) :is(#messages, #greeting) { opacity: 0; pointer-events: none; }
+/* (The greeting goes at once: the words above the button would push it up over her.) */
+.chat:has(#talk:not([hidden]) #talk-mic[data-state="listen"]) #greeting { visibility: hidden; transition: none; }
 
 /* ------------------------------------------------------------ composer */
 
@@ -398,16 +449,19 @@ dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(
 /* --------------------------------------------------------------- phone */
 
 @media (max-width: 760px) {
+  :root { --u: min(100vw, 52dvh); }
   main { --centre: 50%; display: flex; flex-direction: column; }
   .stage { flex: none; height: 56%; }
-  .stage canvas { top: 86px; height: calc(100% - 50px); }
-  /* The chat starts where the shoulders fade out. */
-  .chat { flex: 1; margin-top: -28px; }
-  #messages { padding-top: 36px; scroll-padding-top: 36px; -webkit-mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 26px), transparent); }
-  #setup { margin-top: 40px; }
-  #greeting { position: absolute; left: 0; right: 0; bottom: calc(var(--dock, 100px) + 6px); margin: 0 16px; }
-  #greeting h1 { position: fixed; z-index: -1; top: calc(var(--top, 0px) + 58px); left: 0; right: 0; margin: 0 auto; white-space: nowrap; font-size: min(54px, 13vw); font-weight: 600; line-height: 1.04; letter-spacing: -0.04em; color: #fff; text-shadow: 0 2px 30px rgb(0 0 40 / 0.2); animation: fade-in 0.8s ease backwards; }
-  main::before { --size: min(110vw, 56dvh); top: calc(var(--top, 0px) + 28dvh - var(--size) / 2); }
+  .stage canvas { top: 54px; height: calc(100% - 54px); }
+  #light { top: calc(54px + (100% - 54px) * 0.3); }
+  /* Text begins where she ends: nothing is written over her. */
+  .chat { flex: 1; }
+  .chat::before { --edge: 136px; top: calc(-1 * var(--edge)); background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.16) calc(var(--edge) * 0.36), rgb(var(--veil) / 0.54) calc(var(--edge) * 0.68), rgb(var(--veil) / 0.9) var(--edge), rgb(var(--veil) / 0.91) calc(var(--edge) + 170px), rgb(var(--veil) / 0.94)); }
+  #messages { padding-top: 22px; scroll-padding-top: 22px; -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 26px), transparent); }
+  #setup { margin-top: 12px; }
+  #greeting { position: absolute; left: 0; right: 0; bottom: calc(var(--dock, 100px) + 8px); margin: 0 20px; }
+  #greeting h1 { font-size: min(40px, 10.4vw); }
+  main::before { --size: min(110vw, 56dvh); top: calc(var(--top, 0px) + 25dvh - var(--size) / 2); }
   dialog { width: 100%; margin: auto 0 0; border-radius: 28px 28px 0 0; }
 }
 
@@ -418,25 +472,31 @@ dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(
   .contact { max-width: calc(100% - 184px); padding-inline: 8px; }
 }
 
-/* Shorter phones: the three suggestions move closer together. */
+/* Shorter phones: the greeting and its suggestions move closer together. */
 @media (max-width: 760px) and (max-height: 760px) {
   .stage { height: 48%; }
+  .stage canvas { top: 50px; height: calc(100% - 50px); }
+  #light { top: calc(50px + (100% - 50px) * 0.3); }
   main::before { --size: min(96vw, 48dvh); top: calc(var(--top, 0px) + 24dvh - var(--size) / 2); }
-  #greeting h1 { font-size: 36px; }
-  .ideas { gap: 0; margin-top: 8px; }
-  .ideas button { min-height: 38px; font-size: 16px; }
+  #greeting h1 { font-size: 30px; margin-bottom: 8px; }
+  .ideas { gap: 6px; }
+  .ideas button { min-height: 40px; font-size: 16px; }
+  /* A chosen photo takes the room of the greeting. */
+  .chat:has(#photo:not([hidden])) #greeting { display: none; }
   #talk { padding-bottom: 16px; }
   #talk-mic { width: 62px; height: 62px; }
+  #talk .side { width: 46px; height: 46px; }
   #heard { font-size: 28px; }
 }
 
 /* Keyboard open: make room for the conversation. */
 @media (max-width: 760px) and (max-height: 620px) {
   /* A small phone keeps its greeting; only the keyboard takes its room. */
-  .stage { height: 48%; }
+  .chat::before { --edge: 72px; }
   main:has(#input:focus) .stage { height: 38%; }
   main:has(#input:focus) #greeting { display: none; }
-  #setup { margin-top: 30px; padding: 12px; }
+  main:has(#input:focus)::before { opacity: 0.34; } /* her name stands in front of it */
+  #setup { margin-top: 8px; padding: 12px; }
   /* (Never under the status bar: it takes the taps.) */
   dialog[open] { height: calc(100% - var(--top, 0px) - 6px); max-height: calc(100% - var(--top, 0px) - 6px); }
 }
@@ -496,12 +556,12 @@ header:has(#speaker:not([hidden])) .contact { max-width: calc(100% - 208px); }
 /* Words scrolled away must not run through the microphone. */
 .chat:has(#talk:not([hidden])) #messages {
   padding-bottom: calc(var(--dock, 100px) + 14px); scroll-padding-bottom: calc(var(--dock, 100px) + 14px);
-  -webkit-mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - var(--dock, 100px) - 14px), transparent calc(100% - var(--dock, 100px) + 14px));
-  mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - var(--dock, 100px) - 14px), transparent calc(100% - var(--dock, 100px) + 14px));
+  -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - var(--dock, 100px) - 14px), transparent calc(100% - var(--dock, 100px) + 14px));
+  mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - var(--dock, 100px) - 14px), transparent calc(100% - var(--dock, 100px) + 14px));
 }
 #heard { max-height: 3.54em; } /* three lines, no sliver of a fourth */
-/* Grey, but readable on every colour of the sky. */
-#heard i { color: #6f6980; }
-::highlight(unsaid) { color: #7a7390; }
+/* Grey, but readable on every colour of the light. */
+#heard i { color: #5c5574; }
+::highlight(unsaid) { color: #6c6587; }
 :is(#provider-list, #model-list) .entry :is(strong, span) { white-space: normal; }
 @media (max-height: 500px) { textarea { max-height: 88px; } #photo img { max-height: 56px; } }

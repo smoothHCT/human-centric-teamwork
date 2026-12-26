@@ -119,7 +119,11 @@ Font License), weil Apples eigene nicht mitgeliefert werden darf.
 
 **Mund:** Spricht sie mit ihrer Stimme, liest die App aus dem Ton alle 20 ms, wie weit der Mund offen ist, ob die Lippen breit oder rund sind und wann er zu ist (`Mouth.kt`), und spielt das passend zum Gehörten ab (`lips.js`). Das ist eine Schätzung aus dem Klang, kein Lippenlesen: m, b und p schließen nur meistens. Unter „Optionen“ lässt sich der Mund früher oder später stellen (z. B. für Bluetooth). Ohne Ton (Stimme aus, Browser-Version) bewegt er sich im Sprechrhythmus.
 
-**Aussehen:** so wenig wie möglich. Im Hintergrund wechselt nur die Farbe, sehr langsam von Blau über Violett zu Orange-Rot und zurück (40 Sekunden; bei „Bewegung reduzieren“ bleibt sie blau). Oben stehen nur weiße Zeichen, die Begrüßung groß hinter ihrem Kopf. Ihre Antwort ist der Text selbst, ohne Karte; liest sie vor, werden die Wörter ungefähr im Takt ihrer Stimme dunkel (`follow.js` schätzt das aus der Tonlänge, die App kennt die einzelnen Wörter im Ton nicht). Beim Zuhören stehen deine Wörter groß über einem weichen Farbschimmer. **Sprechen steht vorn:** unten der eine große Knopf, daneben Kamera und Tastatur. Wer lieber schreibt, stellt unter „Optionen“ → „Textfeld immer zeigen“ ein. Die Figur wird in der vollen Auflösung des Bildschirms gezeichnet (höchstens dreifach) und nur dann etwas gröber, wenn das Handy sonst nicht mitkommt.
+**Aussehen:** ein Himmel und ein Licht. Hinter der Figur wechselt sehr langsam die Farbe von Blau über Violett zu Orange-Rot und zurück (40 Sekunden; bei „Bewegung reduzieren“ bleibt sie blau), jede Farbe mit einem ruhigen Streifen der Gegenfarbe. Über ihr steht nichts als ihr Name und das Menü. Alles zum Lesen beginnt unter ihr, auf einem hellen, nach oben auslaufenden Schleier: Begrüßung und Vorschläge, deine gesprochenen Wörter, ihre Antwort (liest sie vor, werden die Wörter ungefähr im Takt ihrer Stimme dunkel; `follow.js` schätzt das aus der Tonlänge). Deine Nachricht steht als kleine Blase rechts.
+
+**Licht, das antwortet:** beim Zuhören steigt ein Schimmer von unten und wächst mit deiner Stimme; beim Senden läuft eine Welle zu ihr hinauf; beim Überlegen kommt und geht hinter ihrem Kopf ein violettes Licht; beim Sprechen leuchtet es so hell wie ihre Stimme. Beim Start öffnet sie die Augen in ein erstes Licht. Bewegt werden dabei nur Deckkraft und Lage; hinter dem Menü steht alles still, bei „Bewegung reduzieren“ auch sonst.
+
+**Sprechen steht vorn:** unten der eine große Knopf in der Farbe des Himmels (beim Zuhören und Stoppen dunkel), daneben Kamera und Tastatur. Wer lieber schreibt, stellt unter „Optionen“ → „Textfeld immer zeigen“ ein. Die Figur wird in der vollen Auflösung des Bildschirms gezeichnet (höchstens dreifach) und nur dann etwas gröber, wenn das Handy sonst nicht mitkommt.
 
 **Liquid Glass:** Eingabefeld und Menü sind nach Apples Regeln aus Glas, der Inhalt (die Nachrichten) bleibt fest und läuft darunter durch. Den Rand, der das Bild wie eine Linse bricht, zeichnet `glass.js`. Unter „Optionen“ lässt sich der Effekt abschalten; bei reduzierter Transparenz ist er aus.
 
@@ -134,3 +138,5 @@ Websuche und die ElevenLabs-Stimme gibt es nur in der
 - Modell, Adresse und Persönlichkeit: Konstanten oben in `app.js`
   (bei anderer Adresse auch `connect-src` in `index.html` ändern).
 - Form, Farben und Bewegungen der Figur: `avatar.js`.
+
+**Wenn es ernst wird:** Schreibt oder sagt jemand, dass er sich etwas antun will, stehen in der Antwort in jedem Fall die Nummern der Telefonseelsorge (0800 111 0 111, 116 123) und die 112, und nichts davon wird gemerkt. Das erkennt eine Wortliste: Sie kann Sätze übersehen und auch einmal zu früh anschlagen. Die App ist keine Krisenhilfe.

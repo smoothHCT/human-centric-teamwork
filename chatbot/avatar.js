@@ -509,7 +509,8 @@ void main() {
   color = vec4(clamp((0.99 - (1.0 - gl_FragCoord.y / height)) / 0.19, 0.0, 1.0));
 }`;
 
-export function createAvatar(canvas) {
+// onVoice: told in every picture how strongly her voice sounds (0 … 1).
+export function createAvatar(canvas, { onVoice } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true });
   if (!gl) throw new Error('WebGL2 wird von diesem Browser nicht unterstützt.');
 
@@ -676,6 +677,7 @@ export function createAvatar(canvas) {
     const settle = 1 - Math.exp(-dt * 13);
     swell += ((state === 'speaking' ? energy : 0) - swell) * settle;
     talk += (swell - talk) * settle;
+    onVoice?.(talk);
     // The mouth is there only while she speaks, and moves like syllables: as
     // loud as the voice, with a quicker open and shut on top.
     speaking += ((state === 'speaking' ? 1 : 0) - speaking) * (1 - Math.exp(-dt * 8));

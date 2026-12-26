@@ -63,7 +63,7 @@ class ChatSession(private val engine: Engine) : AutoCloseable {
             initialMessages = history.map {
                 if (it.role == "user") Message.user(it.content) else Message.model(it.content)
             },
-            samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 1.0),
+            samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 1.0, seed = kotlin.random.Random.nextInt()),
         )
         return engine.createConversation(config).also { conversation = it }
     }

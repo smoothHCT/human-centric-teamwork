@@ -8,7 +8,9 @@ const MOODS = 'neutral|happy|surprised|sad|thinking';
 const TAG = new RegExp(
   String.raw`\[merke:\s*([^\][]*)(?:\]|$)\s*`
   + String.raw`|\[(${MOODS})\]\s*`
-  + String.raw`|\[(?:geste:\s*)?(${Object.keys(GESTURE_TAGS).join('|')})\]\s*`,
+  + String.raw`|\[(?:geste:\s*)?(${Object.keys(GESTURE_TAGS).join('|')})\]\s*`
+  // A tag the model made up, like [wink] or [schulter].
+  + String.raw`|\[([a-zäöüß]{3,14})\]\s*`,
   'gi',
 );
 // A tag that is still being written.
@@ -28,8 +30,12 @@ export function readReply(raw) {
   for (const match of raw.matchAll(TAG)) {
     text += raw.slice(end, match.index);
     end = match.index + match[0].length;
-    const [, fact, feeling, gesture] = match;
-    if (fact !== undefined) facts.push(fact.trim());
+    const [, fact, feeling, gesture, made] = match;
+    if (made !== undefined) {
+      // Made-up tags are small letters. "[Name]", "liste[index]" and [suche] stay.
+      const attached = /[\p{L}\d_]$/u.test(raw.slice(0, match.index));
+      if (attached || made !== made.toLowerCase() || made === 'suche') text += match[0];
+    } else if (fact !== undefined) facts.push(fact.trim());
     else if (feeling) mood = feeling.toLowerCase();
     else marks.push({ at: text.trimStart().length, name: GESTURE_TAGS[gesture.toLowerCase()] });
   }
@@ -45,12 +51,36 @@ export function readReply(raw) {
   return { text: '', mood, query: after[0].trim().split('\n')[0].slice(0, 200), facts: [], marks: [] };
 }
 
+// Words about ending one's life or hurting oneself. Better once too often.
+const CRISIS = new RegExp([
+  'umzubringen', 'mich (?:\\p{L}+ )?umbringen', '(?:will|möchte|werde) mich (?:\\p{L}+ )?töten', 'bringe? mich um(?!\\p{L})',
+  'suizid', 'selbstmord', 'nicht mehr leben', 'leben (?:\\p{L}+ )?beenden', '(?:will|möchte)(?: (?!nicht)\\p{L}+){0,3} sterben',
+  'am liebsten(?: (?!nicht)\\p{L}+){0,3} (?:tot(?!\\p{L})|sterben)', 'lieber tot', 'nicht mehr aufwachen',
+  'mir (?:\\p{L}+ )?(?:etwas|was) (?:anzutun|antun)', 'tu(?:e)? mir (?:etwas|was) an', 'mir das leben (?:zu )?(?:nehmen|nehme)',
+  '(?:mich|mir)[^.!?]{0,30}geritzt', 'ritze? mich', 'mich (?:\\p{L}+ )?(?:selbst )?(?:zu )?(?:ritzen|verletze)(?!\\p{L}*[^.!?]*beim)',
+  'selbstverletz', 'verletze mich (?:\\p{L}+ )?selbst', 'besser (?:dran )?ohne mich',
+].join('|'), 'iu');
+
+export const inCrisis = (message) => CRISIS.test(message);
+
+// What is always said then, should the model leave it out.
+export const HELP = 'Die Telefonseelsorge ist kostenlos und Tag und Nacht für dich da: 0800 111 0 111 oder 116 123. '
+  + 'Bist du in akuter Gefahr, ruf bitte sofort die 112 an.';
+
+// The answer as the model wrote it, with the numbers added if it names none.
+export function withHelp(raw) {
+  const { text } = readReply(raw);
+  if (/0800\s?111|116\s?123/.test(text)) return raw;
+  return `[sad] ${text || 'Es tut mir so leid, dass es dir so geht. Ich bin da.'}\n\n${HELP}`;
+}
+
 // Things the small model should never miss, read straight from the message.
 const PATTERNS = [
   [/(?<!\p{L})(?:ich heiße|ich heisse|mein name ist|nenn mich)\s+(?:(?:übrigens|eigentlich|auch|ja|nämlich|einfach|bitte)\s+)*([\p{L}-]{2,})/iu, (name) => `Heißt ${name}`],
   // (Places of two words: "Bad Homburg", "Sankt Augustin".)
   [/(?<!\p{L})ich wohne in\s+(?:(?:der Nähe von|einem Dorf bei)\s+)?((?:(?:Bad|Sankt|St\.|Neu|Groß|Klein)\s+)?[\p{L}-]{3,}(?:\s+(?:am|an der)\s+\p{Lu}[\p{L}-]+)?)/iu, (place) => `Wohnt in ${place}`],
   [/(?<!\p{L})ich bin (?:stark |leicht )?allergisch (?:gegen|auf)\s+([\p{L}-]{3,}(?: und [\p{L}-]{3,})?)/iu, (what) => `Allergisch gegen ${what}`],
+  [/(?<!\p{L})ich bin (?:stark |leicht )?(?:gegen|auf)\s+([\p{L}-]{3,}(?: und [\p{L}-]{3,})?)\s+allergisch/iu, (what) => `Allergisch gegen ${what}`],
 ];
 const NOT_A_VALUE = /^(dich|euch|sie|ihn|es|so|nicht|ja|der|die|das|den|dem|ein\w*|mein\w*|wie|auch|jetzt)$/i;
 
@@ -81,8 +111,8 @@ export function newFacts(message, noted = []) {
     .join(' ');
   if (!/(?<!\p{L})(ich|mein\p{L}*|wir|unser\p{L}*|i|my|i'm)(?!\p{L})/iu.test(statements)) return [];
   // Moods and how a day went are not for keeping.
-  if (/(?<!\p{L})(heute|gerade|momentan|müde|traurig|gestresst|anstrengend\p{L}*|(?:mein|der|ein) (?:\p{L}+ )?tag)(?!\p{L})/iu.test(statements)) return [];
-  const facts = noted.filter((fact) => fact && !/^(keine?|nichts)(?!\p{L})/iu.test(fact)
+  if (/(?<!\p{L})(heute|gestern|(?<!jeden )(?<!am )morgen|gerade|momentan|müde|traurig|gestresst|nervös|aufgeregt|anstrengend\p{L}*|(?:mein|der|ein) (?:\p{L}+ )?tag)(?!\p{L})/iu.test(statements)) return [];
+  const facts = noted.filter((fact) => fact && /\p{L}{3}/u.test(fact) && !/^(keine?|nichts|n\/a)(?!\p{L})/iu.test(fact)
     && fromMessage(fact, statements));
   for (const [pattern, note] of PATTERNS) {
     const value = statements.match(pattern)?.[1];

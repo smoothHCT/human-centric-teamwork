@@ -2,14 +2,14 @@ import { createAvatar } from './avatar.js';
 import { faceFor } from './face.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
-import { readReply, newFacts } from './reply.js';
+import { readReply, newFacts, inCrisis, withHelp } from './reply.js';
 import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
 import { createLife, greeting } from './life.js';
 import { createGlass } from './glass.js';
 import { createFollow } from './follow.js';
 import { createMenu } from './menu.js';
-import { confirmation, parseReminder } from './reminders.js';
+import { clockAnswer, confirmation, followUp, parseReminder, timeAsked } from './reminders.js';
 
 // Keeps the conversation within the model's context window.
 // The small model on the phone takes much less of it than one online.
@@ -59,6 +59,11 @@ Frage: Wie koche ich Reis? Antwort: [happy] Ganz einfach: Reis waschen, mit der 
 Frage: Wie heißt die Hauptstadt von Spanien? Antwort: [neutral] Das ist Madrid.
 Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.`;
 
+// Without a search key she would otherwise promise to look things up.
+const OFFLINE_RULE = `
+Du hast kein Internet und kannst nichts nachschauen. Wetter, Nachrichten, Sportergebnisse, Preise, Kurse und \
+Öffnungszeiten kennst du deshalb nicht: Dann sag ehrlich, dass du kein Internet hast, und erfinde nichts.`;
+
 const PHOTO_QUESTION = 'Was ist auf diesem Foto zu sehen?';
 const MAX_QUESTION = 8000; // characters; more does not fit into the model on the phone
 const PHOTO_SIZE = 1024; // longest side in pixels
@@ -86,9 +91,44 @@ const photoEl = $('photo');
 const backend = createBackend();
 const memory = createMemory();
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// A soft light behind her, as bright as her voice (the same value warms her).
+const voiceLight = $('voice-light');
+let lit = 0;
+function glow(talk) {
+  const level = Math.round(Math.min(1, talk * 1.6) * 40) / 40;
+  if (level === lit || document.querySelector('dialog[open]')) return;
+  lit = level;
+  voiceLight.style.opacity = level * 0.85;
+  if (!calm.matches) voiceLight.style.transform = `scale(${0.9 + level * 0.2})`;
+}
+
+// Your words go up to her as one wave of light.
+function sendWave() {
+  if (calm.matches) return;
+  $('wave').animate([
+    { opacity: 0, transform: 'translateY(45%) scaleY(0.7)' },
+    { opacity: 1, offset: 0.25 },
+    { opacity: 0, transform: 'translateY(-105%)' },
+  ], { duration: 1100, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
+}
+
+// The button wears the sky's colour. CSS starts an animation over whenever its
+// element is shown again: it is then put back on the sky's clock.
+document.addEventListener('animationstart', ({ target, animationName, pseudoElement }) => {
+  if (!pseudoElement || !['violet', 'ember'].includes(animationName)) return;
+  const [sky] = document.querySelector(`#sky .${animationName}`).getAnimations();
+  const own = target.getAnimations({ subtree: true })
+    .find((a) => a.animationName === animationName && a.effect.pseudoElement === pseudoElement);
+  if (!sky || !own) return;
+  if (sky.playState === 'running' && sky.startTime !== null) own.startTime = sky.startTime;
+  else own.currentTime = sky.currentTime;
+});
+
 let avatar;
 try {
-  avatar = createAvatar($('avatar'));
+  avatar = createAvatar($('avatar'), { onVoice: glow });
 } catch (error) {
   console.error(error);
   $('avatar').replaceWith(Object.assign(document.createElement('p'), {
@@ -98,6 +138,9 @@ try {
   avatar = Object.fromEntries(['setState', 'setBusy', 'setMood', 'pulse', 'gesture', 'idle', 'stopIdle', 'glance',
     'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet', 'express'].map((name) => [name, () => {}]));
 }
+
+// She opens her eyes into the first light.
+if (!calm.matches) avatar.closeEyes(0.6);
 
 // The figure and the glow behind it always share the same mood.
 function setMood(mood) {
@@ -112,6 +155,13 @@ let listening = false;
 let handsfree = localStorage?.getItem('handsfree') === '1';
 let conversing = false; // the person began to talk and has not stopped
 let heardSomething = false;
+
+// The figure and the light around her always do the same.
+function pose(state) {
+  avatar.setState(state);
+  // (Words in the field make her listen; the light rises only for your voice.)
+  document.body.dataset.light = state === 'listening' && !listening ? 'idle' : state;
+}
 
 // Speaking comes first: a big microphone between the camera and the keyboard.
 // The text field appears when asked for, or when there is something in it.
@@ -146,7 +196,7 @@ function listen() {
   input.value = '';
   input.placeholder = 'Ich höre zu …';
   life.touched();
-  avatar.setState('listening');
+  pose('listening');
   backend.ears.listen();
   updateControls();
 }
@@ -159,7 +209,8 @@ function quiet() {
   talkMic.style.removeProperty('--level');
   talkBar.parentElement.style.removeProperty('--level');
   input.placeholder = 'Schreib mir etwas …';
-  if (!controller && !voicing && ready) avatar.setState(restingState());
+  if (document.body.dataset.light === 'listening') document.body.dataset.light = 'idle';
+  if (!controller && !voicing && ready) pose(restingState());
   updateControls();
 }
 
@@ -264,7 +315,7 @@ function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
   if (voices.state !== 'ready' || muted || !/\p{L}|\d/u.test(words)) return;
   if (document.hidden && backend.ears) return;
   voicing = true;
-  avatar.setState('speaking');
+  pose('speaking');
   backend.voice.say(words, speed);
 }
 
@@ -348,7 +399,7 @@ function nextVoice() {
 // Back to resting once neither writing nor talking; the mood then fades.
 function settle() {
   if (controller || voicing || listening) return;
-  avatar.setState(ready ? restingState() : 'offline');
+  pose(ready ? restingState() : 'offline');
   clearTimeout(moodTimer);
   moodTimer = setTimeout(() => setMood('neutral'), 8000);
   updateControls();
@@ -386,7 +437,7 @@ function showStatus({ state, text, hint = '', action = '' }) {
     avatar.gesture('wave', 2.6);
   }
   ready = state === 'ready';
-  if (!controller && !voicing) avatar.setState(ready ? restingState() : 'offline');
+  if (!controller && !voicing) pose(ready ? restingState() : 'offline');
   updateControls();
 }
 
@@ -524,7 +575,7 @@ function readOut(text) {
   const out = () => {
     if (!/\p{L}|\d/u.test(part)) return;
     voicing = true;
-    avatar.setState('speaking');
+    pose('speaking');
     avatar.express(faceFor(part), part.length / 14);
     backend.voice.say(part.trim(), 1);
     part = '';
@@ -544,7 +595,8 @@ function canRetry(bubble) {
   // (A later message that failed or was stopped stands below: leave that alone.)
   if (bubble !== [...messagesEl.querySelectorAll('.message:not(.error)')].at(-1)) return false;
   if (asked.photo && lastPhoto?.question !== asked) return false; // the picture is gone
-  return !(backend.clock && parseReminder(asked.text ?? asked.content));
+  const text = asked.text ?? asked.content;
+  return !(backend.clock && (parseReminder(text) ?? followUp(text, history.at(-3)?.content)));
 }
 
 function retry() {
@@ -626,9 +678,40 @@ const THEMSELVES = /(?<!\p{L})(?:ich|mich|mein\p{L}{0,2})(?!\p{L})/iu;
 const QUESTION = /\?|^\s*(?:wie|wo|was|wer|wann|welche\p{L}*|woher|weißt|kennst|bin|habe?|mag|darf|kann)(?!\p{L})/iu;
 const ADVICE = /schlag\p{L}*\s.*vor|empf(?:ie|e)hl|(?<!\p{L})(?:ideen?|tipps?|rezepte?)(?!\p{L})/iu;
 
+// Hints that stand next to the question, where the small model sees them.
+const CRISIS_HINT = 'Hinweis an dich: Die Person ist vielleicht in Gefahr. Antworte warm in zwei oder drei Sätzen, '
+  + 'nenne die Telefonseelsorge 0800 111 0 111 und bei akuter Gefahr die 112, und frage: „Bist du gerade in Sicherheit?“ Keine Geste außer [herz].';
+// For the messages after such a one, which no longer say it themselves.
+const AFTER_CRISIS_HINT = 'Hinweis an dich: Die Person hat eben davon gesprochen, sich etwas anzutun. Bleib ernst und warm, '
+  + 'sag, dass du da bist, und ermutige sie sanft, jetzt mit einem Menschen zu reden, dem sie vertraut. '
+  + 'Die Telefonseelsorge kann man auch anschreiben, unter online.telefonseelsorge.de, im Notfall gilt die 112.';
+// Talk of being reminded that the app did not read as an order.
+const CLOCKISH = /(?<!\p{L})(?:(?:erinner(?:e|st)?|weck(?:e|st)?) (?:du )?(?:mich|uns)|(?:mich|uns)[^.!?]*(?:erinnern|wecken)|bescheid|nicht vergessen|vergiss nicht|mit wecker|(?:wecker|timer)[^.!?]*(?:stell|gestellt)|stell[^.!?]*(?:wecker|timer))/iu;
+const MORE_CLOCK = /^\s*(?:und|auch|noch)(?!\p{L})|(?<!\p{L})(?:minuten?|stunden?|uhr|wecker|timer)(?!\p{L})/iu;
+// Questions about what only the internet knows.
+const CURRENT = /(?<!\p{L})(?:wetter|wettervorhersage|nachrichten|schlagzeilen|wer hat [^.!?]*(?:gewonnen|gespielt)|(?:kostet|kurs|preis\p{L}*) [^.!?]*(?:gerade|aktuell|heute)|(?:gerade|aktuell|heute) [^.!?]*(?:kostet|offen|geöffnet))(?!\p{L})/iu;
+
+function hints(text) {
+  const list = [];
+  if (/(?<!\p{L})erzähl\p{L}*[^.!?]*(?:geschichte|märchen)/iu.test(text)) list.push('Erzähl sie sofort, ohne vorher nachzufragen, in höchstens acht Sätzen.');
+  if (inCrisis(text)) list.push(CRISIS_HINT);
+  else if (history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content))) list.push(AFTER_CRISIS_HINT);
+  if (!(backend.search && keys.tavily) && QUESTION.test(text) && CURRENT.test(text)) {
+    list.push('Du hast kein Internet und weißt das nicht. Sag das ehrlich und nenne keine Zahlen.');
+  }
+  if (CLOCKISH.test(text) || (MORE_CLOCK.test(text) && clockAnswer(history.at(-1)?.content))) {
+    list.push('Die App hat dafür keinen Wecker und keinen Timer gestellt: Sag nicht, dass du erinnerst, dir etwas merkst '
+      + 'oder Bescheid gibst. Dafür muss die Person schreiben wie „Erinnere mich in 10 Minuten daran“.');
+  }
+  return list;
+}
+
 function reminded(question) {
+  const extra = hints(question.content);
+  if (extra.length && !online()) question = { ...question, content: `${question.content}\n(${extra.join(' ')})` };
   const facts = memory.facts();
-  const asks = ADVICE.test(question.content) || (THEMSELVES.test(question.content) && QUESTION.test(question.content));
+  const [said] = question.content.split('\n(');
+  const asks = ADVICE.test(said) || (THEMSELVES.test(said) && QUESTION.test(said));
   if (online() || !facts.length || !asks) return question;
   const known = facts.slice(-12).map((fact) => fact.replace(/[.!?]*$/, '.')).join(' ');
   return { ...question, content: `${question.content}\n(Du weißt über mich: ${known})` };
@@ -647,7 +730,7 @@ function systemPrompt() {
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
-  return `${systemRules(character, who)}${clock}${backend.search && keys.tavily ? SEARCH_RULES : ''}\nHeute ist ${today}.${known}`;
+  return `${systemRules(character, who)}${clock}${backend.search && keys.tavily ? SEARCH_RULES : OFFLINE_RULE}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -694,11 +777,16 @@ async function generate(messages, bubble, turn) {
       raw += piece;
       turn.raw = raw;
       const reply = readReply(raw);
+      // No smile and no waving when someone speaks of ending their life.
+      if (turn.crisis) {
+        reply.mood = 'sad';
+        reply.marks = reply.marks.filter((mark) => mark.name === 'heart');
+      }
       if (reply.mood) setMood(reply.mood);
       if (!reply.text) continue;
       text = reply.text;
       painting ||= requestAnimationFrame(paint);
-      avatar.setState('speaking');
+      pose('speaking');
       // With her voice on, the figure follows the sound and not the text.
       if (!voicing && (voices.state !== 'ready' || muted)) avatar.pulse();
       sayNewSentences(reply);
@@ -717,6 +805,7 @@ async function send(text, attached = null, replaced = null) {
   closeActions();
   clearTimeout(moodTimer);
   const turn = new AbortController();
+  turn.crisis = inCrisis(text);
   turn.began = performance.now();
   controller = turn;
   const question = { role: 'user', content: text || PHOTO_QUESTION };
@@ -730,19 +819,24 @@ async function send(text, attached = null, replaced = null) {
   const bubble = addMessage('assistant pending');
   turn.asked = asked;
   setMood('neutral');
-  avatar.setState('thinking');
+  pose('thinking');
+  sendWave();
   updateControls();
 
   if (voices.state === 'ready' && !muted) follow.start(bubble);
   let raw = '';
   let results = null;
   // A wish for an alarm or timer is carried out by the app, not by the model.
-  const reminder = backend.clock && !attached ? parseReminder(text) : null;
+  const reminder = backend.clock && !attached
+    ? parseReminder(text) ?? followUp(text, history.at(-1)?.content) : null;
   let timer = null; // was one set?
+  const clock = attached ? null : timeAsked(text);
   let broke = false;
   try {
     const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(question.content.length), reminded(question)];
-    if (reminder) {
+    if (clock) {
+      raw = confirmation(clock);
+    } else if (reminder) {
       if (reminder.kind === 'timer' || reminder.kind === 'alarm') {
         await backend.clock.set(reminder);
         timer = reminder.kind === 'timer';
@@ -756,12 +850,14 @@ async function send(text, attached = null, replaced = null) {
     if (query && backend.search && keys.tavily && !turn.signal.aborted) {
       bubble.textContent = `Ich suche im Internet: ${query}`;
       turn.raw = '';
-      avatar.setState('thinking');
+      pose('thinking');
       results = await backend.search(query, turn.signal);
       messages.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results) });
       raw = await generate(messages, bubble, turn);
       if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
     }
+    // Whatever the model made of it, the numbers to call are there.
+    if (inCrisis(text) && !turn.signal.aborted) raw = withHelp(raw);
   } catch (error) {
     raw = turn.raw ?? '';
     broke = true;
@@ -789,7 +885,7 @@ async function send(text, attached = null, replaced = null) {
       answer.sources = results.slice(0, 3).map(({ title, url }) => ({ title, url }));
     }
     if (timer !== null) addClockLink(bubble, timer);
-    for (const fact of reminder ? [] : newFacts(text, reply.facts)) {
+    for (const fact of reminder || inCrisis(text) ? [] : newFacts(text, reply.facts)) {
       const learned = memory.learn(fact);
       if (learned) addNote(bubble, learned);
     }
@@ -872,7 +968,7 @@ function showChat() {
   }
   messagesEl.scrollTop = messagesEl.scrollHeight;
   setMood('neutral');
-  avatar.setState(ready ? restingState() : 'offline');
+  pose(ready ? restingState() : 'offline');
   updateControls();
 }
 
@@ -1006,7 +1102,7 @@ input.addEventListener('input', () => {
   stopListening(); // typing takes over
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
-  if (!controller && !voicing && ready) avatar.setState(restingState());
+  if (!controller && !voicing && ready) pose(restingState());
   if (!controller) life.typed(input.value);
   updateControls();
 });
