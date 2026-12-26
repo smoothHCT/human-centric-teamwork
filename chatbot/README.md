@@ -109,8 +109,8 @@ spätere Termine verweist sie auf den Kalender.
 ## Gestaltung
 
 Nach Apples Grundsätzen: Die Figur ist der Inhalt, alles andere tritt zurück.
-Eine Akzentfarbe, gruppierte Listen, ein Blatt von unten (wegwischbar), Hell und
-Dunkel nach der Einstellung des Geräts. Schrift ist Inter (`fonts/`, SIL Open
+Gruppierte Listen, ein Blatt von unten (wegwischbar), ein helles Design auch dann,
+wenn das Handy dunkel eingestellt ist. Schrift ist Inter (`fonts/`, SIL Open
 Font License), weil Apples eigene nicht mitgeliefert werden darf.
 
 **Bewegung:** Text fließt gleichmäßig ein, auch wenn das Modell ihn stoßweise liefert, und die Liste gleitet mit. Menü, Textfeld und Meldungen gleiten statt zu springen. Bei „Bewegung reduzieren“ entfällt das.
@@ -119,7 +119,7 @@ Font License), weil Apples eigene nicht mitgeliefert werden darf.
 
 **Mund:** Spricht sie mit ihrer Stimme, liest die App aus dem Ton alle 20 ms, wie weit der Mund offen ist, ob die Lippen breit oder rund sind und wann er zu ist (`Mouth.kt`), und spielt das passend zum Gehörten ab (`lips.js`). Das ist eine Schätzung aus dem Klang, kein Lippenlesen: m, b und p schließen nur meistens. Unter „Optionen“ lässt sich der Mund früher oder später stellen (z. B. für Bluetooth). Ohne Ton (Stimme aus, Browser-Version) bewegt er sich im Sprechrhythmus.
 
-**Aussehen:** eine warme Farbe, dahinter nur eine große Scheibe (tagsüber Sonne, ab 18 Uhr Mond, ihre Stimmung färbt sie), ihre Antworten ohne Sprechblase. **Sprechen steht vorn:** unten ein großer Mikrofonknopf zwischen Kamera und Tastatur. Wer lieber schreibt, stellt unter „Optionen“ → „Textfeld immer zeigen“ ein. Dort wird auch ihre Stimme ein- und ausgeschaltet.
+**Aussehen:** ein heller Morgenhimmel, die Begrüßung groß hinter ihrem Kopf, ein weiches Licht um sie, das ihre Stimmung färbt. Ihre Antwort steht auf einer matten Karte; liest sie vor, werden die Wörter ungefähr im Takt ihrer Stimme dunkel (`follow.js` schätzt das aus der Tonlänge, die App kennt die einzelnen Wörter im Ton nicht). Beim Zuhören stehen deine Wörter groß über einer Farbwolke. **Sprechen steht vorn:** unten eine weiße Leiste mit Kamera, schwarzem Mikrofonknopf und Tastatur. Wer lieber schreibt, stellt unter „Optionen“ → „Textfeld immer zeigen“ ein. Die Figur wird in der vollen Auflösung des Bildschirms gezeichnet (höchstens dreifach) und nur dann etwas gröber, wenn das Handy sonst nicht mitkommt.
 
 **Liquid Glass:** Eingabefeld und Menü sind nach Apples Regeln aus Glas, der Inhalt (die Nachrichten) bleibt fest und läuft darunter durch. Den Rand, der das Bild wie eine Linse bricht, zeichnet `glass.js`. Unter „Optionen“ lässt sich der Effekt abschalten; bei reduzierter Transparenz ist er aus.
 

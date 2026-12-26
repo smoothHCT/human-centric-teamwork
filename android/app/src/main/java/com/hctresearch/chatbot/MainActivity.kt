@@ -8,6 +8,8 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -172,7 +174,7 @@ class MainActivity : Activity() {
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ears.listen() else ears.refused()
     }
 
-    // Light or dark as the phone is set, also when that changes while running.
+    // The page stays light also when the phone turns dark: the bars must too.
     override fun onConfigurationChanged(newConfig: Configuration) {
         theme.applyStyle(R.style.Theme_Chatbot, true) // before the page is told
         super.onConfigurationChanged(newConfig)
@@ -181,8 +183,9 @@ class MainActivity : Activity() {
 
     private fun matchColours() {
         val background = getColor(R.color.background)
-        root.setBackgroundColor(background) // shows behind the system bars
-        web.setBackgroundColor(background)
+        // Shows behind the system bars: the sky of the page above, its floor below.
+        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(getColor(R.color.sky), background))
+        web.setBackgroundColor(Color.TRANSPARENT)
         val light = resources.getBoolean(R.bool.light_bars)
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = light

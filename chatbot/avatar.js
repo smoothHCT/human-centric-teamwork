@@ -521,11 +521,28 @@ export function createAvatar(canvas) {
   let last = performance.now() / 1000;
   let size = null; // wanted canvas size
 
-  // The soft shapes need no more than this, and fewer pixels are much cheaper.
-  new ResizeObserver(() => {
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+  // Drawn as sharp as the screen is, and a step coarser only if the phone
+  // cannot keep up: smooth matters more.
+  let sharpness = 3; // at most this many pixels to one of the page's
+  let spent = 0; // seconds for the last pictures
+  let pictures = 0;
+  let slow = 0; // times in a row it was too slow
+  const measure = () => {
+    const ratio = Math.min(window.devicePixelRatio || 1, sharpness);
     size = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
-  }).observe(canvas);
+  };
+  new ResizeObserver(measure).observe(canvas);
+  function pace(dt) {
+    spent += dt;
+    if (++pictures < 90) return;
+    slow = spent / pictures > 1 / 45 ? slow + 1 : 0;
+    spent = 0;
+    pictures = 0;
+    if (slow < 2 || Math.min(window.devicePixelRatio || 1, sharpness) <= 1.5) return;
+    sharpness = Math.max(1.5, Math.min(window.devicePixelRatio || 1, sharpness) - 0.5);
+    slow = 0;
+    measure();
+  }
 
   function frame(time) {
     requestAnimationFrame(frame);
@@ -536,6 +553,7 @@ export function createAvatar(canvas) {
     const resting = (busy && state === 'thinking' && !gesturing) || document.querySelector('dialog[open]');
     if (now - last < (resting ? 1 / 30 - 0.004 : 0.0095)) return;
     const dt = Math.min(0.05, now - last);
+    if (!resting && now - last < 0.25) pace(now - last);
     last = now;
     const motion = calm.matches ? 0.15 : 1;
 

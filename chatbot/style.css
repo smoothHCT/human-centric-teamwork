@@ -1,90 +1,66 @@
-/* Warm and quiet, with the figure as the star: one plain colour, one large disc
-   behind her (the sun by day, the moon by night), her words without bubbles,
-   and speaking first. Light and dark as the device asks. */
+/* Light and air: a soft morning sky, the figure as the one strong colour, her
+   words on a frosted card, and a white bar with a black button to speak. It
+   stays light when the phone is dark. */
 
 /* Inter (see fonts/LICENSE-Inter.txt) is close to Apple's own typeface. */
 @font-face { font-family: "Inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
-/* Registered so that the disc can fade from one colour to the next. */
-@property --disc { syntax: "<color>"; inherits: true; initial-value: #ffd7a6; }
+/* Registered so that the light can fade from one colour to the next. */
+@property --disc { syntax: "<color>"; inherits: true; initial-value: #ffd3e2; }
 
 :root {
-  color-scheme: light dark;
-  --bg: #fcf3ea;
-  --grouped: #f6ebe1;
-  --card: #fffdfb;
-  --label: #2a1f22;
-  --secondary: #75646a;
-  --separator: rgb(60 60 67 / 0.18);
-  --fill: #f0e5db;             /* quiet buttons */
-  --control: rgb(118 118 128 / 0.12);
-  --tint: #c72c5b;
-  --tint-fill: #c72c5b;        /* behind white text */
+  color-scheme: light;
+  --bg: #f8f6fb;
+  --sky: #bcd9ff;              /* the top edge: Android paints the same behind the status bar */
+  --grouped: #f3f1f8;
+  --card: #ffffff;
+  --label: #1a1722;
+  --secondary: #6f6980;
+  --separator: rgb(60 50 100 / 0.16);
+  --fill: #eeebf6;             /* quiet buttons */
+  --control: rgb(90 80 130 / 0.12);
+  --tint: #5a43cf;
+  --tint-fill: #141217;        /* behind white text */
   --danger: #c5221a;
-  --glass: rgb(255 255 255 / 0.78);
-  --edge: rgb(255 255 255 / 0.9);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 18px rgb(0 0 0 / 0.08);
+  --glass: rgb(255 255 255 / 0.86);
+  --shadow: 0 12px 30px rgb(75 60 140 / 0.13), 0 1px 3px rgb(75 60 140 / 0.08);
   /* Liquid Glass: how much it tints, and the light caught on its rim. */
-  --pane: rgb(255 255 255 / 0.5);
-  --pane-sheet: rgb(246 235 225 / 0.8);
+  --pane: rgb(255 255 255 / 0.62);
+  --pane-sheet: rgb(243 241 248 / 0.84);
   --sheen: rgb(255 255 255 / 0.55);
   --rim: rgb(255 255 255 / 0.95);
   --rim-low: rgb(255 255 255 / 0.6);
-  --lift: 0 0 0 0.5px rgb(0 0 0 / 0.07), 0 8px 24px rgb(0 0 0 / 0.12);
+  --lift: 0 0 0 0.5px rgb(60 50 100 / 0.07), 0 10px 26px rgb(75 60 140 / 0.14);
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b1317;
-    --grouped: #251b20;
-    --card: #34282e;
-    --label: #f8ece6;
-    --secondary: #b9a6aa;
-    --separator: rgb(120 120 128 / 0.4);
-    --fill: #2d2227;
-    --control: rgb(118 118 128 / 0.26);
-    --tint: #ff7096;
-    --tint-fill: #c93363;
-    --danger: #ff6961;
-    --glass: rgb(44 44 46 / 0.82);
-    --edge: rgb(255 255 255 / 0.1);
-    --shadow: 0 4px 18px rgb(0 0 0 / 0.5);
-    --pane: rgb(52 52 58 / 0.5);
-    --pane-sheet: rgb(37 27 32 / 0.8);
-    --sheen: rgb(255 255 255 / 0.12);
-    --rim: rgb(255 255 255 / 0.34);
-    --rim-low: rgb(255 255 255 / 0.14);
-    --lift: 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
-  }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 
+html { background: var(--bg); }
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    linear-gradient(var(--sky), transparent 110px),
+    radial-gradient(90% 40% at 8% 6%, #a9d0ff, transparent 70%),
+    radial-gradient(80% 42% at 96% 20%, #d9c4ff, transparent 70%),
+    radial-gradient(90% 34% at 30% 52%, #ffdbe8, transparent 70%),
+    linear-gradient(#c8dfff, #eae6fb 45%, var(--bg) 72%);
   color: var(--label);
   font: 400 17px/1.32 "Inter", -apple-system, system-ui, "Segoe UI", sans-serif;
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
-  transition: --disc 1.2s ease, background-color 0.3s, color 0.3s;
+  transition: --disc 1.2s ease;
 }
-body { --disc: #ffd7a6; }
-body[data-time="night"] { --disc: #e7defa; }
-body[data-mood="happy"] { --disc: #ffdf8f; }
-body[data-mood="sad"] { --disc: #d8def6; }
-body[data-mood="surprised"] { --disc: #ffcdd8; }
-body[data-mood="thinking"] { --disc: #e5daf6; }
-@media (prefers-color-scheme: dark) {
-  body { --disc: #4b3029; }
-  body[data-time="night"] { --disc: #3b2838; }
-  body[data-mood="happy"] { --disc: #52391a; }
-  body[data-mood="sad"] { --disc: #252b4a; }
-  body[data-mood="surprised"] { --disc: #512433; }
-  body[data-mood="thinking"] { --disc: #332750; }
-}
+/* The light around her takes on her mood. */
+body { --disc: #ffd3e2; }
+body[data-time="night"] { --disc: #dccdff; }
+body[data-mood="happy"] { --disc: #ffdf9c; }
+body[data-mood="sad"] { --disc: #c5d6ff; }
+body[data-mood="surprised"] { --disc: #ffc2d6; }
+body[data-mood="thinking"] { --disc: #d9ccff; }
 
 main {
   --centre: 33%;
@@ -110,9 +86,9 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 
 .stage { position: relative; min-height: 0; transition: height 0.32s var(--spring); }
 
-/* The one thing behind her. */
+/* A soft light behind her. */
 main::before {
-  --size: min(44vw, 62vh);
+  --size: min(52vw, 74vh);
   content: "";
   position: absolute;
   z-index: -1;
@@ -121,11 +97,10 @@ main::before {
   width: var(--size);
   height: var(--size);
   translate: -50% 0;
-  border-radius: 50%;
-  background: var(--disc);
+  background: radial-gradient(closest-side, var(--disc), transparent);
   transition: top 0.32s var(--spring), width 0.32s var(--spring), height 0.32s var(--spring);
 }
-.stage canvas { position: absolute; top: 24px; left: 0; width: 100%; height: calc(100% - 24px); }
+.stage canvas { position: absolute; top: 24px; left: 0; width: 100%; height: calc(100% - 24px); -webkit-mask-image: linear-gradient(#000 80%, transparent 99%); mask-image: linear-gradient(#000 80%, transparent 99%); }
 .no-avatar { margin: 30% auto 0; max-width: 32ch; text-align: center; color: var(--secondary); }
 
 /* -------------------------------------------------------------- header */
@@ -146,7 +121,9 @@ header button { pointer-events: auto; }
 .tools { display: flex; gap: 8px; }
 
 /* Up here only the menu and her name: nothing that competes with her. */
-.round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / 0.6); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.9); }
+#menu-button { margin-left: auto; }
+#menu-button .dots { stroke-width: 3; }
 
 .contact {
   position: absolute;
@@ -181,11 +158,10 @@ header button { pointer-events: auto; }
 
 #greeting { margin: 72px 24px 0; text-align: center; }
 #greeting h1 { margin: 0 0 6px; font-size: 34px; font-weight: 700; line-height: 41px; letter-spacing: -0.022em; }
-.ideas { display: grid; gap: 10px; max-width: 420px; margin: 20px auto 0; text-align: left; }
-.ideas button { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 20px; border-radius: 18px; background: color-mix(in srgb, var(--label) 6%, transparent); font-weight: 500; }
-.ideas button::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: #f08a3c; }
-.ideas #idea-decide::before { background: #c72c5b; }
-.ideas #idea-photo::before { background: #7d86d8; }
+.ideas { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 20px; }
+.ideas button { min-height: 50px; padding: 0 24px; border-radius: 99px; background: rgb(255 255 255 / 0.82); box-shadow: inset 0 0 0 1px #fff, var(--shadow); font-weight: 500; animation: fade-up 0.45s var(--spring) backwards; }
+.ideas button:nth-child(2) { animation-delay: 0.07s; }
+.ideas button:nth-child(3) { animation-delay: 0.14s; }
 
 #messages {
   flex: 1;
@@ -209,17 +185,19 @@ header button { pointer-events: auto; }
   overflow-wrap: anywhere;
   animation: arrive 0.36s var(--spring);
 }
-.message.user { align-self: flex-end; transform-origin: bottom right; background: var(--tint-fill); color: #fff; border-bottom-right-radius: 6px; }
+.message.user { align-self: flex-end; transform-origin: bottom right; background: rgb(255 255 255 / 0.66); box-shadow: inset 0 0 0 1px #fff; color: var(--secondary); font-size: 16px; }
 .msg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }
 .msg-actions.user { align-self: flex-end; }
 .msg-actions.assistant { align-self: flex-start; }
 .msg-actions button, .message.error button { min-height: 34px; padding: 6px 14px; border-radius: 999px; background: var(--fill); color: var(--tint); font-size: 14px; }
 .message.error button { display: inline-block; margin-top: 8px; background: var(--card); }
 /* Her words stand on their own, large and easy to read. */
-.message.assistant { align-self: flex-start; transform-origin: bottom left; max-width: 100%; padding: 0; border-radius: 0; font-size: 20px; line-height: 29px; letter-spacing: -0.015em; }
+.message.assistant { flex: none; align-self: stretch; transform-origin: bottom center; max-width: 100%; margin: 0 -8px; padding: 20px 22px; border-radius: 30px; background: rgb(255 255 255 / 0.78); box-shadow: inset 0 0 0 1px #fff, 0 10px 26px rgb(75 60 140 / 0.11); font-size: 22px; font-weight: 500; line-height: 30px; letter-spacing: -0.018em; }
+/* Not yet said aloud: her voice darkens the words as it gets to them. */
+::highlight(unsaid) { color: #aaa4b8; }
 .message.error { align-self: stretch; max-width: none; background: color-mix(in srgb, var(--danger) 12%, var(--bg)); color: var(--danger); font-size: 15px; }
 .message.pending::after { content: "• • •"; color: var(--secondary); animation: pulse 1.1s ease-in-out infinite; }
-.message pre { margin: 6px 0; padding: 10px; overflow-x: auto; border-radius: 12px; background: var(--card); color: var(--label); }
+.message pre { margin: 6px 0; padding: 10px; overflow-x: auto; border-radius: 12px; background: var(--fill); color: var(--label); font-weight: 400; }
 code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
 
 @keyframes pulse { 50% { opacity: 0.3; } }
@@ -227,18 +205,25 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; lette
 
 /* --------------------------------------------------------- speaking */
 
-#talk { padding: 4px 12px 22px; text-align: center; }
-#heard { margin: 0 auto 12px; max-width: 30ch; max-height: 6.6em; overflow: hidden; color: var(--secondary); }
-.talk-row { display: flex; align-items: center; justify-content: center; gap: 40px; }
+#talk { padding: 4px 12px 20px; text-align: center; }
+#heard { display: flex; flex-direction: column; justify-content: flex-end; margin: 0 12px 26px; max-height: 3.6em; overflow: hidden; text-align: left; font-size: 34px; line-height: 1.18; letter-spacing: -0.028em; }
+#heard i { font-style: normal; color: #847e92; }
+#heard .cursor { display: inline-block; width: 3px; height: 0.95em; margin-left: 3px; vertical-align: -0.14em; border-radius: 3px; background: linear-gradient(#3fc6b4, #ff6fae, #8d6cf5); animation: pulse 1.1s ease-in-out infinite; }
+.talk-row { display: flex; align-items: center; justify-content: center; gap: 28px; width: max-content; margin: 0 auto; padding: 8px 20px; border-radius: 99px; background: #fff; box-shadow: var(--shadow); }
 #talk button { display: grid; place-items: center; padding: 0; border-radius: 50%; }
-#talk .side { width: 54px; height: 54px; background: color-mix(in srgb, var(--label) 7%, transparent); }
-#talk .side svg { width: 24px; height: 24px; }
-#talk-mic { position: relative; width: 82px; height: 82px; background: var(--tint-fill); color: #fff; }
-#talk-mic svg { width: 32px; height: 32px; }
+#talk .side { width: 56px; height: 56px; color: #3a3545; }
+#talk .side svg { width: 25px; height: 25px; }
+#talk-mic { position: relative; width: 64px; height: 64px; background: var(--tint-fill); color: #fff; }
+#talk-mic svg { width: 28px; height: 28px; }
 #talk button:disabled { opacity: 0.4; }
 #talk-mic .icon-halt, #talk-mic[data-state="listen"] .icon-mic, #talk-mic[data-state="stop"] .icon-mic { display: none; }
 #talk-mic[data-state="listen"] .icon-halt, #talk-mic[data-state="stop"] .icon-halt { display: block; fill: currentColor; }
-#talk-mic[data-state="listen"]::after { content: ""; position: absolute; inset: -5px; border: 3px solid var(--tint); border-radius: 50%; opacity: calc(0.25 + var(--level, 0) * 0.75); scale: calc(1 + var(--level, 0) * 0.16); transition: scale 0.12s, opacity 0.12s; }
+/* While she listens, colour rises behind the words and swells with the voice. */
+.dock::before { content: ""; position: absolute; z-index: -1; left: 22px; right: 22px; bottom: 26px; height: 170px; border-radius: 50px; background: linear-gradient(#63d8c6, #ffb45c 40%, #ff8fc4 68%, #a78bfa); filter: blur(30px); opacity: 0; translate: 0 30px; pointer-events: none; transition: opacity 0.4s, translate 0.5s var(--spring), scale 0.12s; }
+.dock:has(#talk-mic[data-state="listen"]:not([hidden])):has(#talk:not([hidden]))::before { opacity: calc(0.6 + var(--level, 0) * 0.35); translate: 0 0; scale: 1 calc(1 + var(--level, 0) * 0.22); }
+#messages, #greeting .ideas { transition: opacity 0.3s; }
+#messages:empty { visibility: hidden; } /* it would lie over the suggestions */
+.chat:has(#talk:not([hidden]) #talk-mic[data-state="listen"]) :is(#messages, #greeting .ideas) { opacity: 0; pointer-events: none; }
 
 /* ------------------------------------------------------------ composer */
 
@@ -366,7 +351,6 @@ dialog li + li::before { content: ""; position: absolute; top: 0; left: 16px; ri
 .entry[aria-pressed="true"]::after { content: ""; position: absolute; right: 13px; top: 50%; width: 6px; height: 12px; border: solid var(--tint); border-width: 0 2.5px 2.5px 0; translate: 0 -65%; rotate: 45deg; }
 .remove { flex: none; min-width: 34px; height: 34px; padding: 0 10px; border-radius: 999px; background: none; color: var(--secondary); font-size: 20px; }
 .remove[data-sure] { background: var(--danger); color: #fff; font-size: 13px; font-weight: 600; }
-@media (prefers-color-scheme: dark) { .remove[data-sure] { color: #000; } }
 .fact { flex: 1; min-width: 0; padding: 12px 8px 12px 16px; overflow-wrap: anywhere; }
 
 dialog label { display: block; margin: 16px 16px 6px; color: var(--secondary); font-size: 13px; font-weight: 600; }
@@ -397,13 +381,15 @@ dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(
 
 @media (max-width: 760px) {
   main { --centre: 50%; display: flex; flex-direction: column; }
-  .stage { flex: none; height: 44%; }
-  .stage canvas { top: 44px; height: calc(100% - 44px); }
+  .stage { flex: none; height: 56%; }
+  .stage canvas { top: 86px; height: calc(100% - 50px); }
   /* The chat starts where the shoulders fade out. */
   .chat { flex: 1; margin-top: -28px; }
   #messages { padding-top: 36px; scroll-padding-top: 36px; -webkit-mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 26px), transparent); }
-  #setup, #greeting { margin-top: 40px; }
-  main::before { --size: min(73vw, 35dvh); top: calc(24dvh - var(--size) / 2); }
+  #setup { margin-top: 40px; }
+  #greeting { position: absolute; left: 0; right: 0; bottom: calc(var(--dock, 100px) + 6px); margin: 0 16px; }
+  #greeting h1 { position: fixed; z-index: -1; top: 56px; left: 0; right: 0; max-width: 7ch; margin: 0 auto; font-size: 50px; line-height: 1.04; letter-spacing: -0.035em; color: #fff; text-shadow: 0 2px 26px rgb(90 90 190 / 0.4); animation: fade-in 0.8s ease backwards; }
+  main::before { --size: min(110vw, 56dvh); top: calc(28dvh - var(--size) / 2); }
   dialog { width: 100%; margin: auto 0 0; border-radius: 28px 28px 0 0; }
 }
 
@@ -416,14 +402,14 @@ dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(
 
 /* Shorter phones: the three suggestions move closer together. */
 @media (max-width: 760px) and (max-height: 760px) {
-  .stage { height: 40%; }
-  main::before { --size: min(66vw, 32dvh); top: calc(22dvh - var(--size) / 2); }
-  #greeting { margin-top: 34px; }
-  #greeting h1 { font-size: 26px; line-height: 32px; }
-  .ideas { gap: 6px; margin-top: 10px; }
-  .ideas button { min-height: 44px; }
+  .stage { height: 48%; }
+  main::before { --size: min(96vw, 48dvh); top: calc(24dvh - var(--size) / 2); }
+  #greeting h1 { font-size: 36px; }
+  .ideas { gap: 6px; }
+  .ideas button { min-height: 40px; }
   #talk { padding-bottom: 12px; }
-  #talk-mic { width: 68px; height: 68px; }
+  #talk-mic { width: 56px; height: 56px; }
+  #heard { font-size: 28px; }
 }
 
 /* Keyboard open: make room for the conversation. */
@@ -467,11 +453,10 @@ body.glass dialog[open]::backdrop { background: rgb(0 0 0 / 0.16); }
 @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
 main { animation: fade-in 0.5s ease backwards; }
 #composer, #voice-note { animation: rise-in 0.32s var(--spring) backwards; }
-#talk, #greeting, #setup { animation: fade-up 0.34s var(--spring) backwards; }
+#talk, #setup { animation: fade-up 0.34s var(--spring) backwards; }
 #photo, #heard, .msg-actions, .sources, .learned, dialog section, #reset, #speaker { animation: fade-up 0.26s var(--spring) backwards; }
 #talk-mic svg, #mic svg, #send svg { animation: pop 0.24s var(--spring) backwards; }
 #talk button, #mic, #send { transition: transform 0.18s var(--spring), opacity 0.18s, background-color 0.25s, color 0.25s; }
-#talk-mic[data-state="listen"]::after { animation: fade-in 0.3s backwards; }
 
 @media (prefers-reduced-transparency: reduce) {
   .field { background: var(--card); }

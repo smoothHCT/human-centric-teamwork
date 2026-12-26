@@ -7,6 +7,7 @@ import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
 import { createLife, greeting } from './life.js';
 import { createGlass } from './glass.js';
+import { createFollow } from './follow.js';
 import { createMenu } from './menu.js';
 import { confirmation, parseReminder } from './reminders.js';
 
@@ -121,9 +122,18 @@ const fieldSwitch = $('always-field');
 let keyboard = false; // the field was asked for
 fieldSwitch.checked = localStorage?.getItem('field') === '1';
 
+// What was heard, large: the newest word dark, with a cursor after it.
 function showHeard() {
-  $('heard').hidden = !listening;
-  $('heard').textContent = listening ? input.value || input.placeholder : '';
+  const heard = $('heard');
+  heard.hidden = !listening;
+  const words = listening ? input.value || input.placeholder : '';
+  if (heard.textContent === words) return;
+  if (!words) return heard.replaceChildren();
+  const last = input.value ? words.search(/\S+\s*$/) : words.length;
+  const line = document.createElement('span');
+  line.append(Object.assign(document.createElement('i'), { textContent: words.slice(0, last) }),
+    words.slice(last), Object.assign(document.createElement('b'), { className: 'cursor' }));
+  heard.replaceChildren(line);
 }
 
 function listen() {
@@ -147,6 +157,7 @@ function quiet() {
   listening = false;
   micButton.style.removeProperty('--level');
   talkMic.style.removeProperty('--level');
+  talkBar.parentElement.style.removeProperty('--level');
   input.placeholder = 'Schreib mir etwas …';
   if (!controller && !voicing && ready) avatar.setState(restingState());
   updateControls();
@@ -179,6 +190,7 @@ backend.ears?.watch({
     if (!listening) return;
     micButton.style.setProperty('--level', level);
     talkMic.style.setProperty('--level', level);
+    talkBar.parentElement.style.setProperty('--level', level);
     input.placeholder = onDevice ? 'Ich höre zu (auf dem Handy) …' : 'Ich höre zu …';
     showHeard();
   },
@@ -223,6 +235,8 @@ let voicing = false; // the figure is talking
 let spoken = 0; // characters of the current reply already sent to the voice
 let marked = 0; // gestures of the current reply already made
 let gestures = 0; // made so far, to vary them
+// The words of her answer darken as the voice gets to them.
+const follow = createFollow(() => spoken);
 
 // What should be read aloud: no code, Markdown signs or emojis.
 function speakable(text) {
@@ -276,6 +290,7 @@ function sayNewSentences({ text, marks = [] }, final = false) {
 }
 
 function hush() {
+  follow.stop();
   avatar.gesture(null);
   if (!voicing) return;
   voicing = false;
@@ -393,7 +408,10 @@ function updateControls() {
   attachButton.disabled = !ready;
   resetButton.hidden = messagesEl.childElementCount === 0;
   greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
-  if (!greetingEl.hidden) greetingEl.querySelector('h1').textContent = greeting(new Date().getHours());
+  if (!greetingEl.hidden) {
+    // Large behind her head, so without the little picture.
+    greetingEl.querySelector('h1').textContent = greeting(new Date().getHours()).replace(/!?\s*[\p{Extended_Pictographic}\u{FE0F}]+/u, '');
+  }
   // (In the app the switch for her voice is in the menu; the browser has no such tab.)
   speakerButton.hidden = voices.state !== 'ready' || Boolean(backend.keys);
   $('voice-on-row').hidden = voices.state !== 'ready';
@@ -699,6 +717,7 @@ async function send(text, attached = null, replaced = null) {
   avatar.setState('thinking');
   updateControls();
 
+  if (voices.state === 'ready' && !muted) follow.start(bubble);
   let raw = '';
   let results = null;
   // A wish for an alarm or timer is carried out by the app, not by the model.
@@ -765,6 +784,7 @@ async function send(text, attached = null, replaced = null) {
   }
 
   if (!turn.signal.aborted) sayNewSentences(reply, true);
+  if (!voicing) follow.stop(); // nothing of it is read out
   updateControls();
   settle();
   backend.refresh();
@@ -1107,9 +1127,14 @@ backend.voice.watch({
   notice: showNotice,
   level: (level) => avatar.pulse(level),
   // (Plus what the person set: no phone says exactly when its sound is heard.)
-  mouth: (shapes) => avatar.lips({ ...shapes, in: shapes.in + Number(lipShift.value) }),
+  mouth: (shapes) => {
+    const later = shapes.in + Number(lipShift.value);
+    avatar.lips({ ...shapes, in: later });
+    follow.sound(later, shapes.step * shapes.open.length);
+  },
   done() {
     voicing = false;
+    if (!controller) follow.finish(); // (between two sentences it waits)
     avatar.quiet();
     updateControls();
     settle();

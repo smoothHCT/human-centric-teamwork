@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; connect-src 'self' http://127.0.0.1:11434; img-src 'self' data:">
   <title>Lokaler Chatbot · Gemma 4</title>
@@ -13,9 +13,6 @@
 <body data-mood="neutral">
   <main>
     <header>
-      <button id="menu-button" class="round" type="button" aria-label="Menü" title="Menü">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
-      </button>
       <button id="title" class="contact" type="button" title="Charakter wählen">
         <span id="persona-title">Warmherzig</span>
         <span id="status" data-kind="off" role="status">Verbinde …</span>
@@ -32,6 +29,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-4M17.500 4.500a1.800 1.800 0 0 1 2.500 2.500L12.500 14.500 9 15.500l1-3.500z"/></svg>
         </button>
       </div>
+      <button id="menu-button" class="round" type="button" aria-label="Menü" title="Menü">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="dots" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+      </button>
     </header>
 
     <section class="stage">

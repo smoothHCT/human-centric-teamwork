@@ -563,7 +563,7 @@ export function createHands(gl, createProgram, calm) {
       queue[0].until ??= now + queue[0].seconds;
       return queue[0].name || (state === 'speaking' ? 'low' : '');
     }
-    return state === 'listening' ? 'listen' : '';
+    return ''; // while she listens to you, nothing gets in the way
   }
 
   return {
