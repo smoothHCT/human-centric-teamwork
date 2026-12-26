@@ -8,8 +8,6 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -42,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var ears: Ears
     private val clock = PhoneClock(this)
     private var page: JavaScriptReplyProxy? = null
+    private var clockHeight = 0f // of the status bar, in the page's pixels
     private var shared: JSONObject? = null // from another app, waiting for the page
     private var chosenFiles: ValueCallback<Array<Uri>>? = null // waiting for a photo
     private val cameraFile get() = File(cacheDir, "photos/camera.jpg")
@@ -55,10 +54,14 @@ class MainActivity : Activity() {
         setContentView(root)
         matchColours()
 
-        // Keep clear of the status bar, navigation bar and keyboard.
+        // The page reaches up behind the status bar, so that its colours do, and
+        // keeps clear of it itself. Navigation bar and keyboard stay outside it.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val area = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.setPadding(area.left, area.top, area.right, area.bottom)
+            view.setPadding(area.left, 0, area.right, area.bottom)
+            clockHeight = area.top / resources.displayMetrics.density
+            keepClear()
             WindowInsetsCompat.CONSUMED
         }
 
@@ -80,6 +83,8 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assets.shouldInterceptRequest(request.url)
+
+            override fun onPageFinished(view: WebView, url: String) = keepClear()
 
             // The app never leaves its own page.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
@@ -183,14 +188,16 @@ class MainActivity : Activity() {
 
     private fun matchColours() {
         val background = getColor(R.color.background)
-        // Shows behind the system bars: the sky of the page above, its floor below.
-        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(getColor(R.color.sky), background))
-        web.setBackgroundColor(Color.TRANSPARENT)
-        val light = resources.getBoolean(R.bool.light_bars)
+        root.setBackgroundColor(background) // behind the navigation bar
+        web.setBackgroundColor(background)
         WindowCompat.getInsetsController(window, root).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
+            isAppearanceLightStatusBars = false // white on the colours
+            isAppearanceLightNavigationBars = true
         }
+    }
+
+    private fun keepClear() {
+        web.evaluateJavascript("document.documentElement.style.setProperty('--top', '${clockHeight}px')", null)
     }
 
     // Back first closes an open sheet.

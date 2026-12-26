@@ -2,13 +2,11 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Gemma Chat</string>
     <color name="background">#F8F6FB</color>
-    <color name="sky">#BCD9FF</color>
     <color name="icon_background">#FFFFFF</color>
-    <bool name="light_bars">true</bool>
     <style name="Theme.Chatbot" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
-        <item name="android:statusBarColor">@color/sky</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:navigationBarColor">@color/background</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
     </style>
