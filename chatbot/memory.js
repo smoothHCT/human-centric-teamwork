@@ -14,21 +14,34 @@ const same = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(
 
 export function createMemory(storage = globalThis.localStorage) {
   let data = empty();
+  const stored = storage?.getItem(KEY);
   try {
-    data = { ...data, ...JSON.parse(storage?.getItem(KEY) ?? '{}') };
+    data = { ...data, ...JSON.parse(stored ?? '{}') };
   } catch (error) {
     console.error(error); // start afresh rather than not at all
+    try {
+      storage?.setItem(`${KEY}.broken`, stored); // for whoever can repair it
+    } catch (full) {
+      console.error(full);
+    }
   }
+  const list = (value) => (Array.isArray(value) ? value : []);
+  data.chats = list(data.chats).filter((each) => each?.id && Array.isArray(each.messages));
+  data.facts = list(data.facts).filter((each) => typeof each === 'string');
+  data.personas = list(data.personas).filter((each) => each?.id);
 
   // If the storage is full, the oldest chats make room.
   function save() {
+    const chats = data.chats.slice();
     for (;;) {
       try {
-        storage?.setItem(KEY, JSON.stringify(data));
+        storage?.setItem(KEY, JSON.stringify({ ...data, chats }));
+        data.chats = chats;
         return;
       } catch (error) {
-        if (data.chats.length <= 1) return console.error(error);
-        data.chats.pop();
+        const oldest = chats.findLastIndex((each) => each.id !== data.current);
+        if (oldest < 0) return console.error(error); // nothing is thrown away for nothing
+        chats.splice(oldest, 1);
       }
     }
   }

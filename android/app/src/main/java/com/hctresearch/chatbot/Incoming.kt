@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream
  */
 object Incoming {
     const val MAX_PICTURE = 20 * 1024 * 1024
+    private const val OWN = "com.hctresearch.chatbot.photos" // our camera's folder
 
     class Offer(val text: String, val picture: Uri?, val type: String)
 
@@ -34,7 +35,8 @@ object Incoming {
         val type = intent.type.orEmpty()
         @Suppress("DEPRECATION")
         val picture = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-            ?.takeIf { type.startsWith("image/") && it.scheme == ContentResolver.SCHEME_CONTENT }
+            // Never our own files: another app must not call up the last camera photo.
+            ?.takeIf { type.startsWith("image/") && it.scheme == ContentResolver.SCHEME_CONTENT && !it.authority.orEmpty().endsWith(OWN) }
         return if (text.isEmpty() && picture == null) null else Offer(text, picture, type)
     }
 

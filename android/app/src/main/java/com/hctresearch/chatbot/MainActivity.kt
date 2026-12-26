@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -30,6 +31,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
 import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
 /** Shows the web interface from the APK's assets and connects it to the model. */
@@ -58,7 +60,10 @@ class MainActivity : Activity() {
         // keeps clear of it itself. Navigation bar and keyboard stay outside it.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val area = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            val area = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime() or
+                    WindowInsetsCompat.Type.displayCutout(), // the camera, held sideways
+            )
             view.setPadding(area.left, 0, area.right, area.bottom)
             clockHeight = area.top / resources.displayMetrics.density
             keepClear()
@@ -80,11 +85,21 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true // remembers that the voice is muted
         web.settings.allowFileAccess = false
+        fitFont()
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assets.shouldInterceptRequest(request.url)
 
             override fun onPageFinished(view: WebView, url: String) = keepClear()
+
+            // Android may end the page to free memory: build the screen anew
+            // instead of closing the app.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                root.removeView(view)
+                view.destroy()
+                recreate()
+                return true
+            }
 
             // The app never leaves its own page.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
@@ -184,6 +199,12 @@ class MainActivity : Activity() {
         theme.applyStyle(R.style.Theme_Chatbot, true) // before the page is told
         super.onConfigurationChanged(newConfig)
         if (::root.isInitialized) matchColours()
+        if (::controller.isInitialized) fitFont()
+    }
+
+    // The system's large print is followed, but only as far as the page holds it.
+    private fun fitFont() {
+        web.settings.textZoom = (resources.configuration.fontScale * 100).roundToInt().coerceAtMost(120)
     }
 
     private fun matchColours() {

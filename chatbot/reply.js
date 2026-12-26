@@ -47,8 +47,9 @@ export function readReply(raw) {
 
 // Things the small model should never miss, read straight from the message.
 const PATTERNS = [
-  [/(?<!\p{L})(?:ich heiße|ich heisse|mein name ist|nenn mich)\s+([\p{L}-]{2,})/iu, (name) => `Heißt ${name}`],
-  [/(?<!\p{L})ich wohne in\s+([\p{L}-]{3,})/iu, (place) => `Wohnt in ${place}`],
+  [/(?<!\p{L})(?:ich heiße|ich heisse|mein name ist|nenn mich)\s+(?:(?:übrigens|eigentlich|auch|ja|nämlich|einfach|bitte)\s+)*([\p{L}-]{2,})/iu, (name) => `Heißt ${name}`],
+  // (Places of two words: "Bad Homburg", "Sankt Augustin".)
+  [/(?<!\p{L})ich wohne in\s+(?:(?:der Nähe von|einem Dorf bei)\s+)?((?:(?:Bad|Sankt|St\.|Neu|Groß|Klein)\s+)?[\p{L}-]{3,}(?:\s+(?:am|an der)\s+\p{Lu}[\p{L}-]+)?)/iu, (place) => `Wohnt in ${place}`],
   [/(?<!\p{L})ich bin (?:stark |leicht )?allergisch (?:gegen|auf)\s+([\p{L}-]{3,}(?: und [\p{L}-]{3,})?)/iu, (what) => `Allergisch gegen ${what}`],
 ];
 const NOT_A_VALUE = /^(dich|euch|sie|ihn|es|so|nicht|ja|der|die|das|den|dem|ein\w*|mein\w*|wie|auch|jetzt)$/i;
@@ -80,7 +81,7 @@ export function newFacts(message, noted = []) {
     .join(' ');
   if (!/(?<!\p{L})(ich|mein\p{L}*|wir|unser\p{L}*|i|my|i'm)(?!\p{L})/iu.test(statements)) return [];
   // Moods and how a day went are not for keeping.
-  if (/(?<!\p{L})(heute|gerade|momentan|müde|traurig|gestresst|anstrengend\p{L}*|\p{L}*tag)(?!\p{L})/iu.test(statements)) return [];
+  if (/(?<!\p{L})(heute|gerade|momentan|müde|traurig|gestresst|anstrengend\p{L}*|(?:mein|der|ein) (?:\p{L}+ )?tag)(?!\p{L})/iu.test(statements)) return [];
   const facts = noted.filter((fact) => fact && !/^(keine?|nichts)(?!\p{L})/iu.test(fact)
     && fromMessage(fact, statements));
   for (const [pattern, note] of PATTERNS) {

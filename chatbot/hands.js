@@ -100,30 +100,67 @@ function upright(model) {
 
 // The skin matrices for a finger posture. curl: 0 straight … 1 folded, for
 // thumb to little finger; spread: fingers apart; out: thumb away from the hand.
-function skin(model, place, curl, spread, out) {
-  const matrices = new Array(model.names.length);
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+// The same sums as with multiply() and around(), but into buffers kept from one
+// picture to the next: this runs twice a frame, and the garbage adds up.
+function createSkin(model, place) {
   const index = (name) => model.names.indexOf(name);
-  matrices[index('wrist')] = place;
-  FINGERS.forEach((finger, f) => {
-    let parent = identity;
-    const c = curl[f];
-    const thumb = f === 0;
-    const chain = thumb
-      ? [['metacarpal', 0.35 * c, out * 0.55], ['phalanx-proximal', 0.85 * c, 0], ['phalanx-distal', 1.2 * c, 0], ['tip', 0, 0]]
-      // Both outer finger joints bend together, as their tendons make them.
-      : [['metacarpal', 0, 0], ['phalanx-proximal', 1.45 * c, spread * [0.16, 0.02, -0.12, -0.26][f - 1]],
-        ['phalanx-intermediate', 1.75 * c, 0], ['phalanx-distal', 1.15 * c, 0], ['tip', 0, 0]];
-    for (const [part, bend, apart] of chain) {
-      const j = index(`${finger}-${part}`);
-      const { at, turn } = model.rest[j];
-      parent = multiply(parent, multiply(around(at, rotate(turn, [0, 1, 0]), apart),
-        around(at, rotate(turn, [1, 0, 0]), -bend)));
-      matrices[j] = multiply(place, parent);
+  const matrices = new Float32Array(model.names.length * 16);
+  const wristAt = index('wrist');
+  const chains = FINGERS.map((finger, f) => (f === 0
+    ? ['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip']
+    : ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']
+  ).map((part) => {
+    const j = index(`${finger}-${part}`);
+    const { at, turn } = model.rest[j];
+    return { j, at, side: unit(rotate(turn, [1, 0, 0])), up: unit(rotate(turn, [0, 1, 0])) };
+  }));
+  const A = new Float64Array(16), B = new Float64Array(16), local = new Float64Array(16);
+  let parent = new Float64Array(16), next = new Float64Array(16);
+  const world = new Float64Array(16);
+  const turnAround = (out, point, [x, y, z], angle) => {
+    const c = Math.cos(angle), s = Math.sin(angle), k = 1 - c;
+    out[0] = k * x * x + c; out[1] = k * x * y + s * z; out[2] = k * x * z - s * y; out[3] = 0;
+    out[4] = k * x * y - s * z; out[5] = k * y * y + c; out[6] = k * y * z + s * x; out[7] = 0;
+    out[8] = k * x * z + s * y; out[9] = k * y * z - s * x; out[10] = k * z * z + c; out[11] = 0;
+    for (let r = 0; r < 3; r++) out[12 + r] = point[r] - (out[r] * point[0] + out[4 + r] * point[1] + out[8 + r] * point[2]);
+    out[15] = 1;
+  };
+  const times = (out, a, b) => {
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+      }
     }
-  });
-  return matrices.flat();
+  };
+  matrices.set(place, wristAt * 16);
+  return (curl, spread, out) => {
+    for (let f = 0; f < 5; f++) {
+      const c = curl[f];
+      parent.fill(0);
+      parent[0] = parent[5] = parent[10] = parent[15] = 1;
+      chains[f].forEach(({ j, at, side, up }, n) => {
+        let bend = 0, apart = 0;
+        if (f === 0) {
+          if (n === 0) { bend = 0.35 * c; apart = out * 0.55; }
+          else if (n === 1) bend = 0.85 * c;
+          else if (n === 2) bend = 1.2 * c;
+        } else if (n === 1) { bend = 1.45 * c; apart = spread * SPREAD[f - 1]; }
+        // Both outer finger joints bend together, as their tendons make them.
+        else if (n === 2) bend = 1.75 * c;
+        else if (n === 3) bend = 1.15 * c;
+        turnAround(A, at, up, apart);
+        turnAround(B, at, side, -bend);
+        times(local, A, B);
+        times(next, parent, local);
+        [parent, next] = [next, parent];
+        times(world, place, parent);
+        matrices.set(world, j * 16);
+      });
+    }
+    return matrices;
+  };
 }
+const SPREAD = [0.16, 0.02, -0.12, -0.26];
 
 // ----------------------------------------------------------------- shaders
 
@@ -485,12 +522,8 @@ function follow(value, speed, target, dt, pull = 19) {
 // ---------------------------------------------------------------- renderer
 
 export function createHands(gl, createProgram, calm) {
-  const program = createProgram(gl, VERTEX, FRAGMENT);
+  let program;
   const u = {};
-  for (const name of ['arm', 'bones', 'turn', 'wrist', 'elbow', 'side', 'viewScale', 'viewShift', 'warmth']) {
-    u[name] = gl.getUniformLocation(program, name);
-  }
-
   const buffers = (attributes, indices) => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -521,11 +554,26 @@ export function createHands(gl, createProgram, calm) {
       }
     }
   }
-  const forearm = buffers([['position', new Float32Array(tube), 3]], new Uint16Array(faces));
+  let forearm;
 
   let model = null;
+  let bonesFor = null; // bone matrices for a posture, see createSkin
   let hand = null;
   let place = null;
+  const handBuffers = () => buffers([
+    ['position', model.positions, 3], ['normal', model.normals, 3],
+    ['joint', model.joints, 4, gl.UNSIGNED_BYTE], ['weight', model.weights, 4],
+  ], model.indices);
+  // All that lives on the graphics chip; made again if that loses it.
+  function build() {
+    program = createProgram(gl, VERTEX, FRAGMENT);
+    for (const name of ['arm', 'bones', 'turn', 'wrist', 'elbow', 'side', 'viewScale', 'viewShift', 'warmth']) {
+      u[name] = gl.getUniformLocation(program, name);
+    }
+    forearm = buffers([['position', new Float32Array(tube), 3]], new Uint16Array(faces));
+    hand = model ? handBuffers() : null;
+  }
+  build();
   fetch(new URL('hand.glb', import.meta.url))
     .then((response) => {
       if (!response.ok) throw new Error(`hand.glb: HTTP ${response.status}`);
@@ -534,10 +582,8 @@ export function createHands(gl, createProgram, calm) {
     .then((data) => {
       model = readGlb(data);
       place = upright(model);
-      hand = buffers([
-        ['position', model.positions, 3], ['normal', model.normals, 3],
-        ['joint', model.joints, 4, gl.UNSIGNED_BYTE], ['weight', model.weights, 4],
-      ], model.indices);
+      bonesFor = createSkin(model, place);
+      hand = handBuffers();
     })
     .catch((error) => console.error(error)); // the figure then simply has no hands
 
@@ -568,6 +614,7 @@ export function createHands(gl, createProgram, calm) {
 
   return {
     body,
+    build,
 
     // Queues a gesture ('' rests for that long); without a name, forgets all.
     // An idle one (something of her own) makes way for any other.
@@ -646,7 +693,7 @@ export function createHands(gl, createProgram, calm) {
         gl.uniformMatrix3fv(u.turn, false, [...x, ...y, ...z]);
         gl.uniform3f(u.wrist, ...wrist);
         gl.uniform3f(u.elbow, ...elbow);
-        gl.uniformMatrix4fv(u.bones, false, skin(model, place, fingers, spread, out));
+        gl.uniformMatrix4fv(u.bones, false, bonesFor(fingers, spread, out));
         // First only the depth, then the colour of what is in front: soft
         // edges and the fading arm never show what lies behind them twice.
         for (const colour of [false, true]) {

@@ -1,12 +1,20 @@
 package com.hctresearch.chatbot
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +88,7 @@ class Voice(
     /** Takes the ElevenLabs key, or forgets it if [newKey] is empty. */
     fun connect(newKey: String) {
         hush(tell = true) // the page waits for the end of what was being said
-        key = newKey.trim()
+        key = cleanKey(newKey)
         prefs.edit().putString(KEY, key).apply()
         online = null
         speakers = emptyList()
@@ -99,7 +107,7 @@ class Voice(
         scope.launch {
             try {
                 val found = withContext(Dispatchers.IO) { service.voices() }
-                check(found.isNotEmpty()) { "ElevenLabs: keine Frauenstimme im Konto." }
+                if (found.isEmpty()) throw OnlineError("ElevenLabs: keine Frauenstimme im Konto.")
                 if (asked != key) return@launch
                 online = service
                 speakers = found
@@ -109,7 +117,7 @@ class Voice(
             } catch (e: Exception) {
                 Log.w(TAG, "ElevenLabs not usable", e)
                 if (asked != key) return@launch
-                onlineError = (e.message ?: "Keine Verbindung.").take(120)
+                onlineError = explain("ElevenLabs", e).take(160)
                 if (!quietly && state == "ready") notice(onlineError)
                 report()
             } finally {
@@ -163,11 +171,68 @@ class Voice(
         }
     }
 
+    // While she speaks, music lowers itself. A call, another app that wants the
+    // sound, or pulled headphones end what she is saying.
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(speech())
+        .setOnAudioFocusChangeListener(
+            { change ->
+                // (Ducking for a short sound is done by the phone itself.)
+                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                    hush(tell = true)
+                    letGo()
+                }
+            },
+            Handler(Looper.getMainLooper()),
+        )
+        .build()
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = hush(tell = true)
+    }
+    private var claimed = false
+
+    private fun speech() = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    /** False if the phone does not allow sound just now, as during a call. */
+    private fun claim(): Boolean {
+        if (claimed) return true
+        if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_FAILED) return false
+        claimed = true
+        ContextCompat.registerReceiver(
+            context, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        return true
+    }
+
+    private fun letGo() {
+        if (!claimed) return
+        claimed = false
+        audio.abandonAudioFocusRequest(focus)
+        context.unregisterReceiver(unplugged)
+    }
+
+    // Not at once: the next sentence may be on its way, and music must not jump
+    // up and down between two sentences.
+    private fun letGoSoon() {
+        scope.launch {
+            delay(1500)
+            if (pending == 0) letGo()
+        }
+    }
+
     fun say(text: String) {
         // The network may be back.
         if (hasKey && online == null) signIn(quietly = true)
         val service = online
         if (text.isBlank() || (service == null && state != "ready")) return
+        if (!claim()) {
+            if (pending == 0) scope.launch { spoken() } // the page waits for the end
+            return
+        }
         pending++
         lines.trySend(Line(epoch, text, if (service != null) speakers[speaker].id else VOICES[chosen].first, service))
     }
@@ -177,8 +242,11 @@ class Voice(
         val talking = pending > 0
         epoch++
         pending = 0
+        // Do not sit out a stalled stream: the next sentence waits behind it.
+        if (talking) online?.receiving?.let { stalled -> scope.launch(Dispatchers.IO) { runCatching { stalled.disconnect() } } }
         track?.let { runCatching { it.pause(); it.flush() } }
         if (talking && tell) spoken()
+        if (talking) letGoSoon()
     }
 
     fun next() {
@@ -196,6 +264,7 @@ class Voice(
     /** Lets running native calls finish before the model is freed. */
     fun close() {
         hush()
+        letGo()
         lines.close()
     }
 
@@ -219,11 +288,15 @@ class Voice(
                         }
                         local = false
                     } catch (e: Exception) { // no network, no credits left, wrong key
-                        Log.w(TAG, "online speech failed", e)
-                        val message = (e.message ?: "ElevenLabs nicht erreichbar.").take(120)
-                        scope.launch { notice(message) }
-                        voice = VOICES[chosen].first // fall back to the phone's own model
-                        local = runCatching { store.isComplete }.getOrDefault(false)
+                        if (line.epoch != epoch) {
+                            local = false // cut off because it was stopped
+                        } else {
+                            Log.w(TAG, "online speech failed", e)
+                            val message = explain("ElevenLabs", e).take(160)
+                            scope.launch { notice(message) }
+                            voice = VOICES[chosen].first // fall back to the phone's own model
+                            local = runCatching { store.isComplete }.getOrDefault(false)
+                        }
                     }
                 }
                 try {
@@ -299,6 +372,10 @@ class Voice(
             val count = minOf(SLICE, samples.size - at)
             shape(samples, at, count, rate, of)
             val written = output.write(samples, at, count, AudioTrack.WRITE_BLOCKING)
+            if (written < 0) { // a dead track would keep her silent until a restart
+                output.release()
+                track = null
+            }
             if (written <= 0) break
             at += written
         }
@@ -312,12 +389,7 @@ class Voice(
             .build()
         val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
+            .setAudioAttributes(speech())
             .setAudioFormat(format)
             .setBufferSizeInBytes(maxOf(minimum, SLICE * 4 * 4))
             .build()
@@ -329,7 +401,10 @@ class Voice(
 
     private fun done(of: Int) {
         if (of != epoch || pending == 0) return
-        if (--pending == 0) spoken()
+        if (--pending == 0) {
+            spoken()
+            letGoSoon()
+        }
     }
 
     // The writing runs ahead of the sound by what the buffer holds. So each shape goes to the

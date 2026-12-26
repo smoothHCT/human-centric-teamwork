@@ -31,6 +31,7 @@ function browserVoice() {
   let voices = [];
   let chosen = 0;
   let pending = 0;
+  let generation = 0; // raised by each stop
   let ticker = 0;
 
   const report = () => listener?.state({
@@ -76,7 +77,9 @@ function browserVoice() {
       // Browsers give no loudness, so the figure nods in a speech-like rhythm.
       ticker ||= setInterval(() => listener?.level(0.3 + Math.random() * 0.6), 130);
       pending += 1;
+      const mine = generation;
       utterance.onend = utterance.onerror = () => {
+        if (mine !== generation) return;
         pending = Math.max(0, pending - 1);
         settle();
       };
@@ -85,6 +88,7 @@ function browserVoice() {
     hush() {
       if (!synth || !pending) return;
       pending = 0;
+      generation += 1;
       synth.cancel();
       settle();
     },

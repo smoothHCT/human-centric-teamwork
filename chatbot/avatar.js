@@ -451,6 +451,38 @@ function texture(gl, unit, width, data) {
   ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
 }
 
+// Coarser when most pictures come late, sharper again after a long good run.
+// (A mean would let a few long hitches decide, and there was no way back.)
+function createPace(change) { // change(-1 | 1) returns whether it could
+  let late = 0;
+  let pictures = 0;
+  let slow = 0; // windows of 90 pictures, in a row
+  let good = 0;
+  let failed = 0; // times sharper turned out to be too much
+  let trying = false;
+  const step = (dt) => {
+    if (dt > 1 / 45) late++;
+    if (++pictures < 90) return;
+    const bad = late > 36; // more than 40 %
+    late = 0;
+    pictures = 0;
+    slow = bad ? slow + 1 : 0;
+    good = bad ? 0 : good + 1;
+    if (slow >= 2) {
+      slow = 0;
+      if (change(-1) && trying) failed++;
+      trying = false;
+    } else if (good >= 3 && trying) {
+      trying = false; // it holds
+    } else if (good >= 10 * (1 + 2 * failed) && failed < 2) {
+      good = 0;
+      trying = change(1);
+    }
+  };
+  step.restart = () => { late = 0; pictures = 0; slow = 0; good = 0; failed = 0; };
+  return step;
+}
+
 // --------------------------------------------------------------- behaviour
 
 const MOODS = {
@@ -461,31 +493,51 @@ const MOODS = {
   thinking: { yaw: 0.34, pitch: -0.17, roll: 0.11, lids: 0.3 },
 };
 
+// The soft lower edge, painted into the picture itself: the same ramp as a CSS
+// mask (full down to 80 %, gone at 99 %), without the compositor having to mask
+// the whole canvas again for every frame.
+const FADE_VERTEX = `#version 300 es
+void main() {
+  // A strip over the lowest fifth.
+  gl_Position = vec4(float(gl_VertexID & 1) * 2.0 - 1.0, float(gl_VertexID >> 1) * 0.42 - 1.0, 0.0, 1.0);
+}`;
+const FADE_FRAGMENT = `#version 300 es
+precision highp float;
+uniform float height;
+out vec4 color;
+void main() {
+  color = vec4(clamp((0.99 - (1.0 - gl_FragCoord.y / height)) / 0.19, 0.0, 1.0));
+}`;
+
 export function createAvatar(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true });
   if (!gl) throw new Error('WebGL2 wird von diesem Browser nicht unterstützt.');
 
-  const program = createProgram(gl, VERTEX, FRAGMENT);
-  gl.useProgram(program);
-  const head = upload(gl, program, headMesh());
-  const body = upload(gl, program, bodyMesh());
-  texture(gl, 0, 1, ramp(1, HEAD_STOPS));
-  texture(gl, 1, 1, ramp(1, RIM_STOPS));
-  texture(gl, 2, 33, bodyColours());
-
+  // What is worked out once, to be sent to the graphics chip again if it forgets.
+  const meshes = [headMesh(), bodyMesh()];
+  const ramps = [[1, ramp(1, HEAD_STOPS)], [1, ramp(1, RIM_STOPS)], [33, bodyColours()]];
+  let program, head, body, fade, fadeHeight;
   const u = {};
-  for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'shoulders', 'viewScale', 'viewShift',
-    'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth', 'gaze']) {
-    u[name] = gl.getUniformLocation(program, name);
+  function build() {
+    program = createProgram(gl, VERTEX, FRAGMENT);
+    gl.useProgram(program);
+    [head, body] = meshes.map((mesh) => upload(gl, program, mesh));
+    ramps.forEach(([width, data], unit) => texture(gl, unit, width, data));
+    for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'shoulders', 'viewScale', 'viewShift',
+      'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth', 'gaze']) {
+      u[name] = gl.getUniformLocation(program, name);
+    }
+    gl.uniform1i(u.headRamp, 0);
+    gl.uniform1i(u.rimRamp, 1);
+    gl.uniform1i(u.bodyRamp, 2);
+    fade = createProgram(gl, FADE_VERTEX, FADE_FRAGMENT);
+    fadeHeight = gl.getUniformLocation(fade, 'height');
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  gl.uniform1i(u.headRamp, 0);
-  gl.uniform1i(u.rimRamp, 1);
-  gl.uniform1i(u.bodyRamp, 2);
-
-  gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  build();
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let hands;
@@ -493,9 +545,21 @@ export function createAvatar(canvas) {
     hands = createHands(gl, createProgram, calm);
   } catch (error) {
     console.error(error); // better without hands than without the figure
-    hands = { gesture() {}, draw() {}, stopIdle() {}, setLively() {}, body: [0, 0, 0, 0, 0] };
+    hands = { gesture() {}, draw() {}, stopIdle() {}, setLively() {}, build() {}, body: [0, 0, 0, 0, 0] };
   }
   gl.useProgram(program);
+
+  // Android takes the graphics memory away from apps in the background. Unless
+  // the loss is "prevented", it is never given back and she stays invisible.
+  canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => {
+    try {
+      build();
+      hands.build();
+    } catch (error) {
+      console.error(error); // lost again while rebuilding: the next restore tries again
+    }
+  });
   const pose = { yaw: 0, pitch: 0, roll: 0, smile: 0, sad: 0, lids: 0, eyeScale: 1 };
   const pointer = { x: 0, y: 0, at: -Infinity };
   let state = 'idle';
@@ -524,25 +588,21 @@ export function createAvatar(canvas) {
   // Drawn as sharp as the screen is, and a step coarser only if the phone
   // cannot keep up: smooth matters more.
   let sharpness = 3; // at most this many pixels to one of the page's
-  let spent = 0; // seconds for the last pictures
-  let pictures = 0;
-  let slow = 0; // times in a row it was too slow
   const measure = () => {
     const ratio = Math.min(window.devicePixelRatio || 1, sharpness);
     size = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
   };
   new ResizeObserver(measure).observe(canvas);
-  function pace(dt) {
-    spent += dt;
-    if (++pictures < 90) return;
-    slow = spent / pictures > 1 / 45 ? slow + 1 : 0;
-    spent = 0;
-    pictures = 0;
-    if (slow < 2 || Math.min(window.devicePixelRatio || 1, sharpness) <= 1.5) return;
-    sharpness = Math.max(1.5, Math.min(window.devicePixelRatio || 1, sharpness) - 0.5);
-    slow = 0;
+  const pace = createPace((step) => {
+    const now = Math.min(window.devicePixelRatio || 1, sharpness);
+    if (step < 0 && now <= 1.5) return false; // coarse enough
+    const next = Math.max(1.5, Math.min(window.devicePixelRatio || 1, 3, now + step * 0.5));
+    if (next === now) return false;
+    sharpness = next;
     measure();
-  }
+    return true;
+  });
+  document.addEventListener('visibilitychange', pace.restart);
 
   function frame(time) {
     requestAnimationFrame(frame);
@@ -553,8 +613,9 @@ export function createAvatar(canvas) {
     const resting = (busy && state === 'thinking' && !gesturing) || document.querySelector('dialog[open]');
     if (now - last < (resting ? 1 / 30 - 0.004 : 0.0095)) return;
     const dt = Math.min(0.05, now - last);
-    if (!resting && now - last < 0.25) pace(now - last);
+    if (!resting && !busy && now - last < 0.25) pace(now - last);
     last = now;
+    if (gl.isContextLost()) return;
     const motion = calm.matches ? 0.15 : 1;
 
     // Where the head wants to be.
@@ -675,6 +736,16 @@ export function createAvatar(canvas) {
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
     gesturing = hands.draw({ now, dt, state, talk, viewScale, viewShift });
+
+    // Multiply the lowest part by the fade, whatever was drawn there.
+    gl.useProgram(fade);
+    gl.uniform1f(fadeHeight, canvas.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.DEPTH_TEST);
   }
   requestAnimationFrame(frame);
 

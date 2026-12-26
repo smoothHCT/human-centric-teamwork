@@ -220,6 +220,16 @@ handsfreeSwitch.addEventListener('change', () => {
 });
 $('talk-group').hidden = !backend.ears;
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopListening(); });
+// Android may end the app while it waits in the background: the question and
+// what has come of the answer are saved at once.
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepPending(); });
+
+function keepPending() {
+  if (!controller?.asked) return;
+  const partial = controller.raw && readReply(controller.raw).text ? controller.raw : '…';
+  memory.keep([...history, controller.asked, { role: 'assistant', content: partial }]);
+  controller.kept = true;
+}
 
 // ----------------------------------------------------------------- voice
 
@@ -237,6 +247,7 @@ let marked = 0; // gestures of the current reply already made
 let gestures = 0; // made so far, to vary them
 // The words of her answer darken as the voice gets to them.
 const follow = createFollow(() => spoken);
+const voiced = follow; // (inside generate, "follow" means: keep the end in view)
 
 // What should be read aloud: no code, Markdown signs or emojis.
 function speakable(text) {
@@ -387,7 +398,7 @@ function updateControls() {
   const talking = listening || (handsfree && conversing);
   if (talking !== awake) backend.awake?.(awake = talking);
   avatar.setBusy(controller !== null);
-  const busy = controller !== null || (voicing && !input.value.trim());
+  const busy = controller !== null || (voicing && !input.value.trim() && !photo);
   const typing = !backend.ears || fieldSwitch.checked || keyboard || (!listening && (input.value.trim() !== '' || photo !== null));
   composer.hidden = !typing;
   talkBar.hidden = typing;
@@ -506,6 +517,7 @@ function button(label, run) {
 
 // Long answers go to the voice piece by piece: it takes only so much at once.
 function readOut(text) {
+  if (listening) stopListening();
   hush();
   const pieces = speakable(text).match(/[^.!?…]+[.!?…]*\s*/g) ?? [];
   let part = '';
@@ -593,7 +605,7 @@ function addNote(bubble, fact) {
 function addSources(bubble, results) {
   const list = Object.assign(document.createElement('div'), { className: 'sources' });
   for (const { title, url } of results.slice(0, 3)) {
-    if (!/^https?:\/\//i.test(url)) continue;
+    if (!/^https?:\/\/[^/?#\s]/i.test(url)) continue; // ("https://" alone is no address)
     const link = Object.assign(document.createElement('button'), {
       type: 'button',
       textContent: new URL(url).hostname.replace(/^www\./, ''),
@@ -661,6 +673,7 @@ async function generate(messages, bubble, turn) {
     const follow = atEnd();
     bubble.classList.remove('pending');
     render(bubble, text.slice(0, length));
+    voiced.refresh();
     if (follow) glide();
   };
   const paint = (time) => {
@@ -699,10 +712,12 @@ async function generate(messages, bubble, turn) {
 
 // replaced: the exchange this one answers anew, put back if that fails.
 async function send(text, attached = null, replaced = null) {
+  if (listening) stopListening();
   hush();
   closeActions();
   clearTimeout(moodTimer);
   const turn = new AbortController();
+  turn.began = performance.now();
   controller = turn;
   const question = { role: 'user', content: text || PHOTO_QUESTION };
   if (attached) question.image = attached.base64;
@@ -713,6 +728,7 @@ async function send(text, attached = null, replaced = null) {
     lastPhoto = { question: asked, photo: attached };
   }
   const bubble = addMessage('assistant pending');
+  turn.asked = asked;
   setMood('neutral');
   avatar.setState('thinking');
   updateControls();
@@ -723,6 +739,7 @@ async function send(text, attached = null, replaced = null) {
   // A wish for an alarm or timer is carried out by the app, not by the model.
   const reminder = backend.clock && !attached ? parseReminder(text) : null;
   let timer = null; // was one set?
+  let broke = false;
   try {
     const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(question.content.length), reminded(question)];
     if (reminder) {
@@ -747,6 +764,7 @@ async function send(text, attached = null, replaced = null) {
     }
   } catch (error) {
     raw = turn.raw ?? '';
+    broke = true;
     if (error.name !== 'AbortError') {
       conversing = false;
       console.error(error);
@@ -761,9 +779,10 @@ async function send(text, attached = null, replaced = null) {
 
   const reply = readReply(raw);
   bubble.classList.remove('pending');
-  if (reply.text) {
+  if (reply.text && !(replaced && (broke || turn.signal.aborted))) {
     bubble.said = reply.text;
     render(bubble, reply.text);
+    follow.refresh();
     const answer = { role: 'assistant', content: raw };
     if (results) {
       addSources(bubble, results);
@@ -778,7 +797,10 @@ async function send(text, attached = null, replaced = null) {
     memory.keep(history);
     glide();
   } else {
+    // Saved while the app was in the background, but nothing came of it.
+    if (turn.kept) history.length ? memory.keep(history) : memory.remove(memory.currentId());
     bubble.remove();
+    if (!broke && !turn.signal.aborted) addMessage('error', 'Es kam keine Antwort.');
     if (replaced) restore(replaced);
     else if (!turn.signal.aborted) offerResend(text, attached);
   }
@@ -891,6 +913,7 @@ $('composer').addEventListener('submit', (event) => {
   if (listening) stopListening(); // e.g. Enter while the microphone is open
   const text = input.value.trim();
   if (controller) {
+    if (performance.now() - controller.began < 350) return; // a double tap
     conversing = false;
     controller.abort();
     return hush();
@@ -1009,6 +1032,7 @@ glassSwitch.addEventListener('change', () => {
 window.addEventListener('resize', () => { messagesEl.scrollTop = messagesEl.scrollHeight; });
 
 function newChat() {
+  keepPending();
   memory.startNew();
   showChat();
   if (!backend.ears) input.focus();
@@ -1021,6 +1045,7 @@ const menu = createMenu({
   newChat,
   openChat(id) {
     if (id === memory.currentId()) return; // a reply may be on its way
+    keepPending();
     memory.open(id);
     showChat();
   },
@@ -1089,6 +1114,7 @@ figure?.addEventListener('click', (event) => {
 backend.shared?.(async ({ text, image }) => {
   document.querySelector('dialog[open]')?.close();
   if (text) {
+    if (text.length > 4000) showNotice('Der Text war zu lang und wurde gekürzt.');
     input.value = [input.value.trim(), text.slice(0, 4000)].filter(Boolean).join('\n');
     input.dispatchEvent(new Event('input'));
   }
@@ -1114,7 +1140,16 @@ function setMuted(value) {
 speakerButton.addEventListener('click', () => setMuted(!muted));
 $('voice-on').addEventListener('change', (event) => setMuted(!event.target.checked));
 
+let keysKnown = false;
 backend.keys?.watch((status) => {
+  // Someone who has just chosen an online service did not mean to send it what
+  // was said to the phone: a new chat begins. The old one stays in the list.
+  const goesOnline = keysKnown && keys.provider === 'gemma' && status.provider !== 'gemma';
+  keysKnown = true;
+  if (goesOnline && (history.length || controller)) {
+    newChat();
+    showNotice('Neuer Chat: Der bisherige bleibt auf dem Handy.');
+  }
   keys = status;
   menu.showKeys(status);
 });

@@ -13,8 +13,8 @@ android {
         applicationId = "com.hctresearch.chatbot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "6.3"
+        versionCode = 36
+        versionName = "6.4"
         ndk { abiFilters += "arm64-v8a" } // phones; keeps the APK small
     }
 
@@ -44,4 +44,12 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0") // the voice
+}
+
+// Tests on the computer, with a simulated Android: ./gradlew testReleaseUnitTest
+android { testOptions { unitTests { isIncludeAndroidResources = true } } }
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }

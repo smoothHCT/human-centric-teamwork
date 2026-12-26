@@ -170,7 +170,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     drawModels();
     for (const name of SERVICES) {
       $(`set-${name}`).hidden = !keys[name];
-      $(`key-${name}`).placeholder = keys[name] ? 'gespeichert (neu eingeben zum Ändern)' : 'Schlüssel einfügen';
+      $(`key-${name}`).placeholder = keys[name] ? 'gespeichert · neu zum Ändern' : 'Schlüssel einfügen';
     }
   }
 

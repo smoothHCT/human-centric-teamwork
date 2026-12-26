@@ -1,18 +1,41 @@
 package com.hctresearch.chatbot
 
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 // The online services, each used with the person's own key. Blocking; free
 // of Android classes so they can be tested on a desktop JVM.
+
+/** A failure already put into words for the person. */
+class OnlineError(message: String) : IOException(message)
+
+// A pasted key may carry invisible characters. They would make the request fail
+// with an error that repeats the whole key.
+fun cleanKey(raw: String) = raw.filter { it in '!'..'~' }
+
+/** What to tell the person. Never the text of the exception: it can hold a key. */
+fun explain(service: String, e: Throwable): String = when (e) {
+    is OnlineError -> e.message.orEmpty()
+    is UnknownHostException, is ConnectException, is NoRouteToHostException -> "$service ist nicht erreichbar. Bist du online?"
+    is SocketTimeoutException -> "$service antwortet nicht. Versuch es noch einmal."
+    is SSLException -> "Keine sichere Verbindung zu $service. Zeigt das WLAN eine Anmeldeseite?"
+    is JSONException -> "$service hat etwas Unlesbares geschickt. Zeigt das WLAN eine Anmeldeseite?"
+    is IOException -> "$service: Die Verbindung wurde unterbrochen."
+    else -> "$service: Das hat nicht geklappt. Prüfe den Schlüssel unter Optionen."
+}
 
 private fun connect(address: String, headers: Map<String, String>, body: JSONObject?): HttpURLConnection {
     val connection = URL(address).openConnection() as HttpURLConnection
@@ -37,7 +60,16 @@ private fun HttpURLConnection.check(service: String) {
         val detail = JSONObject(text).get("detail")
         if (detail is JSONObject) detail.optString("message", detail.optString("error")) else detail.toString()
     }.getOrDefault("")
-    throw IOException("$service: ${reason.ifEmpty { "Fehler" }} (HTTP $code)")
+    val said = when {
+        "quota" in text -> "Dein Kontingent ist aufgebraucht."
+        "permission" in text -> "Dem Schlüssel fehlt eine Berechtigung: $reason"
+        code == 401 -> "Der Schlüssel ist ungültig. Trag ihn unter Optionen neu ein."
+        code == 402 || code == 432 || code == 433 -> "Dein Kontingent ist aufgebraucht."
+        code == 429 -> "Zu viele Anfragen. Warte einen Moment."
+        code in 500..599 -> "Der Dienst ist gerade überlastet."
+        else -> reason.ifEmpty { "Fehler" }
+    }
+    throw OnlineError("$service: $said (HTTP $code)")
 }
 
 /** Web search: https://docs.tavily.com */
@@ -71,6 +103,11 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
     // The newest expressive model first. If the account or the service refuses
     // it, the long-established one is used.
     private var newest = true
+
+    /** The sound being received, so that stopping need not wait for it. */
+    @Volatile
+    var receiving: HttpURLConnection? = null
+        private set
 
     /** The female voices of this account, those that speak German first. */
     fun voices(): List<Speaker> {
@@ -107,6 +144,8 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
     // connection is left open afterwards: a new one for every sentence would
     // cause a pause between sentences.
     private fun receive(connection: HttpURLConnection, stopped: () -> Boolean, play: (FloatArray) -> Unit) {
+        receiving = connection
+        connection.readTimeout = 15_000
         connection.check("ElevenLabs")
         connection.inputStream.use { input ->
             val buffer = ByteArray(9600) // 0.2 s
@@ -195,6 +234,8 @@ class CloudModel private constructor(
             val answering = checkNotNull(open)
             refuse(answering)
             var finished = false
+            var said = false
+            var cut = false
             answering.inputStream.bufferedReader().use { lines ->
                 while (!finished && !cancelled) {
                     val line = lines.readLine() ?: break
@@ -206,19 +247,29 @@ class CloudModel private constructor(
                     }
                     val chunk = JSONObject(data)
                     // Something went wrong after the reply had already begun.
-                    chunk.optJSONObject("error")?.let { throw IOException("$name: ${it.optString("message", "Fehler")}") }
-                    val delta = chunk.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")
+                    chunk.optJSONObject("error")?.let { throw OnlineError("$name: ${it.optString("message", "Fehler")}") }
+                    val choice = chunk.optJSONArray("choices")?.optJSONObject(0)
+                    if (choice?.optString("finish_reason") == "length") cut = true
+                    val delta = choice?.optJSONObject("delta")
                     if (delta != null && !delta.isNull("content")) {
                         val piece = delta.getString("content")
-                        if (piece.isNotEmpty()) emit(piece)
+                        if (piece.isNotEmpty()) {
+                            said = said || piece.isNotBlank()
+                            emit(piece)
+                        }
                     }
                 }
             }
-            if (!finished && !cancelled) throw IOException("$name: Die Verbindung wurde unterbrochen.")
-        } catch (e: UnknownHostException) {
-            if (!cancelled) throw IOException("$name ist nicht erreichbar. Bist du online?")
+            if (cancelled) return@flow
+            if (!finished) throw OnlineError("$name: Die Verbindung wurde unterbrochen.")
+            if (!said) throw OnlineError("$name: Es kam keine Antwort. Versuch es noch einmal oder wähle ein anderes Modell.")
+            if (cut) emit(" …") // the length limit was reached
         } catch (e: IOException) {
-            if (!cancelled) throw e // closing the connection to stop also ends up here
+            if (!cancelled) throw OnlineError(explain(name, e)) // closing to stop also ends up here
+        } catch (e: JSONException) {
+            if (!cancelled) throw OnlineError(explain(name, e))
+        } catch (e: IllegalArgumentException) {
+            if (!cancelled) throw OnlineError(explain(name, e))
         } finally {
             connection?.disconnect()
             connection = null
@@ -249,7 +300,7 @@ class CloudModel private constructor(
             code in 500..599 -> "Der Dienst ist gerade überlastet."
             else -> said.ifEmpty { "Fehler" }
         }
-        throw IOException("$name: $reason (HTTP $code)")
+        throw OnlineError("$name: $reason (HTTP $code)")
     }
 
     companion object {

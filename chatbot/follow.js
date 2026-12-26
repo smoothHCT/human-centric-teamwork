@@ -11,19 +11,23 @@ export function createFollow(sent) {
 
   const seconds = (now) => pieces.reduce((all, [from, to]) => all + Math.max(0, Math.min(now, to) - from), 0) / 1000;
 
+  // One Range for good: every new one stays tied to the document until it is
+  // collected, and slows each change to it down.
+  const range = new Range();
+
   // Everything after the first `said` characters, up to the end of the word.
-  function paint() {
-    frame = requestAnimationFrame(paint);
+  // Painted anew only when that has changed: a word ends, or the text was redrawn.
+  function mark() {
     let left = Math.min(sent(), seconds(performance.now()) * pace);
     const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => (node.parentElement.closest('.sources, .learned') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
-    const range = new Range();
-    let started = false;
+    let from = null;
+    let offset = 0;
     let last = null;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       last = node;
-      if (started) continue;
+      if (from) continue;
       if (left >= node.length) {
         left -= node.length;
         continue;
@@ -33,12 +37,20 @@ export function createFollow(sent) {
         left = 0;
         continue;
       }
-      range.setStart(node, Math.floor(Math.max(0, left)) + space);
-      started = true;
+      from = node;
+      offset = Math.floor(Math.max(0, left)) + space;
     }
-    if (!started) return CSS.highlights.delete('unsaid');
+    if (!from) return CSS.highlights.delete('unsaid');
+    if (CSS.highlights.has('unsaid') && range.startContainer === from && range.startOffset === offset
+      && range.endContainer === last && range.endOffset === last.length) return;
+    range.setStart(from, offset);
     range.setEnd(last, last.length);
     CSS.highlights.set('unsaid', new Highlight(range));
+  }
+
+  function paint() {
+    frame = requestAnimationFrame(paint);
+    mark();
   }
 
   function stop() {
@@ -50,6 +62,10 @@ export function createFollow(sent) {
   }
 
   return {
+    // Call after the words have been drawn anew, so that no frame shows them all dark.
+    refresh() {
+      if (bubble) mark();
+    },
     start(element) {
       stop();
       if (!can) return;

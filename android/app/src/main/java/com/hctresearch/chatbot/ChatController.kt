@@ -52,7 +52,7 @@ class ChatController(
     private var avoidVision = false
     private var closed = false
 
-    private fun keyFor(provider: String) = keys.getString(provider, "").orEmpty()
+    private fun keyFor(provider: String) = cleanKey(keys.getString(provider, "").orEmpty())
 
     // The service that answers instead of the phone: only one that was chosen and has a key.
     private val cloud get() = keys.getString(PROVIDER, "").orEmpty().takeIf { it in CLOUD && keyFor(it).isNotEmpty() }
@@ -79,12 +79,15 @@ class ChatController(
             "hush" -> voice.hush()
             "keys" -> {
                 // A missing entry stays as it is; an empty one is removed.
-                if (json.has("tavily")) keys.edit().putString(TAVILY, json.getString("tavily").trim()).apply()
+                if (json.has("tavily")) keys.edit().putString(TAVILY, cleanKey(json.getString("tavily"))).apply()
                 if (json.has("elevenlabs")) voice.connect(json.getString("elevenlabs"))
                 val answering = listOf(DEEPSEEK, OPENROUTER, PROVIDER, MODEL_CHOICE).filter(json::has)
                 if (answering.isNotEmpty()) {
                     val edit = keys.edit()
-                    answering.forEach { edit.putString(it, json.getString(it).trim()) }
+                    answering.forEach {
+                        val value = json.getString(it)
+                        edit.putString(it, if (it in CLOUD) cleanKey(value) else value.trim())
+                    }
                     edit.apply()
                     switched()
                 }
@@ -142,11 +145,11 @@ class ChatController(
         scope.launch {
             val answer = JSONObject().put("type", "results").put("id", id)
             try {
-                val key = keys.getString(TAVILY, "").orEmpty()
+                val key = keyFor(TAVILY)
                 answer.put("results", withContext(Dispatchers.IO) { Tavily(key).search(query) })
             } catch (e: Exception) {
                 Log.w(TAG, "search failed", e)
-                answer.put("error", e.message ?: "Keine Verbindung.")
+                answer.put("error", explain("Suche", e))
             }
             send(answer.toString())
         }
@@ -339,7 +342,7 @@ class ChatController(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Online model failed", e)
-                reply(id, "error", "message", e.message ?: "Keine Verbindung.")
+                reply(id, "error", "message", explain(if (provider == OPENROUTER) "OpenRouter" else "DeepSeek", e))
             } finally {
                 if (remote === service) remote = null
             }

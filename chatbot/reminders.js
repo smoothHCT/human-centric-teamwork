@@ -17,6 +17,8 @@ const START = '(?<![\\p{L}\\d])';
 const END = '(?![\\p{L}\\d])';
 const WORDS = Object.keys(NUMBERS).sort((a, b) => b.length - a.length).join('|');
 const NUMBER = `(\\d+(?:[.,]\\d+)?|${WORDS})${END}`;
+// An hour: never a decimal, so that "14.30" is half past two and not a number.
+const HOUR = `(\\d{1,2}|${WORDS})(?![\\p{L}])`;
 const value = (word) => NUMBERS[word.toLowerCase()] ?? Number(word.replace(',', '.'));
 const re = (source) => new RegExp(source, 'iu');
 
@@ -56,7 +58,7 @@ const TIMED = /(?<!\p{L})(?:um|auf|für|in|gegen)\s|\d|(?<!\p{L})(?:wecker|timer
 // Days other than today and tomorrow: more than the clock app can do.
 const FAR = re(`übermorgen|(?:nächste|kommende)[nr]? (?:woche|monat|jahr)|${START}in \\S+ (?:tage?n?|wochen?|monate?n?|jahre?n?)${END}`
   + `|${START}(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|wochenende)${END}`
-  + `|\\d{1,2}\\.\\s*(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)|${START}am \\d{1,2}\\.\\s*\\d{1,2}\\.`);
+  + `|${START}am \\d{1,2}\\.(?!\\d)|\\d{1,2}\\.\\s*(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)|${START}am \\d{1,2}\\.\\s*\\d{1,2}\\.`);
 
 const units = { sekunde: 1, minute: 60, min: 60, stunde: 3600 };
 const UNIT = '(sekunde|minute|min|stunde)n?';
@@ -81,8 +83,8 @@ const PAST_THE_HOUR = re(`${START}(?:um|auf|für|gegen)\\s+${NUMBER}\\s+(nach|vo
 const SPOKEN_MINUTES = Object.keys(NUMBERS).filter((word) => NUMBERS[word] >= 5 && !/^ein(?:e|er|em|s)?$/.test(word))
   .sort((a, b) => b.length - a.length).join('|');
 const AFTER_UHR = `(?:\\s+(\\d{1,2}|(?:${SPOKEN_MINUTES})${END}))?`;
-const CLOCK = new RegExp(`${START}(um|gegen|auf|für)\\s+(?:(halb|viertel vor|viertel nach)\\s+)?${NUMBER}(?:[:.](\\d{2}))?(\\s*uhr${END}${AFTER_UHR})?${NO_UNIT}`, 'giu');
-const BARE = re(`${START}${NUMBER}(?:[:.](\\d{2}))?\\s*uhr${END}${AFTER_UHR}`);
+const CLOCK = new RegExp(`${START}(um|gegen|auf|für)\\s+(?:(halb|viertel vor|viertel nach)\\s+)?${HOUR}(?:[:.](\\d{2}))?(\\s*uhr${END}${AFTER_UHR})?${NO_UNIT}`, 'giu');
+const BARE = re(`${START}${HOUR}(?:[:.](\\d{2}))?\\s*uhr${END}${AFTER_UHR}`);
 
 // What it is about: "an die Pizza", "daran, Mama anzurufen", "dass ich …".
 function label(text, timePart) {
