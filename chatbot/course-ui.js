@@ -3,6 +3,8 @@
 // the mode: every screen starts with its open().
 
 import { addCards } from './learn.js';
+import { faceOf } from './faces.js';
+import { FIGURES, castOf } from './figures.js';
 import {
   STEPS, currentStep, doneSentence, enoughToday, exercises, finishUnit, goalOf, levelsFor, mark, nextStation,
   ring, rightOrder, roundCards, scenesFor, standing, station, stationLabel,
@@ -37,13 +39,15 @@ export function createCourse(app, host) {
   }
   const step = (label, onClick, primary = false) => button(label, onClick, primary ? 'step primary' : 'step');
   const done = (primary = false) => step('Fertig', host.leave, primary);
-  // After a unit: back to the path, or done. With the hint to stop, „Fertig“
-  // comes first and large.
-  function ending(rest) {
-    if (!rest) return steps(step('Zum Lernpfad', path, true), done());
+  // After a unit: back to the path, or done. After a round of tapping, speaking
+  // in the scene comes first. With the hint to stop, „Fertig“ comes first and
+  // large.
+  function ending(rest, scene = null) {
+    const speak = scene ? [step('Jetzt in der Szene sprechen', () => host.play(scene), !rest)] : [];
+    if (!rest) return steps(...speak, step('Zum Lernpfad', path, !scene), done());
     const large = done(true);
     large.classList.add('large');
-    steps(large, step('Zum Lernpfad', path));
+    steps(large, ...speak, step('Zum Lernpfad', path));
   }
 
   // A screen that is read from its top.
@@ -216,10 +220,23 @@ export function createCourse(app, host) {
     const used = scene.phrases.filter(({ en }) => own.used.includes(en));
     // How it came about is said too: tapping is not yet speaking.
     const state = [own.practised && 'geübt (angetippt)', own.tried && 'in der Szene ausprobiert'].filter(Boolean).join(', ') || 'neu';
+    const aided = scene.phrases.filter(({ en }) => own.aided.includes(en) && !own.used.includes(en));
+    const quoted = (list) => list.map(({ en }) => `„${en}“`).join(' ');
+    const friend = castOf(scene.id); // who plays it
     return make('div', { className: 'goal' },
       make('p', { textContent: `${scene.level} · ${scene.title} · ${state}` }),
       make('h4', { textContent: goalOf(scene.id) }),
-      ...(used.length ? [make('p', { textContent: `Selbst benutzt: ${used.map(({ en }) => `„${en}“`).join(' ')}` })] : []));
+      make('p', { className: 'with' }, faceOf(friend), make('span', { textContent: `mit ${FIGURES[friend].name}` })),
+      ...(used.length ? [make('p', { textContent: `Selbst benutzt: ${quoted(used)}` })] : []),
+      ...(aided.length ? [make('p', { textContent: `Mit Hilfe: ${quoted(aided)}` })] : []));
+  }
+
+  // Who is with the learner, and the way to choose another friend.
+  function friendRow() {
+    const id = app.chosen?.() ?? 'warm';
+    const row = button('', () => app.pickFriend?.(path), 'my-friend');
+    row.append(faceOf(id), make('span', { textContent: `Mit dabei: ${FIGURES[id].name}` }), make('em', { textContent: 'Ändern' }));
+    return row;
   }
 
   function path() {
@@ -239,6 +256,7 @@ export function createCourse(app, host) {
     head = make('div', { className: 'way-head' },
       make('div', { className: 'way-title' }, make('h3', { textContent: 'Dein Lernpfad' }),
         ...(levels.length > 1 ? [make('div', { className: 'jump', ariaLabel: 'Zu einem Niveau springen', role: 'group' }, ...levels.map(jump))] : [])),
+      friendRow(),
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : []));
     messages.before(head);
@@ -349,6 +367,7 @@ export function createCourse(app, host) {
               wrong.add(first.pair.en);
               again(task);
               result.textContent = missed(`„${first.pair.en}“ – „${first.pair.de}“`);
+              app.react?.(false);
               app.glide();
               return;
             }
@@ -358,7 +377,10 @@ export function createCourse(app, host) {
             }
             result.textContent = '';
             open -= 1;
-            if (!open) next.disabled = false;
+            if (!open) {
+              next.disabled = false;
+              app.react?.(true);
+            }
           }, 'tile');
           element.lang = lang;
           element.setAttribute('aria-pressed', 'false');
@@ -388,6 +410,7 @@ export function createCourse(app, host) {
             result.textContent = missed(`„${task.en}“`);
           }
           under('Weiter', onward);
+          app.react?.(right);
           app.glide();
           if (right) host.say(task.en, 0.85);
         }, false);
@@ -441,7 +464,7 @@ export function createCourse(app, host) {
       ...praise(result),
       ...(cards.length ? [make('p', { className: 'small', textContent: `Morgen zum Wiederholen: ${cards.map((each) => each.en).join(' · ')}` })] : []),
     );
-    ending(result.rest);
+    ending(result.rest, scene);
     top();
     app.celebrate?.(result.sentence);
   }

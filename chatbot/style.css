@@ -52,11 +52,18 @@ body {
 }
 /* The light around her takes on her mood. */
 body { --disc: #ffd3e2; }
+/* Each friend's own light; moods (below) still change it. */
+body[data-figure="cheerful"] { --disc: #ffeb99; }
+body[data-figure="calm"] { --disc: #d6efc4; }
+body[data-figure="witty"] { --disc: #eac6ff; }
+body[data-figure="brave"] { --disc: #c6c4ff; }
 body[data-time="night"] { --disc: #dccdff; }
 body[data-mood="happy"] { --disc: #ffdf9c; }
 body[data-mood="sad"] { --disc: #c5d6ff; }
 body[data-mood="surprised"] { --disc: #ffc2d6; }
 body[data-mood="thinking"] { --disc: #d9ccff; }
+/* Never gold around Hopp, not even when she is glad. */
+body[data-figure="brave"][data-mood="happy"] { --disc: #b4ccff; }
 
 main {
   --centre: 33%;
@@ -400,7 +407,7 @@ dialog[open]::backdrop { background: rgb(0 0 0 / 0.28); }
 .sheet-head { position: relative; flex: none; display: grid; place-items: center; padding: 18px 56px 10px; touch-action: none; }
 .sheet-head::before { content: ""; position: absolute; top: 6px; width: 36px; height: 5px; border-radius: 3px; background: var(--separator); }
 .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
-#menu-close { position: absolute; right: 10px; top: 12px; min-height: 36px; padding: 0 8px; background: none; color: var(--tint); font-weight: 600; }
+#menu-close, #friends-close { position: absolute; right: 10px; top: 12px; min-height: 36px; padding: 0 8px; background: none; color: var(--tint); font-weight: 600; }
 
 /* A segmented control. */
 .tabs { flex: none; display: flex; gap: 2px; margin: 0 16px 8px; padding: 2px; border-radius: 11px; background: var(--control); }
@@ -637,7 +644,7 @@ body[data-age="teen"] .under-18 { display: block; }
 .chat:has(#lesson-bar.steps) #messages { margin-bottom: var(--dock, 68px); padding-bottom: 14px; scroll-padding-bottom: 14px; -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); }
 /* The path and the exercises need more room than a chat does. */
 @media (max-width: 760px) {
-  main:has(.dock:is(.in-path, .in-round)) .stage { height: 34%; }
+  main:has(.dock:is(.in-path, .in-round, .in-after)) .stage { height: 34%; }
 }
 
 .lesson-card button.link { min-height: 44px; }
@@ -723,3 +730,24 @@ body[data-age="teen"] .under-18 { display: block; }
 .done-line { display: flex; align-items: center; gap: 10px; }
 .done-line i { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); animation: pop 0.6s var(--spring) backwards; }
 .done-line i::after { content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+
+/* Still faces of the friends. */
+.face { display: block; flex: none; width: 40px; height: 44px; }
+.face svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.entry.friend { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; align-items: center; min-height: 60px; }
+.entry.friend .face { grid-row: span 2; }
+.entry.friend strong, .entry.friend span:not(.face) { white-space: normal; }
+#friends { height: auto; }
+/* (Hopp's light stays cool while she speaks.) */
+body[data-figure="brave"] #voice-light { background: radial-gradient(closest-side, rgb(236 236 255) 22%, rgb(204 208 255 / 0.72) 44%, rgb(152 156 255 / 0.26) 68%, transparent); }
+body[data-figure="brave"] #bloom { background: radial-gradient(closest-side, #fff, rgb(214 220 255 / 0.85) 28%, rgb(156 164 255 / 0.35) 58%, transparent); }
+/* Who is with you, at the head of the path; who plays, at each goal. */
+.my-friend { display: flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; padding: 2px 6px 2px 0; background: none; color: inherit; font-size: 14px; font-weight: 600; }
+.my-friend .face { width: 28px; height: 31px; }
+.my-friend em { color: var(--tint); font-style: normal; }
+.goal .with { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.goal .with .face { width: 22px; height: 24px; }
+/* Three ways on: one below the other, all as wide. */
+#lesson-bar.steps:has(button:nth-child(3)) { flex-direction: column; gap: 6px; }
+#lesson-bar.steps:has(button:nth-child(3)) button.step { flex: none; width: 100%; min-height: 46px; }
+#lesson-bar.steps:has(button:nth-child(3)) button.step.large { min-height: 56px; font-size: 18px; }

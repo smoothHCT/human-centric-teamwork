@@ -80,6 +80,7 @@ export function station(lessons, id) {
     practised: own.practised === true,
     tried: own.tried === true,
     used: Array.isArray(own.used) ? own.used : [],
+    aided: Array.isArray(own.aided) ? own.aided : [], // said after „Hilf mir“
   };
 }
 
@@ -99,7 +100,7 @@ export function ring({ practised, tried }, step) {
 export const currentStep = ({ seen, practised }) => (practised ? 'scene' : seen ? 'practise' : 'look');
 
 // Nothing is ever taken back.
-export function mark(lessons, id, { seen = false, practised = false, tried = false, used = [] } = {}) {
+export function mark(lessons, id, { seen = false, practised = false, tried = false, used = [], aided = [] } = {}) {
   const before = station(lessons, id);
   return {
     ...lessons.stations,
@@ -108,6 +109,7 @@ export function mark(lessons, id, { seen = false, practised = false, tried = fal
       practised: before.practised || practised,
       tried: before.tried || tried,
       used: [...new Set([...before.used, ...used])],
+      aided: [...new Set([...before.aided, ...aided])],
     },
   };
 }

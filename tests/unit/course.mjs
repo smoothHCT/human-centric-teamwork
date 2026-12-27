@@ -57,11 +57,11 @@ lessons.stations = mark(lessons, 'cafe', { practised: true });
 assert.equal(rings(), 'half,half,empty');
 assert.equal(stationLabel(station(lessons, 'cafe')), 'geübt');
 assert.equal(currentStep(station(lessons, 'cafe')), 'scene');
-lessons.stations = mark(lessons, 'cafe', { tried: true, used: ['How much is it?'] });
+lessons.stations = mark(lessons, 'cafe', { tried: true, used: ['How much is it?'], aided: [] });
 assert.equal(rings(), 'half,half,full');
 assert.equal(stationLabel(station(lessons, 'cafe')), 'ausprobiert');
 lessons.stations = mark(lessons, 'cafe', { practised: false, tried: false }); // nothing is taken back
-assert.deepEqual(station(lessons, 'cafe'), { seen: true, practised: true, tried: true, used: ['How much is it?'] });
+assert.deepEqual(station(lessons, 'cafe'), { seen: true, practised: true, tried: true, used: ['How much is it?'], aided: [] });
 // Only what was measured counts: an old „done“ says nothing about three answers.
 assert.equal(stationLabel(station({ done: ['bus'] }, 'bus')), 'neu');
 

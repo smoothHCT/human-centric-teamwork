@@ -5,7 +5,8 @@ import { createBackend } from './backend.js';
 import { readReply, newFacts, inCrisis, withHelp, helpFor } from './reply.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
-import { findPersona } from './personas.js';
+import { COMMON, SERIOUS, findPersona } from './personas.js';
+import { FIGURES, figureOf } from './figures.js';
 import { createLesson } from './lesson.js';
 import { FRIEND_RULES, addPlans, cancelPlans, duePlan, findPlans, markAsked, nextCheckIn, question as askAbout } from './friend.js';
 import { createLife, greeting } from './life.js';
@@ -148,7 +149,7 @@ try {
     textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
   }));
   avatar = Object.fromEntries(['setState', 'setBusy', 'setMood', 'pulse', 'gesture', 'idle', 'stopIdle', 'glance',
-    'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet', 'express'].map((name) => [name, () => {}]));
+    'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet', 'express', 'setFigure', 'wink'].map((name) => [name, () => {}]));
 }
 
 // She opens her eyes into the first light.
@@ -198,8 +199,32 @@ function showHeard() {
   heard.replaceChildren(line);
 }
 
+// From 13 to 17 it is said once, before the microphone is first used.
+function tellAboutSpeech() {
+  localStorage?.setItem('speech-told', '1');
+  const card = document.createElement('div');
+  card.className = 'lesson-card note-card speech-note';
+  const text = document.createElement('p');
+  text.textContent = 'Beim Sprechen geht dein Ton vielleicht an die Spracherkennung deines Handys, meist Google. Tippen geht auch.';
+  const go = document.createElement('button');
+  go.type = 'button';
+  go.className = 'link';
+  go.textContent = 'Verstanden, sprechen';
+  go.addEventListener('click', () => {
+    card.remove();
+    listen();
+    updateControls();
+  });
+  card.append(text, go);
+  messagesEl.append(card);
+  updateControls();
+  glide();
+}
+
 function listen() {
   if (!may().mic || !backend.ears || !ready || controller) return;
+  if (age.group() === 'teen' && !localStorage?.getItem('speech-told')) return tellAboutSpeech();
+  messagesEl.querySelector('.speech-note')?.remove();
   hush();
   keyboard = false;
   input.blur();
@@ -296,7 +321,9 @@ function keepPending() {
   controller.kept = true;
   // Answering anew: until the new answer is there, the earlier one stands.
   if (controller.replaced) return memory.keep([...history, ...controller.replaced]);
-  const partial = controller.raw && readReply(controller.raw).text ? controller.raw : '…';
+  let partial = controller.raw && readReply(controller.raw).text ? controller.raw : '…';
+  // Half an answer to someone in danger is stored with the numbers to call.
+  if (controller.crisis) partial = withHelp(partial, may().minor);
   memory.keep([...history, controller.asked, { role: 'assistant', content: partial }]);
 }
 
@@ -365,6 +392,11 @@ function sayNewSentences({ text, marks = [] }, final = false) {
   spoken += cut;
   const part = rest.slice(0, cut);
   const seconds = Math.max(1.8, part.length / 14); // about the pace of the voice
+  if (inDanger()) { // calm hands and a calm face
+    for (const { name } of wanted.filter((mark) => mark.name === 'heart').slice(0, 1)) avatar.gesture(name, seconds);
+    say(part);
+    return;
+  }
   if (wanted.length) {
     for (const { name } of wanted.slice(0, 2)) avatar.gesture(name, Math.max(1.8, seconds / Math.min(2, wanted.length)));
   } else {
@@ -442,9 +474,74 @@ let lastPhoto = null; // { question, photo } of the latest one sent
 let persona = findPersona(memory.persona(), memory.ownPersonas());
 
 const life = createLife(avatar, {
-  resting: () => ready && !controller && !voicing && !input.value.trim() && !document.hidden
+  resting: () => ready && !controller && !voicing && !input.value.trim() && !document.hidden && !inDanger()
     && !document.querySelector('dialog[open]') && !matchMedia('(prefers-reduced-motion: reduce)').matches,
 });
+
+// ------------------------------------------------------------ who is there
+
+let cast = null; // the friend who plays the running scene, else null
+let showing = 'warm'; // whose figure is on screen
+let swapping = 0;
+
+// The latest messages speak of someone's life being in danger.
+function inDanger() {
+  return Boolean(controller?.crisis) || history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content));
+}
+
+// A little sequence of the figure's own: see figures.js.
+function perform(steps) {
+  for (const [what, ...how] of steps) {
+    if (what === 'gesture') {
+      avatar.gesture(how[0], how[1]);
+      if (how[0] === 'breathe') avatar.closeEyes(1.4);
+    } else if (what === 'wink') {
+      avatar.wink();
+    } else {
+      const [depth, seconds, after = 0] = how;
+      if (after) setTimeout(() => avatar.nod(depth, seconds), after * 1000);
+      else avatar.nod(depth, seconds);
+    }
+  }
+}
+
+// Puts the right figure on screen: the one of the scene, else the chosen one.
+// It fades out, changes and comes back. hello: it then greets in its own way.
+function showFigure({ hello = false } = {}) {
+  const id = cast ?? figureOf(persona);
+  if (id === showing) return;
+  showing = id;
+  life.setLively(FIGURES[id].motion.lively);
+  life.setActions(FIGURES[id].idle);
+  const swap = () => {
+    avatar.setFigure(FIGURES[showing]);
+    document.body.dataset.figure = showing;
+    if (hello && !calm.matches) perform(FIGURES[showing].greet);
+  };
+  clearTimeout(swapping);
+  const canvas = $('avatar');
+  if (!welcomed || calm.matches || !canvas?.animate) return swap();
+  canvas.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 520, easing: 'ease-in-out' });
+  swapping = setTimeout(swap, 208); // while it cannot be seen
+}
+
+// How a figure takes a right or a wrong answer: never disappointed.
+let handed = false;
+let reacting = 0;
+function react(right) {
+  avatar.gesture(null);
+  setMood(right ? 'happy' : 'gentle');
+  clearTimeout(reacting);
+  reacting = setTimeout(() => { if (!controller && !voicing) setMood('neutral'); }, 3500);
+  if (calm.matches) return; // the face says it
+  let steps = FIGURES[showing][right ? 'right' : 'wrong'];
+  // Hands for „right“ at most every second time.
+  if (right && steps.some(([what]) => what === 'gesture')) {
+    handed = !handed;
+    if (!handed) steps = [['nod', 1]];
+  }
+  perform(steps);
+}
 
 // ------------------------------------------------------------- connection
 
@@ -460,7 +557,7 @@ function showStatus({ state, text, hint = '', action = '' }) {
   setupEl.hidden = !hint && !action;
   if (state === 'ready' && !welcomed) {
     welcomed = true;
-    avatar.gesture('wave', 2.6);
+    if (!calm.matches) perform(FIGURES[showing].greet);
   }
   ready = state === 'ready';
   if (!controller && !voicing) pose(ready ? restingState() : 'offline');
@@ -774,10 +871,16 @@ function systemPrompt() {
     ? '\nDu sprichst mit einer Person, die du schon kennst. Das weißt du sicher über sie: '
       + `${facts.map((fact) => fact.replace(/\.?$/, '.')).join(' ')} Fragt sie danach, antworte damit.`
     : '';
-  const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
   const who = online() ? ONLINE : ON_DEVICE;
   const friend = memory.friend();
-  const asFriend = friend.on && may().friend ? `\n${FRIEND_RULES(friend.name)}` : '';
+  // Someone in danger gets no role, no jokes and no friend's manners.
+  const grave = inDanger();
+  const given = friend.on && may().friend ? friend.name : '';
+  // A name the person gave takes the place of the figure's own.
+  const own = persona.own ? `${persona.prompt} Antworte eher kurz.`
+    : given ? persona.prompt.replace(`Du bist ${persona.name},`, `Du heißt ${given} und bist`) : persona.prompt;
+  const character = grave ? SERIOUS : `${own}\n${COMMON}`;
+  const asFriend = !grave && friend.on && may().friend ? `\n${FRIEND_RULES(persona.own ? friend.name : '')}` : '';
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
@@ -790,7 +893,7 @@ function recentHistory(asking = 0) {
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
   // A long question takes room from what came before it.
   const friendly = memory.friend().on && may().friend ? 400 : 0; // her rules need room too
-  const room = limits().history - friendly - Math.max(0, asking - 500);
+  const room = limits().history - friendly - COMMON.length - Math.max(0, asking - 500);
   while (recent.length && size() > room) recent = recent.slice(2);
   return recent.map(({ role, content }) => ({ role, content }));
 }
@@ -911,9 +1014,6 @@ async function send(text, attached = null, replaced = null) {
       raw = await generate(messages, bubble, turn);
       if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
     }
-    // Whatever the model made of it, the numbers to call are there.
-    // (Under 18 also when the answer was stopped.)
-    if (inCrisis(text) && (may().minor || !turn.signal.aborted)) raw = withHelp(raw, may().minor);
   } catch (error) {
     raw = turn.raw ?? '';
     broke = true;
@@ -929,6 +1029,9 @@ async function send(text, attached = null, replaced = null) {
   if (controller !== turn) return;
   controller = null;
 
+  // Whatever the model made of it, the numbers to call are there: also when
+  // the answer was stopped or the model failed.
+  if (inCrisis(text)) raw = withHelp(raw, may().minor);
   const reply = readReply(raw);
   bubble.classList.remove('pending');
   if (reply.text && !(replaced && (broke || turn.signal.aborted))) {
@@ -1032,12 +1135,11 @@ function showChat() {
   updateControls();
 }
 
-function usePersona(id) {
+function usePersona(id, how) {
   memory.choosePersona(id);
   persona = findPersona(id, memory.ownPersonas());
+  showFigure(how);
   showName();
-  avatar.setLively(persona.lively);
-  life.setLively(persona.lively);
 }
 
 // ------------------------------------------------------------ friend mode
@@ -1045,7 +1147,9 @@ function usePersona(id) {
 // As a friend she has a name of her own.
 function showName() {
   const friend = memory.friend();
-  personaTitle.textContent = age.group() === 'kid' ? 'Lernen' : (may().friend && friend.on && friend.name) || persona.name;
+  // In a scene it is whoever plays it. (A child's screen is headed „Lernen“.)
+  personaTitle.textContent = age.group() === 'kid' ? 'Lernen'
+    : cast ? FIGURES[cast].name : (may().friend && friend.on && friend.name) || persona.name;
 }
 
 function friendChanged(change) {
@@ -1062,7 +1166,8 @@ function planCheckIn() {
   const friend = memory.friend();
   // (Under 18 none, and one that was waiting is taken back.)
   const next = may().daily && friend.on && friend.daily ? nextCheckIn(friend.plans, new Date()) : null;
-  backend.checkin.set(next ? { at: next.at, title: friend.name || 'Dein Chat', text: next.text } : {});
+  // (From the app, not from a figure: no name, no face.)
+  backend.checkin.set(next ? { at: next.at, title: 'Erinnerung', text: next.text } : {});
 }
 backend.checkin?.watch((allowed) => {
   if (allowed || !may().daily) return planCheckIn();
@@ -1105,6 +1210,16 @@ const lesson = createLesson({
   group: () => age.group(), // 'kid' | 'teen' | 'adult' | null
   crisis,
   celebrate,
+  react,
+  // Who plays: a friend's figure for a scene (null: the chosen one again).
+  figure(id) {
+    cast = id;
+    showFigure();
+    showName();
+  },
+  chosen: () => figureOf(persona),
+  // Choosing a friend from the learning path; then: the path is drawn again.
+  pickFriend: (then) => menu.pickFriend(then),
   notice: showNotice,
   update: updateControls,
   generate: (messages, bubble, turn) => generate(messages, bubble, turn, true),
@@ -1248,7 +1363,7 @@ function crisis(text) {
 // for it and no button is held back.
 function celebrate(sentence) {
   hush();
-  if (!calm.matches) avatar.gesture('victory', 2.4);
+  if (!calm.matches) perform(FIGURES[showing].cheer);
   say(sentence, 1);
   if (voicing) cheering = setTimeout(hush, 3000);
   updateControls();
@@ -1263,7 +1378,7 @@ function askBack() {
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
   // Not a cheerful question right after someone was in danger.
-  if (history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content))) return;
+  if (inDanger()) return;
   const said = askAbout(plan, new Date());
   memory.setFriend({ plans: markAsked(friend.plans, plan) });
   history.push({ role: 'user', content: '(Ich bin wieder da.)', text: '', hidden: true }, { role: 'assistant', content: said });

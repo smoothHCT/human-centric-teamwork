@@ -229,6 +229,8 @@ in vec3 vView;
 in float vAlong;
 in float vHeight;
 uniform float warmth;
+uniform vec3 tone[4];    // fingers and wrist, then their edges: the figure's own
+uniform vec3 glint;
 out vec4 color;
 
 vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
@@ -239,20 +241,17 @@ void main() {
   float t = vAlong;
 
   // Painted like the bust, with its colours: a flat gradient, a light rim and
-  // hazy edges, no shadows. Coral fingers, orange wrist, then the lavender of
-  // the shoulders.
-  vec3 base = mix(rgb(247.0, 107.0, 112.0), rgb(253.0, 112.0, 101.0), smoothstep(-1.0, -0.6, t));
-  base = mix(base, rgb(254.0, 140.0, 55.0), smoothstep(-0.5, -0.05, t));
-  base = mix(base, rgb(255.0, 157.0, 46.0), smoothstep(-0.05, 0.15, t));
+  // hazy edges, no shadows. Fingers into wrist, then the lavender of the
+  // shoulders.
+  vec3 base = mix(tone[0], tone[1], smoothstep(-0.6, 0.1, t));
   base = mix(base, rgb(197.0, 175.0, 218.0), smoothstep(0.2, 0.62, t));
-  vec3 rim = mix(rgb(244.0, 198.0, 187.0), rgb(253.0, 195.0, 131.0), smoothstep(-0.9, -0.4, t));
-  rim = mix(rim, rgb(254.0, 203.0, 74.0), smoothstep(-0.4, 0.05, t));
+  vec3 rim = mix(tone[2], tone[3], smoothstep(-0.7, 0.05, t));
   rim = mix(rim, rgb(228.0, 226.0, 244.0), smoothstep(0.2, 0.62, t));
 
   // No rim where hand and forearm meet, so that no seam shows there.
   float seam = smoothstep(0.03, 0.3, abs(t + 0.02));
   vec3 c = mix(base, rim, smoothstep(0.22, 0.92, edge) * 0.95 * seam);
-  c = mix(c, vec3(1.0, 0.93, 0.8), warmth * 0.16 * smoothstep(0.1, 0.8, edge));
+  c = mix(c, glint, warmth * 0.16 * smoothstep(0.1, 0.8, edge));
 
   float haze = 1.0 - smoothstep(-1.1, -0.3, t); // finger tips are the softest
   float alpha = 1.0 - smoothstep(0.62, 1.0, edge) * (0.22 + 0.4 * haze) * seam;
@@ -368,6 +367,8 @@ const GESTURES = {
     null,
   ],
   roll: () => [null, null], // only the shoulders move
+  hop: () => [null, null], // two little jumps of the shoulders
+  breathe: () => [null, null], // one long breath
 };
 
 // The words the model may use for a gesture, as in [winken].
@@ -467,6 +468,12 @@ function bodyLanguage(name, t, beat, take) {
     // Up, back and down, one shoulder a little after the other.
     const lift = (at) => 34 * Math.sin(clamp((t - at) / 1.5) * Math.PI) ** 2;
     Object.assign(b, { right: lift(0), left: lift(0.25), roll: 0.1 * take.tilt * Math.sin(clamp(t / 2) * Math.PI * 2) });
+  } else if (name === 'hop') {
+    const lift = t < 1.2 ? 22 * Math.sin(((t % 0.6) / 0.6) * Math.PI) ** 2 : 0;
+    Object.assign(b, { right: lift, left: lift, pitch: -0.002 * lift });
+  } else if (name === 'breathe') {
+    const lift = 22 * Math.sin(clamp(t / 3.2) * Math.PI) ** 2;
+    Object.assign(b, { right: lift, left: lift, pitch: -0.004 * lift });
   }
   for (const key in b) b[key] *= take.strength;
   b.pitch += 0.06 * beat; // the head dips with the stresses of the voice
@@ -567,7 +574,7 @@ export function createHands(gl, createProgram, calm) {
   // All that lives on the graphics chip; made again if that loses it.
   function build() {
     program = createProgram(gl, VERTEX, FRAGMENT);
-    for (const name of ['arm', 'bones', 'turn', 'wrist', 'elbow', 'side', 'viewScale', 'viewShift', 'warmth']) {
+    for (const name of ['arm', 'bones', 'turn', 'wrist', 'elbow', 'side', 'viewScale', 'viewShift', 'warmth', 'tone', 'glint']) {
       u[name] = gl.getUniformLocation(program, name);
     }
     forearm = buffers([['position', new Float32Array(tube), 3]], new Uint16Array(faces));
@@ -634,7 +641,7 @@ export function createHands(gl, createProgram, calm) {
     },
 
     // Returns whether a hand is noticeably moving.
-    draw({ now, dt, state, talk, viewScale, viewShift }) {
+    draw({ now, dt, state, talk, viewScale, viewShift, look }) {
       if (!hand) return false;
       const name = choose(now, state);
       // The same gesture asked for again is a new take of it.
@@ -642,7 +649,7 @@ export function createHands(gl, createProgram, calm) {
       if (asked !== taken) {
         taken = asked;
         take = newTake(name);
-        take.strength *= lively;
+        take.strength = Math.min(1.35, take.strength * lively);
         take.tempo /= 0.7 + 0.3 * lively;
         for (const each of hands) {
           each.from = each.now;
@@ -661,6 +668,8 @@ export function createHands(gl, createProgram, calm) {
       gl.uniform2f(u.viewScale, ...viewScale);
       gl.uniform1f(u.viewShift, viewShift);
       gl.uniform1f(u.warmth, talk);
+      gl.uniform3fv(u.tone, look.tone.flatMap((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)));
+      gl.uniform3f(u.glint, ...look.glint);
 
       const age = now - since;
       const t = calm.matches ? 1 : Math.max(0, age - take.delay);

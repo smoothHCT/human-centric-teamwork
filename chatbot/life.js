@@ -32,7 +32,15 @@ const ACTIONS = {
     avatar.idle('yawn', 2.4);
     avatar.closeEyes(2);
   },
+  hop: (avatar) => avatar.idle('hop', 1.4),
+  breathe: (avatar) => {
+    avatar.idle('breathe', 3.4);
+    avatar.closeEyes(1.4);
+  },
+  wink: (avatar) => avatar.wink(),
 };
+// What Glimm does; the others have habits of their own (see figures.js).
+const USUAL = ['lookAside', 'lookAside', 'lookUp', 'hand', 'roll', 'stretch'];
 
 /**
  * resting() says whether nothing else is going on. clock and hour are only
@@ -49,10 +57,12 @@ export function createLife(avatar, {
   let lively = 1;
   let typing = 0;
   let nodded = -Infinity;
+  let habits = USUAL;
 
   function act() {
     const tired = drowsiness(hour()) > 0;
-    const choices = ['lookAside', 'lookAside', 'lookUp', 'hand', 'roll', tired ? 'yawn' : 'stretch']
+    // Late at night anyone yawns.
+    const choices = (tired ? [...habits.filter((name) => name !== 'stretch'), 'yawn'] : habits)
       .filter((name) => name !== last);
     last = choices[Math.floor(Math.random() * choices.length)];
     ACTIONS[last](avatar);
@@ -76,6 +86,7 @@ export function createLife(avatar, {
     touched,
 
     setLively(value) { lively = value; },
+    setActions(list) { habits = list ?? USUAL; },
 
     // Call about once a second. Returns the action taken, if any.
     tick() {

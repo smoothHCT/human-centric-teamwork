@@ -34,6 +34,7 @@ export function createMemory(storage = globalThis.localStorage) {
   data.chats = list(data.chats).filter((each) => each?.id && Array.isArray(each.messages));
   data.facts = list(data.facts).filter((each) => typeof each === 'string');
   data.personas = list(data.personas).filter((each) => each?.id);
+  if (data.persona === 'coach') data.persona = 'brave'; // its successor among the friends
   data.friend = { ...data.friend, plans: list(data.friend?.plans).filter((each) => each?.what && each?.day) };
   data.lessons = { ...data.lessons, done: list(data.lessons?.done), cards: list(data.lessons?.cards).filter((each) => each?.en && each?.de) };
 

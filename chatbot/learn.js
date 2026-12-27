@@ -451,25 +451,36 @@ function uses(turn, phrase) {
 }
 
 const GERMAN = /[äöüß]|(?<!\p{L})(ich|nicht|und|ist|das|ein|eine|wie|bitte|danke|nein|kein|keine|mir|mich|weiß|möchte|habe)(?!\p{L})/giu;
-const ENGLISH = /(?<!\p{L})(i|i'm|the|a|is|it|you|yes|no|please|thanks|thank|my|can|have|what|how|where|do|to|and|hello|hi|ok|okay)(?!\p{L})/giu;
+const ENGLISH = /(?<!\p{L})(i|i'm|the|a|is|it|you|yes|no|please|thanks|thank|my|can|have|what|how|where|do|to|and|hello|hi|ok|okay|bye|goodbye|good|fine|sure|sorry)(?!\p{L})/giu;
 const inEnglish = (turn) => /\p{L}/u.test(turn)
   && (String(turn).match(GERMAN)?.length ?? 0) <= (String(turn).match(ENGLISH)?.length ?? 0);
+
+// „x“, „ja“ or „Kaffee“ is no English answer: it takes a word that is known
+// to be English, one of those above or one of the scene's own sentences.
+const bare = (text) => plain(text).trim().split(' ').filter(Boolean);
+function knownEnglish(turn, played) {
+  const own = new Set(played ? [played.opening, ...played.phrases.map(({ en }) => en)].flatMap(bare) : []);
+  return String(turn).match(ENGLISH) !== null || bare(turn).some((word) => own.has(word));
+}
 
 // The scene's sentences that the learner's own messages contained.
 export const usedPhrases = (played, turns) => played.phrases.filter(({ en }) => turns.some((turn) => uses(turn, en)));
 
 // How many of the messages were in English.
-export const englishReplies = (turns) => turns.filter(inEnglish).length;
+export const englishReplies = (turns, played) => turns.filter((turn) => inEnglish(turn) && knownEnglish(turn, played)).length;
 
 /**
  * What to say when a scene is over: { good, tip, cards }. turns are the
- * learner's messages.
+ * learner's messages, own the sentences (in English) that were said without
+ * having been asked for with „Hilf mir“; left out: all of them.
  */
-export function summary(played, turns) {
+export function summary(played, turns, own = null) {
   const used = usedPhrases(played, turns);
-  const replies = englishReplies(turns);
+  const mine = own ? used.filter(({ en }) => own.has(en)) : used;
+  const replies = englishReplies(turns, played);
   let good;
-  if (used.length) good = `Du hast „${used[0].en}“ benutzt – das passt genau in diese Situation.`;
+  if (mine.length) good = `Du hast „${mine[0].en}“ benutzt – das passt genau in diese Situation.`;
+  else if (used.length) good = `Du hast „${used[0].en}“ mit Hilfe gesagt. Vielleicht klappt es beim nächsten Mal ganz allein.`;
   else if (replies > 1) good = `Du hast ${replies}-mal auf Englisch geantwortet und das Gespräch weitergeführt.`;
   else if (replies === 1) good = 'Du hast auf Englisch geantwortet – der Anfang ist gemacht.';
   else good = 'Du hast dir die Szene angesehen. Du kannst sie jederzeit noch einmal spielen.';
@@ -477,7 +488,7 @@ export function summary(played, turns) {
   const tip = turns.map(correct).find(Boolean) ?? null;
   // First the phrases not used yet; those with a gap make poor cards.
   const phrases = played.phrases.filter(({ en }) => !en.includes('…'))
-    .sort((a, b) => used.includes(a) - used.includes(b))
+    .sort((a, b) => mine.includes(a) - mine.includes(b))
     .slice(0, tip ? 1 : 2);
   const cards = [...(tip ? [RULES.find((each) => each.id === tip.id).card] : []), ...phrases]
     .map(({ de, en }) => ({ de, en }));

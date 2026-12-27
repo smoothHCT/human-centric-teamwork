@@ -141,7 +141,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('five ready-made characters', await count('#persona-list li') === 5);
   await page.locator('#persona-list .entry', { hasText: 'Frech' }).click(); await page.click('#menu-close'); await page.waitForTimeout(500);
   await clear(); await ask('Hi');
-  check('the character is in the prompt', (await sent('generate'))[0].system.includes('frech und witzig'));
+  check('the character is in the prompt', (await sent('generate'))[0].system.includes('Du bist Pfiff, eine freche Computerfigur'));
   await openTab('persona'); await page.click('#persona-new');
   await page.fill('#persona-name', 'Köchin'); await page.fill('#persona-prompt', 'Du bist eine begeisterte Köchin.');
   await page.screenshot({ path: `${out}/w-own.png` });
@@ -151,7 +151,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await clear(); await ask('Hi');
   check('it stays chosen after a restart', (await sent('generate'))[0].system.includes('begeisterte Köchin'));
   await openTab('persona'); await page.locator('#persona-list .remove').click(); await page.locator('#persona-list .remove').click();
-  check('deleting it goes back to the first', await count('#persona-list li') === 5 && (await page.locator('#persona-list .entry[aria-pressed=true] strong').innerText()) === 'Warmherzig');
+  check('deleting it goes back to the first', await count('#persona-list li') === 5 && (await page.locator('#persona-list .entry[aria-pressed=true] strong').innerText()) === 'Glimm');
   await page.click('#menu-close'); await page.waitForTimeout(500);
   await clear(); await ask('Ich heiße Karla.'); await page.locator('.learned button').last().click();
   await openTab('facts');
@@ -216,7 +216,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.waitForTimeout(500); // the sheet takes a moment to leave
   check('a tap beside the sheet closes it', !(await page.isVisible('#menu')));
   await page.click('#menu-button'); await page.waitForTimeout(600);
-  const head = await page.locator('.sheet-head h2').boundingBox();
+  const head = await page.locator('#menu .sheet-head h2').boundingBox();
   await page.mouse.move(head.x + 10, head.y + 5); await page.mouse.down(); await page.mouse.move(head.x + 10, head.y + 40, { steps: 4 }); await page.mouse.up();
   await page.waitForTimeout(500); // the sheet takes a moment to leave
   check('a short pull keeps it open', await page.isVisible('#menu'));

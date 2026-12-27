@@ -2,7 +2,9 @@
 // person, and (in the app) the keys for the online services.
 
 import { GROUPS, rulesFor } from './age.js';
-import { allPersonas } from './personas.js';
+import { PRESETS, allPersonas } from './personas.js';
+import { faceOf } from './faces.js';
+import { FIGURES, figureOf } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, properties = {}, ...children) => {
@@ -88,11 +90,19 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     $('no-chats').hidden = !may().chat || chats.length > 0;
   }
 
+  // A character with its still face and one line. Own ones look like Glimm.
+  function friendEntry(persona, onClick) {
+    const detail = persona.own ? persona.about : `${persona.about} · ${FIGURES[persona.id].line}`;
+    const element = entry(persona.name, detail, persona.id === memory.persona(), onClick);
+    element.classList.add('friend');
+    element.prepend(faceOf(figureOf(persona)));
+    return element;
+  }
+
   function drawPersonas() {
-    const chosen = memory.persona();
     $('persona-list').replaceChildren(...allPersonas(memory.ownPersonas()).map((persona) => item(
-      entry(persona.name, persona.about, persona.id === chosen, () => {
-        usePersona(persona.id);
+      friendEntry(persona, () => {
+        usePersona(persona.id, { hello: true });
         draw();
       }),
       ...(persona.own ? [
@@ -229,6 +239,12 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     draw();
   });
   $('menu-close').addEventListener('click', () => dialog.close());
+  // The same five, from the head of the learning path.
+  const sheet = $('friends');
+  $('friends-close').addEventListener('click', () => sheet.close());
+  sheet.addEventListener('click', (event) => {
+    if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
+  });
   // Like any sheet: a tap beside it or a pull at its top closes it.
   dialog.addEventListener('click', (event) => {
     const box = dialog.getBoundingClientRect();
@@ -312,6 +328,14 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   }
 
   return {
+    pickFriend(then) {
+      $('friend-list').replaceChildren(...PRESETS.map((persona) => item(friendEntry(persona, () => {
+        usePersona(persona.id, { hello: true });
+        sheet.close();
+        then();
+      }))));
+      sheet.showModal();
+    },
     open(panel) {
       if (panel) tab = panel;
       wanted = '';

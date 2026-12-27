@@ -5,6 +5,7 @@
 import { createHands } from './hands.js';
 import { createLips } from './lips.js';
 import { createFace } from './face.js';
+import { FIGURES } from './figures.js';
 
 const CENTER_PY = 600;
 const CAMERA = 1500;
@@ -162,6 +163,52 @@ const BODY_GRID = [
 ];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mixHex = (a, b, t) => '#' + rgb(a).map((v, k) => Math.round(v + (rgb(b)[k] - v) * t).toString(16).padStart(2, '0')).join('');
+
+// A figure's colours of head and edge (Glimm's where it has none of its own).
+export const colourStops = (look) => ({
+  head: look.head ?? HEAD_STOPS,
+  rim: look.rim ? [...look.rim, ...RIM_STOPS.slice(look.rim.length)] : RIM_STOPS,
+});
+// The same, ready for the graphics chip.
+const coloursOf = (look) => [
+  [1, ramp(1, colourStops(look).head)],
+  [1, ramp(1, colourStops(look).rim)],
+  [33, bodyColours(look.neck)],
+];
+
+/**
+ * The head of a figure seen from the front, for a still picture: the same
+ * profile and the same changes of shape as the vertex shader makes. Returns an
+ * SVG path in design units (x from the middle, py downwards), and where eyes go.
+ */
+export function headOutline({ form, crown, eyes }) {
+  const [wide, tall, taper] = form;
+  const [at, width, height, both] = crown;
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const rows = [];
+  for (let py = 130; py <= 580; py += 2) rows.push([py, Math.max(0, sample(HEAD, py)[0])]);
+  const x = (half, py) => half * wide * (1 + taper * clamp((CENTER_PY - py - 219) / 200));
+  const y = (px, py) => {
+    const t = ((both ? Math.abs(px) : px) - at) / width;
+    const up = CENTER_PY - py;
+    return CENTER_PY - (20 + (up + height * Math.exp(-t * t) * step(370, 465, up) - 20) * tall);
+  };
+  // Column by column: the highest and the lowest point of the surface there.
+  const reach = Math.max(...rows.map(([py, half]) => x(half, py)));
+  const top = [], bottom = [];
+  for (let i = 0; i <= 96; i++) {
+    const px = -reach + (2 * reach * i) / 96;
+    const inside = rows.filter(([py, half]) => x(half, py) >= Math.abs(px) - 0.01);
+    if (!inside.length) continue;
+    top.push([px, Math.min(...inside.map(([py]) => y(px, py)))]);
+    bottom.push([px, Math.max(...inside.map(([py]) => y(px, py)))]);
+  }
+  const points = [...top, ...bottom.reverse()].map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`);
+  const eyeY = CENTER_PY - (20 + (CENTER_PY - 381 - 20) * tall);
+  return { path: `M${points.join('L')}Z`, eyeX: eyes[3] * wide, eyeY, eyeW: eyes[0], eyeH: eyes[1] * tall };
+}
 
 // Resamples stops into an evenly spaced texture covering py 130 … 1090.
 const RAMP_TOP = 130, RAMP_BOTTOM = 1090, RAMP_ROWS = 193;
@@ -204,9 +251,16 @@ function blur(data, width, rx, ry) {
   return data;
 }
 
-function bodyColours() {
+// neck: the three colours of another figure, from the chin down to the shoulders.
+function bodyColours(neck) {
+  let grid = BODY_GRID;
+  if (neck) {
+    const [chin, throat, base] = neck;
+    const soft = mixHex(base, '#d9c3dc', 0.6);
+    grid = BODY_GRID.map((row, i) => (i < 6 ? [row[0], fill([chin, throat, base, base, soft, '#c4b4dc'][i])] : row));
+  }
   // Widen the nine columns to 33 before blurring.
-  const wide = BODY_GRID.map(([py, row]) => [py, Array.from({ length: 33 }, (_, i) => {
+  const wide = grid.map(([py, row]) => [py, Array.from({ length: 33 }, (_, i) => {
     const at = i / 4, a = Math.floor(at), b = Math.min(8, a + 1), t = at - a;
     const from = rgb(row[a]), to = rgb(row[b]);
     return '#' + from.map((v, k) => Math.round(v + (to[k] - v) * t).toString(16).padStart(2, '0')).join('');
@@ -228,6 +282,8 @@ uniform float breath;
 uniform vec2 shoulders;  // lift on the viewer's left and right
 uniform vec2 viewScale;
 uniform float viewShift;
+uniform vec4 form;       // head: width, height, taper, unused
+uniform vec4 crown;      // bump: where, how wide, how high, 1 = one on each side
 out vec3 vObject;
 out vec3 vNormal;
 out vec3 vView;
@@ -248,6 +304,11 @@ void main() {
   if (isHead) {
     // The chin goes down a little with the open mouth.
     p.y -= 11.0 * mouth.x * mouth.y * smoothstep(455.0, 545.0, py);
+    p.x *= form.x * (1.0 + form.z * clamp((p.y - 219.0) / 200.0, -1.0, 1.0));
+    float t = (mix(p.x, abs(p.x), crown.w) - crown.x) / crown.y;
+    p.y += crown.z * exp(-t * t) * smoothstep(370.0, 465.0, p.y);
+    p.y = 20.0 + (p.y - 20.0) * form.y;
+    n /= vec3(form.x, form.y, 1.0);
     vec3 pivot = vec3(0.0, ${(CENTER_PY - HEAD_PIVOT).toFixed(1)}, 20.0);
     mat3 m = rotation(headRot);
     p = m * (p - pivot) + pivot;
@@ -295,6 +356,9 @@ uniform float warmth;    // extra glow while speaking
 uniform vec3 mouth;      // there at all and how far open (0 … 1), round -1 … 1 spread
 uniform vec2 gaze;       // where the eyes have wandered to
 out vec4 color;
+uniform vec4 eyes;       // half width, half height, tilt, half distance
+uniform float wink;      // how much smaller the eye on the viewer's right is
+uniform vec3 glint;      // what the edges light up in while she speaks
 
 float rampV(float py) {
   float t = clamp((py - ${RAMP_TOP.toFixed(1)}) / ${(RAMP_BOTTOM - RAMP_TOP).toFixed(1)}, 0.0, 1.0);
@@ -303,11 +367,11 @@ float rampV(float py) {
 
 // Signed distance to one eye, including lids.
 float eye(vec2 p, float side, float closed) {
-  p -= vec2(side * 60.0, 0.0) + gaze;
-  float a = side * -0.14;
+  p -= vec2(side * eyes.w, 0.0) + gaze;
+  float a = side * eyes.z;
   vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
   float t = smoothstep(0.0, 0.6, closed);
-  vec2 size = vec2(22.0 * (1.0 + 0.14 * t), mix(24.0, 2.0, closed)) * eyeScale;
+  vec2 size = vec2(eyes.x * (1.0 + 0.14 * t), mix(eyes.y, 2.0, closed)) * eyeScale * (side > 0.0 ? 1.0 - wink : 1.0);
 
   float oval = (length(q / size) - 1.0) * min(size.x, size.y);
   float radius = min(size.x, size.y) * 0.75;
@@ -315,7 +379,7 @@ float eye(vec2 p, float side, float closed) {
   float capsule = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - radius;
   float d = mix(oval, capsule, t);
 
-  float u = p.x / 22.0;
+  float u = p.x / eyes.x;
   // Lower lid rises into a smile.
   float lower = size.y * (1.0 - 1.35 * smile) - 0.12 * p.x * side + 8.0 * u * u * smile;
   if (smile > 0.001) d = max(d, p.y - lower);
@@ -367,7 +431,7 @@ void main() {
   }
   vec3 rim = texture(rimRamp, vec2(0.5, rampV(py))).rgb;
   vec3 c = mix(base, rim, smoothstep(0.22, 0.92, edge) * 0.95);
-  c = mix(c, vec3(1.0, 0.93, 0.8), warmth * 0.16 * smoothstep(0.1, 0.8, edge));
+  c = mix(c, glint, warmth * 0.16 * smoothstep(0.1, 0.8, edge));
 
   float alpha = 1.0;
   if (isHead) {
@@ -442,13 +506,15 @@ function upload(gl, program, mesh) {
 }
 
 function texture(gl, unit, width, data) {
+  const made = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0 + unit);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.bindTexture(gl.TEXTURE_2D, made);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, RAMP_ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
   for (const [key, value] of [
     [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
   ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+  return made;
 }
 
 // Coarser when most pictures come late, sharper again after a long good run.
@@ -491,6 +557,7 @@ const MOODS = {
   surprised: { eyeScale: 1.28, pitch: -0.14 },
   sad: { sad: 0.62, pitch: 0.2, roll: -0.08 },
   thinking: { yaw: 0.34, pitch: -0.17, roll: 0.11, lids: 0.3 },
+  gentle: { smile: 0.35, roll: 0.07, pitch: 0.03 }, // „not yet, and that is fine“
 };
 
 // The soft lower edge, painted into the picture itself: the same ramp as a CSS
@@ -516,21 +583,32 @@ export function createAvatar(canvas, { onVoice } = {}) {
 
   // What is worked out once, to be sent to the graphics chip again if it forgets.
   const meshes = [headMesh(), bodyMesh()];
-  const ramps = [[1, ramp(1, HEAD_STOPS)], [1, ramp(1, RIM_STOPS)], [33, bodyColours()]];
-  let program, head, body, fade, fadeHeight;
+  let look = FIGURES.warm.look; // who is there
+  let ramps = coloursOf(look);
+  let program, head, body, fade, fadeHeight, textures;
   const u = {};
+  // The shape and face of the figure.
+  function dress() {
+    gl.useProgram(program);
+    gl.uniform4f(u.form, ...look.form);
+    gl.uniform4f(u.crown, ...look.crown);
+    gl.uniform4f(u.eyes, ...look.eyes);
+    gl.uniform1f(u.wink, look.wink);
+    gl.uniform3f(u.glint, ...look.glint);
+  }
   function build() {
     program = createProgram(gl, VERTEX, FRAGMENT);
     gl.useProgram(program);
     [head, body] = meshes.map((mesh) => upload(gl, program, mesh));
-    ramps.forEach(([width, data], unit) => texture(gl, unit, width, data));
+    textures = ramps.map(([width, data], unit) => texture(gl, unit, width, data));
     for (const name of ['isHead', 'headRot', 'neckRot', 'torsoYaw', 'breath', 'shoulders', 'viewScale', 'viewShift',
-      'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth', 'gaze']) {
+      'headRamp', 'rimRamp', 'bodyRamp', 'blink', 'smile', 'sad', 'eyeScale', 'warmth', 'mouth', 'gaze', 'form', 'crown', 'eyes', 'wink', 'glint']) {
       u[name] = gl.getUniformLocation(program, name);
     }
     gl.uniform1i(u.headRamp, 0);
     gl.uniform1i(u.rimRamp, 1);
     gl.uniform1i(u.bodyRamp, 2);
+    dress();
     fade = createProgram(gl, FADE_VERTEX, FADE_FRAGMENT);
     fadeHeight = gl.getUniformLocation(fade, 'height');
     gl.enable(gl.DEPTH_TEST);
@@ -580,6 +658,13 @@ export function createAvatar(canvas, { onVoice } = {}) {
   let drowsy = 0; // 0 awake … 1 late at night
   let nodAt = -9;
   let nodDepth = 1;
+  let nodSeconds = 0.5;
+  let manner = FIGURES.warm.motion; // how she moves (see figures.js)
+  // Speed and breath are summed up picture by picture, and changes of them
+  // eased in: so another figure's way of moving never makes her jump.
+  let swayed = 0;
+  let breathed = 0;
+  const eased = { sway: manner.sway, speed: manner.speed, breath: manner.breath, pace: manner.pace, chin: manner.chin };
   let glance = { x: 0, y: 0, until: 0 }; // where she looks by herself
   let shutUntil = 0; // eyes closed until then
   let busy = false; // the model is writing
@@ -618,6 +703,9 @@ export function createAvatar(canvas, { onVoice } = {}) {
     last = now;
     if (gl.isContextLost()) return;
     const motion = calm.matches ? 0.15 : 1;
+    for (const key in eased) eased[key] += (manner[key] - eased[key]) * (1 - Math.exp(-dt * 2));
+    swayed += dt * eased.speed;
+    breathed += dt * eased.pace;
 
     // Where the head wants to be.
     const target = { yaw: 0, pitch: 0, roll: 0, smile: 0, sad: 0, lids: 0, eyeScale: 1 };
@@ -630,9 +718,10 @@ export function createAvatar(canvas, { onVoice } = {}) {
       target.pitch = glance.y * 0.28;
       target.roll = -glance.x * 0.05;
     } else {
-      target.yaw = (Math.sin(now * 0.41) + Math.sin(now * 0.23 + 2)) * 0.09 * motion;
-      target.pitch = Math.sin(now * 0.31 + 1) * 0.05 * motion;
-      target.roll = Math.sin(now * 0.19) * 0.04 * motion;
+      const wide = motion * eased.sway;
+      target.yaw = (Math.sin(swayed * 0.41) + Math.sin(swayed * 0.23 + 2)) * 0.09 * wide;
+      target.pitch = Math.sin(swayed * 0.31 + 1) * 0.05 * wide + eased.chin;
+      target.roll = Math.sin(swayed * 0.19) * 0.04 * wide;
     }
 
     const feeling = state === 'thinking' ? MOODS.thinking : MOODS[mood];
@@ -642,9 +731,11 @@ export function createAvatar(canvas, { onVoice } = {}) {
       else target[key] += value;
     }
     if (state === 'listening') {
-      target.pitch += 0.08;
-      target.roll += 0.09;
-      target.eyeScale *= 1.06;
+      const [down, aside, open, smile] = manner.listen;
+      target.pitch += down;
+      target.roll += aside;
+      target.eyeScale *= open;
+      target.smile += smile;
     }
     if (state === 'offline') Object.assign(target, { yaw: 0, pitch: 0.24, roll: 0.06, lids: 0.9 });
     // Tired: heavy lids and a heavier head, though not while she talks.
@@ -701,7 +792,7 @@ export function createAvatar(canvas, { onVoice } = {}) {
     const [turned, dipped, tilted, rightShoulder, leftShoulder] = hands.body.map((v) => v * motion);
     const yaw = pose.yaw + turned;
     // A nod is one soft dip of the head.
-    const nodding = now - nodAt < 0.5 ? Math.sin(((now - nodAt) / 0.5) * Math.PI) ** 2 : 0;
+    const nodding = now - nodAt < nodSeconds ? Math.sin(((now - nodAt) / nodSeconds) * Math.PI) ** 2 : 0;
     const pitch = pose.pitch + dipped + (0.2 * nodding * nodDepth + alive.pitch) * motion;
     const roll = pose.roll + tilted + alive.roll * motion;
 
@@ -722,10 +813,10 @@ export function createAvatar(canvas, { onVoice } = {}) {
     gl.uniform3f(u.headRot, yaw * 0.6, pitch * 0.75, roll * 0.55);
     gl.uniform3f(u.neckRot, yaw * 0.3, pitch * 0.25, roll * 0.45);
     gl.uniform1f(u.torsoYaw, yaw * 0.14);
-    gl.uniform1f(u.breath, Math.sin(now * 1.5) * 4 * motion);
+    gl.uniform1f(u.breath, Math.sin(breathed) * eased.breath * motion);
     gl.uniform2f(u.shoulders, rightShoulder, leftShoulder);
     gl.uniform2f(u.blink, blinkLeft, blinkRight);
-    gl.uniform1f(u.smile, Math.min(1, pose.smile + alive.smile));
+    gl.uniform1f(u.smile, Math.min(1, look.smile + pose.smile + alive.smile));
     gl.uniform1f(u.sad, pose.sad);
     gl.uniform1f(u.eyeScale, pose.eyeScale * (1 + alive.eyeScale));
     gl.uniform2f(u.gaze, alive.gazeX * motion, alive.gazeY * motion);
@@ -737,7 +828,7 @@ export function createAvatar(canvas, { onVoice } = {}) {
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
-    gesturing = hands.draw({ now, dt, state, talk, viewScale, viewShift });
+    gesturing = hands.draw({ now, dt, state, talk, viewScale, viewShift, look });
 
     // Multiply the lowest part by the fade, whatever was drawn there.
     gl.useProgram(fade);
@@ -775,11 +866,34 @@ export function createAvatar(canvas, { onVoice } = {}) {
     // x, y: -1 … 1 from her left to right and from top to bottom.
     glance(x, y, seconds) { glance = { x, y, until: performance.now() / 1000 + seconds }; },
     closeEyes(seconds) { shutUntil = performance.now() / 1000 + seconds; },
-    nod(depth = 1) {
+    nod(depth = 1, seconds = manner.nod) {
       const now = performance.now() / 1000;
-      if (now - nodAt < 0.5) return;
+      if (now - nodAt < nodSeconds) return;
       nodAt = now;
       nodDepth = depth;
+      nodSeconds = seconds;
+    },
+    // One eye, briefly: the one on the viewer's right.
+    wink() {
+      if (calm.matches) return;
+      wink = 1;
+      blinkStart = performance.now() / 1000;
+    },
+    // Another of them: shape, colours and way of moving (see figures.js). The
+    // colours take the place of the old ones on the graphics chip.
+    setFigure(figure) {
+      manner = figure.motion;
+      hands.setLively(manner.lively);
+      if (figure.look === look) return;
+      look = figure.look;
+      ramps = coloursOf(look);
+      if (gl.isContextLost()) return; // build() sends them when it is back
+      ramps.forEach(([width, data], unit) => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, RAMP_ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      });
+      dress();
     },
     setDrowsy(value) { drowsy = value; },
     setLively(value) { hands.setLively(value); },

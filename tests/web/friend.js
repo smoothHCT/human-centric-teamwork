@@ -39,7 +39,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   check('the friend rules reach the model', system.includes('Du heißt Mira') && system.includes('Du bist eine KI'), system);
   const planned = (await sent('checkin')).at(-1);
   check('one message is planned for after it', planned.at === new Date(2027, 0, 14, 18, 0).getTime() || planned.at > 0, planned);
-  check('it gives nothing away', planned.title === 'Mira' && !/Prüfung/.test(planned.text), planned);
+  check('it gives nothing away', planned.title === 'Erinnerung' && !/Prüfung|Mira|Glimm/.test(planned.text), planned);
   await page.screenshot({ path: __dirname + '/../out/friend-noted.png' });
 
   await page.clock.setSystemTime(new Date(2027, 0, 14, 19, 0));
@@ -60,7 +60,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const off = (await sent('checkin')).at(-1);
   check('switched off, the message is taken back', off && !off.at, off);
   await page.click('#friend-on'); await page.click('#menu-close'); await wait(600);
-  check('without friend mode she is the character again', await page.textContent('#persona-title') === 'Warmherzig');
+  check('without friend mode she is the character again', await page.textContent('#persona-title') === 'Glimm');
   await page.evaluate(() => { window.__sent = []; }); // (listening twice would note everything twice)
   await page.fill('#input', '/Fr');
   check('typing a slash offers the command', (await page.textContent('#command-hint button >> nth=0')).startsWith('/Freund ·') && await page.isVisible('#command-hint'));
@@ -70,7 +70,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   check('the command is not sent to the model', !(await sent('generate')).length && await page.inputValue('#input') === '');
   check('the hint is gone', !(await page.isVisible('#command-hint')));
   await page.fill('#input', '/freund aus'); await page.press('#input', 'Enter'); await wait(800);
-  check('/freund aus switches it off', await page.textContent('#persona-title') === 'Warmherzig');
+  check('/freund aus switches it off', await page.textContent('#persona-title') === 'Glimm');
   await page.fill('#input', '/'); await page.click('#command-hint button >> nth=0'); await wait(800);
   check('the offer can be tapped', await page.textContent('#persona-title') === 'Mira');
   await say('/etc/hosts ist was?');

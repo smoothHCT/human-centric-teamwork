@@ -8,6 +8,7 @@ import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nex
 import { ENOUGH_ENGLISH, ageGroup, cardsFor, doneSentence, levelsFor, mark } from './course.js';
 import { button, createCourse, make } from './course-ui.js';
 import { inCrisis, readReply } from './reply.js';
+import { castOf } from './figures.js';
 
 const TRANSLATE = 'Translate the English sentence into German. Answer with the German translation only.';
 
@@ -18,6 +19,8 @@ export function createLesson(app) {
   let turns = []; // what the learner said in it
   let lastLine = null; // { en, de? } of the figure
   let helped = 0;
+  const given = new Set(); // the sentences „Hilf mir“ has shown in this scene
+  const own = new Set(); // those said before they were shown
   let mode = null; // 'path', 'round', 'scene', 'after' or 'review'; null: closed
   let english = { state: backend.english ? 'missing' : 'unavailable' };
   let voiceRow = null;
@@ -102,6 +105,7 @@ export function createLesson(app) {
   function dockFor(screenMode) {
     bar.parentElement.classList.toggle('in-path', screenMode === 'path');
     bar.parentElement.classList.toggle('in-round', screenMode === 'round');
+    bar.parentElement.classList.toggle('in-after', screenMode === 'after');
   }
 
   // Every screen begins here: what ran before is over.
@@ -112,6 +116,8 @@ export function createLesson(app) {
     reveal = null;
     voiceRow = null;
     mode = next;
+    // Outside a scene it is the chosen friend who is there.
+    if (next !== 'scene') app.figure?.(null);
     course.dropHead();
     hideBar();
     dockFor(next);
@@ -131,19 +137,20 @@ export function createLesson(app) {
   // ----------------------------------------------------------------- scenes
 
   function path() {
-    const coming = mode === null;
     course.path();
     backend.english?.ask();
-    if (coming) app.point?.(); // once, towards where it goes on
   }
 
   function play(which) {
     open('scene');
     scene = which;
+    app.figure?.(castOf(scene.id));
     memory.setLessons({ level: scene.level });
     history = [{ role: 'user', content: 'Hello.' }, { role: 'assistant', content: scene.opening }];
     turns = [];
     helped = 0;
+    given.clear();
+    own.clear();
     lastLine = { en: scene.opening, de: scene.openingDe };
 
     const levels = levelsFor(group());
@@ -180,6 +187,7 @@ export function createLesson(app) {
     app.hush();
     const bubble = line('user', text);
     turns.push(text);
+    for (const { en } of usedPhrases(scene, [text])) if (!given.has(en)) own.add(en);
     const mistake = correct(text);
     if (mistake) {
       bubble.after(make('div', { className: 'correction' },
@@ -222,6 +230,7 @@ export function createLesson(app) {
   function help() {
     const phrase = scene.phrases[helped % scene.phrases.length];
     helped += 1;
+    given.add(phrase.en);
     note(make('b', { textContent: phrase.en }), make('span', { textContent: phrase.de }));
     app.hush();
     say(phrase.en, 0.85);
@@ -253,17 +262,23 @@ export function createLesson(app) {
   function finish() {
     if (!turns.length) return leave();
     app.stop();
-    const { good, tip, cards } = summary(scene, turns);
-    const used = usedPhrases(scene, turns);
-    const replies = englishReplies(turns);
+    const { good, tip, cards } = summary(scene, turns, own);
+    const said = usedPhrases(scene, turns);
+    const used = said.filter(({ en }) => own.has(en));
+    const replies = englishReplies(turns, scene);
     const before = lessons();
     memory.setLessons({
       done: [...before.done, scene.id].slice(-SCENES.length * 3),
       cards: addCards(before.cards, cards, new Date()),
-      stations: mark(before, scene.id, { tried: replies >= ENOUGH_ENGLISH, used: used.map(({ en }) => en) }),
+      stations: mark(before, scene.id, {
+        tried: replies >= ENOUGH_ENGLISH,
+        used: used.map(({ en }) => en),
+        aided: said.filter(({ en }) => !own.has(en)).map(({ en }) => en),
+      }),
     });
     turns = [];
     mode = 'after';
+    app.figure?.(null); // the chosen friend celebrates
     const result = replies >= ENOUGH_ENGLISH
       ? course.reward({ kind: 'scene', scene: scene.id }, doneSentence('scene', scene, { used }))
       : null;
@@ -326,6 +341,7 @@ export function createLesson(app) {
     mode = null;
     voiceRow = null;
     reveal = null;
+    app.figure?.(null);
     course.dropHead();
     hideBar();
     dockFor(null);

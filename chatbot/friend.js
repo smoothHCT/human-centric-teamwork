@@ -337,7 +337,7 @@ export function question(plan, now = new Date()) {
 }
 
 // Seen on the lock screen: nothing personal, nothing that pulls at anyone.
-const CHECK_IN = 'Hey, wie geht’s dir? Wenn du magst, erzähl mal.';
+const CHECK_IN = 'Wenn du magst: Zeit für eine kurze Notiz, wie der Tag war.';
 
 // When the daily message is due next, or null if there is nothing to ask about.
 export function nextCheckIn(plans, now = new Date(), { hour = 18 } = {}) {

@@ -63,7 +63,13 @@ Keine Geste fällt zweimal gleich aus, und Kopf und Schultern gehen mit.
 
 - **Chats** (`memory.js`): Jeder Chat wird gespeichert, beim Öffnen ist der
   letzte wieder da. Fotos selbst werden nicht gespeichert.
-- **Charakter** (`personas.js`): fünf fertige Persönlichkeiten und eigene.
+- **Charakter:** Glimm (warmherzig) und die Glimmis Pling (fröhlich), Moos
+  (hört zu), Pfiff (frech) und Hopp (macht Mut), dazu eigene. Jede Figur hat
+  eigene Farben, Kopfform und Bewegungen (`figures.js`) und einen eigenen Ton
+  (`personas.js`). Alle sind von Anfang an da. Im Lernpfad spielt jede drei
+  Szenen; danach ist wieder die selbst gewählte da. Geht es um ein Leben in
+  Gefahr, fallen Rolle, Witze und lebhafte Gesten weg. Eine eigene Stimme je
+  Figur gibt es noch nicht.
 - **Über dich:** was sie sich gemerkt hat, zum Löschen und Ergänzen. Das Modell
   markiert Dauerhaftes mit `[merke: …]` (`reply.js`); für Name, Wohnort und
   Allergien gibt es zusätzlich feste Satzmuster. Das kleine Modell kann etwas
