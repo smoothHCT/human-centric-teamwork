@@ -32,6 +32,12 @@ ausgeführt mit ONNX Runtime; die Stimmen „Anna“ und „Mary“ stammen aus
 einmal auf **Stimme laden** tippen (140 MB). Der Knopf mit den zwei Pfeilen
 wechselt zwischen Anna und Mary, der Lautsprecher schaltet stumm.
 
+Zum Englischlernen gibt es dieselben zwei Stimmen mit dem englischen Modell, als
+eigenen Download (140 MB), der erst auf Wunsch geladen wird. Englisch wird nie mit
+dem deutschen Modell vorgelesen. Mit einem ElevenLabs-Schlüssel ist der Download
+nicht nötig. Zum Verstehen wird die Spracherkennung auf britisches Englisch
+gestellt.
+
 ## Fotos
 
 Der Kamera-Knopf im Eingabefeld öffnet Galerie oder Kamera. Gemma sieht sich

@@ -124,18 +124,19 @@ class ElevenLabs(private val key: String, private val base: String = "https://ap
         }
     }
 
-    /** Speaks [text], handing over 24 kHz sound while it arrives. */
-    fun speak(voice: String, text: String, stopped: () -> Boolean, play: (FloatArray) -> Unit) {
+    /** Speaks [text], in the language [language], handing over 24 kHz sound while it arrives. */
+    fun speak(voice: String, text: String, stopped: () -> Boolean, language: String = "de", play: (FloatArray) -> Unit) {
         if (newest) {
             val body = JSONObject()
                 .put("inputs", JSONArray().put(JSONObject().put("text", text).put("voice_id", voice)))
                 .put("model_id", "eleven_v4_turbo")
-                .put("language_code", "de")
+                .put("language_code", language)
             val connection = connect("$base/v1/text-to-dialogue/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body)
             if (connection.responseCode !in listOf(400, 401, 403, 404, 422)) return receive(connection, stopped, play)
             newest = false
             connection.disconnect()
         }
+        // (This model takes no language: it tells it from the text.)
         val body = JSONObject().put("text", text).put("model_id", "eleven_multilingual_v2")
         receive(connect("$base/v1/text-to-speech/$voice/stream?output_format=pcm_24000", mapOf("xi-api-key" to key), body), stopped, play)
     }

@@ -7,10 +7,12 @@ const MAX_CHATS = 60;
 const MAX_FACTS = 30;
 export const FACT_LENGTH = 120;
 
-const empty = () => ({ chats: [], current: null, facts: [], persona: 'warm', personas: [], friend: {} });
+const empty = () => ({ chats: [], current: null, facts: [], persona: 'warm', personas: [], friend: {}, lessons: {} });
 // Friend mode: whether it is on, what she is called, the daily message, and
 // what is coming up in the person's life (see friend.js).
 const NO_FRIEND = { on: false, name: '', daily: false, plans: [] };
+// Learn mode: the level, the scenes played and the sentences to repeat.
+const NO_LESSONS = { level: 'A1', done: [], cards: [] };
 
 // Notes that only differ in capitals or punctuation are the same note.
 const same = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -33,6 +35,7 @@ export function createMemory(storage = globalThis.localStorage) {
   data.facts = list(data.facts).filter((each) => typeof each === 'string');
   data.personas = list(data.personas).filter((each) => each?.id);
   data.friend = { ...data.friend, plans: list(data.friend?.plans).filter((each) => each?.what && each?.day) };
+  data.lessons = { ...data.lessons, done: list(data.lessons?.done), cards: list(data.lessons?.cards).filter((each) => each?.en && each?.de) };
 
   // If the storage is full, the oldest chats make room.
   function save() {
@@ -120,6 +123,14 @@ export function createMemory(storage = globalThis.localStorage) {
     friend: () => ({ ...NO_FRIEND, ...data.friend }),
     setFriend(change) {
       data.friend = { ...NO_FRIEND, ...data.friend, ...change };
+      save();
+    },
+
+    // ------------------------------------------------------------- learn mode
+
+    lessons: () => ({ ...NO_LESSONS, ...data.lessons }),
+    setLessons(change) {
+      data.lessons = { ...NO_LESSONS, ...data.lessons, ...change };
       save();
     },
 

@@ -116,6 +116,7 @@ function ollamaBackend() {
     ears: null, // the browser's recognition would send the sound to its maker
     clock: null,
     checkin: null,
+    english: null,
     keys: null,
     search: null,
     open: (url) => window.open(url, '_blank', 'noopener'),
@@ -194,6 +195,7 @@ function nativeBackend(bridge) {
   let keyListener = () => {};
   let ears = null; // listener for the speech recognition
   let onCheckin = null;
+  let onEnglish = null;
   const searches = new Map(); // id → resolve/reject
   const alarms = new Map(); // id → resolve/reject
 
@@ -210,6 +212,7 @@ function nativeBackend(bridge) {
     if (message.type === 'notice') return voice?.notice(message.text);
     if (message.type === 'keys') return keyListener(message);
     if (message.type === 'checkin') return onCheckin?.(message.allowed);
+    if (message.type === 'english') return onEnglish?.(message);
     if (message.type === 'mic') return ears?.mic(message);
     if (message.type === 'shared') return onShared?.(message);
     if (message.type === 'heard') return ears?.heard(message.text, message.final);
@@ -236,12 +239,12 @@ function nativeBackend(bridge) {
       watch(callbacks) { voice = callbacks; },
       load: () => post({ type: 'voice' }),
       next: () => post({ type: 'nextVoice' }),
-      say: (text, speed) => post({ type: 'say', text, speed }),
+      say: (text, speed, lang) => post({ type: 'say', text, speed, lang }),
       hush: () => post({ type: 'hush' }),
     },
     ears: {
       watch(callbacks) { ears = callbacks; },
-      listen: () => post({ type: 'listen' }),
+      listen: (lang) => post({ type: 'listen', lang }),
       stop: () => post({ type: 'unlisten' }),
     },
     clock: {
@@ -251,6 +254,12 @@ function nativeBackend(bridge) {
         post({ ...reminder, type: 'alarm', id });
       }),
       show: (timers) => post({ type: 'clock', timers }),
+    },
+    // The voice for learn mode, a download of its own.
+    english: {
+      watch(callback) { onEnglish = callback; },
+      ask: () => post({ type: 'english' }),
+      download: () => post({ type: 'english', download: true }),
     },
     // Friend mode's one message of the day, shown by the phone.
     checkin: {

@@ -18,26 +18,26 @@ import org.json.JSONObject
 class Ears(private val context: Context, private val send: (String) -> Unit) {
     private var recognizer: SpeechRecognizer? = null
     private var onDevice = false
-    private var deviceFailed = false // it cannot do German here
+    private val deviceFailed = HashSet<String>() // languages it cannot do here
     private var toldLevel = 0L
 
-    fun listen() {
+    fun listen(language: String = GERMAN) {
         stop()
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             return off("Dieses Handy hat keine Spracherkennung. Installiere oder aktualisiere die Google-App.")
         }
-        onDevice = !deviceFailed && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        onDevice = language !in deviceFailed && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         val next = if (onDevice && Build.VERSION.SDK_INT >= 31) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         } else {
             SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer = next
-        next.setRecognitionListener(listener(next))
+        next.setRecognitionListener(listener(next, language))
         next.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
         )
@@ -61,7 +61,7 @@ class Ears(private val context: Context, private val send: (String) -> Unit) {
     fun refused() = off("Ohne die Erlaubnis für das Mikrofon kann ich dich nicht hören.")
 
     // Only the recognizer in use is listened to.
-    private fun listener(own: SpeechRecognizer) = object : RecognitionListener {
+    private fun listener(own: SpeechRecognizer, language: String) = object : RecognitionListener {
         private fun current() = recognizer === own
 
         override fun onReadyForSpeech(params: Bundle?) {
@@ -90,18 +90,20 @@ class Ears(private val context: Context, private val send: (String) -> Unit) {
         override fun onError(error: Int) {
             if (!current()) return
             stop()
-            // German is not installed for the on-device one: use the other.
-            if (onDevice && error in listOf(ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE)) {
-                deviceFailed = true
-                return listen()
+            // The language is not installed for the on-device one: use the other.
+            val noLanguage = error == ERROR_LANGUAGE_NOT_SUPPORTED || error == ERROR_LANGUAGE_UNAVAILABLE
+            if (onDevice && noLanguage) {
+                deviceFailed.add(language)
+                return listen(language)
             }
+            val noNetwork = error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
             off(
-                when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "" // silence
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                when {
+                    error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "" // silence
+                    error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                         "Ohne die Erlaubnis für das Mikrofon kann ich dich nicht hören."
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                        "Die Spracherkennung braucht gerade Internet."
+                    language.startsWith("en") && (noLanguage || noNetwork) -> NO_ENGLISH
+                    noNetwork -> "Die Spracherkennung braucht gerade Internet."
                     else -> "Das Zuhören hat nicht geklappt (Fehler $error)."
                 },
             )
@@ -123,9 +125,14 @@ class Ears(private val context: Context, private val send: (String) -> Unit) {
     private fun heard(text: String, final: Boolean) =
         send(JSONObject().put("type", "heard").put("text", text).put("final", final).toString())
 
-    private companion object {
+    companion object {
+        const val GERMAN = "de-DE"
+
+        private const val NO_ENGLISH = "Englisch kann dein Handy gerade nicht erkennen. Geh online oder lade in den " +
+            "Einstellungen der Spracherkennung „Englisch (Vereinigtes Königreich)“ herunter. Tippen geht immer."
+
         // SpeechRecognizer's constants of these names came with Android 12.
-        const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
-        const val ERROR_LANGUAGE_UNAVAILABLE = 13
+        private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
+        private const val ERROR_LANGUAGE_UNAVAILABLE = 13
     }
 }

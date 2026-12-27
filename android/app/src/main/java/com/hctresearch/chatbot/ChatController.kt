@@ -75,7 +75,12 @@ class ChatController(
             }
             "voice" -> voice.load()
             "nextVoice" -> voice.next()
-            "say" -> voice.say(json.getString("text"))
+            "say" -> voice.say(
+                json.getString("text"),
+                english = json.optString("lang").startsWith("en"),
+                speed = json.optDouble("speed", 1.0).toFloat(),
+            )
+            "english" -> if (json.optBoolean("download")) voice.loadEnglish() else voice.reportEnglish()
             "hush" -> voice.hush()
             "keys" -> {
                 // A missing entry stays as it is; an empty one is removed.

@@ -5,6 +5,7 @@ import { createBackend } from './backend.js';
 import { readReply, newFacts, inCrisis, withHelp } from './reply.js';
 import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
+import { createLesson } from './lesson.js';
 import { FRIEND_RULES, addPlans, cancelPlans, duePlan, findPlans, markAsked, nextCheckIn, question as askAbout } from './friend.js';
 import { createLife, greeting } from './life.js';
 import { createGlass } from './glass.js';
@@ -198,7 +199,7 @@ function listen() {
   input.placeholder = 'Ich höre zu …';
   life.touched();
   pose('listening');
-  backend.ears.listen();
+  backend.ears.listen(lesson.playing() || lesson.reviewing() ? 'en-GB' : undefined);
   updateControls();
 }
 
@@ -642,7 +643,8 @@ function showActions(bubble) {
 messagesEl.addEventListener('click', (event) => {
   if (event.target.closest('button, a, .msg-actions')) return;
   if (String(getSelection())) return; // text is being marked
-  const bubble = event.target.closest('.message.user, .message.assistant');
+  // (A lesson's lines are not the chat's: no repeating, no German voice.)
+  const bubble = event.target.closest('.message.user:not(.lesson), .message.assistant:not(.lesson)');
   if (bubble) showActions(bubble);
   else closeActions();
 });
@@ -759,7 +761,7 @@ function recentHistory(asking = 0) {
 }
 
 // Streams one answer of the model into the bubble.
-async function generate(messages, bubble, turn) {
+async function generate(messages, bubble, turn, silent = false) {
   let raw = '';
   let text = '';
   let painting = 0;
@@ -803,8 +805,8 @@ async function generate(messages, bubble, turn) {
       painting ||= requestAnimationFrame(paint);
       pose('speaking');
       // With her voice on, the figure follows the sound and not the text.
-      if (!voicing && (voices.state !== 'ready' || muted)) avatar.pulse();
-      sayNewSentences(reply);
+      if (!voicing && (silent || voices.state !== 'ready' || muted)) avatar.pulse();
+      if (!silent) sayNewSentences(reply);
     }
   } finally {
     cancelAnimationFrame(painting);
@@ -966,6 +968,7 @@ function addClockLink(bubble, timers) {
 
 // Puts the stored chat on the screen (none: an empty one).
 function showChat() {
+  lesson.leave();
   stopListening();
   setPhoto(null);
   controller?.abort();
@@ -1047,11 +1050,88 @@ function notePlans(bubble, text) {
   if (fresh.length || kept.length < friend.plans.length) planCheckIn();
 }
 
+// ------------------------------------------------------------- learn mode
+
+const lesson = createLesson({
+  backend,
+  memory,
+  messages: messagesEl,
+  bar: $('lesson-bar'),
+  add: (role, text) => addMessage(role, text),
+  render,
+  glide,
+  hush,
+  send: (text) => send(text),
+  notice: showNotice,
+  update: updateControls,
+  generate: (messages, bubble, turn) => generate(messages, bubble, turn, true),
+  // One answer at a time, stopped by the same button as in the chat.
+  begin() {
+    if (controller) return null;
+    const turn = new AbortController();
+    turn.began = performance.now();
+    controller = turn;
+    setMood('neutral');
+    pose('thinking');
+    updateControls();
+    return turn;
+  },
+  end(turn) {
+    if (controller !== turn) return;
+    controller = null;
+    updateControls();
+    settle();
+    listenAgain();
+  },
+  // Whatever runs is over: an answer, her voice, the microphone.
+  stop() {
+    stopListening();
+    controller?.abort();
+    controller = null;
+    hush();
+    updateControls();
+    settle();
+  },
+  clear() {
+    closeActions();
+    controller?.abort();
+    controller = null;
+    messagesEl.textContent = '';
+  },
+  restore: () => showChat(),
+  // The microphone only: hands-free goes on after she has spoken.
+  closeMic() {
+    if (!listening) return;
+    backend.ears.stop();
+    quiet();
+  },
+  // In English; the German voice is never given these words.
+  say(text, speed) {
+    const words = speakable(text);
+    if (muted || !words || (document.hidden && backend.ears)) return;
+    this.closeMic(); // or she would hear herself
+    voicing = true;
+    pose('speaking');
+    avatar.express(faceFor(text), Math.max(1.8, words.length / 14));
+    backend.voice.say(words, speed, 'en');
+    updateControls();
+  },
+});
+
+function startLesson() {
+  if (!ready) return showNotice('Sobald das Modell bereit ist, geht es los.');
+  keepPending();
+  stopListening();
+  setPhoto(null);
+  hush();
+  lesson.start();
+}
+
 // Something is over: she asks how it went, by herself. The hidden line before
 // it keeps the chat a conversation of turns for the model.
 function askBack() {
   const friend = memory.friend();
-  if (!friend.on || !ready || controller || voicing || listening || document.hidden || input.value || photo
+  if (!friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
     || document.querySelector('dialog[open]')) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
@@ -1094,19 +1174,25 @@ function setPhoto(chosen) {
 
 // ---------------------------------------------------------------- commands
 
-// "/freund" switches friend mode on, "/freund aus" off. Only a line that is
-// nothing but a command counts; anything else is an ordinary message.
+// "/freund" switches friend mode on, "/lernen" starts learn mode; with "aus"
+// after it, off again. Only a line that is nothing but a command counts;
+// anything else is an ordinary message.
 const COMMAND = /^\/(\p{L}+)(?:\s+(an|aus))?$/iu;
 const commandHint = $('command-hint');
 
 function runCommand(text) {
   const [, name, how] = text.match(COMMAND) ?? [];
   if (!name) return false;
-  if (name.toLowerCase() !== 'freund') {
-    showNotice(`„/${name}“ kenne ich nicht. Es gibt /freund.`);
+  const on = how?.toLowerCase() !== 'aus';
+  if (name.toLowerCase() === 'lernen') {
+    if (on) startLesson();
+    else lesson.leave();
     return true;
   }
-  const on = how?.toLowerCase() !== 'aus';
+  if (name.toLowerCase() !== 'freund') {
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt /freund und /lernen.`);
+    return true;
+  }
   const was = memory.friend().on;
   if (on !== was) friendChanged({ on });
   showNotice(on
@@ -1117,9 +1203,20 @@ function runCommand(text) {
 
 function showCommandHint() {
   const typed = input.value.trim().toLowerCase();
-  const on = memory.friend().on;
-  commandHint.hidden = !(typed.startsWith('/') && (on ? '/freund aus' : '/freund').startsWith(typed));
-  commandHint.textContent = on ? '/Freund aus · Freund-Modus ausschalten' : '/Freund · Freund-Modus einschalten';
+  const offers = [
+    memory.friend().on ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten'],
+    lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch üben'],
+  ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
+  commandHint.hidden = !offers.length;
+  commandHint.replaceChildren(...offers.map(([command, label]) => {
+    const offer = button(label, () => {
+      clearField();
+      runCommand(command);
+      updateControls();
+    });
+    offer.addEventListener('pointerdown', (event) => event.preventDefault()); // the keyboard stays
+    return offer;
+  }));
 }
 
 function clearField() {
@@ -1127,13 +1224,6 @@ function clearField() {
   input.style.height = '';
   commandHint.hidden = true;
 }
-
-commandHint.addEventListener('pointerdown', (event) => event.preventDefault()); // the keyboard stays
-commandHint.addEventListener('click', () => {
-  runCommand(memory.friend().on ? '/freund aus' : '/freund');
-  clearField();
-  updateControls();
-});
 
 $('composer').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -1154,6 +1244,18 @@ $('composer').addEventListener('submit', (event) => {
     return updateControls();
   }
   if (!ready) return;
+  if (lesson.playing()) {
+    if (photo) return showNotice('Beim Üben gehen keine Fotos.');
+    clearField();
+    lesson.answer(text.slice(0, MAX_QUESTION));
+    return life.sent();
+  }
+  if (lesson.reviewing()) {
+    clearField();
+    lesson.attempt(text);
+    return updateControls();
+  }
+  lesson.leave(); // the look back is over: this is for the chat
   if (!online() && text.length > MAX_QUESTION) {
     // It stays in the field, to be shortened.
     if (!messagesEl.querySelector('.message.error:last-child')) {
@@ -1275,7 +1377,7 @@ const menu = createMenu({
   backend,
   newChat,
   openChat(id) {
-    if (id === memory.currentId()) return; // a reply may be on its way
+    if (id === memory.currentId() && !lesson.active()) return; // a reply may be on its way
     keepPending();
     memory.open(id);
     showChat();
@@ -1284,6 +1386,7 @@ const menu = createMenu({
   chatRemoved: showChat,
   usePersona,
   friendChanged,
+  learn: () => startLesson(),
 });
 $('menu-button').addEventListener('click', () => {
   stopListening();

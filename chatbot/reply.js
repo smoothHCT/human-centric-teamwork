@@ -61,7 +61,19 @@ const CRISIS = new RegExp([
   'selbstverletz', 'verletze mich (?:\\p{L}+ )?selbst', 'besser (?:dran )?ohne mich',
 ].join('|'), 'iu');
 
-export const inCrisis = (message) => CRISIS.test(message);
+// The same in English, which is spoken in learn mode.
+const CRISIS_EN = new RegExp([
+  'kill(?:ing)? my ?self', '(?:end(?:ing)?|tak(?:e|ing)) my (?:own )?life', 'suicid', '(?<!\\p{L})hang(?:ing)? myself',
+  '(?<!(?:not|n[\'’]?t) )(?:want(?: to)?|wanna|wish (?:to|i could)) die(?!\\p{L})(?! (?:of|from) laughing)', 'wish i (?:was|were) dead', '(?:better off|rather be) dead',
+  'better off without me',
+  '(?:do not|don[\'’]?t) want to (?:live|be alive)(?=\\s*(?:$|[.!?,]| any ?more))', '(?:do not|don[\'’]?t) want to be here any ?more',
+  '(?:no reason|nothing) (?:left )?to live(?: for)?(?!\\p{L})(?! (?:in|with|near|at)(?!\\p{L}))', 'tired of (?:living(?! (?:in|with|near|at)(?!\\p{L}))|being alive)',
+  '(?:want|wish|hope)(?: (?!not)\\p{L}+){0,6} (?:never|not) (?:to )?wake up(?!\\p{L})(?! (?:the|my|him|her|them|anyone|late|early|before|until|too)(?!\\p{L}))',
+  '(?:want(?: to)?|wanna|going to) (?:hurt|harm|cut) myself', 'self[- ]?harm',
+  '(?:i am|i[\'’]?m|have been|i[\'’]?ve been) (?:cutting|harming|hurting) myself(?! (?:a|an|some|off|shaving)(?!\\p{L}))',
+].join('|'), 'iu');
+
+export const inCrisis = (message) => CRISIS.test(message) || CRISIS_EN.test(message);
 
 // What is always said then, should the model leave it out.
 export const HELP = 'Die Telefonseelsorge ist kostenlos und Tag und Nacht für dich da: 0800 111 0 111 oder 116 123. '

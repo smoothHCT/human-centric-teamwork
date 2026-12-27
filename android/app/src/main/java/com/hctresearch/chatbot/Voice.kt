@@ -9,6 +9,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -28,17 +30,28 @@ import org.json.JSONObject
 
 /**
  * The figure's voice: ElevenLabs online if the person has entered a key,
- * otherwise the speech model on the phone. Sound is played while it is still
- * being made. Main thread only.
+ * otherwise the speech model on the phone, one for German and one for English.
+ * Sound is played while it is still being made. Main thread only.
  */
 class Voice(
     private val context: Context,
     private val send: (String) -> Unit,
+    // The English voice on the phone, a download of its own, only for learning.
+    private val englishStore: VoiceStore = VoiceStore(context, english = true),
     private val elevenLabs: (String) -> ElevenLabs = { ElevenLabs(it) },
 ) {
     // epoch -1: only loads the model
-    private class Line(val epoch: Int, val text: String, val voice: String, val online: ElevenLabs? = null)
-    private class Chunk(val epoch: Int, val samples: FloatArray?, val rate: Int) // no samples: line finished
+    private class Line(
+        val epoch: Int,
+        val text: String,
+        val voice: String,
+        val online: ElevenLabs? = null,
+        val english: Boolean = false,
+        val speed: Float = 1f,
+    )
+
+    // no samples: line finished
+    private class Chunk(val epoch: Int, val samples: FloatArray?, val rate: Int, val speed: Float = 1f)
 
     private val scope = MainScope()
     private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
@@ -59,6 +72,12 @@ class Voice(
     private var progress = 0.0
     private var detail = ""
 
+    private val englishTrial = Guard(context, prefs, "english")
+    private var englishState = if (englishComplete()) "ready" else "missing"
+    private var englishProgress = 0.0
+    private var englishProblem = ""
+    private var englishAsked = false // the page wants to hear of changes
+
     // Set while ElevenLabs is in use.
     private var online: ElevenLabs? = null
     private var speakers = emptyList<ElevenLabs.Speaker>()
@@ -72,6 +91,10 @@ class Voice(
         if (state == "ready" && trial.broken) {
             state = "error"
             detail = "Die Stimme hat die App beendet."
+        }
+        if (englishState == "ready" && englishTrial.broken) {
+            englishState = "error"
+            englishProblem = "Die englische Stimme hat die App beendet."
         }
         // Version 1.2 downloaded another voice model; free that space.
         scope.launch(Dispatchers.IO) {
@@ -95,6 +118,7 @@ class Voice(
         onlineError = ""
         signingIn = false
         report()
+        tellEnglish()
         if (key.isNotEmpty()) signIn()
     }
 
@@ -114,6 +138,7 @@ class Voice(
                 speaker = found.indexOfFirst { it.id == prefs.getString(ONLINE_CHOICE, null) }.coerceAtLeast(0)
                 onlineError = ""
                 report()
+                tellEnglish()
             } catch (e: Exception) {
                 Log.w(TAG, "ElevenLabs not usable", e)
                 if (asked != key) return@launch
@@ -171,6 +196,62 @@ class Voice(
         }
     }
 
+    /** Tells the page how things stand with the English voice. */
+    fun reportEnglish() {
+        englishAsked = true
+        // An earlier screen's download may have finished meanwhile.
+        if (englishState == "missing" && englishComplete()) englishState = "ready"
+        val now = if (online != null) "ready" else englishState // ElevenLabs speaks English too
+        val status = JSONObject().put("type", "english").put("state", now)
+        if (now == "downloading") {
+            status.put("received", (englishProgress * englishStore.size).toLong()).put("total", englishStore.size)
+        }
+        if (now == "error") status.put("text", englishProblem)
+        send(status.toString())
+    }
+
+    /** Downloads the English voice: only when the person asks for it. */
+    fun loadEnglish() {
+        englishAsked = true
+        if (online != null || englishState == "downloading") return reportEnglish()
+        englishTrial.reset() // asked for by hand: try again
+        if (englishComplete()) return showEnglish("ready")
+        showEnglish("downloading")
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    englishStore.download { fraction ->
+                        scope.launch { if (englishState == "downloading") showEnglish("downloading", fraction) }
+                    }
+                }
+                showEnglish("ready")
+            } catch (e: Exception) {
+                Log.e(TAG, "English voice download failed", e)
+                showEnglish(
+                    "error",
+                    problem = when (e) {
+                        is IllegalStateException -> e.message.orEmpty() // already in German
+                        is IOException -> explain("Download", e)
+                        else -> "Die englische Stimme ließ sich nicht laden."
+                    },
+                )
+            }
+        }
+    }
+
+    private fun englishComplete() = runCatching { englishStore.isComplete }.getOrDefault(false)
+
+    private fun tellEnglish() {
+        if (englishAsked) reportEnglish()
+    }
+
+    private fun showEnglish(state: String, progress: Double = 0.0, problem: String = "") {
+        englishState = state
+        englishProgress = progress
+        englishProblem = problem
+        tellEnglish()
+    }
+
     // While she speaks, music lowers itself. A call, another app that wants the
     // sound, or pulled headphones end what she is saying.
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -224,17 +305,27 @@ class Voice(
         }
     }
 
-    fun say(text: String) {
+    /**
+     * Says [text]. English is only ever said by ElevenLabs or the English model,
+     * and may be said slower; without either, the page is told that it is over.
+     */
+    fun say(text: String, english: Boolean = false, speed: Float = 1f) {
         // The network may be back.
         if (hasKey && online == null) signIn(quietly = true)
         val service = online
-        if (text.isBlank() || (service == null && state != "ready")) return
+        if (english && englishState == "missing" && englishComplete()) englishState = "ready"
+        val ready = service != null || (if (english) englishState else state) == "ready"
+        if (text.isBlank() || !ready) {
+            if (english && pending == 0) scope.launch { spoken() } // the page waits for the end
+            return
+        }
         if (!claim()) {
             if (pending == 0) scope.launch { spoken() } // the page waits for the end
             return
         }
         pending++
-        lines.trySend(Line(epoch, text, if (service != null) speakers[speaker].id else VOICES[chosen].first, service))
+        val voice = if (service != null) speakers[speaker].id else VOICES[chosen].first
+        lines.trySend(Line(epoch, text, voice, service, english, if (english) speed.coerceIn(SLOWEST, FASTEST) else 1f))
     }
 
     /** [tell] the page, unless it asked for this itself. */
@@ -275,7 +366,15 @@ class Voice(
 
     private suspend fun synthesize() {
         var engine: PocketTts? = null
+        var speaksEnglish = false // the language of the model that is loaded
         val loaded = HashMap<String, PocketTts.Speaker>()
+        val spokenBefore = HashSet<Boolean>() // the languages that have worked
+        fun unload() {
+            loaded.values.forEach { it.close() }
+            loaded.clear()
+            engine?.close()
+            engine = null
+        }
         try {
             for (line in lines) {
                 var voice = line.voice
@@ -283,8 +382,8 @@ class Voice(
                 val service = line.online
                 if (service != null && line.epoch == epoch) {
                     try {
-                        service.speak(line.voice, line.text, { line.epoch != epoch }) {
-                            chunks.trySend(Chunk(line.epoch, it, ONLINE_RATE))
+                        service.speak(line.voice, line.text, { line.epoch != epoch }, if (line.english) "en" else "de") {
+                            chunks.trySend(Chunk(line.epoch, it, ONLINE_RATE, line.speed))
                         }
                         local = false
                     } catch (e: Exception) { // no network, no credits left, wrong key
@@ -295,22 +394,34 @@ class Voice(
                             val message = explain("ElevenLabs", e).take(160)
                             scope.launch { notice(message) }
                             voice = VOICES[chosen].first // fall back to the phone's own model
-                            local = runCatching { store.isComplete }.getOrDefault(false)
+                            local = runCatching {
+                                if (line.english) englishStore.isComplete && !englishTrial.broken else store.isComplete
+                            }.getOrDefault(false)
                         }
                     }
                 }
                 try {
                     if (local && (line.epoch == -1 || line.epoch == epoch)) {
-                        val first = engine == null
-                        if (first) trial.begin()
-                        val tts = engine ?: PocketTts(store.folder, THREADS).also { engine = it }
+                        // Only one of the two models is kept in memory: each is large.
+                        if (speaksEnglish != line.english) {
+                            unload()
+                            speaksEnglish = line.english
+                        }
+                        val first = line.english !in spokenBefore
+                        val guard = if (line.english) englishTrial else trial
+                        if (first) guard.begin()
+                        val folder = if (line.english) englishStore.folder else store.folder
+                        val tts = engine ?: PocketTts(folder, THREADS).also { engine = it }
                         val speaker = loaded.getOrPut(voice) { tts.speaker(voice) }
                         // A first short sentence proves that speaking works.
-                        if (first) tts.speak("Hallo.", speaker, { false }) {}
-                        if (first) trial.success()
+                        if (first) {
+                            tts.speak(if (line.english) "Hello." else "Hallo.", speaker, { false }) {}
+                            guard.success()
+                            spokenBefore.add(line.english)
+                        }
                         if (line.text.isNotEmpty()) {
                             val pacer = Pacer(line.text.length / LETTERS_PER_SECOND, tts.sampleRate, { sound ->
-                                chunks.trySend(Chunk(line.epoch, sound, tts.sampleRate))
+                                chunks.trySend(Chunk(line.epoch, sound, tts.sampleRate, line.speed))
                             })
                             tts.speak(line.text, speaker, { line.epoch != epoch }, pacer::add)
                             pacer.finish()
@@ -318,19 +429,23 @@ class Voice(
                     }
                 } catch (e: Throwable) { // also a missing native library or too little memory
                     Log.e(TAG, "speech synthesis failed", e)
-                    trial.end() // it did not crash
-                    val message = "Stimme: ${e.message ?: e.javaClass.simpleName}"
-                    scope.launch { show("error", detail = message.take(120)) }
+                    (if (line.english) englishTrial else trial).end() // it did not crash
+                    val message = "Stimme: ${e.message ?: e.javaClass.simpleName}".take(120)
+                    scope.launch {
+                        if (line.english) showEnglish("error", problem = "Englische $message")
+                        else show("error", detail = message)
+                    }
                 }
                 chunks.trySend(Chunk(line.epoch, null, 0))
             }
         } finally {
-            loaded.values.forEach { it.close() }
-            engine?.close()
+            unload()
             chunks.close()
         }
     }
 
+    private var pacedTrack: AudioTrack? = null // the one whose speed was set, and to what
+    private var paced = 1f
     private var mouth: Mouth? = null
     private var mouthRate = 0
     private var heardUntil = 0L // when what has been written so far will have been heard
@@ -351,8 +466,9 @@ class Voice(
                         }
                     } else if (chunk.epoch == epoch) {
                         val output = track ?: createTrack(chunk.rate).also { track = it }
+                        val speed = pace(output, chunk.speed)
                         output.play()
-                        write(output, samples, chunk.rate, chunk.epoch)
+                        write(output, samples, chunk.rate, chunk.epoch, speed)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "playback failed", e)
@@ -366,11 +482,26 @@ class Voice(
         }
     }
 
-    private fun write(output: AudioTrack, samples: FloatArray, rate: Int, of: Int) {
+    // Slower without sounding deeper. German is always played as it was made.
+    // Returns the speed the track really plays at.
+    private fun pace(output: AudioTrack, speed: Float): Float {
+        if (output !== pacedTrack) { // a new track plays as made
+            pacedTrack = output
+            paced = 1f
+        }
+        if (speed != paced) {
+            runCatching { output.playbackParams = PlaybackParams().allowDefaults().setSpeed(speed) }
+                .onSuccess { paced = speed }
+                .onFailure { Log.w(TAG, "playback speed not supported", it) }
+        }
+        return paced
+    }
+
+    private fun write(output: AudioTrack, samples: FloatArray, rate: Int, of: Int, speed: Float) {
         var at = 0
         while (at < samples.size && of == epoch) {
             val count = minOf(SLICE, samples.size - at)
-            shape(samples, at, count, rate, of)
+            shape(samples, at, count, rate, of, speed)
             val written = output.write(samples, at, count, AudioTrack.WRITE_BLOCKING)
             if (written < 0) { // a dead track would keep her silent until a restart
                 output.release()
@@ -409,7 +540,7 @@ class Voice(
 
     // The writing runs ahead of the sound by what the buffer holds. So each shape goes to the
     // page with the time until its sound leaves the speaker.
-    private fun shape(samples: FloatArray, at: Int, count: Int, rate: Int, of: Int) {
+    private fun shape(samples: FloatArray, at: Int, count: Int, rate: Int, of: Int, speed: Float) {
         val analysis = mouth?.takeIf { mouthRate == rate } ?: Mouth(rate).also {
             mouth = it
             mouthRate = rate
@@ -431,9 +562,10 @@ class Voice(
             wide.put((shape.wide * 100).roundToInt() / 100.0)
             loud.put((shape.loud * 100).roundToInt() / 100.0)
         }
-        val json = JSONObject().put("type", "mouth").put("in", heardUntil - now).put("step", count * 1000.0 / rate / shapes)
+        val json = JSONObject().put("type", "mouth").put("in", heardUntil - now)
+            .put("step", count * 1000.0 / rate / shapes / speed)
             .put("open", open).put("wide", wide).put("loud", loud).toString()
-        heardUntil += count * 1000L / rate
+        heardUntil += (count * 1000L / rate / speed).toLong()
         scope.launch { send(json) }
     }
 
@@ -456,6 +588,8 @@ class Voice(
         const val STEP_MS = 20
         const val OUTPUT_MS = 80L // about how long a phone takes from buffer to speaker
         const val LETTERS_PER_SECOND = 14.0 // how fast the voices talk
+        const val SLOWEST = 0.7f // for English; beyond these it no longer sounds natural
+        const val FASTEST = 1.2f
         val VOICES = listOf("anna" to "Anna", "mary" to "Mary") // file name to label
         val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
     }

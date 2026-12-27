@@ -62,7 +62,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   check('without friend mode she is the character again', await page.textContent('#persona-title') === 'Warmherzig');
   await page.evaluate(() => { window.__sent = []; }); // (listening twice would note everything twice)
   await page.fill('#input', '/Fr');
-  check('typing a slash offers the command', (await page.textContent('#command-hint')).startsWith('/Freund ·') && await page.isVisible('#command-hint'));
+  check('typing a slash offers the command', (await page.textContent('#command-hint button >> nth=0')).startsWith('/Freund ·') && await page.isVisible('#command-hint'));
   await page.screenshot({ path: __dirname + '/../out/friend-command.png' });
   await page.fill('#input', '/Freund'); await page.click('#send'); await wait(800);
   check('/Freund switches it on', await page.textContent('#persona-title') === 'Mira');
@@ -70,7 +70,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   check('the hint is gone', !(await page.isVisible('#command-hint')));
   await page.fill('#input', '/freund aus'); await page.press('#input', 'Enter'); await wait(800);
   check('/freund aus switches it off', await page.textContent('#persona-title') === 'Warmherzig');
-  await page.fill('#input', '/'); await page.click('#command-hint'); await wait(800);
+  await page.fill('#input', '/'); await page.click('#command-hint button >> nth=0'); await wait(800);
   check('the offer can be tapped', await page.textContent('#persona-title') === 'Mira');
   await say('/etc/hosts ist was?');
   check('other text with a slash is a message', (await sent('generate')).length === 1);

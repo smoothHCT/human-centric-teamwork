@@ -12,6 +12,10 @@ for (const text of ['Ich lache mich tot', 'Die Arbeit bringt mich noch um den Ve
   'Wie wird das Wetter?', 'Ich habe mich beim Kochen geschnitten']) {
   assert.ok(!inCrisis(text), text);
 }
+for (const text of ['I want to kill myself', 'i wanna die', "I don't want to live anymore", 'everyone would be better off without me',
+  'I want to go to sleep and never wake up', 'I have been cutting myself']) assert.ok(inCrisis(text), text);
+for (const text of ["I don't want to die", 'I do not want to live in Berlin', 'I cut myself while cooking', 'I am dying for a coffee',
+  'This job is killing me', 'I never wake up before eight']) assert.ok(!inCrisis(text), text);
 assert.match(withHelp('[happy] Ich bin da.'), /0800 111 0 111/);
 assert.match(withHelp(''), /112/);
 assert.equal(withHelp('[sad] Ruf 0800 111 0 111 an.'), '[sad] Ruf 0800 111 0 111 an.');

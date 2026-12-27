@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private val clock = PhoneClock(this)
     private val checkIn by lazy { CheckIn(this) }
     private var askingToNotify = false
+    private var listeningIn = Ears.GERMAN // for after the question about the microphone
     private var page: JavaScriptReplyProxy? = null
     private var clockHeight = 0f // of the status bar, in the page's pixels
     private var shared: JSONObject? = null // from another app, waiting for the page
@@ -133,7 +134,7 @@ class MainActivity : Activity() {
         val json = runCatching { JSONObject(message) }.getOrNull() ?: return
         deliverShared() // the page is listening now
         when (json.optString("type")) {
-            "listen" -> listen()
+            "listen" -> listen(json.optString("lang").ifEmpty { Ears.GERMAN })
             "unlisten" -> ears.stop()
             "alarm" -> page?.postMessage(
                 JSONObject().put("type", "alarmed").put("id", json.getInt("id")).put("error", clock.set(json)).toString(),
@@ -185,10 +186,11 @@ class MainActivity : Activity() {
         listener.postMessage(waiting.toString())
     }
 
-    private fun listen() {
+    private fun listen(language: String) {
+        listeningIn = language
         controller.pause() // she must not hear herself
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            ears.listen()
+            ears.listen(language)
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
         }
@@ -217,7 +219,7 @@ class MainActivity : Activity() {
             return answerCheckIn()
         }
         if (requestCode != MICROPHONE || !::ears.isInitialized) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ears.listen() else ears.refused()
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ears.listen(listeningIn) else ears.refused()
     }
 
     // The page stays light also when the phone turns dark: the bars must too.

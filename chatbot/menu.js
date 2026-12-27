@@ -50,7 +50,7 @@ const MODELS = {
 
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
-export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged }) {
+export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, learn }) {
   const dialog = $('menu');
   const form = $('persona-form');
   let tab = 'chats';
@@ -245,6 +245,10 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   });
   head.addEventListener('pointerup', release);
   head.addEventListener('pointercancel', release);
+  $('learn-start').addEventListener('click', () => {
+    dialog.close();
+    learn();
+  });
   $('new-chat').addEventListener('click', () => {
     dialog.close();
     newChat();
