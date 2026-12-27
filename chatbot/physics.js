@@ -126,7 +126,7 @@ const STATIONS = [
     image: 'img/physik/zwei-maenner.jpg',
     caption: 'Caspar David Friedrich, „Zwei Männer in Betrachtung des Mondes“, um 1825. Metropolitan Museum of Art, gemeinfrei.',
     alt: 'Zwei Männer stehen an einem Waldweg unter einem alten Baum und schauen zur schmalen Mondsichel.',
-    question: 'Die Erde zieht den Apfel an – und den Mond auch. Warum fällt er den beiden nicht vor die Füße?',
+    question: 'Die Erde zieht einen Apfel an – und den Mond auch. Warum fällt der Mond den beiden Männern nicht vor die Füße?',
     guesses: ['So weit oben gibt es keine Schwerkraft', 'Er fällt, aber immer vorbei', 'Etwas hält ihn oben fest'],
     experiment: [
       { text: 'Roll einen weichen kleinen Ball vom Tisch, erst langsam, dann schneller. Wo landet er?' },
