@@ -8,7 +8,7 @@ import { FIGURES } from './figures.js';
 import { enoughToday, shuffled, standing } from './course.js';
 import { button, make } from './course-ui.js';
 import { inCrisis } from './reply.js';
-import { CAPTION, CHAPTER, markPhysics, nextPhysics, physicsCards, progress, recallCard, ringOf, stateOf, stationsFor } from './physics.js';
+import { CHAPTER, markPhysics, nextPhysics, physicsCards, progress, recallCard, ringOf, stateOf, stationsFor } from './physics.js';
 
 /** host: { group(), open(mode), leave(), danger(text) } */
 export function createPhysics(app, host, course) {
@@ -133,7 +133,7 @@ export function createPhysics(app, host, course) {
     const { station } = run;
     sheet(run, 'look',
       painting(station, 'painting'),
-      make('p', { className: 'small', textContent: CAPTION }),
+      make('p', { className: 'small', textContent: station.caption }),
       make('p', { textContent: 'Schau einen Moment. Was passiert hier?' }));
     under('Weiter', () => onward(run));
   }

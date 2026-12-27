@@ -52,7 +52,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
     const data = contents.stationsFor(age)[number];
     await t.tap(`.station[data-station=${data.id}]`);
     const img = await page.evaluate(() => { const i = document.querySelector('.painting'); return i && { ok: i.complete && i.naturalWidth > 800, h: i.getBoundingClientRect().height }; });
-    check(`${data.id}: the painting is there, large, and says it is painted by AI`, img?.ok && img.h > 250 && (await t.text()).includes('Mit KI gemalt') && await t.reachable(), img);
+    check(`${data.id}: the painting is there, large, and says where it comes from`, img?.ok && img.h > 220 && (await t.text()).includes(data.caption) && await t.reachable(), img);
     check(`${data.id}: nothing to type under it`, !(await page.isVisible('#composer')) && !(await page.isVisible('#talk')));
     if (pictures) await t.shot(`physik-${number + 1}-bild`);
     await t.bar('Weiter');

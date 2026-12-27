@@ -790,9 +790,9 @@ body[data-age="teen"] .under-18 { display: block; }
 .station img { display: block; width: 100%; height: 130px; object-fit: cover; }
 .station.current img { height: 176px; }
 .station img[data-station="apfel"] { object-position: 50% 36%; }
-.station img[data-station="feder"], .strip[data-station="feder"] { object-position: 50% 38%; }
-.station img[data-station="wasser"], .strip[data-station="wasser"] { object-position: 50% 24%; }
-.station img[data-station="mond"], .strip[data-station="mond"] { object-position: 50% 12%; }
+.station img[data-station="feder"], .strip[data-station="feder"] { object-position: 50% 82%; }
+.station img[data-station="wasser"], .strip[data-station="wasser"] { object-position: 50% 65%; }
+.station img[data-station="mond"], .strip[data-station="mond"] { object-position: 50% 55%; }
 .station em { position: absolute; top: 10px; left: 10px; padding: 5px 11px; border-radius: 999px; background: var(--tint-fill); color: #fff; font-size: 12px; font-style: normal; font-weight: 700; }
 .station .words { display: flex; flex-direction: column; gap: 2px; padding: 10px 52px 12px 14px; }
 .station .words b { font-size: 16px; line-height: 1.25; }

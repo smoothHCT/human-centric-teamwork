@@ -7,7 +7,6 @@ const RANK = { kid: 0, teen: 1, adult: 2 };
 export const fits = (group, from = 'kid') => RANK[group] >= RANK[from];
 const only = (group, list) => list.filter((each) => fits(group, each.from));
 
-export const CAPTION = 'Mit KI gemalt. So stellt man es sich vor, es ist kein Foto.';
 export const CHAPTER = 'Schwerkraft';
 
 const STATIONS = [
@@ -18,6 +17,7 @@ const STATIONS = [
     answer: 'Zur Mitte der Erde.',
     friend: 'warm',
     image: 'img/physik/apfel.jpg',
+    caption: 'Mit KI gemalt. So stellt man es sich vor, es ist kein Foto.',
     alt: 'Ein Mann lehnt an einem Apfelbaum. Ein Apfel fällt. Am Abendhimmel steht der Mond.',
     question: 'Der Apfel fällt nach unten. Aber wo ist eigentlich „unten“?',
     guesses: ['Für alle Menschen dieselbe Richtung im Weltall', 'Zur Mitte der Erde', 'Dahin, wo der Apfel will'],
@@ -47,14 +47,15 @@ const STATIONS = [
   },
   {
     id: 'feder',
-    name: 'Stein und Feder',
+    name: 'Schwer und leicht',
     title: 'Fällt Schweres schneller?',
     answer: 'Vor allem die Luft bremst.',
     friend: 'witty',
-    image: 'img/physik/feder.jpg',
-    alt: 'Eine Hand hat gerade einen Stein und eine Feder losgelassen. Der Stein ist fast unten, die Feder schwebt noch.',
-    question: 'Die Feder hängt noch in der Luft, der Stein ist fast unten. Liegt das am Gewicht?',
-    guesses: ['Ja, Schweres fällt immer schneller', 'Nein, etwas anderes bremst die Feder', 'Beides spielt mit'],
+    image: 'img/physik/seifenblasen.jpg',
+    caption: 'Jean Siméon Chardin, „Seifenblasen“, um 1733. Metropolitan Museum of Art, gemeinfrei.',
+    alt: 'Ein junger Mann lehnt sich aus einem Fenster und bläst eine große Seifenblase. Ein Kind schaut zu.',
+    question: 'Die Seifenblase sinkt ganz langsam, ein Stein wäre gleich unten. Liegt das am Gewicht?',
+    guesses: ['Ja, Schweres fällt immer schneller', 'Nein, etwas anderes bremst die Blase', 'Beides spielt mit'],
     experiment: [
       { text: 'Lass aus Bauchhöhe zugleich los: ein Taschenbuch und ein Blatt Papier.' },
       { text: 'Knülle das Blatt fest zusammen und lass noch einmal beides zugleich los.' },
@@ -64,7 +65,7 @@ const STATIONS = [
     skipped: 'So geht es aus: Das Buch ist vor dem flachen Blatt unten. Zusammengeknüllt fällt das Blatt fast so schnell wie das Buch. Und oben auf dem Buch bleibt das kleine Blatt liegen.',
     observe: [{ options: ['Geknüllt war das Blatt fast so schnell wie das Buch', 'Geknüllt war es genauso langsam wie flach'], usual: 0 }],
     explain: [
-      { text: 'Die Luft bremst. Ein flaches Blatt wird stark gebremst, ein Knäuel kaum. Oben auf dem Buch bleibt das Blatt liegen, weil das Buch die Luft für das Blatt aus dem Weg schiebt. Ohne Luft fallen Feder und Stein gleich schnell. Auf dem Mond, wo es keine Luft gibt, hat ein Astronaut 1971 einen Hammer und eine Feder fallen lassen: Beide kamen zugleich an.' },
+      { text: 'Die Luft bremst. Ein flaches Blatt wird stark gebremst, ein Knäuel kaum. Eine Seifenblase ist fast nur Luft, darum schwebt sie beinahe. Oben auf dem Buch bleibt das Blatt liegen, weil das Buch die Luft für das Blatt aus dem Weg schiebt. Ohne Luft fallen Feder und Stein gleich schnell. Auf dem Mond, wo es keine Luft gibt, hat ein Astronaut 1971 einen Hammer und eine Feder fallen lassen: Beide kamen zugleich an.' },
       { from: 'teen', text: 'An mehr Masse zieht die Erde stärker, aber mehr Masse ist auch schwerer in Bewegung zu bringen. Beides gleicht sich genau aus.' },
       { from: 'adult', text: 'Der Luftwiderstand wächst mit der Geschwindigkeit, bis er das Gewicht ausgleicht; dann wird der Fall nicht mehr schneller. In Luft spielt die Masse deshalb doch mit: Bei gleicher Form und Größe gewinnt das Schwerere.' },
     ],
@@ -74,18 +75,19 @@ const STATIONS = [
       { from: 'teen', q: 'Zwei gleich große Bälle, einer leer, einer voll Sand, fallen sehr tief durch die Luft. Was passiert?', options: ['Der mit Sand ist zuerst unten', 'Beide sind genau gleich', 'Der leere ist zuerst unten'] },
     ],
     say: 'Nicht das Gewicht allein: Die Luft bremst. Ohne Luft fällt alles gleich schnell.',
-    recall: { q: 'Was bremst die Feder?', a: 'Die Luft.' },
+    recall: { q: 'Was bremst ein flaches Blatt beim Fallen?', a: 'Die Luft.' },
   },
   {
     id: 'wasser',
-    name: 'Der Wasserstrahl',
+    name: 'Der Strahl aus dem Krug',
     title: 'Wird Fallen schneller?',
-    answer: 'Das Wasser wird schneller.',
+    answer: 'Er wird nach unten schneller.',
     friend: 'brave',
-    image: 'img/physik/wasser.jpg',
-    alt: 'Aus einem Krug läuft ein Wasserstrahl in eine Schale. Unten ist der Strahl dünner als oben.',
-    question: 'Schau auf den Wasserstrahl. Warum wird er unten dünner?',
-    guesses: ['Das Wasser wird schneller', 'Unten ist weniger Wasser', 'Die Luft drückt ihn zusammen'],
+    image: 'img/physik/milchmagd.jpg',
+    caption: 'Jan Vermeer, „Die Milchmagd“, um 1660. Rijksmuseum, gemeinfrei.',
+    alt: 'Eine Frau gießt an einem Tisch Milch aus einem Krug in eine Schüssel.',
+    question: 'Schau auf die Milch, die aus dem Krug läuft. Fällt so ein Strahl weiter nach unten, wird er dünner. Warum?',
+    guesses: ['Er wird nach unten schneller', 'Unten kommt weniger an', 'Die Luft drückt ihn zusammen'],
     experiment: [
       { text: 'Dreh den Wasserhahn so auf, dass ein dünner, glatter Strahl läuft. Schau oben und unten hin. Danach wieder zudrehen.' },
       { text: 'Ab etwa 8 Jahren, zu zweit: Eine Person hält ein Lineal oben fest, die 0 unten zwischen deinen offenen Fingern. Sie lässt ohne Ansage los, du greifst zu. Lies ab, wo du es gefangen hast.' },
@@ -121,9 +123,10 @@ const STATIONS = [
     title: 'Warum fällt der Mond nicht herunter?',
     answer: 'Er fällt, aber immer vorbei.',
     friend: 'calm',
-    image: 'img/physik/mond.jpg',
-    alt: 'Eine Hand hält einen roten Apfel neben den Vollmond, darunter ein weites Tal.',
-    question: 'Die Erde zieht den Apfel an – und den Mond auch. Warum liegt der Mond nicht auf der Wiese?',
+    image: 'img/physik/zwei-maenner.jpg',
+    caption: 'Caspar David Friedrich, „Zwei Männer in Betrachtung des Mondes“, um 1825. Metropolitan Museum of Art, gemeinfrei.',
+    alt: 'Zwei Männer stehen an einem Waldweg unter einem alten Baum und schauen zur schmalen Mondsichel.',
+    question: 'Die Erde zieht den Apfel an – und den Mond auch. Warum fällt er den beiden nicht vor die Füße?',
     guesses: ['So weit oben gibt es keine Schwerkraft', 'Er fällt, aber immer vorbei', 'Etwas hält ihn oben fest'],
     experiment: [
       { text: 'Roll einen weichen kleinen Ball vom Tisch, erst langsam, dann schneller. Wo landet er?' },
