@@ -47,7 +47,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   const lastReply = () => page.locator('.message.assistant').last().innerText();
 
   await page.addInitScript(() => localStorage.setItem('field', '1')); // the older checks type
-  await page.goto('http://localhost:8765/'); await page.waitForTimeout(1500);
+  await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(1500);
   check('menu button shown', await page.isVisible('#menu-button'));
   const openKeys = async () => { await page.click('#menu-button'); await page.click('[data-tab=keys]'); };
   await clear(); await ask('Wie wird das Wetter?');

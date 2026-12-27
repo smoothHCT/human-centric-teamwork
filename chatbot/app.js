@@ -2,7 +2,8 @@ import { createAvatar } from './avatar.js';
 import { faceFor } from './face.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
-import { readReply, newFacts, inCrisis, withHelp } from './reply.js';
+import { readReply, newFacts, inCrisis, withHelp, helpFor } from './reply.js';
+import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
 import { createLesson } from './lesson.js';
@@ -92,6 +93,15 @@ const fileInput = $('file');
 const photoEl = $('photo');
 const backend = createBackend();
 const memory = createMemory();
+// The age group decides what the whole app offers (see age.js).
+const age = createAge();
+const may = () => age.rules();
+// The app keeps to it by itself too, also after a restart: told before anything else.
+function restrict() {
+  document.body.dataset.age = age.group() ?? '';
+  backend.restrict?.(may().minor);
+}
+restrict();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -189,7 +199,7 @@ function showHeard() {
 }
 
 function listen() {
-  if (!backend.ears || !ready || controller) return;
+  if (!may().mic || !backend.ears || !ready || controller) return;
   hush();
   keyboard = false;
   input.blur();
@@ -308,6 +318,12 @@ let gestures = 0; // made so far, to vary them
 const follow = createFollow(() => spoken);
 const voiced = follow; // (inside generate, "follow" means: keep the end in view)
 
+// Under 18 she stays silent once an ElevenLabs key is entered: it is an online
+// service, and the phone's own voice does not stand in for it.
+const silenced = () => may().minor && Boolean(keys.elevenlabs);
+const voiceReady = () => voices.state === 'ready' && !silenced();
+let cheering = 0; // ends her sentence after a unit of learning
+
 // What should be read aloud: no code, Markdown signs or emojis.
 function speakable(text) {
   return text
@@ -320,8 +336,9 @@ function speakable(text) {
 
 function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
   const words = speakable(text);
-  if (voices.state !== 'ready' || muted || !/\p{L}|\d/u.test(words)) return;
+  if (!voiceReady() || muted || !/\p{L}|\d/u.test(words)) return;
   if (document.hidden && backend.ears) return;
+  clearTimeout(cheering);
   voicing = true;
   pose('speaking');
   backend.voice.say(words, speed);
@@ -360,6 +377,7 @@ function sayNewSentences({ text, marks = [] }, final = false) {
 }
 
 function hush() {
+  clearTimeout(cheering);
   follow.stop();
   avatar.gesture(null);
   if (!voicing) return;
@@ -450,6 +468,11 @@ function showStatus({ state, text, hint = '', action = '' }) {
   if (ready) {
     planCheckIn();
     setTimeout(askBack, 1400); // after the greeting wave
+    // Up to 12 the app begins on the learning path.
+    if (openPath && !lesson.active()) {
+      openPath = false;
+      startLesson();
+    }
   }
 }
 
@@ -462,9 +485,13 @@ function updateControls() {
   if (talking !== awake) backend.awake?.(awake = talking);
   avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim() && !photo);
-  const typing = !backend.ears || fieldSwitch.checked || keyboard || (!listening && (input.value.trim() !== '' || photo !== null));
-  composer.hidden = !typing;
+  const typing = !may().mic || !backend.ears || fieldSwitch.checked || keyboard
+    || (!listening && (input.value.trim() !== '' || photo !== null));
+  // Without free chat the field is there only while something is to be typed.
+  composer.hidden = !typing || (!may().chat && !lesson.playing() && !lesson.reviewing());
   talkBar.hidden = typing;
+  attachButton.hidden = !may().photo;
+  $('talk-attach').hidden = !may().photo;
   talkMic.disabled = !busy && !ready;
   talkMic.dataset.state = busy ? 'stop' : listening ? 'listen' : 'idle';
   talkMic.setAttribute('aria-label', busy ? 'Stopp' : listening ? 'Zuhören beenden' : 'Sprechen');
@@ -473,29 +500,34 @@ function updateControls() {
   document.body.dataset.time = new Date().getHours() >= 18 || new Date().getHours() < 6 ? 'night' : 'day';
   sendButton.toggleAttribute('data-busy', busy);
   // The microphone stands where the arrow comes once there is something to send.
-  micButton.hidden = !backend.ears || !ready || busy || (!listening && input.value.trim() !== '');
+  micButton.hidden = !may().mic || !backend.ears || !ready || busy || (!listening && input.value.trim() !== '');
   micButton.toggleAttribute('data-on', listening);
   micButton.setAttribute('aria-label', listening ? 'Zuhören beenden' : 'Sprechen');
   sendButton.hidden = listening;
   sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
   sendButton.disabled = !busy && (!ready || !(input.value.trim() || photo));
   attachButton.disabled = !ready;
-  resetButton.hidden = messagesEl.childElementCount === 0;
+  resetButton.hidden = !may().chat || messagesEl.childElementCount === 0;
   greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
+  greetingEl.querySelector('.ideas').hidden = !may().chat;
+  $('to-learn').hidden = may().chat || !age.group();
+  // Said on the very first start, and always where only learning is offered.
+  // (Until the age is known, the question itself says it.)
+  $('program-note').hidden = !age.group() || (may().chat && memory.chats().length > 0);
   if (!greetingEl.hidden) {
     // Large behind her head, so without the little picture.
     greetingEl.querySelector('h1').textContent = greeting(new Date().getHours()).replace(/!?\s*[\p{Extended_Pictographic}\u{FE0F}]+/u, '');
   }
   // (In the app the switch for her voice is in the menu; the browser has no such tab.)
-  speakerButton.hidden = voices.state !== 'ready' || Boolean(backend.keys);
-  $('voice-on-row').hidden = voices.state !== 'ready';
+  speakerButton.hidden = !voiceReady() || Boolean(backend.keys);
+  $('voice-on-row').hidden = !voiceReady();
   $('voice-on').checked = !muted;
   speakerButton.toggleAttribute('data-muted', muted);
   speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
-  voiceGroup.hidden = voices.state !== 'ready' || voices.count < 2;
+  voiceGroup.hidden = !voiceReady() || voices.count < 2;
   $('voice-name').textContent = voices.name ?? `Stimme ${voices.index} von ${voices.count}`;
   const choosing = showingChoice && voices.state === 'ready';
-  voiceNote.hidden = !ready || !(notice || choosing || ['missing', 'downloading', 'error'].includes(voices.state));
+  voiceNote.hidden = !ready || (silenced() && !notice) || !(notice || choosing || ['missing', 'downloading', 'error'].includes(voices.state));
   voiceNote.disabled = Boolean(notice) || choosing || voices.state === 'downloading';
   voiceNote.textContent = notice || (choosing
     ? voices.name ?? `Stimme ${voices.index} von ${voices.count}`
@@ -582,6 +614,7 @@ function button(label, run) {
 function readOut(text) {
   if (listening) stopListening();
   hush();
+  if (silenced()) return;
   const pieces = speakable(text).match(/[^.!?…]+[.!?…]*\s*/g) ?? [];
   let part = '';
   const out = () => {
@@ -623,7 +656,7 @@ function retry() {
 function showActions(bubble) {
   const open = actions?.previousElementSibling === bubble;
   closeActions();
-  if (open || !bubble.said || bubble.classList.contains('pending')) return;
+  if (!may().chat || open || !bubble.said || bubble.classList.contains('pending')) return;
   const mine = bubble.classList.contains('user');
   const row = document.createElement('div');
   row.className = `msg-actions ${mine ? 'user' : 'assistant'}`;
@@ -633,7 +666,7 @@ function showActions(bubble) {
     element.textContent = 'Kopiert';
   }));
   if (backend.share) row.append(button('Teilen', () => { closeActions(); backend.share(text); }));
-  if (!mine && voices.state === 'ready') row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
+  if (!mine && voiceReady()) row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
   if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
   bubble.after(row);
   actions = row;
@@ -669,6 +702,7 @@ function addNote(bubble, fact, forget = () => memory.forget(fact)) {
 }
 
 function addSources(bubble, results) {
+  if (!may().online) return; // the links would lead out onto the web
   const list = Object.assign(document.createElement('div'), { className: 'sources' });
   for (const { title, url } of results.slice(0, 3)) {
     if (!/^https?:\/\/[^/?#\s]/i.test(url)) continue; // ("https://" alone is no address)
@@ -683,7 +717,8 @@ function addSources(bubble, results) {
   bubble.append(list);
 }
 
-const online = () => keys.provider !== 'gemma';
+const online = () => may().online && keys.provider !== 'gemma';
+const searching = () => may().online && Boolean(backend.search && keys.tavily);
 const limits = () => LIMITS[online() ? 'online' : 'gemma'];
 
 // The small model on the phone often overlooks what the rules say about the
@@ -710,7 +745,7 @@ function hints(text) {
   if (/(?<!\p{L})erzähl\p{L}*[^.!?]*(?:geschichte|märchen)/iu.test(text)) list.push('Erzähl sie sofort, ohne vorher nachzufragen, in höchstens acht Sätzen.');
   if (inCrisis(text)) list.push(CRISIS_HINT);
   else if (history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content))) list.push(AFTER_CRISIS_HINT);
-  if (!(backend.search && keys.tavily) && QUESTION.test(text) && CURRENT.test(text)) {
+  if (!searching() && QUESTION.test(text) && CURRENT.test(text)) {
     list.push('Du hast kein Internet und weißt das nicht. Sag das ehrlich und nenne keine Zahlen.');
   }
   if (CLOCKISH.test(text) || (MORE_CLOCK.test(text) && clockAnswer(history.at(-1)?.content))) {
@@ -742,11 +777,11 @@ function systemPrompt() {
   const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
   const who = online() ? ONLINE : ON_DEVICE;
   const friend = memory.friend();
-  const asFriend = friend.on ? `\n${FRIEND_RULES(friend.name)}` : '';
+  const asFriend = friend.on && may().friend ? `\n${FRIEND_RULES(friend.name)}` : '';
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
-  return `${systemRules(character, who)}${clock}${backend.search && keys.tavily ? SEARCH_RULES : OFFLINE_RULE}${asFriend}\nHeute ist ${today}.${known}`;
+  return `${systemRules(character, who)}${clock}${searching() ? SEARCH_RULES : OFFLINE_RULE}${asFriend}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -754,7 +789,7 @@ function recentHistory(asking = 0) {
   let recent = history.slice(-limits().messages);
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
   // A long question takes room from what came before it.
-  const friendly = memory.friend().on ? 400 : 0; // her rules need room too
+  const friendly = memory.friend().on && may().friend ? 400 : 0; // her rules need room too
   const room = limits().history - friendly - Math.max(0, asking - 500);
   while (recent.length && size() > room) recent = recent.slice(2);
   return recent.map(({ role, content }) => ({ role, content }));
@@ -805,7 +840,7 @@ async function generate(messages, bubble, turn, silent = false) {
       painting ||= requestAnimationFrame(paint);
       pose('speaking');
       // With her voice on, the figure follows the sound and not the text.
-      if (!voicing && (silent || voices.state !== 'ready' || muted)) avatar.pulse();
+      if (!voicing && (silent || !voiceReady() || muted)) avatar.pulse();
       if (!silent) sayNewSentences(reply);
     }
   } finally {
@@ -817,6 +852,8 @@ async function generate(messages, bubble, turn, silent = false) {
 
 // replaced: the exchange this one answers anew, put back if that fails.
 async function send(text, attached = null, replaced = null) {
+  // Up to 12 there is no free chat, whoever asks for one.
+  if (!may().chat) return inCrisis(text) ? showHelp(text) : undefined;
   if (listening) stopListening();
   hush();
   closeActions();
@@ -841,7 +878,7 @@ async function send(text, attached = null, replaced = null) {
   sendWave();
   updateControls();
 
-  if (voices.state === 'ready' && !muted) follow.start(bubble);
+  if (voiceReady() && !muted) follow.start(bubble);
   let raw = '';
   let results = null;
   // A wish for an alarm or timer is carried out by the app, not by the model.
@@ -865,7 +902,7 @@ async function send(text, attached = null, replaced = null) {
       raw = await generate(messages, bubble, turn);
     }
     const { query } = readReply(raw);
-    if (query && backend.search && keys.tavily && !turn.signal.aborted) {
+    if (query && searching() && !turn.signal.aborted) {
       bubble.textContent = `Ich suche im Internet: ${query}`;
       turn.raw = '';
       pose('thinking');
@@ -875,7 +912,8 @@ async function send(text, attached = null, replaced = null) {
       if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
     }
     // Whatever the model made of it, the numbers to call are there.
-    if (inCrisis(text) && !turn.signal.aborted) raw = withHelp(raw);
+    // (Under 18 also when the answer was stopped.)
+    if (inCrisis(text) && (may().minor || !turn.signal.aborted)) raw = withHelp(raw, may().minor);
   } catch (error) {
     raw = turn.raw ?? '';
     broke = true;
@@ -975,7 +1013,8 @@ function showChat() {
   controller = null;
   hush();
   clearTimeout(moodTimer);
-  history = memory.messages();
+  // Up to 12 the earlier chats are not shown, and nothing is added to them.
+  history = may().chat ? memory.messages() : [];
   messagesEl.textContent = '';
   actions = null;
   for (const message of history) {
@@ -1006,13 +1045,13 @@ function usePersona(id) {
 // As a friend she has a name of her own.
 function showName() {
   const friend = memory.friend();
-  personaTitle.textContent = (friend.on && friend.name) || persona.name;
+  personaTitle.textContent = age.group() === 'kid' ? 'Lernen' : (may().friend && friend.on && friend.name) || persona.name;
 }
 
 function friendChanged(change) {
   const before = memory.friend();
   memory.setFriend(change);
-  if (change.daily && !before.daily) backend.checkin?.permission();
+  if (change.daily && !before.daily && may().daily) backend.checkin?.permission();
   showName();
   planCheckIn();
 }
@@ -1021,11 +1060,12 @@ function friendChanged(change) {
 function planCheckIn() {
   if (!backend.checkin) return;
   const friend = memory.friend();
-  const next = friend.on && friend.daily ? nextCheckIn(friend.plans, new Date()) : null;
+  // (Under 18 none, and one that was waiting is taken back.)
+  const next = may().daily && friend.on && friend.daily ? nextCheckIn(friend.plans, new Date()) : null;
   backend.checkin.set(next ? { at: next.at, title: friend.name || 'Dein Chat', text: next.text } : {});
 }
 backend.checkin?.watch((allowed) => {
-  if (allowed) return planCheckIn();
+  if (allowed || !may().daily) return planCheckIn();
   memory.setFriend({ daily: false });
   menu.redraw();
   showNotice('Ohne die Erlaubnis für Mitteilungen geht das nicht.');
@@ -1034,7 +1074,7 @@ backend.checkin?.watch((allowed) => {
 // What the person has coming up, noted under the answer and easy to take back.
 function notePlans(bubble, text) {
   const friend = memory.friend();
-  if (!friend.on) return;
+  if (!may().friend || !friend.on) return;
   const now = new Date();
   const kept = cancelPlans(friend.plans, text); // „Die Prüfung fällt aus“
   const plans = addPlans(kept, findPlans(text, now), now);
@@ -1062,6 +1102,9 @@ const lesson = createLesson({
   glide,
   hush,
   send: (text) => send(text),
+  group: () => age.group(), // 'kid' | 'teen' | 'adult' | null
+  crisis,
+  celebrate,
   notice: showNotice,
   update: updateControls,
   generate: (messages, bubble, turn) => generate(messages, bubble, turn, true),
@@ -1108,7 +1151,8 @@ const lesson = createLesson({
   // In English; the German voice is never given these words.
   say(text, speed) {
     const words = speakable(text);
-    if (muted || !words || (document.hidden && backend.ears)) return;
+    if (muted || silenced() || !words || (document.hidden && backend.ears)) return;
+    clearTimeout(cheering);
     this.closeMic(); // or she would hear herself
     voicing = true;
     pose('speaking');
@@ -1119,6 +1163,7 @@ const lesson = createLesson({
 });
 
 function startLesson() {
+  if (!age.group()) return askForAge(); // nothing starts without an answer
   if (!ready) return showNotice('Sobald das Modell bereit ist, geht es los.');
   keepPending();
   stopListening();
@@ -1127,11 +1172,93 @@ function startLesson() {
   lesson.start();
 }
 
+// ------------------------------------------------------------- age group
+
+let asking = false;
+let openPath = age.group() === 'kid'; // begin on the learning path once she is ready
+let waitingShare = null; // handed over by another app before the answer
+
+// The question at the first start, which only an answer closes, or from the
+// settings; changing an answer is first said to be a grown-up's job (confirm).
+async function askForAge({ confirm = false } = {}) {
+  if (asking) return;
+  asking = true;
+  stopListening();
+  const first = !age.group();
+  const group = await askAge($('age'), { confirm, required: first });
+  asking = false;
+  if (!group || group === age.group()) return;
+  keepPending(); // still under the old rules
+  age.set(group);
+  // What the app held back until now was no choice of the person's: getting it
+  // back must not count as having just chosen an online service.
+  if (first) keysKnown = false;
+  restrict();
+  // Whatever was going on, typed or chosen belongs to the old rules.
+  conversing = false;
+  clearField();
+  setPhoto(null);
+  showName();
+  showChat();
+  planCheckIn();
+  menu.redraw();
+  // Up to 12 it goes on to the learning path, now or once she is ready.
+  openPath = !may().chat && !ready;
+  if (!may().chat && ready) startLesson();
+  if (!first) return;
+  if (may().friend) setTimeout(askBack, 1400);
+  if (may().chat && !backend.ears) input.focus();
+  const offer = waitingShare;
+  waitingShare = null;
+  if (offer) takeShared(offer);
+}
+
+// --------------------------------------------------------------- in danger
+
+// The fixed words and numbers, without the model. Nothing of it is stored.
+function showHelp(text) {
+  lesson.leave();
+  closeActions();
+  hush();
+  setMood('sad');
+  addMessage('user', text);
+  const help = helpFor(age.group());
+  const bubble = addMessage('assistant', help);
+  bubble.classList.add('help');
+  if (!may().chat) { // the way back, as there is no chat to go back to
+    const back = button('Englisch üben', () => startLesson());
+    back.className = 'back-to-learn';
+    bubble.append(back);
+  }
+  say(help, 0.92);
+  updateControls();
+}
+
+// Someone in danger is not practising English: the lesson ends here.
+function crisis(text) {
+  lesson.leave();
+  // Up to 12, or while the model cannot answer: the fixed words alone.
+  if (!may().chat || !ready) return showHelp(text);
+  send(text);
+}
+
+// --------------------------------------------------------- after a unit
+
+// One gesture and one fixed sentence, over within three seconds. Nothing waits
+// for it and no button is held back.
+function celebrate(sentence) {
+  hush();
+  if (!calm.matches) avatar.gesture('victory', 2.4);
+  say(sentence, 1);
+  if (voicing) cheering = setTimeout(hush, 3000);
+  updateControls();
+}
+
 // Something is over: she asks how it went, by herself. The hidden line before
 // it keeps the chat a conversation of turns for the model.
 function askBack() {
   const friend = memory.friend();
-  if (!friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
+  if (!may().friend || !friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
     || document.querySelector('dialog[open]')) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
@@ -1160,6 +1287,7 @@ async function choosePhoto(file) {
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const url = canvas.toDataURL('image/jpeg', 0.85);
+  if (!may().photo) return;
   setPhoto({ url, base64: url.slice(url.indexOf(',') + 1) });
 }
 
@@ -1190,13 +1318,18 @@ function runCommand(text) {
     return true;
   }
   if (name.toLowerCase() !== 'freund') {
-    showNotice(`„/${name}“ kenne ich nicht. Es gibt /freund und /lernen.`);
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund und ' : ''}/lernen.`);
+    return true;
+  }
+  if (!may().friend) {
+    showNotice('Das gibt es hier nicht.');
     return true;
   }
   const was = memory.friend().on;
   if (on !== was) friendChanged({ on });
   showNotice(on
-    ? was ? 'Der Freund-Modus ist schon an. Ausschalten: /freund aus' : 'Freund-Modus an. Name und Abendnachricht: Einstellungen → Charakter.'
+    ? was ? 'Der Freund-Modus ist schon an. Ausschalten: /freund aus'
+      : `Freund-Modus an. Name${may().daily ? ' und Abendnachricht' : ''}: Einstellungen → Charakter.`
     : 'Freund-Modus aus.');
   return true;
 }
@@ -1204,7 +1337,8 @@ function runCommand(text) {
 function showCommandHint() {
   const typed = input.value.trim().toLowerCase();
   const offers = [
-    memory.friend().on ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten'],
+    ...(!may().friend ? [] : [memory.friend().on
+      ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
     lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch üben'],
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
@@ -1227,6 +1361,7 @@ function clearField() {
 
 $('composer').addEventListener('submit', (event) => {
   event.preventDefault();
+  if (!age.group()) return; // nothing works before the question is answered
   if (listening) stopListening(); // e.g. Enter while the microphone is open
   const text = input.value.trim();
   if (controller) {
@@ -1243,6 +1378,13 @@ $('composer').addEventListener('submit', (event) => {
     clearField();
     return updateControls();
   }
+  // Someone in danger gets the numbers, also in a lesson or without the model.
+  if (inCrisis(text) && (lesson.active() || !ready || !may().chat)) {
+    clearField();
+    setPhoto(null);
+    crisis(text);
+    return updateControls();
+  }
   if (!ready) return;
   if (lesson.playing()) {
     if (photo) return showNotice('Beim Üben gehen keine Fotos.');
@@ -1253,6 +1395,10 @@ $('composer').addEventListener('submit', (event) => {
   if (lesson.reviewing()) {
     clearField();
     lesson.attempt(text);
+    return updateControls();
+  }
+  if (!may().chat) { // no free chat: there is nothing this could be for
+    clearField();
     return updateControls();
   }
   lesson.leave(); // the look back is over: this is for the chat
@@ -1318,7 +1464,7 @@ for (const idea of [$('idea-day'), $('idea-nice')]) {
 fileInput.addEventListener('change', async () => {
   const [file] = fileInput.files;
   fileInput.value = '';
-  if (!file) return;
+  if (!file || !may().photo) return;
   try {
     await choosePhoto(file);
   } catch (error) {
@@ -1365,6 +1511,7 @@ glassSwitch.addEventListener('change', () => {
 window.addEventListener('resize', () => { messagesEl.scrollTop = messagesEl.scrollHeight; });
 
 function newChat() {
+  if (!may().chat) return;
   keepPending();
   memory.startNew();
   showChat();
@@ -1377,6 +1524,7 @@ const menu = createMenu({
   backend,
   newChat,
   openChat(id) {
+    if (!may().chat) return;
     if (id === memory.currentId() && !lesson.active()) return; // a reply may be on its way
     keepPending();
     memory.open(id);
@@ -1387,7 +1535,12 @@ const menu = createMenu({
   usePersona,
   friendChanged,
   learn: () => startLesson(),
+  group: () => age.group(),
+  changeAge: () => askForAge({ confirm: true }),
 });
+$('to-learn').addEventListener('click', () => startLesson());
+// A lesson shows and hides its helps; the field follows them.
+new MutationObserver(updateControls).observe($('lesson-bar'), { attributes: true, attributeFilter: ['hidden'] });
 $('menu-button').addEventListener('click', () => {
   stopListening();
   life.touched();
@@ -1397,7 +1550,7 @@ $('menu-button').addEventListener('click', () => {
 $('title').addEventListener('click', () => {
   stopListening();
   life.touched();
-  menu.open('persona');
+  menu.open(may().chat ? 'persona' : 'chats');
 });
 
 // Touching her: a tap on the head gets a nod, stroking it makes her close her
@@ -1446,7 +1599,8 @@ figure?.addEventListener('click', (event) => {
 
 // A text or picture another app shared with her. It waits in the field: only
 // the person sends it.
-backend.shared?.(async ({ text, image }) => {
+async function takeShared({ text, image }) {
+  if (!may().share) return showNotice('Teilen in die App geht hier nicht.');
   document.querySelector('dialog[open]')?.close();
   if (text) {
     if (text.length > 4000) showNotice('Der Text war zu lang und wurde gekürzt.');
@@ -1461,6 +1615,11 @@ backend.shared?.(async ({ text, image }) => {
     console.error(error);
     addMessage('error', 'Dieses Bild kann ich nicht öffnen.');
   }
+}
+backend.shared?.((offer) => {
+  // Before the age is known it waits; up to 12 it is then dropped.
+  if (!age.group()) waitingShare = offer;
+  else takeShared(offer);
 });
 
 actionButton.addEventListener('click', () => backend.action());
@@ -1487,6 +1646,8 @@ backend.keys?.watch((status) => {
   }
   keys = status;
   menu.showKeys(status);
+  if (silenced()) hush();
+  updateControls();
 });
 backend.voice.watch({
   state: showVoice,
@@ -1512,3 +1673,4 @@ showChat();
 if (!backend.ears) input.focus();
 setInterval(life.tick, 1000);
 backend.watch(showStatus);
+if (!age.group()) askForAge(); // the first start, or the first one after an update

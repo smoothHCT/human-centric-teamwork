@@ -28,7 +28,8 @@ class CheckIn(private val context: Context, private val clock: Clock = Clock.sys
      * message could not be shown because notifications are blocked.
      */
     fun plan(request: JSONObject): Boolean {
-        if (request.isNull("at")) {
+        // Under 18 there is none, and one that was waiting goes.
+        if (request.isNull("at") || Minor.isSet(context)) {
             cancel()
             return true
         }
@@ -62,6 +63,7 @@ class CheckIn(private val context: Context, private val clock: Clock = Clock.sys
         val title = store.getString(TITLE, "")
         val text = store.getString(TEXT, "")
         forget()
+        if (Minor.isSet(context)) return
         val today = LocalDate.now(clock).toString()
         if (store.getString(SHOWN, null) == today || !allowed()) return
         channel()

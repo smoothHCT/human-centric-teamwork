@@ -56,6 +56,8 @@
           <button type="button" id="idea-day">Wie war dein Tag?</button>
           <button type="button" id="idea-nice">Erzähl mir etwas Schönes</button>
         </div>
+        <button type="button" id="to-learn" hidden>Englisch üben</button>
+        <p id="program-note" hidden>Die Figur ist ein Computerprogramm und kann sich irren.</p>
       </div>
 
       <div id="messages" aria-live="polite"></div>
@@ -113,7 +115,7 @@
       <h2>Einstellungen</h2>
       <button type="button" id="menu-close">Fertig</button>
     </div>
-    <nav class="tabs" role="tablist">
+    <nav id="tabs" class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="chats">Chats</button>
       <button type="button" role="tab" data-tab="persona">Charakter</button>
       <button type="button" role="tab" data-tab="facts">Über dich</button>
@@ -123,6 +125,7 @@
     <section data-panel="chats">
       <button type="button" class="primary wide" id="new-chat">Neuer Chat</button>
       <button type="button" class="row-button" id="learn-start">Englisch üben</button>
+      <button type="button" class="row-button" id="age-row">Altersgruppe <span id="age-now"></span></button>
       <ul id="chat-list"></ul>
       <p class="note" id="no-chats">Noch keine gespeicherten Chats.</p>
     </section>
@@ -168,11 +171,11 @@
     </section>
 
     <section data-panel="keys" hidden>
-      <h3>Wer antwortet?</h3>
-      <ul id="provider-list"></ul>
-      <p class="note" id="need-key" hidden></p>
+      <h3 class="online">Wer antwortet?</h3>
+      <ul id="provider-list" class="online"></ul>
+      <p class="note online" id="need-key" hidden></p>
       <form id="keys-form">
-        <div data-for="openrouter" hidden>
+        <div class="online" data-for="openrouter" hidden>
           <label for="key-openrouter">OpenRouter-Schlüssel</label>
           <input id="key-openrouter" type="password" autocomplete="off" spellcheck="false">
           <p class="row">
@@ -180,7 +183,7 @@
             <button type="button" class="link" id="set-openrouter" hidden>Entfernen</button>
           </p>
         </div>
-        <div data-for="deepseek" hidden>
+        <div class="online" data-for="deepseek" hidden>
           <label for="key-deepseek">DeepSeek-Schlüssel</label>
           <input id="key-deepseek" type="password" autocomplete="off" spellcheck="false">
           <p class="row">
@@ -188,7 +191,7 @@
             <button type="button" class="link" id="set-deepseek" hidden>Entfernen</button>
           </p>
         </div>
-        <div class="openrouter-only" hidden>
+        <div class="openrouter-only online" hidden>
           <h3>Modell</h3>
           <ul id="model-list"></ul>
           <label for="other-model">Anderes Modell (Kennung von openrouter.ai)</label>
@@ -221,8 +224,8 @@
           <h3>Stimme</h3>
           <button type="button" class="row-button" id="next-voice">Wechseln <span id="voice-name"></span></button>
         </div>
-        <h3>Stimme und Suche im Internet</h3>
-        <div>
+        <h3 class="online">Stimme und Suche im Internet</h3>
+        <div class="online">
           <label for="key-elevenlabs">ElevenLabs-Schlüssel (menschliche Stimme)</label>
           <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false">
           <p class="row">
@@ -230,7 +233,7 @@
             <button type="button" class="link" id="set-elevenlabs" hidden>Entfernen</button>
           </p>
         </div>
-        <div>
+        <div class="online">
           <label for="key-tavily">Tavily-Schlüssel (Websuche)</label>
           <input id="key-tavily" type="password" autocomplete="off" spellcheck="false">
           <p class="row">
@@ -238,10 +241,29 @@
             <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
           </p>
         </div>
-        <p class="note">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. Setzt du dort einen früheren Chat fort, geht sein Verlauf mit. ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen. Anbieter kostenloser OpenRouter-Modelle dürfen Nachrichten speichern und nutzen. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
-        <div class="actions"><button type="submit" class="primary">Speichern</button></div>
+        <p class="note under-18">Chat und Fotos bleiben auf dem Handy. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
+        <p class="note online">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. Setzt du dort einen früheren Chat fort, geht sein Verlauf mit. ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen. Anbieter kostenloser OpenRouter-Modelle dürfen Nachrichten speichern und nutzen. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
+        <div class="actions online"><button type="submit" class="primary">Speichern</button></div>
       </form>
     </section>
+  </dialog>
+
+  <!-- Asked at the first start, before anything works; changed only from the settings. -->
+  <dialog id="age" aria-label="Altersgruppe">
+    <div class="age-sheet" tabindex="-1">
+      <div class="age-confirm" hidden>
+        <p>Das soll eine erwachsene Person einstellen.</p>
+        <button type="button" class="age-choice age-next">Weiter</button>
+      </div>
+      <div class="age-question">
+        <h2>Wie alt bist du?</h2>
+        <button type="button" class="age-choice" data-age="kid">Bis 12</button>
+        <button type="button" class="age-choice" data-age="teen">13 bis 17</button>
+        <button type="button" class="age-choice" data-age="adult">18 oder älter</button>
+        <p>Die Figur ist ein Computerprogramm und kann sich irren.</p>
+      </div>
+      <button type="button" class="age-back">Abbrechen</button>
+    </div>
   </dialog>
   <script type="module" src="app.js"></script>
 </body>

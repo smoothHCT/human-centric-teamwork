@@ -12,7 +12,8 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const page = await browser.newPage({ viewport: { width: 412, height: 865 } });
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(init);
-  await page.goto('http://localhost:8765/'); await page.waitForTimeout(2000);
+  await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(2000);
   // The answer arrives in two big lumps, as from a slow model.
   const lump = 'Das ist ein langer Satz, der in einem Stück ankommt. '.repeat(12) + 'Ende 😀';
   await page.evaluate(() => { window.__keep = window.GemmaNative.postMessage; window.GemmaNative.postMessage = (raw) => { const m = JSON.parse(raw); if (m.type === 'generate') window.__id = m.id; else window.__keep(raw); }; });

@@ -14,7 +14,8 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
     page.on('pageerror', e => errors.push(e.message));
     await page.clock.setFixedTime(new Date(2026, 5, 12, hour, 0));
     await page.addInitScript(init);
-    await page.goto('http://localhost:8765/'); await page.waitForTimeout(2200);
+    await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+    await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(2200);
     return page;
   };
   const page = await open(412, 865);

@@ -6,6 +6,8 @@
 //   stream(messages, signal) yields the reply piece by piece
 //   action()                 runs the offered action (download the model)
 //   refresh()                checks the state again
+//   restrict(minor)          only in the app (else null): under 18 nothing
+//                            online and no notifications, kept by the app
 //   keys, search, open       online services, only in the app (else null):
 //     keys.watch({ tavily, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
 //     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
@@ -119,6 +121,7 @@ function ollamaBackend() {
     english: null,
     keys: null,
     search: null,
+    restrict: null, // nothing here talks to another computer
     open: (url) => window.open(url, '_blank', 'noopener'),
     copy: (text) => navigator.clipboard?.writeText(text),
     refresh,
@@ -281,6 +284,7 @@ function nativeBackend(bridge) {
       post({ type: 'search', id, query });
     }),
     open: (url) => post({ type: 'open', url }),
+    restrict: (minor) => post({ type: 'restrict', minor }),
     awake: (on) => post({ type: 'awake', on }),
     copy: (text) => post({ type: 'copy', text }),
     share: (text) => post({ type: 'share', text }),

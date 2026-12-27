@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -34,6 +35,11 @@ class CheckInTest {
     private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
     private val shown get() = shadowOf(notifications).allNotifications
     private val title get() = shown.single().extras.getString(Notification.EXTRA_TITLE)
+
+    @Before
+    fun grownUp() {
+        Minor.set(app, false) // a grown-up has answered the age question
+    }
 
     // A phone's clock standing at this local time.
     private fun at(day: Int, hour: Int): Clock {

@@ -13,7 +13,8 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
         if (m.type === 'status') setTimeout(() => { emit({ type: 'status', state: 'ready' }); emit({ type: 'voice', state: 'ready', index: 1, count: 2, name: 'Anna' }); }, 20);
       } };
     });
-    await page.goto('http://localhost:8765/'); await page.waitForTimeout(1200);
+    await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+    await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(1200);
     await page.click('#menu-button'); await page.waitForTimeout(700);
     const seen = [];
     for (const tab of ['chats', 'persona', 'facts', 'keys', 'chats']) {

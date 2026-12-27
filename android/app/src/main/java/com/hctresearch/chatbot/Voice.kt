@@ -108,6 +108,14 @@ class Voice(
 
     val hasKey get() = key.isNotEmpty()
 
+    // Under 18 ElevenLabs is not contacted, and with a key entered she is silent:
+    // the phone's own voice does not stand in for it.
+    private val restricted get() = Minor.isSet(context)
+    private val silent get() = hasKey && restricted
+
+    /** The restriction was set or lifted: signs out, or in again. */
+    fun restrict() = connect(key)
+
     /** Takes the ElevenLabs key, or forgets it if [newKey] is empty. */
     fun connect(newKey: String) {
         hush(tell = true) // the page waits for the end of what was being said
@@ -119,12 +127,12 @@ class Voice(
         signingIn = false
         report()
         tellEnglish()
-        if (key.isNotEmpty()) signIn()
+        if (key.isNotEmpty() && !restricted) signIn()
     }
 
     // Fetches the account's voices. Until that works, the phone's own voice speaks.
     private fun signIn(quietly: Boolean = false) {
-        if (signingIn) return
+        if (signingIn || restricted) return
         signingIn = true
         val service = elevenLabs(key)
         val asked = key
@@ -132,7 +140,7 @@ class Voice(
             try {
                 val found = withContext(Dispatchers.IO) { service.voices() }
                 if (found.isEmpty()) throw OnlineError("ElevenLabs: keine Frauenstimme im Konto.")
-                if (asked != key) return@launch
+                if (asked != key || restricted) return@launch
                 online = service
                 speakers = found
                 speaker = found.indexOfFirst { it.id == prefs.getString(ONLINE_CHOICE, null) }.coerceAtLeast(0)
@@ -201,7 +209,8 @@ class Voice(
         englishAsked = true
         // An earlier screen's download may have finished meanwhile.
         if (englishState == "missing" && englishComplete()) englishState = "ready"
-        val now = if (online != null) "ready" else englishState // ElevenLabs speaks English too
+        // ElevenLabs speaks English too.
+        val now = if (silent) "unavailable" else if (online != null) "ready" else englishState
         val status = JSONObject().put("type", "english").put("state", now)
         if (now == "downloading") {
             status.put("received", (englishProgress * englishStore.size).toLong()).put("total", englishStore.size)
@@ -213,7 +222,7 @@ class Voice(
     /** Downloads the English voice: only when the person asks for it. */
     fun loadEnglish() {
         englishAsked = true
-        if (online != null || englishState == "downloading") return reportEnglish()
+        if (silent || online != null || englishState == "downloading") return reportEnglish()
         englishTrial.reset() // asked for by hand: try again
         if (englishComplete()) return showEnglish("ready")
         showEnglish("downloading")
@@ -310,6 +319,10 @@ class Voice(
      * and may be said slower; without either, the page is told that it is over.
      */
     fun say(text: String, english: Boolean = false, speed: Float = 1f) {
+        if (silent) {
+            if (pending == 0) scope.launch { spoken() } // the page waits for the end
+            return
+        }
         // The network may be back.
         if (hasKey && online == null) signIn(quietly = true)
         val service = online

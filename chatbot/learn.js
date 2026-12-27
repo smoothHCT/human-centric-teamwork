@@ -1,7 +1,7 @@
 // Learn mode: the app is the teacher (scenes, corrections, review), the small
-// model only plays the other person in the scene. No scores and no streaks.
-// Everything said about grammar is written here by hand: a small model would
-// make rules up.
+// model only plays the other person in the scene. The path, the tap exercises,
+// points and the gentle streak are in course.js. Everything said about grammar
+// is written here by hand: a small model would make rules up.
 
 export const LEVELS = ['A1', 'A2', 'B1'];
 
@@ -174,13 +174,14 @@ const SIMPLE = {
   B1: 'natural everyday words, no rare idioms',
 };
 
-export function scenePrompt({ level, role }) {
+export function scenePrompt({ level, role }, group = 'adult') {
   return [
     `This is a role play to practise English. You are ${role}.`,
     `Stay in this role. Answer only in simple English, level ${level}: ${SIMPLE[level]}.`,
     'Say one or two short sentences and keep the scene going with a question.',
     'Never explain grammar and never correct the other person. Never switch to German.',
     'No lists, no markdown, no emojis. Never say sir or madam.',
+    ...(group === 'kid' ? ['You are talking to a child: nothing frightening or adult.'] : []),
   ].join(' ');
 }
 
@@ -454,13 +455,19 @@ const ENGLISH = /(?<!\p{L})(i|i'm|the|a|is|it|you|yes|no|please|thanks|thank|my|
 const inEnglish = (turn) => /\p{L}/u.test(turn)
   && (String(turn).match(GERMAN)?.length ?? 0) <= (String(turn).match(ENGLISH)?.length ?? 0);
 
+// The scene's sentences that the learner's own messages contained.
+export const usedPhrases = (played, turns) => played.phrases.filter(({ en }) => turns.some((turn) => uses(turn, en)));
+
+// How many of the messages were in English.
+export const englishReplies = (turns) => turns.filter(inEnglish).length;
+
 /**
  * What to say when a scene is over: { good, tip, cards }. turns are the
  * learner's messages.
  */
 export function summary(played, turns) {
-  const used = played.phrases.filter(({ en }) => turns.some((turn) => uses(turn, en)));
-  const replies = turns.filter(inEnglish).length;
+  const used = usedPhrases(played, turns);
+  const replies = englishReplies(turns);
   let good;
   if (used.length) good = `Du hast „${used[0].en}“ benutzt – das passt genau in diese Situation.`;
   else if (replies > 1) good = `Du hast ${replies}-mal auf Englisch geantwortet und das Gespräch weitergeführt.`;

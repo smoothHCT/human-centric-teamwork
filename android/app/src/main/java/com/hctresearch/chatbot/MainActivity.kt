@@ -142,7 +142,11 @@ class MainActivity : Activity() {
             "clock" -> clock.show(json.optBoolean("timers"))
             // While Android's question is open, nothing is blocked yet: its answer follows.
             "checkin" -> if (!checkIn.plan(json) && !askingToNotify) answerCheckIn()
-            "checkinPermission" -> askToNotify()
+            "checkinPermission" -> if (!Minor.isSet(this)) askToNotify()
+            "restrict" -> {
+                controller.handle(message)
+                if (Minor.isSet(this)) checkIn.plan(JSONObject()) // takes back a waiting one
+            }
             "awake" -> web.keepScreenOn = json.optBoolean("on")
             "copy" -> copy(json.optString("text"))
             "share" -> share(json.optString("text"))
@@ -317,6 +321,8 @@ class MainActivity : Activity() {
         const val PHOTO = 1
         const val MICROPHONE = 2
         const val NOTIFICATIONS = 3
-        const val CLOSE_SHEET = "(() => { const sheet = document.querySelector('dialog[open]'); sheet?.close(); return !!sheet; })()"
+        // (Not the age question at the first start: there, back leaves the app.)
+        const val CLOSE_SHEET = "(() => { const sheet = document.querySelector('dialog[open]:not([data-required])'); " +
+            "sheet?.close(); return !!sheet; })()"
     }
 }

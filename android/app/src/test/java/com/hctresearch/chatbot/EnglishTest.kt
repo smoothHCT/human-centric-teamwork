@@ -42,6 +42,7 @@ class EnglishTest {
     // Plays ElevenLabs and, for the download, a file server.
     @Before
     fun start() {
+        Minor.set(context, false) // a grown-up has answered the age question
         thread(isDaemon = true) {
             while (!server.isClosed) {
                 val socket = runCatching { server.accept() }.getOrNull() ?: break

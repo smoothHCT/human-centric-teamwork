@@ -20,7 +20,8 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const sent = (type) => page.evaluate((t) => window.__sent.filter((m) => m.type === t), type);
   const wait = (ms) => page.clock.runFor(ms);
   const say = async (text) => { await page.fill('#input', text); await page.click('#send'); await wait(2000); };
-  await page.goto('http://localhost:8765/'); await wait(2500); await listen();
+  await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await wait(2500); await listen();
 
   await say('Morgen habe ich Prüfung.');
   check('nothing is noted while friend mode is off', !(await page.locator('.learned').filter({ hasText: 'Ich frage' }).count()));

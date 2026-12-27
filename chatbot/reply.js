@@ -79,11 +79,31 @@ export const inCrisis = (message) => CRISIS.test(message) || CRISIS_EN.test(mess
 export const HELP = 'Die Telefonseelsorge ist kostenlos und Tag und Nacht für dich da: 0800 111 0 111 oder 116 123. '
   + 'Bist du in akuter Gefahr, ruf bitte sofort die 112 an.';
 
-// The answer as the model wrote it, with the numbers added if it names none.
-export function withHelp(raw) {
+// Under 18 the youth line is named as well. It does not answer at night.
+export const YOUTH_HELP = 'Für Kinder und Jugendliche gibt es auch das Kinder- und Jugendtelefon: 116 111, '
+  + 'kostenlos, aber nicht rund um die Uhr.';
+// Up to 12 the model does not answer at all: this is all that is said.
+export const CHILD_HELP = 'Sag es einem Erwachsenen, am besten gleich.\n\n'
+  + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111. Es kostet nichts, ist aber nicht rund um die Uhr da.\n\n'
+  + 'Tag und Nacht hilft die Telefonseelsorge: 0800 111 0 111. Bist du in Gefahr, ruf sofort die 112 an.';
+
+// The fixed words for someone in danger, by age group (null: not asked yet).
+export function helpFor(group) {
+  if (group === 'kid') return CHILD_HELP;
+  return group === 'teen' ? `${HELP}\n\n${YOUTH_HELP}` : HELP;
+}
+
+// The answer as the model wrote it, with the numbers added if it names none;
+// for someone under 18 (minor) also the youth line.
+export function withHelp(raw, minor = false) {
   const { text } = readReply(raw);
-  if (/0800\s?111|116\s?123/.test(text)) return raw;
-  return `[sad] ${text || 'Es tut mir so leid, dass es dir so geht. Ich bin da.'}\n\n${HELP}`;
+  let answer = raw;
+  if (!/0800\s?111|116\s?123/.test(text)) {
+    answer = `[sad] ${text || 'Es tut mir so leid, dass es dir so geht. Ich bin da.'}\n\n${HELP}`;
+  }
+  const said = readReply(answer).text;
+  if (minor && !/116\s?111/.test(said)) answer = `[sad] ${said}\n\n${YOUTH_HELP}`;
+  return answer;
 }
 
 // Things the small model should never miss, read straight from the message.

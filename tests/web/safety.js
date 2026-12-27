@@ -14,7 +14,8 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(init);
   await page.addInitScript(() => localStorage.setItem('field', '1'));
-  await page.goto('http://localhost:8765/'); await page.waitForTimeout(2000);
+  await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(2000);
   await page.evaluate(() => { window.__sent = []; const keep = window.GemmaNative.postMessage; window.GemmaNative.postMessage = (raw) => { window.__sent.push(JSON.parse(raw)); keep(raw); }; });
   const say = async (text) => {
     await page.fill('#input', text); await page.click('#send'); await page.waitForTimeout(1500);

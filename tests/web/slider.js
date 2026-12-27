@@ -11,7 +11,8 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(init);
-  await page.goto('http://localhost:8765/'); await page.waitForTimeout(2000);
+  await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(2000);
   await page.evaluate(() => { window.__sent = []; const keep = window.GemmaNative.postMessage; window.GemmaNative.postMessage = (raw) => { window.__sent.push(JSON.parse(raw)); keep(raw); }; });
   const options = async () => { await page.click('#menu-button'); await page.click('[data-tab=keys]'); await page.waitForTimeout(500); };
   await options();

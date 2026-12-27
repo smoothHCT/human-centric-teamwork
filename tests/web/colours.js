@@ -16,7 +16,8 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
       if (m.type === 'generate') { setTimeout(() => emit({ type: 'token', id: m.id, text: '[happy] Gern! Wie wäre es mit einer cremigen Tomatensuppe? Dazu passt frisches Brot. ' }), 50); setTimeout(() => emit({ type: 'done', id: m.id }), 200); }
     } };
   });
-  await page.goto('http://localhost:8765/'); await page.waitForTimeout(2500);
+  await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(2500);
   // as the app does it: the height of the phone's status bar
   await page.evaluate(() => document.documentElement.style.setProperty('--top', '36px'));
   await page.waitForTimeout(500);

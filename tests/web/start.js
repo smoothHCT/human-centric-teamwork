@@ -14,7 +14,9 @@ const { chromium } = require('playwright');
       if (m.type === 'generate') setTimeout(() => { emit({ type: 'token', id: m.id, text: '[happy] Hallo, schön dich zu sehen.' }); emit({ type: 'done', id: m.id }); }, 50);
     } };
   });
-  await page.goto('http://localhost:8765/'); await page.waitForTimeout(1500);
+  await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(1500);
+  // Nothing can be remembered here: the age is asked, and holds until closed.
+  await page.click('#age [data-age=adult]'); await page.waitForTimeout(700);
   console.log('status:', await page.textContent('#status'), '| greeting:', await page.isVisible('#greeting'));
   if (await page.isVisible('#greeting')) {
     await page.click('#talk-type'); await page.fill('#input', 'Hi'); await page.click('#send'); await page.waitForTimeout(600);

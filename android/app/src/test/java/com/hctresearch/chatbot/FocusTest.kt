@@ -33,6 +33,7 @@ class FocusTest {
 
     @Test
     fun soundIsClaimedAndGivenBack() {
+        Minor.set(context, false) // a grown-up has answered the age question
         // Lists one voice; speech requests hang, as a long sentence would.
         thread(isDaemon = true) {
             while (!server.isClosed) {

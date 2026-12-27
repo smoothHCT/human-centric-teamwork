@@ -590,3 +590,136 @@ header:has(#speaker:not([hidden])) .contact { max-width: calc(100% - 208px); }
 .voice-row button { min-height: 36px; padding: 6px 14px; border-radius: 999px; background: var(--fill); color: var(--tint); font-weight: 600; }
 .correction { flex: none; align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; margin-top: -4px; text-align: right; font-size: 13px; line-height: 1.35; color: var(--secondary); animation: fade-up 0.3s var(--spring) backwards; }
 .correction b { color: var(--tint); font-size: 15px; }
+
+/* ------------------------------------------------------------- age groups */
+
+#age { width: min(360px, calc(100% - 32px)); height: auto; max-height: calc(100% - 32px); margin: auto; padding: 0; border-radius: 28px; overflow-y: auto; }
+/* (On small screens a sheet fills the height; this one is only as large as its words.) */
+dialog#age[open] { height: fit-content; }
+/* It pops up softly in the middle, and leaves the same way. */
+#age { translate: 0 28px; scale: 0.94; opacity: 0; transition: translate 0.42s var(--spring), scale 0.42s var(--spring), opacity 0.28s, display 0.42s allow-discrete, overlay 0.42s allow-discrete; }
+#age[open] { translate: 0 0; scale: 1; opacity: 1; }
+@starting-style { dialog#age[open] { translate: 0 28px; scale: 0.94; opacity: 0; } }
+.age-sheet { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 22px 20px 14px; text-align: center; outline: none; }
+.age-question, .age-confirm { display: flex; flex-direction: column; gap: 10px; }
+.age-sheet h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+.age-sheet p { margin: 4px 0; color: var(--secondary); font-size: 14px; }
+.age-confirm p { color: var(--label); font-size: 18px; font-weight: 600; }
+.age-choice { min-height: 52px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); font-weight: 600; }
+.age-back { min-height: 40px; color: var(--secondary); }
+#program-note { margin: 14px 24px 0; color: var(--secondary); font-size: 13px; text-align: center; }
+#to-learn { display: block; width: 100%; min-height: 52px; margin-top: 14px; padding: 12px 28px; border-radius: 999px; background: var(--tint-fill); color: #fff; font-weight: 600; pointer-events: auto; }
+#age-row { margin-top: 8px; }
+#age-row span { color: var(--secondary); }
+/* Without a field below, the last words must stay clear of the fading edge. */
+body[data-age="kid"] #messages { padding-bottom: calc(var(--dock, 68px) + 32px); }
+body[data-age="teen"] .online, body[data-age="kid"] .online { display: none !important; }
+.under-18 { display: none; }
+body[data-age="teen"] .under-18 { display: block; }
+.back-to-learn { display: block; min-height: 44px; margin-top: 12px; padding: 8px 20px; border-radius: 999px; background: var(--tint-fill); color: #fff; font-size: 16px; font-weight: 600; }
+.message.help { font-size: 18px; line-height: 27px; }
+
+/* ------------------------------------------------- the path and exercises */
+
+/* The big buttons under a screen: „Fertig“ is as large as the one that goes on. */
+#lesson-bar.steps { flex-wrap: nowrap; gap: 8px; margin: 4px 14px 8px; }
+#lesson-bar.steps button.step { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 8px 10px; font-size: 16px; line-height: 1.2; }
+#lesson-bar.steps button.step.primary { background: var(--tint-fill); color: #fff; }
+#lesson-bar.steps button.step.large { flex-grow: 1.6; }
+#lesson-bar.steps button.step:disabled { background: var(--fill); color: var(--secondary); box-shadow: none; }
+#lesson-bar.steps button:only-child { flex: 0 1 240px; }
+/* Tapping only: the field would end the round, and the task needs the room.
+   On the path the big button to speak would take half of it. */
+.dock.in-path > #talk { display: none !important; }
+.dock.in-round > :is(#composer, #talk, #command-hint, #photo, #voice-note) { display: none !important; }
+.dock.in-round #lesson-bar { margin-bottom: 14px; }
+/* Nothing runs on underneath the big buttons, where it would look covered. */
+.chat:has(#lesson-bar.steps) #messages { margin-bottom: var(--dock, 68px); padding-bottom: 14px; scroll-padding-bottom: 14px; -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); }
+/* The path and the exercises need more room than a chat does. */
+@media (max-width: 760px) {
+  main:has(.dock:is(.in-path, .in-round)) .stage { height: 34%; }
+}
+
+.lesson-card button.link { min-height: 44px; }
+.lesson-card h4 { margin: 0; font-size: 16px; letter-spacing: -0.01em; }
+.lesson-card .rest { font-weight: 600; }
+.pair { display: flex; gap: 8px; margin-top: 4px; }
+.pair button.choice { flex: 1; min-height: 48px; padding: 8px 10px; border-radius: 999px; background: var(--card); color: var(--tint); font-weight: 600; box-shadow: var(--lift); }
+.pair button.choice.primary { background: var(--tint-fill); color: #fff; }
+
+/* The path: round stops on a way that winds downwards, in her light. */
+.chat:has(.in-path > #lesson-bar) #messages { gap: 0; padding-top: 4px; scroll-padding-top: 14px; -webkit-mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 10px), transparent); }
+.way-head { flex: none; display: flex; flex-direction: column; margin: 0 14px; padding: 2px 8px 0; font-size: 13px; line-height: 1.35; }
+/* (Beside her the list begins below the menu button, and so does this.) */
+@media (min-width: 761px) { .way-head { margin-top: 96px; } }
+.way-head p { margin: 0; }
+.way-head p:last-child { padding-bottom: 4px; }
+.way-head .rest { font-weight: 600; font-size: 15px; }
+.way-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.way-title h3 { margin: 0; font-size: 18px; letter-spacing: -0.015em; }
+.jump { display: flex; }
+/* Small to look at, large enough for a finger. */
+.jump button { position: relative; isolation: isolate; min-width: 44px; height: 44px; padding: 0 6px; color: var(--tint); font-size: 14px; font-weight: 600; }
+.jump button::before { content: ""; position: absolute; z-index: -1; inset: 7px 2px; border-radius: 999px; background: var(--fill); }
+.jump button[aria-pressed="true"] { color: #fff; }
+.jump button[aria-pressed="true"]::before { background: var(--tint-fill); }
+.standing { display: flex; flex-wrap: wrap; gap: 0 12px; font-weight: 600; }
+.leg { flex: none; padding-top: 10px; animation: fade-up 0.3s var(--spring) backwards; }
+.leg ol { margin: 0; padding: 0; list-style: none; }
+.goal { display: flex; flex-direction: column; gap: 1px; padding: 8px 14px; border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, #8b5cf6 13%, var(--card)), color-mix(in srgb, #ff8a65 13%, var(--card))); text-align: center; }
+.goal p { margin: 0; color: var(--secondary); font-size: 12px; }
+.goal h4 { margin: 0; font-size: 16px; line-height: 1.3; letter-spacing: -0.01em; }
+.stop { position: relative; height: 88px; }
+.trail { position: absolute; left: 50%; top: 0; width: 1px; height: 88px; pointer-events: none; }
+.trail svg { width: 1px; height: 88px; overflow: visible; stroke: color-mix(in srgb, var(--tint) 24%, transparent); stroke-width: 6; stroke-linecap: butt; }
+.node { position: absolute; top: 8px; left: calc(50% + var(--x) - 36px); display: flex; align-items: center; gap: 10px; padding: 0; text-align: left; border-radius: 36px; }
+.stop.left .node { left: auto; right: calc(50% - var(--x) - 36px); flex-direction: row-reverse; text-align: right; }
+.circle { position: relative; flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; }
+.circle::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--card); box-shadow: var(--lift); }
+.circle > svg { position: relative; width: 28px; height: 28px; color: var(--tint); }
+.circle .ring { position: absolute; inset: 0; }
+.ring svg { width: 72px; height: 72px; }
+.ring .track { stroke: color-mix(in srgb, var(--tint) 32%, transparent); stroke-width: 1.500; }
+.ring .arc { stroke: var(--tint); stroke-width: 6; stroke-dasharray: 0 100; stroke-linecap: butt; }
+.node[data-fill="half"] .arc { stroke-dasharray: 50 50; }
+.node[data-fill="full"] .arc { stroke-dasharray: 100 0; }
+.caption { display: flex; flex-direction: column; max-width: 104px; font-size: 15px; line-height: 1.25; }
+.caption em { color: var(--tint); font-size: 12px; font-style: normal; font-weight: 700; }
+.caption small { color: var(--secondary); font-size: 12px; }
+/* Where one goes on: a soft light around it, breathing slowly. */
+.stop.current .circle::after { content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 50%; background: radial-gradient(closest-side, rgb(158 112 255 / 0.7) 55%, rgb(255 138 101 / 0.3) 80%, transparent); animation: beckon 3.2s ease-in-out infinite; }
+.stop.current .circle::before { inset: 2px; }
+.stop.current .node { isolation: isolate; }
+@keyframes beckon { 50% { opacity: 0.55; } }
+.node[aria-expanded="true"] .circle::before { background: var(--fill); }
+.offer { padding: 0 0 6px; }
+.offer .lesson-card { margin: 0; gap: 4px; padding: 10px 14px; }
+.offer .pair { margin-top: 2px; }
+.way-end { flex: none; margin: 14px 0 4px; color: var(--secondary); font-size: 13px; text-align: center; }
+
+/* Exercises. */
+.lesson-card .phrase { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--fill); text-align: left; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.column { display: grid; grid-auto-rows: 1fr; gap: 8px; }
+.tile { min-height: 44px; padding: 8px 12px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--separator), 0 2px 0 var(--separator); font-size: 15px; line-height: 1.25; }
+.tile[aria-pressed="true"] { background: var(--fill); box-shadow: inset 0 0 0 2px var(--tint); }
+.column .tile:disabled.matched { background: var(--fill); box-shadow: none; color: var(--secondary); }
+.answer { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-height: 53px; padding-bottom: 7px; border-bottom: 2px solid var(--separator); }
+.bank { display: flex; flex-wrap: wrap; gap: 6px; }
+/* A used word leaves its place behind, so that nothing moves. */
+.bank .tile.used { background: var(--fill); box-shadow: none; color: transparent; }
+/* Short phones: four pairs stay on one screen. */
+@media (max-width: 760px) and (max-height: 700px) {
+  main:has(.dock.in-round) .stage { height: 29%; }
+  .task.lesson-card { gap: 6px; padding: 10px 12px; }
+  .task .columns, .task .column { gap: 6px; }
+  .column .tile { padding: 4px 8px; font-size: 14px; line-height: 1.2; }
+}
+.answer .tile:disabled { opacity: 1; }
+.feedback { color: var(--tint); font-weight: 600; }
+.feedback:empty { display: none; }
+
+/* The end of a unit: small, and over in a moment. */
+.done-line { display: flex; align-items: center; gap: 10px; }
+.done-line i { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); animation: pop 0.6s var(--spring) backwards; }
+.done-line i::after { content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }

@@ -1,6 +1,7 @@
 // The menu: earlier chats, the figure's character, what she knows about the
 // person, and (in the app) the keys for the online services.
 
+import { GROUPS, rulesFor } from './age.js';
 import { allPersonas } from './personas.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +51,7 @@ const MODELS = {
 
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
-export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, learn }) {
+export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, learn, group, changeAge }) {
   const dialog = $('menu');
   const form = $('persona-form');
   let tab = 'chats';
@@ -67,8 +68,11 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     return element;
   }
 
+  const may = () => rulesFor(group());
+
   function drawChats() {
-    const chats = memory.chats();
+    // Up to 12 the earlier chats are not listed; they stay stored.
+    const chats = may().chat ? memory.chats() : [];
     $('chat-list').replaceChildren(...chats.map((chat) => item(
       entry(chat.title, when(chat.updated), chat.id === memory.currentId(), () => {
         openChat(chat.id);
@@ -81,7 +85,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
         draw();
       }),
     )));
-    $('no-chats').hidden = chats.length > 0;
+    $('no-chats').hidden = !may().chat || chats.length > 0;
   }
 
   function drawPersonas() {
@@ -108,8 +112,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     $('friend-options').hidden = !friend.on;
     if (document.activeElement !== $('friend-name')) $('friend-name').value = friend.name;
     $('friend-daily').checked = friend.daily;
-    $('friend-daily-row').hidden = !backend.checkin;
-    $('plan-list').replaceChildren(...friend.plans.map((plan) => item(
+    $('friend-daily-row').hidden = !backend.checkin || !may().daily;
+    $('plan-list').replaceChildren(...(may().friend ? friend.plans : []).map((plan) => item(
       make('span', { className: 'fact', textContent: `${plan.what} · ${when(`${plan.day}T12:00`)}` }),
       deleteButton('Vergessen', () => {
         friendChanged({ plans: memory.friend().plans.filter((each) => each.what !== plan.what || each.day !== plan.day) });
@@ -135,7 +139,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   }
 
   function drawFacts() {
-    const facts = memory.facts();
+    const facts = may().chat ? memory.facts() : [];
     $('fact-list').replaceChildren(...facts.map((fact) => item(
       make('span', { className: 'fact', textContent: fact }),
       deleteButton('Vergessen', () => {
@@ -191,6 +195,12 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   }
 
   function draw() {
+    // Up to 12 the settings hold learning and the age group, nothing else.
+    const { chat } = may();
+    if (!chat) tab = 'chats';
+    $('tabs').hidden = !chat;
+    $('new-chat').hidden = !chat;
+    $('age-now').textContent = GROUPS[group()] ?? 'noch nicht gewählt';
     for (const each of dialog.querySelectorAll('[data-tab]')) {
       each.setAttribute('aria-selected', String(each.dataset.tab === tab));
       each.hidden = each.dataset.tab === 'keys' && !backend.keys;
@@ -248,6 +258,10 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   $('learn-start').addEventListener('click', () => {
     dialog.close();
     learn();
+  });
+  $('age-row').addEventListener('click', () => {
+    dialog.close();
+    changeAge();
   });
   $('new-chat').addEventListener('click', () => {
     dialog.close();

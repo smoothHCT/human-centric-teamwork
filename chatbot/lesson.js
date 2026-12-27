@@ -1,21 +1,13 @@
-// Learn mode on screen: one scene after another, help that is one tap away, a
-// short look back, and the sentences to repeat. What the app teaches comes from
-// learn.js; the model only plays the other person. Nothing said in a scene goes
-// into the chats, the memory or friend mode's plans.
+// Learn mode on screen: the learning path, a scene with help that is one tap
+// away, a short look back, and the sentences to repeat. What the app teaches
+// comes from learn.js and course.js, the path and the exercises are drawn by
+// course-ui.js; the model only plays the other person. Nothing said in a scene
+// goes into the chats, the memory or friend mode's plans.
 
-import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, nextScene, review, scenePrompt, summary } from './learn.js';
+import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nextScene, review, scenePrompt, summary, usedPhrases } from './learn.js';
+import { ENOUGH_ENGLISH, ageGroup, cardsFor, doneSentence, levelsFor, mark } from './course.js';
+import { button, createCourse, make } from './course-ui.js';
 import { inCrisis, readReply } from './reply.js';
-
-const make = (tag, properties = {}, ...children) => {
-  const element = Object.assign(document.createElement(tag), properties);
-  element.append(...children);
-  return element;
-};
-const button = (textContent, onClick, className = '') => {
-  const element = make('button', { type: 'button', textContent, className });
-  element.addEventListener('click', onClick);
-  return element;
-};
 
 const TRANSLATE = 'Translate the English sentence into German. Answer with the German translation only.';
 
@@ -26,13 +18,16 @@ export function createLesson(app) {
   let turns = []; // what the learner said in it
   let lastLine = null; // { en, de? } of the figure
   let helped = 0;
-  let running = false;
+  let mode = null; // 'path', 'round', 'scene', 'after' or 'review'; null: closed
   let english = { state: backend.english ? 'missing' : 'unavailable' };
   let voiceRow = null;
-  let round = 0; // raised with every screen, so that late answers are dropped
+  let screen = 0; // raised with every screen, so that late answers are dropped
   let reveal = null; // shows the solution while a sentence is being repeated
 
   const lessons = () => memory.lessons();
+  // 'kid' (up to 12), 'teen' or 'adult'
+  const group = () => ageGroup(app.group?.());
+  const due = () => dueCards(cardsFor(lessons().cards, group()), new Date());
 
   // ------------------------------------------------------------- the voice
 
@@ -61,8 +56,8 @@ export function createLesson(app) {
     const before = english.state;
     english = status;
     drawVoiceRow();
-    if (!running || bar.hidden) return;
-    drawBar(true); // „Nochmal“ comes with the voice
+    if (mode !== 'scene') return;
+    drawBar(); // „Nochmal“ comes with the voice
     // It has just arrived: her first line can be heard now.
     if (before !== 'ready' && status.state === 'ready' && !turns.length && lastLine) say(lastLine.en);
   });
@@ -85,60 +80,103 @@ export function createLesson(app) {
 
   const note = (...children) => card(...children).classList.add('note-card');
 
-  function drawBar(on) {
-    bar.hidden = !on;
-    if (!on) return bar.replaceChildren();
+  function hideBar() {
+    bar.hidden = true;
+    bar.classList.remove('steps');
+    bar.replaceChildren();
+  }
+
+  // The helps of a scene.
+  function drawBar() {
+    bar.classList.remove('steps');
+    bar.hidden = false;
     bar.replaceChildren(
       button('Hilf mir', help),
       button('Was heißt das?', translate),
       ...(english.state === 'ready' ? [button('Nochmal', () => { app.hush(); say(lastLine.en, 0.85); })] : []),
-      button('Beenden', finish),
+      button('Beenden', end),
     );
   }
 
+  // The path and the exercises get more room; in a round there is nothing to type.
+  function dockFor(screenMode) {
+    bar.parentElement.classList.toggle('in-path', screenMode === 'path');
+    bar.parentElement.classList.toggle('in-round', screenMode === 'round');
+  }
+
+  // Every screen begins here: what ran before is over.
+  function open(next) {
+    app.stop(); // no open microphone, no hands-free talk
+    app.clear();
+    screen += 1;
+    reveal = null;
+    voiceRow = null;
+    mode = next;
+    course.dropHead();
+    hideBar();
+    dockFor(next);
+  }
+
+  const course = createCourse(app, {
+    group,
+    open,
+    say,
+    canSpeak: () => english.state === 'ready',
+    play: (which) => play(which),
+    repeat: () => repeat(due()),
+    dueCards: due,
+    leave: () => leave(),
+  });
+
   // ----------------------------------------------------------------- scenes
 
-  function start(level = lessons().level) {
-    app.clear();
-    app.closeMic();
-    round += 1;
-    reveal = null;
-    running = true;
-    memory.setLessons({ level });
-    scene = nextScene(lessons().done, level);
+  function path() {
+    const coming = mode === null;
+    course.path();
+    backend.english?.ask();
+    if (coming) app.point?.(); // once, towards where it goes on
+  }
+
+  function play(which) {
+    open('scene');
+    scene = which;
+    memory.setLessons({ level: scene.level });
     history = [{ role: 'user', content: 'Hello.' }, { role: 'assistant', content: scene.opening }];
     turns = [];
     helped = 0;
     lastLine = { en: scene.opening, de: scene.openingDe };
 
-    const chips = make('div', { className: 'levels' }, ...LEVELS.map((each) => {
-      const chip = button(each, () => { app.hush(); start(each); });
-      chip.setAttribute('aria-pressed', String(each === level));
+    const levels = levelsFor(group());
+    const chips = make('div', { className: 'levels' }, ...LEVELS.filter((each) => levels.includes(each)).map((each) => {
+      const chip = button(each, () => { app.hush(); play(nextScene(lessons().done, each)); });
+      chip.setAttribute('aria-pressed', String(each === scene.level));
       return chip;
     }));
-    const due = dueCards(lessons().cards, new Date());
+    const waiting = due();
     voiceRow = make('p', { className: 'voice-row' });
     card(
       make('h3', { textContent: scene.title }),
       make('p', { textContent: scene.goal }),
-      chips,
+      ...(levels.length > 1 ? [chips] : []),
       voiceRow,
-      ...(due.length ? [button(due.length === 1 ? 'Erst 1 Satz wiederholen' : `Erst ${due.length} Sätze wiederholen`, () => repeat(due), 'link')] : []),
+      ...(waiting.length ? [button(waiting.length === 1 ? 'Erst 1 Satz wiederholen' : `Erst ${waiting.length} Sätze wiederholen`, () => repeat(waiting), 'link')] : []),
     );
     backend.english?.ask();
     drawVoiceRow();
     line('assistant', scene.opening);
-    drawBar(true);
+    drawBar();
     app.update();
     say(scene.opening);
   }
 
+  // Someone in danger is not practising English.
+  function danger(text) {
+    leave();
+    return app.crisis ? app.crisis(text) : app.send(text);
+  }
+
   async function answer(text) {
-    // Someone in danger is not practising English.
-    if (inCrisis(text)) {
-      leave();
-      return app.send(text);
-    }
+    if (inCrisis(text)) return danger(text);
     app.hush();
     const bubble = line('user', text);
     turns.push(text);
@@ -150,11 +188,11 @@ export function createLesson(app) {
 
     const turn = app.begin();
     const reply = line('assistant pending', '');
-    const mine = round;
+    const mine = screen;
     let said = '';
     try {
       const raw = await app.generate(
-        [{ role: 'system', content: scenePrompt(scene) }, ...history, { role: 'user', content: text }], reply, turn);
+        [{ role: 'system', content: scenePrompt(scene, group()) }, ...history, { role: 'user', content: text }], reply, turn);
       said = readReply(raw).text;
     } catch (error) {
       // Stopped: what she had said so far stays, as in the chat.
@@ -162,7 +200,7 @@ export function createLesson(app) {
       else line('error', `Fehler: ${error.message}`);
     }
     // Left, or started anew, while she was still answering.
-    if (!running || round !== mine) return;
+    if (screen !== mine || !mode) return;
     reply.classList.remove('pending');
     if (said) {
       app.render(reply, said);
@@ -174,7 +212,9 @@ export function createLesson(app) {
     }
     const stopped = turn.signal.aborted;
     app.end(turn);
-    if (turns.length >= TURNS && said) finish(); // (which silences her, so first)
+    const sentence = turns.length >= TURNS && said ? finish() : null; // (which silences her, so first)
+    // Before her last line: that way both are heard, neither cuts the other off.
+    if (sentence) app.celebrate?.(sentence);
     if (said && !stopped) say(said);
   }
 
@@ -204,81 +244,102 @@ export function createLesson(app) {
     const german = readReply(raw).text;
     const stopped = turn.signal.aborted;
     app.end(turn);
-    if (running && german && !stopped) note(make('span', { textContent: german }));
+    if (mode && german && !stopped) note(make('span', { textContent: german }));
   }
 
   // ------------------------------------------------------------- afterwards
 
+  // The look back. Returns the sentence to celebrate, if this was a full unit.
   function finish() {
     if (!turns.length) return leave();
     app.stop();
     const { good, tip, cards } = summary(scene, turns);
+    const used = usedPhrases(scene, turns);
+    const replies = englishReplies(turns);
     const before = lessons();
-    memory.setLessons({ done: [...before.done, scene.id].slice(-SCENES.length * 3), cards: addCards(before.cards, cards, new Date()) });
+    memory.setLessons({
+      done: [...before.done, scene.id].slice(-SCENES.length * 3),
+      cards: addCards(before.cards, cards, new Date()),
+      stations: mark(before, scene.id, { tried: replies >= ENOUGH_ENGLISH, used: used.map(({ en }) => en) }),
+    });
     turns = [];
-    drawBar(false);
+    mode = 'after';
+    const result = replies >= ENOUGH_ENGLISH
+      ? course.reward({ kind: 'scene', scene: scene.id }, doneSentence('scene', scene, { used }))
+      : null;
     card(
-      make('h3', { textContent: 'Geschafft' }),
+      make('h3', { textContent: result ? 'Geschafft' : 'Rückblick' }),
       make('p', { textContent: good }),
       ...(tip ? [make('p', {}, 'Zum Ausprobieren: ', make('b', { textContent: tip.right }), ` – ${tip.why}`)] : []),
       ...(cards.length ? [make('p', { className: 'small', textContent: `Morgen zum Wiederholen: ${cards.map((each) => each.en).join(' · ')}` })] : []),
-      make('div', { className: 'row' }, button('Nächste Szene', () => start(), 'primary'), button('Fertig', leave, 'link')),
+      make('p', { textContent: 'Sag heute einen Satz laut, ohne nachzuschauen.' }),
+      ...(result ? course.praise(result) : []),
     );
+    course.ending(result?.rest);
+    return result?.sentence ?? null;
+  }
+
+  function end() {
+    const sentence = finish();
+    if (sentence) app.celebrate?.(sentence);
   }
 
   // The sentences from earlier, one at a time.
-  function repeat(due) {
-    app.stop(); // no open microphone, no hands-free talk
-    app.clear();
-    round += 1;
-    reveal = null;
-    voiceRow = null;
-    drawBar(false);
-    const [current, ...rest] = due;
+  function repeat(waiting, rated = 0) {
+    open('review');
+    const [current, ...rest] = waiting;
     if (!current) {
-      card(make('p', { textContent: 'Alle wiederholt.' }),
-        make('div', { className: 'row' }, button('Zur Szene', () => start(), 'primary'), button('Fertig', leave, 'link')));
-      return app.update();
+      const result = rated ? course.reward({ kind: 'review' }, doneSentence('review', null, { count: rated })) : null;
+      card(
+        make('p', { textContent: due().length ? 'Diese Runde ist geschafft.' : 'Alle wiederholt.' }),
+        ...(result ? course.praise(result) : []),
+      );
+      course.ending(result?.rest);
+      app.update();
+      if (result) app.celebrate?.(result.sentence);
+      return;
     }
+    // Knowing and not knowing yet both count.
     const rate = (knew) => {
       memory.setLessons({ cards: review(lessons().cards, current, knew, new Date()) });
-      repeat(rest);
+      repeat(rest, rated + 1);
     };
-    const answerRow = make('div', { className: 'row' });
     const shown = card(
       make('p', { textContent: 'Wie sagst du das auf Englisch?' }),
       make('h3', { textContent: current.de }),
-      answerRow,
     );
     reveal = (attempt = '') => {
       reveal = () => {};
-      shown.insertBefore(make('p', {}, ...(attempt ? [make('span', { textContent: `Du: ${attempt} → ` })] : []),
-        make('b', { textContent: current.en })), answerRow);
-      answerRow.replaceChildren(button('Wusste ich', () => rate(true), 'primary'), button('Noch nicht', () => rate(false), 'link'));
+      shown.append(make('p', {}, ...(attempt ? [make('span', { textContent: `Du: ${attempt} → ` })] : []),
+        make('b', { textContent: current.en })));
+      course.steps(course.step('Wusste ich', () => rate(true), true), course.step('Noch nicht', () => rate(false)), course.done());
+      app.glide();
       say(current.en, 0.85);
     };
-    answerRow.append(button('Zeigen', () => reveal(), 'primary'));
+    course.steps(course.step('Zeigen', () => reveal(), true), course.done());
     app.update();
   }
 
   // Ends the lesson and brings the chat back.
   function leave() {
-    if (!running) return;
-    running = false;
+    if (!mode) return;
+    mode = null;
     voiceRow = null;
     reveal = null;
-    drawBar(false);
+    course.dropHead();
+    hideBar();
+    dockFor(null);
     app.stop();
-    app.restore();
+    app.restore(); // (last: it may open the path again)
   }
 
   return {
-    active: () => running,
-    playing: () => running && !bar.hidden, // a scene, not the look back
-    reviewing: () => running && reveal !== null,
+    active: () => mode !== null,
+    playing: () => mode === 'scene', // a scene, where typing answers
+    reviewing: () => mode === 'review' && reveal !== null,
     // What was typed or said for the sentence being repeated.
-    attempt: (text) => reveal?.(text),
-    start,
+    attempt: (text) => (inCrisis(text) ? danger(text) : reveal?.(text)),
+    start: path,
     answer,
     leave,
   };

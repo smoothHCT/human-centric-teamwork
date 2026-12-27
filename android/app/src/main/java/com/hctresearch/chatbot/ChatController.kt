@@ -54,8 +54,12 @@ class ChatController(
 
     private fun keyFor(provider: String) = cleanKey(keys.getString(provider, "").orEmpty())
 
-    // The service that answers instead of the phone: only one that was chosen and has a key.
-    private val cloud get() = keys.getString(PROVIDER, "").orEmpty().takeIf { it in CLOUD && keyFor(it).isNotEmpty() }
+    private val minor get() = Minor.isSet(context)
+
+    // The service that answers instead of the phone: only one that was chosen and
+    // has a key, and never for someone under 18. What was chosen stays stored.
+    private val cloud
+        get() = keys.getString(PROVIDER, "").orEmpty().takeIf { !minor && it in CLOUD && keyFor(it).isNotEmpty() }
     private val online get() = cloud != null
     private val openRouterModel get() = keys.getString(MODEL_CHOICE, "").orEmpty().ifEmpty { DEFAULT_MODEL }
 
@@ -98,6 +102,7 @@ class ChatController(
                 }
                 reportKeys()
             }
+            "restrict" -> restrict(json.getBoolean("minor"))
             "search" -> search(json.getInt("id"), json.getString("query"))
             "open" -> open(json.getString("url"))
             "setup" -> prepare()
@@ -139,6 +144,15 @@ class ChatController(
         send(current())
     }
 
+    // The page says it at every start; only a change does anything.
+    private fun restrict(wanted: Boolean) {
+        if (wanted == minor) return
+        Minor.set(context, wanted)
+        voice.restrict()
+        switched()
+        reportKeys()
+    }
+
     private fun current() = cloud?.let { status("ready", engine = it) } ?: state
 
     private fun stopRemote() {
@@ -149,6 +163,7 @@ class ChatController(
     private fun search(id: Int, query: String) {
         scope.launch {
             val answer = JSONObject().put("type", "results").put("id", id)
+            if (minor) return@launch send(answer.put("error", "Die Suche im Internet ist hier aus.").toString())
             try {
                 val key = keyFor(TAVILY)
                 answer.put("results", withContext(Dispatchers.IO) { Tavily(key).search(query) })
