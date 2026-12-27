@@ -209,6 +209,8 @@ const out = __dirname + '/../out';
     const head = document.querySelector('#messages h3').getBoundingClientRect();
     return head.top >= list.top && head.bottom <= list.bottom;
   }));
+  await page.waitForFunction(() => !document.querySelector('.sparks'), null, { timeout: 3000 });
+  check('the sparks of a finished round are gone again', !(await page.locator('.sparks').count()));
   check('after a unit the way on is the path', (await view.bar()).map((b) => b.label).join() === 'Jetzt in der Szene sprechen,Zum Lernpfad,Fertig', await view.bar());
   await view.fertig('after the round');
   await page.screenshot({ path: `${out}/course-done.png` });

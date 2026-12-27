@@ -365,6 +365,30 @@ export function createCourse(app, host) {
     element.animate([{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0 0' }], { duration: 190, easing: EASE });
   }
 
+  // A few points of light in the scene's colours when a round is done. Always
+  // the same ones: there is nothing rare to wait for.
+  function sparks(card, scene) {
+    const colours = TINTS[castOf(scene.id)];
+    const burst = make('div', { className: 'sparks', ariaHidden: 'true' });
+    card.append(burst);
+    const flights = Array.from({ length: 12 }, (_, i) => {
+      const spark = make('i');
+      spark.style.background = colours[i % 2];
+      spark.style.boxShadow = `0 0 10px 3px ${colours[i % 2]}99`;
+      burst.append(spark);
+      const turn = (i / 12) * Math.PI * 2;
+      const far = i % 2 ? 76 : 116;
+      const to = `${Math.round(Math.cos(turn) * far)}px ${Math.round(Math.sin(turn) * far * 0.7)}px`;
+      return spark.animate([
+        { translate: '0 0', scale: 0.4, opacity: 0 },
+        { opacity: 1, offset: 0.15 },
+        { opacity: 1, offset: 0.6 },
+        { translate: to, scale: 1, opacity: 0 },
+      ], { duration: 850, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'both' }).finished;
+    });
+    Promise.all(flights).then(() => burst.remove(), () => burst.remove());
+  }
+
   // --------------------------------------------------- one exercise round
 
   // short: the sentences were seen before, so it starts with the tasks
@@ -542,13 +566,16 @@ export function createCourse(app, host) {
     memory.setLessons({ cards: addCards(lessons().cards, cards, now), stations: mark(lessons(), scene.id, { practised: true }) });
     const result = reward({ kind: 'round', scene: scene.id }, doneSentence('round', scene));
     host.open('after');
-    sheet(
+    const card = sheet(
       make('h3', { textContent: 'Geschafft' }),
       ...praise(result),
       ...(cards.length ? [make('p', { className: 'small', textContent: `Morgen zum Wiederholen: ${cards.map((each) => each.en).join(' · ')}` })] : []),
     );
     ending(result.rest, scene);
     top();
+    // Not for a child, who sees one thing move at a time, and not once it is
+    // enough for today.
+    if (!calm() && !result.rest && host.group() !== 'kid') sparks(card, scene);
     app.celebrate?.(result.sentence);
   }
 
