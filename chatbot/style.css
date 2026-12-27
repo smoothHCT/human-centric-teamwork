@@ -565,3 +565,5 @@ header:has(#speaker:not([hidden])) .contact { max-width: calc(100% - 208px); }
 ::highlight(unsaid) { color: #6c6587; }
 :is(#provider-list, #model-list) .entry :is(strong, span) { white-space: normal; }
 @media (max-height: 500px) { textarea { max-height: 88px; } #photo img { max-height: 56px; } }
+#friend-daily-row { margin-top: 12px; }
+#plan-list { margin-bottom: 16px; }

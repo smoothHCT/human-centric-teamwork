@@ -50,7 +50,7 @@ const MODELS = {
 
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
-export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona }) {
+export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged }) {
   const dialog = $('menu');
   const form = $('persona-form');
   let tab = 'chats';
@@ -99,6 +99,22 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
           draw();
         }),
       ] : []),
+    )));
+  }
+
+  function drawFriend() {
+    const friend = memory.friend();
+    $('friend-on').checked = friend.on;
+    $('friend-options').hidden = !friend.on;
+    if (document.activeElement !== $('friend-name')) $('friend-name').value = friend.name;
+    $('friend-daily').checked = friend.daily;
+    $('friend-daily-row').hidden = !backend.checkin;
+    $('plan-list').replaceChildren(...friend.plans.map((plan) => item(
+      make('span', { className: 'fact', textContent: `${plan.what} · ${when(`${plan.day}T12:00`)}` }),
+      deleteButton('Vergessen', () => {
+        friendChanged({ plans: memory.friend().plans.filter((each) => each.what !== plan.what || each.day !== plan.day) });
+        draw();
+      }),
     )));
   }
 
@@ -184,6 +200,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     drawPersonas();
     drawFacts();
     drawKeys();
+    drawFriend();
   }
 
   for (const each of dialog.querySelectorAll('[data-tab]')) {
@@ -192,6 +209,15 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
       draw();
     });
   }
+  $('friend-on').addEventListener('change', (event) => {
+    friendChanged({ on: event.target.checked });
+    draw();
+  });
+  $('friend-name').addEventListener('input', (event) => friendChanged({ name: event.target.value.trim() }));
+  $('friend-daily').addEventListener('change', (event) => {
+    friendChanged({ daily: event.target.checked });
+    draw();
+  });
   $('menu-close').addEventListener('click', () => dialog.close());
   // Like any sheet: a tap beside it or a pull at its top closes it.
   dialog.addEventListener('click', (event) => {
@@ -275,6 +301,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
       draw();
       dialog.showModal();
     },
+    redraw: () => { if (dialog.open) draw(); },
     showKeys(status) {
       keys = status;
       drawKeys();

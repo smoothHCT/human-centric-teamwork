@@ -124,6 +124,21 @@
     </section>
 
     <section data-panel="persona" hidden>
+      <label class="switch-row" for="friend-on">Freund-Modus
+        <input id="friend-on" type="checkbox" role="switch">
+      </label>
+      <p class="note">Sie merkt sich, was du vorhast, und fragt später nach.</p>
+      <div id="friend-options" hidden>
+        <label for="friend-name">So heißt sie</label>
+        <input id="friend-name" maxlength="20" autocomplete="off" placeholder="z. B. Mira">
+        <div id="friend-daily-row">
+          <label class="switch-row" for="friend-daily">Nachricht am Abend
+            <input id="friend-daily" type="checkbox" role="switch">
+          </label>
+          <p class="note">Höchstens eine am Tag, um 18 Uhr. Auf dem Sperrbildschirm steht nichts Persönliches.</p>
+        </div>
+        <ul id="plan-list"></ul>
+      </div>
       <ul id="persona-list"></ul>
       <button type="button" class="link" id="persona-new">+ Eigene anlegen</button>
       <form id="persona-form" hidden>

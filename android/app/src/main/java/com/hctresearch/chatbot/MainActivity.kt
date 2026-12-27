@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.webkit.RenderProcessGoneDetail
@@ -41,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var controller: ChatController
     private lateinit var ears: Ears
     private val clock = PhoneClock(this)
+    private val checkIn by lazy { CheckIn(this) }
+    private var askingToNotify = false
     private var page: JavaScriptReplyProxy? = null
     private var clockHeight = 0f // of the status bar, in the page's pixels
     private var shared: JSONObject? = null // from another app, waiting for the page
@@ -136,6 +139,9 @@ class MainActivity : Activity() {
                 JSONObject().put("type", "alarmed").put("id", json.getInt("id")).put("error", clock.set(json)).toString(),
             )
             "clock" -> clock.show(json.optBoolean("timers"))
+            // While Android's question is open, nothing is blocked yet: its answer follows.
+            "checkin" -> if (!checkIn.plan(json) && !askingToNotify) answerCheckIn()
+            "checkinPermission" -> askToNotify()
             "awake" -> web.keepScreenOn = json.optBoolean("on")
             "copy" -> copy(json.optString("text"))
             "share" -> share(json.optString("text"))
@@ -188,8 +194,28 @@ class MainActivity : Activity() {
         }
     }
 
+    // Android asks about notifications from version 13 on.
+    private fun askToNotify() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askingToNotify = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS)
+        } else {
+            answerCheckIn()
+        }
+    }
+
+    private fun answerCheckIn() {
+        page?.postMessage(checkIn.answer())
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATIONS) {
+            askingToNotify = false
+            return answerCheckIn()
+        }
         if (requestCode != MICROPHONE || !::ears.isInitialized) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ears.listen() else ears.refused()
     }
@@ -288,6 +314,7 @@ class MainActivity : Activity() {
         const val ORIGIN = "https://appassets.androidplatform.net"
         const val PHOTO = 1
         const val MICROPHONE = 2
+        const val NOTIFICATIONS = 3
         const val CLOSE_SHEET = "(() => { const sheet = document.querySelector('dialog[open]'); sheet?.close(); return !!sheet; })()"
     }
 }

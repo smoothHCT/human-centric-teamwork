@@ -7,7 +7,10 @@ const MAX_CHATS = 60;
 const MAX_FACTS = 30;
 export const FACT_LENGTH = 120;
 
-const empty = () => ({ chats: [], current: null, facts: [], persona: 'warm', personas: [] });
+const empty = () => ({ chats: [], current: null, facts: [], persona: 'warm', personas: [], friend: {} });
+// Friend mode: whether it is on, what she is called, the daily message, and
+// what is coming up in the person's life (see friend.js).
+const NO_FRIEND = { on: false, name: '', daily: false, plans: [] };
 
 // Notes that only differ in capitals or punctuation are the same note.
 const same = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -29,6 +32,7 @@ export function createMemory(storage = globalThis.localStorage) {
   data.chats = list(data.chats).filter((each) => each?.id && Array.isArray(each.messages));
   data.facts = list(data.facts).filter((each) => typeof each === 'string');
   data.personas = list(data.personas).filter((each) => each?.id);
+  data.friend = { ...data.friend, plans: list(data.friend?.plans).filter((each) => each?.what && each?.day) };
 
   // If the storage is full, the oldest chats make room.
   function save() {
@@ -65,7 +69,7 @@ export function createMemory(storage = globalThis.localStorage) {
       if (!messages.length) return data.current;
       let open = chat(data.current);
       if (!open) {
-        const first = messages[0];
+        const first = messages.find((each) => !each.hidden) ?? messages[0];
         const title = (first.text || (first.photo ? 'Foto' : first.content)).replace(/\s+/g, ' ').slice(0, 60);
         open = { id: newId(), title };
         data.current = open.id;
@@ -108,6 +112,14 @@ export function createMemory(storage = globalThis.localStorage) {
 
     forget(fact) {
       data.facts = data.facts.filter((known) => known !== fact);
+      save();
+    },
+
+    // ------------------------------------------------------------ friend mode
+
+    friend: () => ({ ...NO_FRIEND, ...data.friend }),
+    setFriend(change) {
+      data.friend = { ...NO_FRIEND, ...data.friend, ...change };
       save();
     },
 

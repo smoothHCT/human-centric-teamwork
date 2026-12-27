@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Alarms and timers in the phone's clock app, when the person asks for one. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Friend mode's message of the day, only if the person switches it on; it
+         is set up again after a restart of the phone. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -38,6 +42,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Shows the message of the day when its alarm rings (see CheckIn.kt). -->
+        <receiver
+            android:name=".CheckInReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- "Teilen" in other apps: a text or a picture for the next message. -->
         <activity

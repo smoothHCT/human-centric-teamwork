@@ -115,6 +115,7 @@ function ollamaBackend() {
     voice: browserVoice(),
     ears: null, // the browser's recognition would send the sound to its maker
     clock: null,
+    checkin: null,
     keys: null,
     search: null,
     open: (url) => window.open(url, '_blank', 'noopener'),
@@ -192,6 +193,7 @@ function nativeBackend(bridge) {
   let voice = null; // listener for the voice
   let keyListener = () => {};
   let ears = null; // listener for the speech recognition
+  let onCheckin = null;
   const searches = new Map(); // id → resolve/reject
   const alarms = new Map(); // id → resolve/reject
 
@@ -207,6 +209,7 @@ function nativeBackend(bridge) {
     if (message.type === 'spoken') return voice?.done();
     if (message.type === 'notice') return voice?.notice(message.text);
     if (message.type === 'keys') return keyListener(message);
+    if (message.type === 'checkin') return onCheckin?.(message.allowed);
     if (message.type === 'mic') return ears?.mic(message);
     if (message.type === 'shared') return onShared?.(message);
     if (message.type === 'heard') return ears?.heard(message.text, message.final);
@@ -248,6 +251,12 @@ function nativeBackend(bridge) {
         post({ ...reminder, type: 'alarm', id });
       }),
       show: (timers) => post({ type: 'clock', timers }),
+    },
+    // Friend mode's one message of the day, shown by the phone.
+    checkin: {
+      watch(callback) { onCheckin = callback; },
+      permission: () => post({ type: 'checkinPermission' }),
+      set: (next) => post({ type: 'checkin', ...next }),
     },
     keys: {
       watch(callback) { keyListener = callback; },

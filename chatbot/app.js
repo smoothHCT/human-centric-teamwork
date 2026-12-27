@@ -5,6 +5,7 @@ import { createBackend } from './backend.js';
 import { readReply, newFacts, inCrisis, withHelp } from './reply.js';
 import { createMemory } from './memory.js';
 import { findPersona } from './personas.js';
+import { FRIEND_RULES, addPlans, cancelPlans, duePlan, findPlans, markAsked, nextCheckIn, question as askAbout } from './friend.js';
 import { createLife, greeting } from './life.js';
 import { createGlass } from './glass.js';
 import { createFollow } from './follow.js';
@@ -274,6 +275,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopL
 // Android may end the app while it waits in the background: the question and
 // what has come of the answer are saved at once.
 document.addEventListener('visibilitychange', () => { if (document.hidden) keepPending(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) planCheckIn();
+  else setTimeout(askBack, 800);
+});
 
 function keepPending() {
   if (!controller?.asked) return;
@@ -439,6 +444,10 @@ function showStatus({ state, text, hint = '', action = '' }) {
   ready = state === 'ready';
   if (!controller && !voicing) pose(ready ? restingState() : 'offline');
   updateControls();
+  if (ready) {
+    planCheckIn();
+    setTimeout(askBack, 1400); // after the greeting wave
+  }
 }
 
 const restingState = () => (input.value.trim() ? 'listening' : 'idle');
@@ -595,6 +604,7 @@ function canRetry(bubble) {
   // (A later message that failed or was stopped stands below: leave that alone.)
   if (bubble !== [...messagesEl.querySelectorAll('.message:not(.error)')].at(-1)) return false;
   if (asked.photo && lastPhoto?.question !== asked) return false; // the picture is gone
+  if (asked.hidden) return false; // she began this herself
   const text = asked.text ?? asked.content;
   return !(backend.clock && (parseReminder(text) ?? followUp(text, history.at(-3)?.content)));
 }
@@ -643,11 +653,11 @@ function searchPrompt(results) {
 }
 
 // Shows what was just remembered, with a way to take it back.
-function addNote(bubble, fact) {
+function addNote(bubble, fact, forget = () => memory.forget(fact)) {
   const note = Object.assign(document.createElement('div'), { className: 'learned' });
   const undo = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Rückgängig' });
   undo.addEventListener('click', () => {
-    memory.forget(fact);
+    forget();
     note.remove();
   });
   note.append(Object.assign(document.createElement('span'), { textContent: `Gemerkt: ${fact}` }), undo);
@@ -727,10 +737,12 @@ function systemPrompt() {
     : '';
   const character = persona.own ? `${persona.prompt} Antworte eher kurz.` : persona.prompt;
   const who = online() ? ONLINE : ON_DEVICE;
+  const friend = memory.friend();
+  const asFriend = friend.on ? `\n${FRIEND_RULES(friend.name)}` : '';
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
-  return `${systemRules(character, who)}${clock}${backend.search && keys.tavily ? SEARCH_RULES : OFFLINE_RULE}\nHeute ist ${today}.${known}`;
+  return `${systemRules(character, who)}${clock}${backend.search && keys.tavily ? SEARCH_RULES : OFFLINE_RULE}${asFriend}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -738,7 +750,8 @@ function recentHistory(asking = 0) {
   let recent = history.slice(-limits().messages);
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
   // A long question takes room from what came before it.
-  const room = limits().history - Math.max(0, asking - 500);
+  const friendly = memory.friend().on ? 400 : 0; // her rules need room too
+  const room = limits().history - friendly - Math.max(0, asking - 500);
   while (recent.length && size() > room) recent = recent.slice(2);
   return recent.map(({ role, content }) => ({ role, content }));
 }
@@ -889,6 +902,7 @@ async function send(text, attached = null, replaced = null) {
       const learned = memory.learn(fact);
       if (learned) addNote(bubble, learned);
     }
+    if (!reminder && !inCrisis(text)) notePlans(bubble, text);
     history.push(asked, answer);
     memory.keep(history);
     glide();
@@ -959,6 +973,7 @@ function showChat() {
   messagesEl.textContent = '';
   actions = null;
   for (const message of history) {
+    if (message.hidden) continue;
     if (message.role === 'user') {
       addMessage('user', [message.photo ? '📷 Foto' : '', message.text].filter(Boolean).join('\n'));
     } else {
@@ -975,9 +990,79 @@ function showChat() {
 function usePersona(id) {
   memory.choosePersona(id);
   persona = findPersona(id, memory.ownPersonas());
-  personaTitle.textContent = persona.name;
+  showName();
   avatar.setLively(persona.lively);
   life.setLively(persona.lively);
+}
+
+// ------------------------------------------------------------ friend mode
+
+// As a friend she has a name of her own.
+function showName() {
+  const friend = memory.friend();
+  personaTitle.textContent = (friend.on && friend.name) || persona.name;
+}
+
+function friendChanged(change) {
+  const before = memory.friend();
+  memory.setFriend(change);
+  if (change.daily && !before.daily) backend.checkin?.permission();
+  showName();
+  planCheckIn();
+}
+
+// The phone holds at most one message: the next one due, or none.
+function planCheckIn() {
+  if (!backend.checkin) return;
+  const friend = memory.friend();
+  const next = friend.on && friend.daily ? nextCheckIn(friend.plans, new Date()) : null;
+  backend.checkin.set(next ? { at: next.at, title: friend.name || 'Dein Chat', text: next.text } : {});
+}
+backend.checkin?.watch((allowed) => {
+  if (allowed) return planCheckIn();
+  memory.setFriend({ daily: false });
+  menu.redraw();
+  showNotice('Ohne die Erlaubnis für Mitteilungen geht das nicht.');
+});
+
+// What the person has coming up, noted under the answer and easy to take back.
+function notePlans(bubble, text) {
+  const friend = memory.friend();
+  if (!friend.on) return;
+  const now = new Date();
+  const kept = cancelPlans(friend.plans, text); // „Die Prüfung fällt aus“
+  const plans = addPlans(kept, findPlans(text, now), now);
+  const fresh = plans.filter((plan) => !friend.plans.some((each) => each.what === plan.what && each.day === plan.day));
+  memory.setFriend({ plans });
+  // (No day in the note: „nächste Woche“ is stored as its Sunday.)
+  for (const plan of fresh) {
+    addNote(bubble, `${plan.what}. Ich frage danach.`, () => {
+      memory.setFriend({ plans: memory.friend().plans.filter((each) => each.what !== plan.what || each.day !== plan.day) });
+      planCheckIn();
+    });
+  }
+  if (fresh.length || kept.length < friend.plans.length) planCheckIn();
+}
+
+// Something is over: she asks how it went, by herself. The hidden line before
+// it keeps the chat a conversation of turns for the model.
+function askBack() {
+  const friend = memory.friend();
+  if (!friend.on || !ready || controller || voicing || listening || document.hidden || input.value || photo
+    || document.querySelector('dialog[open]')) return;
+  const plan = duePlan(friend.plans, new Date());
+  if (!plan) return;
+  // Not a cheerful question right after someone was in danger.
+  if (history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content))) return;
+  const said = askAbout(plan, new Date());
+  memory.setFriend({ plans: markAsked(friend.plans, plan) });
+  history.push({ role: 'user', content: '(Ich bin wieder da.)', text: '', hidden: true }, { role: 'assistant', content: said });
+  memory.keep(history);
+  addMessage('assistant', said);
+  avatar.gesture('wave', 2.2);
+  say(said);
+  updateControls();
+  planCheckIn();
 }
 
 // ----------------------------------------------------------------- photos
@@ -1148,6 +1233,7 @@ const menu = createMenu({
   // The open chat was deleted.
   chatRemoved: showChat,
   usePersona,
+  friendChanged,
 });
 $('menu-button').addEventListener('click', () => {
   stopListening();
