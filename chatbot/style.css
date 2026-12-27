@@ -637,14 +637,17 @@ body[data-age="teen"] .under-18 { display: block; }
 #lesson-bar.steps button:only-child { flex: 0 1 240px; }
 /* Tapping only: the field would end the round, and the task needs the room.
    On the path the big button to speak would take half of it. */
-.dock.in-path > #talk { display: none !important; }
+.dock.in-path > :is(#composer, #talk, #command-hint, #photo, #voice-note) { display: none !important; }
+.dock.in-path #lesson-bar { margin-bottom: 14px; }
 .dock.in-round > :is(#composer, #talk, #command-hint, #photo, #voice-note) { display: none !important; }
 .dock.in-round #lesson-bar { margin-bottom: 14px; }
 /* Nothing runs on underneath the big buttons, where it would look covered. */
 .chat:has(#lesson-bar.steps) #messages { margin-bottom: var(--dock, 68px); padding-bottom: 14px; scroll-padding-bottom: 14px; -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); }
 /* The path and the exercises need more room than a chat does. */
 @media (max-width: 760px) {
-  main:has(.dock:is(.in-path, .in-round, .in-after)) .stage { height: 34%; }
+  main:has(.dock.in-after) .stage { height: 34%; }
+  main:has(.dock.in-round) .stage { height: 29%; }
+  main:has(.dock.in-path) .stage { height: 29%; }
 }
 
 .lesson-card button.link { min-height: 44px; }
@@ -655,53 +658,72 @@ body[data-age="teen"] .under-18 { display: block; }
 .pair button.choice.primary { background: var(--tint-fill); color: #fff; }
 
 /* The path: round stops on a way that winds downwards, in her light. */
-.chat:has(.in-path > #lesson-bar) #messages { gap: 0; padding-top: 4px; scroll-padding-top: 14px; -webkit-mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 10px), transparent); }
-.way-head { flex: none; display: flex; flex-direction: column; margin: 0 14px; padding: 2px 8px 0; font-size: 13px; line-height: 1.35; }
+.chat:has(.in-path > #lesson-bar) #messages { gap: 0; padding-top: 12px; scroll-padding-top: 40px; -webkit-mask-image: linear-gradient(transparent, #000 44px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(transparent, #000 44px, #000 calc(100% - 10px), transparent); }
+.way-head { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 0 18px; font-size: 13px; line-height: 1.35; }
 /* (Beside her the list begins below the menu button, and so does this.) */
 @media (min-width: 761px) { .way-head { margin-top: 96px; } }
 .way-head p { margin: 0; }
-.way-head p:last-child { padding-bottom: 4px; }
 .way-head .rest { font-weight: 600; font-size: 15px; }
 .way-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
-.way-title h3 { margin: 0; font-size: 18px; letter-spacing: -0.015em; }
-.jump { display: flex; }
+.way-title h3 { margin: 0; font-size: 26px; letter-spacing: -0.03em; }
+.jump { display: flex; padding: 0 2px; border-radius: 999px; background: rgb(255 255 255 / 0.6); box-shadow: var(--lift); }
 /* Small to look at, large enough for a finger. */
 .jump button { position: relative; isolation: isolate; min-width: 44px; height: 44px; padding: 0 6px; color: var(--tint); font-size: 14px; font-weight: 600; }
-.jump button::before { content: ""; position: absolute; z-index: -1; inset: 7px 2px; border-radius: 999px; background: var(--fill); }
+.jump button::before { content: ""; position: absolute; z-index: -1; inset: 4px 2px; border-radius: 999px; }
 .jump button[aria-pressed="true"] { color: #fff; }
 .jump button[aria-pressed="true"]::before { background: var(--tint-fill); }
-.standing { display: flex; flex-wrap: wrap; gap: 0 12px; font-weight: 600; }
-.leg { flex: none; padding-top: 10px; animation: fade-up 0.3s var(--spring) backwards; }
+.standing { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 600; }
+.standing span { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgb(255 255 255 / 0.72); box-shadow: var(--lift); font-size: 12px; }
+.standing span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #ff6f73, #ffc414); }
+.standing span:nth-child(2)::before { background: linear-gradient(135deg, #54914a, #94b552); }
+.standing span:nth-child(3)::before { background: linear-gradient(135deg, #8a43d8, #d650b0); }
+/* Every scene in the colours of the friend who plays it (--a, --b, --ink are
+   set per scene, see course-ui.js). */
+.leg { flex: none; padding-top: 14px; animation: fade-up 0.3s var(--spring) backwards; background: radial-gradient(75% 55% at 50% 55%, color-mix(in srgb, var(--a) 13%, transparent), transparent 100%); }
 .leg ol { margin: 0; padding: 0; list-style: none; }
-.goal { display: flex; flex-direction: column; gap: 1px; padding: 8px 14px; border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, #8b5cf6 13%, var(--card)), color-mix(in srgb, #ff8a65 13%, var(--card))); text-align: center; }
-.goal p { margin: 0; color: var(--secondary); font-size: 12px; }
-.goal h4 { margin: 0; font-size: 16px; line-height: 1.3; letter-spacing: -0.01em; }
+.goal { display: grid; grid-template-columns: 58px 1fr; column-gap: 14px; align-content: center; margin: 0 16px; padding: 14px 16px; border-radius: 26px; text-align: left; color: var(--ink); background: linear-gradient(125deg, var(--a), var(--b)); box-shadow: 0 14px 30px color-mix(in srgb, var(--a) 34%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.45); }
+.goal p { grid-column: 2; margin: 0; font-size: 13px; }
+.goal h4 { grid-column: 2; margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.02em; }
+.goal p.with { display: contents; }
+.goal .with .face { grid-column: 1; grid-row: 1 / span 6; align-self: center; width: 50px; height: 56px; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 4px 8px rgb(0 0 0 / 0.18)); }
+.goal .with > span:not(.face) { grid-column: 2; font-size: 13px; }
 .stop { position: relative; height: 88px; }
 .trail { position: absolute; left: 50%; top: 0; width: 1px; height: 88px; pointer-events: none; }
-.trail svg { width: 1px; height: 88px; overflow: visible; stroke: color-mix(in srgb, var(--tint) 24%, transparent); stroke-width: 6; stroke-linecap: butt; }
+.trail svg { width: 1px; height: 88px; overflow: visible; fill: none; stroke: color-mix(in srgb, var(--a) 78%, white); stroke-width: 9; stroke-linecap: round; }
+.trail path:not(.walked, .run) { stroke: color-mix(in srgb, var(--a) 46%, white); stroke-width: 6; stroke-dasharray: 0.1 13; }
+.trail .run { stroke: #fff; stroke-width: 5; filter: drop-shadow(0 0 5px var(--a)); }
 .node { position: absolute; top: 8px; left: calc(50% + var(--x) - 36px); display: flex; align-items: center; gap: 10px; padding: 0; text-align: left; border-radius: 36px; }
 .stop.left .node { left: auto; right: calc(50% - var(--x) - 36px); flex-direction: row-reverse; text-align: right; }
 .circle { position: relative; flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; }
-.circle::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--card); box-shadow: var(--lift); }
-.circle > svg { position: relative; width: 28px; height: 28px; color: var(--tint); }
-.circle .ring { position: absolute; inset: 0; }
-.ring svg { width: 72px; height: 72px; }
-.ring .track { stroke: color-mix(in srgb, var(--tint) 32%, transparent); stroke-width: 1.500; }
-.ring .arc { stroke: var(--tint); stroke-width: 6; stroke-dasharray: 0 100; stroke-linecap: butt; }
+.circle::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--a) 14%, #fff)); box-shadow: 0 10px 22px color-mix(in srgb, var(--a) 26%, transparent), inset 0 0 0 1.5px color-mix(in srgb, var(--a) 30%, transparent); }
+/* Text and icons in a friend's colour are deepened until they read well. */
+.circle > svg { position: relative; width: 29px; height: 29px; color: color-mix(in srgb, var(--a) 58%, black); }
+.circle .ring { position: absolute; inset: 0; width: auto; height: auto; }
+.ring svg { width: 72px; height: 72px; fill: none; }
+.ring .arc { stroke: var(--a); stroke-width: 5; stroke-dasharray: 0 100; stroke-linecap: round; }
+.ring .track { stroke: none; }
+.node[data-fill="empty"] .arc { stroke: transparent; }
 .node[data-fill="half"] .arc { stroke-dasharray: 50 50; }
-.node[data-fill="full"] .arc { stroke-dasharray: 100 0; }
-.caption { display: flex; flex-direction: column; max-width: 104px; font-size: 15px; line-height: 1.25; }
-.caption em { color: var(--tint); font-size: 12px; font-style: normal; font-weight: 700; }
+.node[data-fill="full"] .circle::before { background: linear-gradient(170deg, var(--a), var(--b)); box-shadow: 0 14px 28px color-mix(in srgb, var(--a) 45%, transparent), inset 0 2px 10px rgb(255 255 255 / 0.55); }
+.node[data-fill="full"] .circle > svg:not(.ring) { color: #fff; }
+.node[data-fill="full"] .arc { stroke: transparent; }
+.caption { display: flex; flex-direction: column; max-width: 104px; font-size: 16px; line-height: 1.25; letter-spacing: -0.015em; }
+.caption em { color: color-mix(in srgb, var(--a) 58%, black); font-size: 12px; font-style: normal; font-weight: 700; }
 .caption small { color: var(--secondary); font-size: 12px; }
-/* Where one goes on: a soft light around it, breathing slowly. */
-.stop.current .circle::after { content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 50%; background: radial-gradient(closest-side, rgb(158 112 255 / 0.7) 55%, rgb(255 138 101 / 0.3) 80%, transparent); animation: beckon 3.2s ease-in-out infinite; }
-.stop.current .circle::before { inset: 2px; }
+/* Where one goes on: larger, ringed, in a still light. Its inside stays light,
+   so that it never looks finished. */
+.stop.current .circle { scale: 1.16; }
+.stop.current .circle::after { content: ""; position: absolute; z-index: -1; inset: -18px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--a) 60%, transparent) 50%, transparent); }
 .stop.current .node { isolation: isolate; }
-@keyframes beckon { 50% { opacity: 0.55; } }
-.node[aria-expanded="true"] .circle::before { background: var(--fill); }
+.stop.current .node:not([data-fill="full"]) .circle::before { box-shadow: inset 0 0 0 4px var(--a), 0 14px 28px color-mix(in srgb, var(--a) 45%, transparent); }
+.stop.current .node[data-fill="half"] .arc { stroke: color-mix(in srgb, var(--a) 58%, black); }
+.stop.current .caption { padding: 0 8px; }
+.node[aria-expanded="true"] .circle::before { filter: brightness(0.96); }
 .offer { padding: 0 0 6px; }
-.offer .lesson-card { margin: 0; gap: 4px; padding: 10px 14px; }
+.offer .lesson-card { margin: 0 16px; gap: 4px; padding: 10px 14px; border-radius: 22px; box-shadow: 0 14px 34px color-mix(in srgb, var(--a) 22%, transparent); }
 .offer .pair { margin-top: 2px; }
+.offer .pair button.choice { color: color-mix(in srgb, var(--a) 58%, black); }
+.offer .pair button.choice.primary { background: linear-gradient(125deg, var(--a), var(--b)); color: var(--ink); }
 .way-end { flex: none; margin: 14px 0 4px; color: var(--secondary); font-size: 13px; text-align: center; }
 
 /* Exercises. */
@@ -726,10 +748,29 @@ body[data-age="teen"] .under-18 { display: block; }
 .feedback { color: var(--tint); font-weight: 600; }
 .feedback:empty { display: none; }
 
+.task .progress { display: flex; align-items: center; gap: 4px; }
+.progress i { flex: 1; height: 6px; border-radius: 3px; background: var(--fill); }
+.progress i.now { background: color-mix(in srgb, var(--tint) 40%, var(--fill)); }
+.progress i.on { background: var(--tint); }
+.progress i.fresh { transform-origin: left; animation: grow 0.3s var(--spring) backwards; }
+.progress b { width: 8px; height: 8px; border-radius: 50%; background: var(--fill); }
+.progress b.now { background: var(--tint); }
+.task.lesson-card { animation: slide-in 0.28s var(--spring) backwards; }
+/* Four pairs, the bar and the hint stay on one screen. */
+.task-match .column .tile { padding: 6px 10px; font-size: 14px; line-height: 1.2; }
+.tile.matched { animation: settle 0.3s var(--spring); }
+.tile.hint { box-shadow: inset 0 0 0 2px var(--tint); background: color-mix(in srgb, var(--tint) 14%, var(--card)); }
+.feedback:not(:empty) { animation: fade-up 0.25s var(--spring); }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes slide-in { from { translate: 16px 0; } }
+@keyframes settle { 50% { transform: scale(1.06); } }
+
 /* The end of a unit: small, and over in a moment. */
-.done-line { display: flex; align-items: center; gap: 10px; }
+.done-line { display: flex; align-items: center; gap: 10px; font-size: 18px; line-height: 1.3; }
+.points { animation: fade-in 0.3s 0.6s backwards; }
+@keyframes draw { from { clip-path: inset(0 0 100% 0); } }
 .done-line i { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); animation: pop 0.6s var(--spring) backwards; }
-.done-line i::after { content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+.done-line i::after { content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; rotate: 45deg; animation: draw 0.35s 0.3s ease-out backwards; }
 
 /* Still faces of the friends. */
 .face { display: block; flex: none; width: 40px; height: 44px; }
@@ -742,11 +783,9 @@ body[data-age="teen"] .under-18 { display: block; }
 body[data-figure="brave"] #voice-light { background: radial-gradient(closest-side, rgb(236 236 255) 22%, rgb(204 208 255 / 0.72) 44%, rgb(152 156 255 / 0.26) 68%, transparent); }
 body[data-figure="brave"] #bloom { background: radial-gradient(closest-side, #fff, rgb(214 220 255 / 0.85) 28%, rgb(156 164 255 / 0.35) 58%, transparent); }
 /* Who is with you, at the head of the path; who plays, at each goal. */
-.my-friend { display: flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; padding: 2px 6px 2px 0; background: none; color: inherit; font-size: 14px; font-weight: 600; }
-.my-friend .face { width: 28px; height: 31px; }
+.my-friend { display: flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px; background: rgb(255 255 255 / 0.72); color: inherit; box-shadow: var(--lift); font-size: 13px; font-weight: 600; }
+.my-friend .face { width: 22px; height: 25px; }
 .my-friend em { color: var(--tint); font-style: normal; }
-.goal .with { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.goal .with .face { width: 22px; height: 24px; }
 /* Three ways on: one below the other, all as wide. */
 #lesson-bar.steps:has(button:nth-child(3)) { flex-direction: column; gap: 6px; }
 #lesson-bar.steps:has(button:nth-child(3)) button.step { flex: none; width: 100%; min-height: 46px; }

@@ -118,13 +118,13 @@ function glow(talk) {
 }
 
 // Your words go up to her as one wave of light.
-function sendWave() {
+function sendWave(duration = 1100) {
   if (calm.matches) return;
   $('wave').animate([
     { opacity: 0, transform: 'translateY(45%) scaleY(0.7)' },
     { opacity: 1, offset: 0.25 },
     { opacity: 0, transform: 'translateY(-105%)' },
-  ], { duration: 1100, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
+  ], { duration, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
 }
 
 // The button wears the sky's colour. CSS starts an animation over whenever its
@@ -1197,6 +1197,24 @@ function notePlans(bubble, text) {
 
 // ------------------------------------------------------------- learn mode
 
+// An exercise came out: a right one sends light up to her. A child sees one thing
+// move at a time, so she answers once the light has arrived.
+function answered(right) {
+  if (!right) return react(false);
+  sendWave(560);
+  if (age.group() === 'kid' && !calm.matches) setTimeout(() => react(true), 580);
+  else react(true);
+}
+
+// The light behind her blooms once.
+function bloom(duration = 1100) {
+  $('bloom').animate([
+    { opacity: 0, transform: 'scale(0.45)' },
+    { opacity: 0.9, offset: 0.22 },
+    { opacity: 0, transform: 'scale(1.25)' },
+  ], { duration, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+}
+
 const lesson = createLesson({
   backend,
   memory,
@@ -1211,6 +1229,8 @@ const lesson = createLesson({
   crisis,
   celebrate,
   react,
+  answered,
+  nod: () => { if (!calm.matches) avatar.nod(0.4); },
   // Who plays: a friend's figure for a scene (null: the chosen one again).
   figure(id) {
     cast = id;
@@ -1363,7 +1383,18 @@ function crisis(text) {
 // for it and no button is held back.
 function celebrate(sentence) {
   hush();
-  if (!calm.matches) perform(FIGURES[showing].cheer);
+  if (!calm.matches) {
+    if (age.group() === 'kid') {
+      // One thing at a time, and over within three seconds: the light, then
+      // the first of the gestures.
+      bloom(700);
+      const [what, name, seconds] = FIGURES[showing].cheer[0];
+      setTimeout(() => perform([[what, name, Math.min(seconds, 2.2)]]), 700);
+    } else {
+      bloom();
+      perform(FIGURES[showing].cheer);
+    }
+  }
   say(sentence, 1);
   if (voicing) cheering = setTimeout(hush, 3000);
   updateControls();

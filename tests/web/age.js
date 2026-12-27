@@ -152,7 +152,7 @@ const used = () => {
     await t.command('/lernen'); await count();
     await t.menu(); await page.click('[data-tab=chats]'); await page.click('#learn-start'); await wait(900); await count();
     check('asked exactly once, also after a restart', asked === 0 && await t.age() === 'teen' && await t.seen('#lesson-bar'), { asked, age: await t.age() });
-    await t.command('/lernen aus');
+    await page.click('#lesson-bar >> text=Fertig'); await wait(900); // (there is no field on the path)
     await t.menu(); await page.click('[data-tab=chats]'); await wait(300);
     check('the settings show the saved answer', await t.seen('#age-row') && (await t.text('#age-row')).includes('13 bis 17'), await t.text('#age-row'));
     await page.screenshot({ path: `${out}/age-settings.png` });
