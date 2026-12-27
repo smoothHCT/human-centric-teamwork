@@ -282,9 +282,11 @@ document.addEventListener('visibilitychange', () => {
 
 function keepPending() {
   if (!controller?.asked) return;
+  controller.kept = true;
+  // Answering anew: until the new answer is there, the earlier one stands.
+  if (controller.replaced) return memory.keep([...history, ...controller.replaced]);
   const partial = controller.raw && readReply(controller.raw).text ? controller.raw : '…';
   memory.keep([...history, controller.asked, { role: 'assistant', content: partial }]);
-  controller.kept = true;
 }
 
 // ----------------------------------------------------------------- voice
@@ -831,6 +833,7 @@ async function send(text, attached = null, replaced = null) {
   }
   const bubble = addMessage('assistant pending');
   turn.asked = asked;
+  turn.replaced = replaced;
   setMood('neutral');
   pose('thinking');
   sendWave();
@@ -907,12 +910,12 @@ async function send(text, attached = null, replaced = null) {
     memory.keep(history);
     glide();
   } else {
-    // Saved while the app was in the background, but nothing came of it.
-    if (turn.kept) history.length ? memory.keep(history) : memory.remove(memory.currentId());
     bubble.remove();
     if (!broke && !turn.signal.aborted) addMessage('error', 'Es kam keine Antwort.');
     if (replaced) restore(replaced);
     else if (!turn.signal.aborted) offerResend(text, attached);
+    // Saved while the app was in the background, but nothing came of it.
+    if (turn.kept) history.length ? memory.keep(history) : memory.remove(memory.currentId());
   }
 
   if (!turn.signal.aborted) sayNewSentences(reply, true);
@@ -1089,6 +1092,49 @@ function setPhoto(chosen) {
 
 // ----------------------------------------------------------------- events
 
+// ---------------------------------------------------------------- commands
+
+// "/freund" switches friend mode on, "/freund aus" off. Only a line that is
+// nothing but a command counts; anything else is an ordinary message.
+const COMMAND = /^\/(\p{L}+)(?:\s+(an|aus))?$/iu;
+const commandHint = $('command-hint');
+
+function runCommand(text) {
+  const [, name, how] = text.match(COMMAND) ?? [];
+  if (!name) return false;
+  if (name.toLowerCase() !== 'freund') {
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt /freund.`);
+    return true;
+  }
+  const on = how?.toLowerCase() !== 'aus';
+  const was = memory.friend().on;
+  if (on !== was) friendChanged({ on });
+  showNotice(on
+    ? was ? 'Der Freund-Modus ist schon an. Ausschalten: /freund aus' : 'Freund-Modus an. Name und Abendnachricht: Einstellungen → Charakter.'
+    : 'Freund-Modus aus.');
+  return true;
+}
+
+function showCommandHint() {
+  const typed = input.value.trim().toLowerCase();
+  const on = memory.friend().on;
+  commandHint.hidden = !(typed.startsWith('/') && (on ? '/freund aus' : '/freund').startsWith(typed));
+  commandHint.textContent = on ? '/Freund aus · Freund-Modus ausschalten' : '/Freund · Freund-Modus einschalten';
+}
+
+function clearField() {
+  input.value = '';
+  input.style.height = '';
+  commandHint.hidden = true;
+}
+
+commandHint.addEventListener('pointerdown', (event) => event.preventDefault()); // the keyboard stays
+commandHint.addEventListener('click', () => {
+  runCommand(memory.friend().on ? '/freund aus' : '/freund');
+  clearField();
+  updateControls();
+});
+
 $('composer').addEventListener('submit', (event) => {
   event.preventDefault();
   if (listening) stopListening(); // e.g. Enter while the microphone is open
@@ -1103,6 +1149,10 @@ $('composer').addEventListener('submit', (event) => {
     conversing = false; // the stop button while she is talking
     return hush();
   }
+  if (!photo && runCommand(text)) {
+    clearField();
+    return updateControls();
+  }
   if (!ready) return;
   if (!online() && text.length > MAX_QUESTION) {
     // It stays in the field, to be shortened.
@@ -1112,8 +1162,7 @@ $('composer').addEventListener('submit', (event) => {
     updateControls();
     return;
   }
-  input.value = '';
-  input.style.height = '';
+  clearField();
   const attached = photo;
   setPhoto(null);
   send(text, attached);
@@ -1189,6 +1238,7 @@ input.addEventListener('input', () => {
   input.style.height = `${input.scrollHeight}px`;
   if (!controller && !voicing && ready) pose(restingState());
   if (!controller) life.typed(input.value);
+  showCommandHint();
   updateControls();
 });
 
