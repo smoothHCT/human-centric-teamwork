@@ -775,6 +775,56 @@ body[data-age="teen"] .under-18 { display: block; }
 .done-line i { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); animation: pop 0.6s var(--spring) backwards; }
 .done-line i::after { content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; rotate: 45deg; animation: draw 0.35s 0.3s ease-out backwards; }
 
+/* The two subjects, where the title of the path stands. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.subjects { display: flex; padding: 0 2px; border-radius: 999px; background: rgb(255 255 255 / 0.6); box-shadow: var(--lift); }
+.subjects button { position: relative; isolation: isolate; height: 44px; padding: 0 14px; color: var(--tint); font-size: 15px; font-weight: 700; }
+.subjects button::before { content: ""; position: absolute; z-index: -1; inset: 4px 2px; border-radius: 999px; }
+.subjects button[aria-pressed="true"] { color: #fff; }
+.subjects button[aria-pressed="true"]::before { background: var(--tint-fill); }
+
+/* Physics: a small gallery, one painting for every station. */
+.chapter { flex: none; margin: 4px 6px 8px; font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
+.recall { flex: none; min-height: 48px; margin: 0 4px 10px; border-radius: 999px; background: var(--card); box-shadow: var(--lift); color: var(--tint); font-weight: 600; }
+.station { position: relative; flex: none; display: block; width: 100%; margin: 0 0 12px; padding: 0; overflow: hidden; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); text-align: left; }
+.station img { display: block; width: 100%; height: 130px; object-fit: cover; }
+.station.current img { height: 176px; }
+.station img[data-station="apfel"] { object-position: 50% 36%; }
+.station img[data-station="feder"], .strip[data-station="feder"] { object-position: 50% 38%; }
+.station img[data-station="wasser"], .strip[data-station="wasser"] { object-position: 50% 24%; }
+.station img[data-station="mond"], .strip[data-station="mond"] { object-position: 50% 12%; }
+.station em { position: absolute; top: 10px; left: 10px; padding: 5px 11px; border-radius: 999px; background: var(--tint-fill); color: #fff; font-size: 12px; font-style: normal; font-weight: 700; }
+.station .words { display: flex; flex-direction: column; gap: 2px; padding: 10px 52px 12px 14px; }
+.station .words b { font-size: 16px; line-height: 1.25; }
+.station .words > span { display: flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 13px; }
+.station .words .face { width: 18px; height: 20px; }
+.station > i { position: absolute; right: 16px; bottom: 16px; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--fill); }
+.station[data-fill="half"] > i { border-color: var(--fill); border-top-color: var(--tint); border-right-color: var(--tint); rotate: 45deg; }
+.station[data-fill="full"] > i { border-color: var(--tint); background: var(--tint); }
+
+/* A station: the painting first, then words to read. */
+.painting { display: block; width: 100%; height: auto; max-height: 56vh; object-fit: cover; border-radius: 14px; }
+.strip { display: block; width: 100%; height: 118px; object-fit: cover; border-radius: 14px; }
+.strip[data-station="apfel"] { object-position: 50% 34%; }
+.physics p { line-height: 1.45; }
+.options { display: flex; flex-direction: column; gap: 8px; }
+.options + .options { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--separator); }
+.options .tile { text-align: left; }
+.options .tile:disabled { opacity: 1; color: var(--secondary); }
+.options .tile.matched, .options .tile.hint { color: var(--label); }
+/* Answered: what was tapped in error steps back, only the right one stands out. */
+.options .tile:disabled[aria-pressed="true"]:not(.matched, .hint) { background: var(--fill); box-shadow: none; text-decoration: line-through; }
+.options .tile.matched { box-shadow: inset 0 0 0 2px var(--tint); background: color-mix(in srgb, var(--tint) 14%, var(--card)); }
+.physics .safety { padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: 14px; }
+.physics .aside { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--fill); font-size: 14px; }
+.physics textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--fill); color: inherit; font: inherit; font-size: 16px; resize: none; }
+.physics .model { display: flex; flex-direction: column; gap: 2px; animation: fade-up 0.25s var(--spring); }
+/* While the painting is looked at, it has nearly the whole screen. */
+@media (max-width: 760px) {
+  main:has(.dock.in-picture) .stage { height: 76px; }
+  main:has(.dock.in-picture) .stage > * { visibility: hidden; }
+}
+
 /* Still faces of the friends. */
 .face { display: block; flex: none; width: 40px; height: 44px; }
 .face svg { display: block; width: 100%; height: 100%; overflow: visible; }

@@ -7,6 +7,7 @@
 import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nextScene, review, scenePrompt, summary, usedPhrases } from './learn.js';
 import { ENOUGH_ENGLISH, ageGroup, cardsFor, doneSentence, levelsFor, mark } from './course.js';
 import { button, createCourse, make } from './course-ui.js';
+import { createPhysics } from './physics-ui.js';
 import { inCrisis, readReply } from './reply.js';
 import { castOf } from './figures.js';
 
@@ -21,13 +22,14 @@ export function createLesson(app) {
   let helped = 0;
   const given = new Set(); // the sentences „Hilf mir“ has shown in this scene
   const own = new Set(); // those said before they were shown
-  let mode = null; // 'path', 'round', 'scene', 'after' or 'review'; null: closed
+  let mode = null; // 'path', 'picture', 'round', 'scene', 'after' or 'review'; null: closed
   let english = { state: backend.english ? 'missing' : 'unavailable' };
   let voiceRow = null;
   let screen = 0; // raised with every screen, so that late answers are dropped
   let reveal = null; // shows the solution while a sentence is being repeated
 
   const lessons = () => memory.lessons();
+  const subject = () => (lessons().subject === 'physics' ? 'physics' : 'english');
   // 'kid' (up to 12), 'teen' or 'adult'
   const group = () => ageGroup(app.group?.());
   const due = () => dueCards(cardsFor(lessons().cards, group()), new Date());
@@ -104,7 +106,8 @@ export function createLesson(app) {
   // The path and the exercises get more room; in a round there is nothing to type.
   function dockFor(screenMode) {
     bar.parentElement.classList.toggle('in-path', screenMode === 'path');
-    bar.parentElement.classList.toggle('in-round', screenMode === 'round');
+    bar.parentElement.classList.toggle('in-round', screenMode === 'round' || screenMode === 'picture');
+    bar.parentElement.classList.toggle('in-picture', screenMode === 'picture'); // the painting has the room
     bar.parentElement.classList.toggle('in-after', screenMode === 'after');
   }
 
@@ -132,11 +135,24 @@ export function createLesson(app) {
     repeat: () => repeat(due()),
     dueCards: due,
     leave: () => leave(),
+    path: () => path(),
+    subject,
+    choose(id) {
+      memory.setLessons({ subject: id });
+      path();
+    },
   });
+  const physics = createPhysics(app, { group, open, leave: () => leave(), danger: (text) => {
+    // „Sent nowhere“ holds here too: the fixed words of this device alone.
+    leave();
+    app.help(text);
+  } }, course);
 
   // ----------------------------------------------------------------- scenes
 
+  // The way through the subject that was chosen last.
   function path() {
+    if (subject() === 'physics') return physics.path();
     course.path();
     backend.english?.ask();
   }

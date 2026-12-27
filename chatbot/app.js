@@ -1227,6 +1227,7 @@ const lesson = createLesson({
   send: (text) => send(text),
   group: () => age.group(), // 'kid' | 'teen' | 'adult' | null
   crisis,
+  help: showHelp,
   celebrate,
   react,
   answered,
@@ -1361,7 +1362,7 @@ function showHelp(text) {
   const bubble = addMessage('assistant', help);
   bubble.classList.add('help');
   if (!may().chat) { // the way back, as there is no chat to go back to
-    const back = button('Englisch üben', () => startLesson());
+    const back = button('Lernen', () => startLesson());
     back.className = 'back-to-learn';
     bubble.append(back);
   }
@@ -1485,7 +1486,7 @@ function showCommandHint() {
   const offers = [
     ...(!may().friend ? [] : [memory.friend().on
       ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
-    lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch üben'],
+    lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch und Physik'],
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
   commandHint.replaceChildren(...offers.map(([command, label]) => {

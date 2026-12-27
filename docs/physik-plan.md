@@ -166,6 +166,8 @@ vergleichen) · Faden um eine Tasse (Kreiszahl, etwa 3,14) · Papier falten (Br�
 
 ## 8. Vor der Veröffentlichung
 
+- **Münzversuch (Station 4, ab 13) ist noch nicht in der App,** weil ihn niemand ausprobiert hat. Zum Testen: Lineal flach auf den Tisch, ein Ende ragt über die Kante; eine Münze auf dieses Ende, eine zweite direkt an die Tischkante, auf die Seite, zu der du gleich schnippst. Das andere Ende mit einem Finger festdrücken, das überstehende Ende zur zweiten Münze schnippen: Das Lineal stößt sie weg, die erste fällt herunter. Kommen beide fast gleichzeitig auf, kommt er hinein.
+
 - Physik und Geschichte von einer Lehrkraft prüfen lassen; Experimente einmal selbst durchführen.
 - Mit Kindern (mit Eltern), Jugendlichen und Erwachsenen testen: Können sie es danach erklären?
 - Nutzungsrechte und Kennzeichnung der KI-Bilder rechtlich klären; Bilder verkleinert mitliefern, nie zur Laufzeit erzeugen.

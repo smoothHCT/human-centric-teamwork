@@ -23,7 +23,7 @@ export const button = (textContent, onClick, className = '') => {
 
 /**
  * host: { group(), open(mode), say(text, speed), canSpeak(), play(scene),
- * repeat(), dueCards(), leave() }
+ * repeat(), dueCards(), leave(), path(), subject(), choose(subject) }
  */
 export function createCourse(app, host) {
   const { memory, messages, bar } = app;
@@ -44,10 +44,10 @@ export function createCourse(app, host) {
   // large.
   function ending(rest, scene = null) {
     const speak = scene ? [step('Jetzt in der Szene sprechen', () => host.play(scene), !rest)] : [];
-    if (!rest) return steps(...speak, step('Zum Lernpfad', path, !scene), done());
+    if (!rest) return steps(...speak, step('Zum Lernpfad', host.path, !scene), done());
     const large = done(true);
     large.classList.add('large');
-    steps(large, ...speak, step('Zum Lernpfad', path));
+    steps(large, ...speak, step('Zum Lernpfad', host.path));
   }
 
   // A screen that is read from its top.
@@ -138,6 +138,23 @@ export function createCourse(app, host) {
   function dropHead() {
     head?.remove();
     head = null;
+  }
+  function setHead(element) {
+    dropHead();
+    head = element;
+    messages.before(head);
+  }
+  // What is learned: the two subjects, and beside them what belongs to one.
+  function titleRow(...beside) {
+    const subjects = [['english', 'Englisch'], ['physics', 'Physik']].map(([id, name]) => {
+      const each = button(name, () => { if (host.subject() !== id) host.choose(id); });
+      each.setAttribute('aria-pressed', String(host.subject() === id));
+      return each;
+    });
+    return make('div', { className: 'way-title' },
+      make('h3', { className: 'unseen', textContent: 'Dein Lernpfad' }),
+      make('div', { className: 'subjects', ariaLabel: 'Fach', role: 'group' }, ...subjects),
+      ...beside);
   }
 
   // Shows on the buttons which level is at the top of the list.
@@ -263,13 +280,11 @@ export function createCourse(app, host) {
       const first = messages.querySelector(`.leg[data-level="${level}"]`);
       scrollBy(first.getBoundingClientRect().top - room().top);
     });
-    head = make('div', { className: 'way-head' },
-      make('div', { className: 'way-title' }, make('h3', { textContent: 'Dein Lernpfad' }),
-        ...(levels.length > 1 ? [make('div', { className: 'jump', ariaLabel: 'Zu einem Niveau springen', role: 'group' }, ...levels.map(jump))] : [])),
+    setHead(make('div', { className: 'way-head' },
+      titleRow(...(levels.length > 1 ? [make('div', { className: 'jump', ariaLabel: 'Zu einem Niveau springen', role: 'group' }, ...levels.map(jump))] : [])),
       friendRow(),
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
-      ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : []));
-    messages.before(head);
+      ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
 
     let place = 0; // along the winding, over the whole way
     let current = null;
@@ -367,8 +382,11 @@ export function createCourse(app, host) {
 
   // A few points of light in the scene's colours when a round is done. Always
   // the same ones: there is nothing rare to wait for.
-  function sparks(card, scene) {
-    const colours = TINTS[castOf(scene.id)];
+  // Not for a child, who sees one thing move at a time, and not once it is
+  // enough for today.
+  function sparks(card, friend, rest) {
+    if (calm() || rest || host.group() === 'kid') return;
+    const colours = TINTS[friend];
     const burst = make('div', { className: 'sparks', ariaHidden: 'true' });
     card.append(burst);
     const flights = Array.from({ length: 12 }, (_, i) => {
@@ -573,11 +591,9 @@ export function createCourse(app, host) {
     );
     ending(result.rest, scene);
     top();
-    // Not for a child, who sees one thing move at a time, and not once it is
-    // enough for today.
-    if (!calm() && !result.rest && host.group() !== 'kid') sparks(card, scene);
+    sparks(card, castOf(scene.id), result.rest);
     app.celebrate?.(result.sentence);
   }
 
-  return { path, round, reward, praise, steps, step, done, ending, dropHead };
+  return { path, round, reward, praise, steps, step, done, ending, dropHead, setHead, titleRow, sheet, top, sparks };
 }
