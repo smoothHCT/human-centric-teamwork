@@ -32,7 +32,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   check('a slash offers both commands', (await page.locator('#command-hint button').allTextContents()).join('|').includes('/Lernen'));
   await page.locator('#command-hint button', { hasText: 'Lernen' }).click(); await wait(800);
   check('the path opens, with the next scene marked', (await page.getAttribute('.stop.current', 'data-scene')) === 'cafe' && await page.locator('.leg').count() === 15);
-  check('typing on the path is not an answer in a scene', await page.isVisible('#composer') && !(await page.isVisible('text=Hilf mir')));
+  check('the path has no field to type in, and no scene help', !(await page.isVisible('#composer')) && !(await page.isVisible('text=Hilf mir')));
   const playNext = async () => { await page.click('.stop.current .node'); await wait(600); await page.click('.offer button >> text=Szene spielen'); await wait(800); };
   await page.click('.stop[data-scene=cafe][data-step=scene] .node'); await wait(600);
   await page.click('.offer button >> text=Szene spielen'); await wait(800);
