@@ -300,6 +300,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'Schülerinnen und Schüler besprechen eine Landkarte; students discussing map',
+      picture: { src: 'img/school/g6-7.jpg', alt: 'Zwei Mädchen beugen sich gemeinsam über eine große Karte.', caption: 'Mary Cassatt, „The Map“, 1890. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: 'g6-7-1',
