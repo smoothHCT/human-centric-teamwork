@@ -1,0 +1,60 @@
+/* History, conversation, packs, own words and settings. */
+.tr-panels { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--bg); }
+.tr-panels .tr-scroll { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
+.tr-panels .tr-title { margin: 0 -18px; padding-top: 6px; }
+.tr-panels .tr-title h1 { line-height: 1.15; }
+.tr-panels h4 { margin-top: 8px; }
+.tr-panels .tr-row b { font-weight: 400; }
+.tr-panels .tr-note { white-space: pre-wrap; }
+.tr-p-go { flex: none !important; color: var(--secondary); }
+
+.tr .tr-p-wide { width: 100%; flex: none; min-height: 56px; }
+.tr .tr-p-destroy { background: var(--danger); color: #fff; }
+.tr.night .tr-p-destroy { background: #ffb4ab; color: #410002; }
+.tr.night .tr-danger { color: #ffb4ab; }
+
+.tr-p-message { margin: 0; padding: 12px 18px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); color: var(--danger); font-size: 14px; line-height: 1.4; }
+.tr.night .tr-p-message, .tr.night .tr-p-fail { color: #ffb4ab; }
+
+/* The summary and other running text in a card. */
+.tr-p-sum { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 20px; }
+.tr-p-sum p { margin: 0; }
+.tr-p-kicker { color: var(--tint); font-size: 13px; font-weight: 600; }
+.tr-p-summary { font-size: 17px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tr-p-text { margin: 0; font-size: 15px; line-height: 1.45; }
+.tr-p-fine { margin: 0; font-size: 11px; line-height: 1.45; color: var(--secondary); }
+.tr-p-ask { margin: 0; font-size: 13px; line-height: 1.4; color: var(--secondary); }
+.tr-p-busy { font-size: 13px; color: var(--secondary); }
+.tr-p-fail { color: var(--danger); font-size: 15px; line-height: 1.4; }
+.tr .tr-p-chip { min-height: 44px; padding: 8px 18px; border-radius: 999px; background: var(--fill); color: var(--tint); font-size: 14px; font-weight: 600; }
+
+/* Below "Erinnern": what was said, to check the date against. */
+.tr-p-original { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 18px 14px; }
+.tr-p-original small { font-size: 12px; color: var(--secondary); }
+.tr-p-original q { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* The sentences of a conversation. */
+.tr-p-line { display: flex; flex-direction: column; gap: 6px; margin-right: 24px; padding: 14px 18px 8px; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); }
+.tr-p-line.tr-p-theirs { margin: 0 0 0 24px; background: var(--fill); }
+.tr-p-line p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tr-p-line > small, .tr-p-source { font-size: 12px; color: var(--secondary); }
+.tr-p-line .tr-p-source { font-size: 14px; }
+.tr-p-target { font-size: 20px; line-height: 1.3; letter-spacing: -0.02em; }
+.tr-p-marks { display: flex; flex-wrap: wrap; gap: 7px; }
+.tr-p-marks:empty { display: none; }
+.tr-p-mark { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 6px 10px; border-radius: 999px; background: var(--control); font-size: 12px; font-weight: 500; }
+.tr-p-ok { background: #e1f3e7; color: #146c37; }
+.tr-p-bad { background: #ffe6e2; color: #a92a1f; }
+.tr.night .tr-p-ok { background: #17351f; color: #9be0b0; }
+.tr.night .tr-p-bad { background: #43191a; color: #ffb4ab; }
+.tr-p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.tr-p-foot .tr-badge { margin-right: auto; margin-left: -4px; }
+.tr .tr-p-small { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--secondary); }
+
+.tr-p-equals { margin: 0; padding: 16px 18px; text-align: center; font-size: 15px; color: var(--secondary); }
+
+.tr-p-question { margin: 0; padding: 0 8px; color: var(--label); font-size: 19px; font-weight: 600; }
+.tr-sheet-body .tr-p-text { padding: 0 8px; color: var(--secondary); }
+.tr-p-form { display: flex; flex-direction: column; gap: 12px; }
+.tr-p-label { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.tr-p-label > span { padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--secondary); }

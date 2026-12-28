@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import java.util.Locale
 import org.json.JSONObject
 
 /**
@@ -41,6 +42,11 @@ class Ears(private val context: Context, private val send: (String) -> Unit) {
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
         )
+    }
+
+    /** The person is done: the result of what was said still comes. */
+    fun finish() {
+        recognizer?.stopListening()
     }
 
     /** Stops listening without a result. */
@@ -103,7 +109,8 @@ class Ears(private val context: Context, private val send: (String) -> Unit) {
                     error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                         "Ohne die Erlaubnis für das Mikrofon kann ich dich nicht hören."
                     language.startsWith("en") && (noLanguage || noNetwork) -> NO_ENGLISH
-                    noNetwork -> "Die Spracherkennung braucht gerade Internet."
+                    noNetwork && language.startsWith("de") -> "Die Spracherkennung braucht gerade Internet."
+                    noLanguage || noNetwork -> cannot(language)
                     else -> "Das Zuhören hat nicht geklappt (Fehler $error)."
                 },
             )
@@ -113,6 +120,13 @@ class Ears(private val context: Context, private val send: (String) -> Unit) {
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    }
+
+    // Any other language the translator listens to.
+    private fun cannot(language: String): String {
+        val name = Locale.forLanguageTag(language).getDisplayLanguage(Locale.GERMAN).ifEmpty { language }
+        return "$name kann dein Handy gerade nicht erkennen. Geh online oder lade die Sprache in den " +
+            "Einstellungen der Spracherkennung herunter. Tippen geht immer."
     }
 
     private fun words(results: Bundle?) =

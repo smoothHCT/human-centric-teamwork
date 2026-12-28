@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -30,6 +31,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.hctresearch.chatbot.translate.PhoneTranslator
 import java.io.File
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
@@ -41,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var controller: ChatController
     private lateinit var ears: Ears
+    private lateinit var translator: PhoneTranslator // /Übersetzen
     private val clock = PhoneClock(this)
     private val checkIn by lazy { CheckIn(this) }
     private var askingToNotify = false
@@ -82,6 +85,7 @@ class MainActivity : Activity() {
 
         controller = ChatController(applicationContext) { page?.postMessage(it) }
         ears = Ears(this) { page?.postMessage(it) }
+        translator = PhoneTranslator(this, ORIGIN, controller::pause) { page?.postMessage(it) }
 
         val assets = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -89,6 +93,7 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true // remembers that the voice is muted
         web.settings.allowFileAccess = false
+        web.settings.mediaPlaybackRequiresUserGesture = false // the camera's preview starts by itself
         fitFont()
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -116,9 +121,12 @@ class MainActivity : Activity() {
             ): Boolean {
                 chosenFiles?.onReceiveValue(null)
                 chosenFiles = callback
-                pickPhoto()
+                // A picture for the chat or the camera, or a file to translate.
+                if (params.acceptTypes.any { it.startsWith("image/") }) choosePhoto() else pickDocument()
                 return true
             }
+
+            override fun onPermissionRequest(request: PermissionRequest) = translator.webPermission(request)
         }
         // Only our bundled page may talk to the model.
         WebViewCompat.addWebMessageListener(web, "GemmaNative", setOf(ORIGIN)) { _, message, _, _, reply ->
@@ -133,9 +141,10 @@ class MainActivity : Activity() {
     private fun handle(message: String) {
         val json = runCatching { JSONObject(message) }.getOrNull() ?: return
         deliverShared() // the page is listening now
+        if (json.optString("type").startsWith("tr.")) return translator.handle(json)
         when (json.optString("type")) {
             "listen" -> listen(json.optString("lang").ifEmpty { Ears.GERMAN })
-            "unlisten" -> ears.stop()
+            "unlisten" -> if (json.optBoolean("finish")) ears.finish() else ears.stop()
             "alarm" -> page?.postMessage(
                 JSONObject().put("type", "alarmed").put("id", json.getInt("id")).put("error", clock.set(json)).toString(),
             )
@@ -169,6 +178,7 @@ class MainActivity : Activity() {
     }
 
     private fun receive(intent: Intent?) {
+        if (::translator.isInitialized && translator.open(intent)) return
         val offer = Incoming.read(intent) ?: return
         intent?.action = null // only once, also after the screen is rebuilt
         val picture = offer.picture ?: return offer(offer.text, "")
@@ -193,6 +203,7 @@ class MainActivity : Activity() {
     private fun listen(language: String) {
         listeningIn = language
         controller.pause() // she must not hear herself
+        translator.hush() // nor the translation
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             ears.listen(language)
         } else {
@@ -218,6 +229,11 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PHOTO_CAMERA) {
+            if (chosenFiles != null) pickPhoto()
+            return
+        }
+        if (::translator.isInitialized) translator.permission(requestCode)
         if (requestCode == NOTIFICATIONS) {
             askingToNotify = false
             return answerCheckIn()
@@ -253,7 +269,7 @@ class MainActivity : Activity() {
         web.evaluateJavascript("document.documentElement.style.setProperty('--top', '${clockHeight}px')", null)
     }
 
-    // Back first closes an open sheet.
+    // Back first goes back inside the page.
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (!::controller.isInitialized) return leave()
@@ -262,6 +278,26 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun leave() = super.onBackPressed()
+
+    // Since the app may use the camera itself, Android wants its permission
+    // also for the camera app: ask first, and without it offer only the gallery.
+    private fun choosePhoto() {
+        if (mayUseCamera() || !packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return pickPhoto()
+        requestPermissions(arrayOf(Manifest.permission.CAMERA), PHOTO_CAMERA)
+    }
+
+    private fun mayUseCamera() = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    // Word, text and Markdown files. Phones often don't know .md and call it
+    // "octet-stream"; the page looks at the name again.
+    private fun pickDocument() {
+        val open = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(DOCX, "text/*", "application/octet-stream"))
+        runCatching { startActivityForResult(open, DOCUMENT) }.onFailure {
+            chosenFiles?.onReceiveValue(null)
+            chosenFiles = null
+        }
+    }
 
     // From the gallery, or taken now with the camera.
     private fun pickPhoto() {
@@ -273,13 +309,20 @@ class MainActivity : Activity() {
             .putExtra(MediaStore.EXTRA_OUTPUT, target)
             .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         camera.clipData = ClipData.newRawUri("", target)
-        val chooser = Intent.createChooser(gallery, "Foto wählen").putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
+        val chooser = Intent.createChooser(gallery, "Foto wählen")
+        if (mayUseCamera()) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
         startActivityForResult(chooser, PHOTO)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (::translator.isInitialized && translator.result(requestCode, resultCode, data)) return
+        if (requestCode == DOCUMENT) {
+            chosenFiles?.onReceiveValue(data?.data?.takeIf { resultCode == RESULT_OK }?.let { arrayOf(it) })
+            chosenFiles = null
+            return
+        }
         if (requestCode != PHOTO) return
         val photo = if (resultCode != RESULT_OK) {
             null
@@ -301,10 +344,16 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (::translator.isInitialized) translator.background(false)
+    }
+
     override fun onStop() {
         // No talking or listening from the background.
         if (::controller.isInitialized) controller.pause()
         if (::ears.isInitialized) ears.abandon()
+        if (::translator.isInitialized) translator.background(true)
         super.onStop()
     }
 
@@ -312,6 +361,7 @@ class MainActivity : Activity() {
         page = null
         if (::controller.isInitialized) controller.close()
         if (::ears.isInitialized) ears.stop()
+        if (::translator.isInitialized) translator.close()
         web.destroy()
         super.onDestroy()
     }
@@ -321,8 +371,13 @@ class MainActivity : Activity() {
         const val PHOTO = 1
         const val MICROPHONE = 2
         const val NOTIFICATIONS = 3
+        const val PHOTO_CAMERA = 4
+        const val DOCUMENT = 5 // (the translator's own codes start at 11)
+        const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         // (Not the age question at the first start: there, back leaves the app.)
-        const val CLOSE_SHEET = "(() => { const sheet = document.querySelector('dialog[open]:not([data-required])'); " +
+        // The page's own views go back first (window.appBack), then its sheets.
+        const val CLOSE_SHEET = "(() => { if (window.appBack?.()) return true; " +
+            "const sheet = document.querySelector('dialog[open]:not([data-required])'); " +
             "sheet?.close(); return !!sheet; })()"
     }
 }

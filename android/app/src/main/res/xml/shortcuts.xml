@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on the app's icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="translate"
+        android:enabled="true"
+        android:icon="@drawable/ic_translate_shortcut"
+        android:shortcutShortLabel="@string/tr_label"
+        android:shortcutLongLabel="@string/tr_long_label">
+        <intent
+            android:action="com.hctresearch.chatbot.TRANSLATE"
+            android:targetPackage="com.hctresearch.chatbot"
+            android:targetClass="com.hctresearch.chatbot.translate.TranslateActivity" />
+    </shortcut>
+</shortcuts>

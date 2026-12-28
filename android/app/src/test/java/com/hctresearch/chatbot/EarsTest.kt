@@ -111,4 +111,14 @@ class EarsTest {
         assertEquals(false, sent.last().getBoolean("onDevice"))
         assertTrue(sent.none { it.getString("state") == "off" })
     }
+
+    @Test
+    fun namesTheLanguageItCannotHear() {
+        installService()
+        ears.listen("es-ES")
+        idle()
+        shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnError(13)
+        idle()
+        assertTrue(sent.last().getString("error").startsWith("Spanisch kann dein Handy"))
+    }
 }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.hctresearch.chatbot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
-        versionName = "15.1"
+        versionCode = 50
+        versionName = "16.0"
         ndk { abiFilters += "arm64-v8a" } // phones; keeps the APK small
     }
 
@@ -44,6 +44,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0") // the voice
+    // /Übersetzen: Google's ML Kit on the phone; only language packs are downloaded.
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:text-recognition:16.0.1") // Latin script
+    implementation("com.google.mlkit:language-id:17.0.6")
 }
 
 // Tests on the computer, with a simulated Android: ./gradlew testReleaseUnitTest

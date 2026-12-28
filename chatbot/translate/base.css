@@ -1,0 +1,78 @@
+/* /Übersetzen: the view, its colours and the pieces every screen uses. */
+.tr { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--label); isolation: isolate; }
+.tr[hidden], .tr [hidden] { display: none !important; }
+.tr.night { --bg: #0e0c14; --card: #1b1825; --label: #f3f1f8; --secondary: #a9a3bb; --separator: rgb(255 255 255 / 0.12); --fill: #262232; --tint: #b3a3ff; --tint-fill: #f3f1f8; --pane: rgb(40 36 54 / 0.72); --shadow: 0 12px 30px rgb(0 0 0 / 0.4); color-scheme: dark; }
+
+/* A screen of a tab or panel: head, then its content; it fills the view. */
+.tr-screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; isolation: isolate; }
+.tr-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.tr-scroll > * { flex: none; }
+
+.tr-sky { position: absolute; left: 0; right: 0; top: 0; height: var(--h); z-index: -1; pointer-events: none;
+  --c12: color-mix(in oklab, var(--c1), var(--c2)); --c23: color-mix(in oklab, var(--c2), var(--c3)); --c34: color-mix(in oklab, var(--c3), var(--c4)); --c45: color-mix(in oklab, var(--c4), var(--bg));
+  background: linear-gradient(transparent calc(var(--at) - 24%), var(--counter) var(--at), transparent calc(var(--at) + 26%)), linear-gradient(var(--c1), var(--c12) 14%, var(--c2) 29%, var(--c23) 43%, var(--c3) 58%, var(--c34) 70%, var(--c4) 82%, var(--c45) 91%, var(--bg)); }
+.tr-blue { --c1: #173a8c; --c2: #2268c8; --c3: #59a6ea; --c4: #b7dbfa; --counter: rgb(255 84 104 / 0.36); --at: 44%; }
+.tr-violet { --c1: #3c1c7a; --c2: #86309f; --c3: #dc6c9e; --c4: #f8c6da; --counter: rgb(60 110 255 / 0.32); --at: 32%; }
+.tr-ember { --c1: #962616; --c2: #d24a20; --c3: #f68a52; --c4: #fcceb4; --counter: rgb(72 76 255 / 0.36); --at: 24%; }
+.night .tr-blue { --c1: #0c1a45; --c2: #132c6b; --c3: #17336a; --c4: #121d3d; --counter: rgb(120 60 190 / 0.3); }
+.night .tr-violet { --c1: #1c0d3d; --c2: #3f1750; --c3: #52223c; --c4: #241523; --counter: rgb(40 70 190 / 0.28); }
+.night .tr-ember { --c1: #3d0f0a; --c2: #5c2110; --c3: #5a2c1a; --c4: #261813; --counter: rgb(60 50 190 / 0.28); }
+
+.tr button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.tr-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* (inset, position, pointer-events: undo style.css's rule for the chat's own `header`.) */
+.tr-head { position: relative; inset: auto; min-height: 0; pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: calc(var(--top, 0px) + 8px) 18px 8px; color: #fff; }
+.tr-head b { flex: 1; text-align: center; font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-head > div { display: flex; gap: 8px; min-width: 40px; justify-content: flex-end; }
+.tr .tr-round { width: 40px; height: 40px; border-radius: 50%; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; background: rgb(255 255 255 / 0.17); color: #fff; }
+.tr-title { padding: 10px 28px 16px; color: #fff; }
+.tr-title h1 { font-size: 36px; font-weight: 300; letter-spacing: -0.03em; margin: 0; overflow-wrap: anywhere; }
+.tr-title p { margin: 2px 0 0; font-size: 14px; font-weight: 500; opacity: 0.82; }
+
+.tr-tabs { align-self: center; flex: none; display: flex; gap: 2px; margin: 4px 0 calc(env(safe-area-inset-bottom) + 14px); padding: 4px; border-radius: 999px; background: var(--control); }
+.tr .tr-tabs button { padding: 10px 30px; border-radius: 999px; font-size: 15px; color: var(--secondary); }
+.tr .tr-tabs button[aria-current="true"] { background: var(--card); color: var(--label); font-weight: 600; box-shadow: var(--shadow); }
+
+.tr-card { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; flex: none; }
+.tr .tr-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; text-align: left; border-bottom: 1px solid var(--separator); min-height: 56px; }
+.tr .tr-row:last-child { border-bottom: 0; }
+.tr-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tr-row b { font-weight: 500; font-size: 16px; overflow-wrap: anywhere; }
+.tr-row small { font-size: 13px; color: var(--secondary); }
+.tr-ico { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--fill); color: var(--tint); display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+.tr h4 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--secondary); padding: 0 8px; }
+.tr-note { margin: 0; font-size: 12px; line-height: 1.4; text-align: center; color: var(--secondary); padding: 4px 12px; }
+
+.tr .tr-primary, .tr .tr-quiet { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 22px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+.tr .tr-primary { background: var(--tint-fill); color: var(--bg); }
+.tr .tr-quiet { background: var(--card); box-shadow: var(--shadow); }
+.tr .tr-danger { color: var(--danger); align-self: center; min-height: 44px; font-weight: 600; }
+
+/* (.tr first: the chat's own switch in style.css would move the thumb twice) */
+.tr .tr-switch { appearance: none; width: 46px; height: 28px; flex: none; margin: 0; border-radius: 999px; background: var(--control); position: relative; transition: background 0.2s; cursor: pointer; }
+.tr .tr-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); translate: none; transition: transform 0.2s var(--spring); }
+.tr .tr-switch:checked { background: #5a43cf; }
+.tr .tr-switch:checked::after { translate: none; transform: translateX(18px); }
+
+/* (.tr dialog first: the chat's own dialogs are glass and of a fixed height; these are not.) */
+.tr dialog.tr-sheet { width: 100%; max-width: 640px; height: fit-content; max-height: calc(100% - var(--top, 0px) - 30px); margin: auto auto 0; padding: 10px 18px calc(env(safe-area-inset-bottom) + 18px); border: 0; border-radius: 32px 32px 0 0; background: var(--bg); color: var(--label); overflow-y: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tr-sheet::backdrop { background: rgb(14 10 30 / 0.45); }
+.tr-grab { width: 38px; height: 5px; border-radius: 9px; background: var(--separator); margin: 0 auto 12px; }
+.tr-sheet-body { display: flex; flex-direction: column; gap: 12px; flex: none; }
+.tr-field { width: 100%; box-sizing: border-box; padding: 14px 18px; border: 0; border-radius: 20px; background: var(--card); color: var(--label); font: inherit; font-size: 16px; }
+.tr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tr .tr-chips button { padding: 9px 16px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; }
+.tr .tr-chips button.on { background: var(--tint-fill); color: var(--bg); }
+
+.tr-notice { position: absolute; z-index: 6; left: 18px; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 84px); margin: auto; width: fit-content; max-width: calc(100% - 36px); padding: 11px 18px; border-radius: 20px; background: rgb(20 18 23 / 0.92); color: #fff; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; }
+.tr .tr-badge { padding: 4px; min-height: 0; align-self: center; flex: none; display: inline-flex; }
+.tr-badge img { height: 15px; width: auto; max-width: 100%; display: block; }
+
+.tr-note-first { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgb(14 10 30 / 0.5); }
+.tr-note-first > div { margin: 10px; padding: 22px 22px calc(env(safe-area-inset-bottom) + 18px); border-radius: 32px; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+.tr-note-first b { font-size: 19px; }
+.tr-note-first p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--secondary); }
+
+.tr.calm *, .tr.calm *::before, .tr.calm *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) { .tr *, .tr *::before, .tr *::after { animation: none !important; transition: none !important; } }

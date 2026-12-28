@@ -6,6 +6,12 @@
 
     <!-- Only while the person talks to her; asked for at the first tap on the microphone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only to photograph a text for translating or for the chat; asked for at the first use. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <!-- To say clearly that a language pack cannot be loaded without internet. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Alarms and timers in the phone's clock app, when the person asks for one. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Friend mode's message of the day, only if the person switches it on; it
@@ -15,6 +21,10 @@
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- The phone's voices, to read a translation aloud. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -41,7 +51,28 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- /Übersetzen from the app shortcut and the quick settings tile. -->
+        <activity
+            android:name=".translate.TranslateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <service
+            android:name=".translate.TranslateTile"
+            android:exported="true"
+            android:icon="@drawable/ic_translate"
+            android:label="@string/tr_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Shows the message of the day when its alarm rings (see CheckIn.kt). -->
         <receiver
@@ -67,7 +98,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Lets the camera app save the photo it takes for the chat. -->
+        <!-- Lets the camera app save the photo it takes for the chat, and other apps
+             read a file the person shares. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.photos"

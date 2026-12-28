@@ -2,6 +2,7 @@ import { createAvatar } from './avatar.js';
 import { faceFor } from './face.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
+import { createTranslator } from './translate/index.js';
 import { readReply, newFacts, inCrisis, withHelp, helpFor } from './reply.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
@@ -267,8 +268,15 @@ function listenAgain() {
   }, 350);
 }
 
+let guestEars = null; // the translator's, while it listens
 backend.ears?.watch({
-  mic({ state, level = 0, error = '', onDevice }) {
+  mic(event) {
+    const { state, level = 0, error = '', onDevice } = event;
+    if (guestEars) {
+      const guest = guestEars;
+      if (state === 'off') guestEars = null;
+      return guest.mic?.(event);
+    }
     if (state === 'off') {
       if (!heardSomething) conversing = false; // silence or a problem ends the talk
       quiet();
@@ -283,6 +291,7 @@ backend.ears?.watch({
     showHeard();
   },
   heard(text, final) {
+    if (guestEars) return guestEars.heard?.(text, final);
     if (!listening) return;
     input.value = text;
     input.style.height = 'auto';
@@ -1447,6 +1456,49 @@ function setPhoto(chosen) {
 
 // ----------------------------------------------------------------- events
 
+// --------------------------------------------------------------- translating
+
+// The translator lies over the chat and borrows its model and its ears.
+const translator = createTranslator({
+  backend,
+  ears: backend.ears && {
+    borrow(callbacks) { guestEars = callbacks; },
+    listen: (lang) => backend.ears.listen(lang),
+    stop: () => backend.ears.stop(),
+    finish: () => backend.ears.finish(),
+  },
+  ask: (system, text, signal) => backend.stream([{ role: 'system', content: system }, { role: 'user', content: text }], signal),
+  notice: (text) => showNotice(text),
+  online: () => Boolean(online()),
+  // Up to 12 there is neither chat, microphone nor photo, so no translator.
+  allowed() {
+    if (!age.group()) return 'Beantworte zuerst die Altersfrage.';
+    return age.group() === 'kid' ? 'Das gibt es ab 13.' : '';
+  },
+  // From 13 to 17 it is said once where the sound goes, as in the chat.
+  mayListen() {
+    if (!may().mic) return 'Das Mikrofon gibt es hier nicht.';
+    if (age.group() !== 'teen' || localStorage?.getItem('speech-told')) return '';
+    localStorage?.setItem('speech-told', '1');
+    return 'Beim Sprechen geht dein Ton vielleicht an die Spracherkennung deines Handys, meist Google. Tippe noch einmal, wenn du sprechen magst.';
+  },
+  // Whatever the chat was doing stops: her answer, her voice, the microphone.
+  onOpen() {
+    stopListening();
+    controller?.abort();
+    hush();
+    input.blur();
+  },
+  onClose() { guestEars = null; },
+});
+
+function translate(tab) {
+  translator.open(tab);
+}
+// Android's back button asks here first (see MainActivity).
+window.appBack = () => !document.querySelector('dialog[open]') && translator.back();
+backend.tr?.post({ type: 'tr.ready' });
+
 // ---------------------------------------------------------------- commands
 
 // "/freund" switches friend mode on, "/lernen" starts learn mode; with "aus"
@@ -1459,13 +1511,18 @@ function runCommand(text) {
   const [, name, how] = text.match(COMMAND) ?? [];
   if (!name) return false;
   const on = how?.toLowerCase() !== 'aus';
+  if (['übersetzen', 'uebersetzen'].includes(name.toLowerCase())) {
+    if (on) translate();
+    else translator.close();
+    return true;
+  }
   if (name.toLowerCase() === 'lernen') {
     if (on) startLesson();
     else lesson.leave();
     return true;
   }
   if (name.toLowerCase() !== 'freund') {
-    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund und ' : ''}/lernen.`);
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}/lernen und /übersetzen.`);
     return true;
   }
   if (!may().friend) {
@@ -1487,6 +1544,7 @@ function showCommandHint() {
     ...(!may().friend ? [] : [memory.friend().on
       ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
     lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch, Physik, Mathe'],
+    ['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte'],
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
   commandHint.replaceChildren(...offers.map(([command, label]) => {

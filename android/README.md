@@ -43,6 +43,16 @@ gestellt.
 Der Kamera-Knopf im Eingabefeld öffnet Galerie oder Kamera. Gemma sieht sich
 das Foto auf dem Handy an; es wird nirgendwohin geschickt.
 
+## Übersetzen
+
+`/Übersetzen` nutzt Googles [ML Kit](https://developers.google.com/ml-kit) auf dem
+Handy: Übersetzer, Texterkennung (nur lateinische Schrift) und Spracherkennung
+eines Textes. Jede Sprache wird einmal geladen (etwa 30 MB), auch über mobile
+Daten. Texte und Fotos gehen dafür nicht an Google, ML Kit meldet Google aber
+Nutzungsdaten. Vorgelesen wird mit den Stimmen des Handys. Öffnen lässt es sich
+auch über die Kachel „Übersetzen“ in den Schnelleinstellungen und durch langes
+Drücken auf das App-Symbol.
+
 ## Online-Dienste (freiwillig)
 
 Über das Regler-Symbol oben trägst du eigene Schlüssel ein. Sie werden nur in

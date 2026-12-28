@@ -205,9 +205,11 @@ function nativeBackend(bridge) {
   const post = (message) => bridge.postMessage(JSON.stringify(message));
 
   let onShared = null; // for what other apps hand over
+  let onTranslate = null; // /Übersetzen (translate/bridge.js)
 
   bridge.onmessage = ({ data }) => {
     const message = JSON.parse(data);
+    if (message.type.startsWith('tr.')) return onTranslate?.(message);
     if (message.type === 'status') return report(nativeStatus(message));
     if (message.type === 'voice') return voice?.state(message);
     if (message.type === 'mouth') return voice?.mouth(message);
@@ -245,10 +247,15 @@ function nativeBackend(bridge) {
       say: (text, speed, lang) => post({ type: 'say', text, speed, lang }),
       hush: () => post({ type: 'hush' }),
     },
+    tr: {
+      post,
+      listen(listener) { onTranslate = listener; },
+    },
     ears: {
       watch(callbacks) { ears = callbacks; },
       listen: (lang) => post({ type: 'listen', lang }),
       stop: () => post({ type: 'unlisten' }),
+      finish: () => post({ type: 'unlisten', finish: true }),
     },
     clock: {
       set: (reminder) => new Promise((resolve, reject) => {
