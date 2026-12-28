@@ -1,6 +1,8 @@
 // What every screen of /Übersetzen is made of.
 const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  menu: '<path d="M4 8.500h16M4 15.500h10"/>',
+  bubble: '<path d="M6 5h12a2.500 2.500 0 012.500 2.500v7A2.500 2.500 0 0118 17h-7.500L6 20.500V17a2.500 2.500 0 01-2.500-2.500v-7A2.500 2.500 0 016 5zM8 9.500h8M8 12.800h5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   right: '<path d="M9 6l6 6-6 6"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
@@ -74,8 +76,12 @@ export const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
  */
 export function enter(el, { x = 0, y = 14, scale = 1, delay = 0, time = 340 } = {}) {
   if (!el?.animate || still(el)) return;
-  el.animate([{ opacity: 0, translate: `${x}px ${y}px`, scale }, { opacity: 1, translate: '0px 0px', scale: 1 }],
-    { duration: time, delay, easing: EASE, fill: 'backwards' });
+  // Only what moves is named: an element keeps its own squeeze or place meanwhile.
+  const from = { opacity: 0 };
+  const to = { opacity: 1 };
+  if (x || y) Object.assign(from, { translate: `${x}px ${y}px` }), Object.assign(to, { translate: '0px 0px' });
+  if (scale !== 1) Object.assign(from, { scale }), Object.assign(to, { scale: 1 });
+  el.animate([from, to], { duration: time, delay, easing: EASE, fill: 'backwards' });
 }
 
 /** Runs `then` once `el`'s way out (a transition in the styles) is over. */
@@ -94,6 +100,14 @@ export function head({ left = 'x', leftLabel = 'Schließen', onleft, title = '',
     iconButton(left, left === 'back' ? 'Zurück' : leftLabel, onleft),
     h('b', {}, title),
     h('div', {}, right));
+}
+
+/** The head of a tab's first screen: menu on the left, then language packs and history. */
+export function topBar(ctx, { center = null } = {}) {
+  return h('header', { class: 'tr-head tr-topbar' },
+    iconButton('menu', 'Menü', () => ctx.panel('menu')),
+    h('b', {}, center),
+    h('div', {}, iconButton('cube', 'Pakete', () => ctx.panel('packs')), iconButton('clock', 'Verlauf', () => ctx.panel('history'))));
 }
 
 /** The colours behind a screen: 'blue', 'violet' or 'ember', `height` in px. */

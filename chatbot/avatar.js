@@ -692,6 +692,9 @@ export function createAvatar(canvas, { onVoice } = {}) {
 
   function frame(time) {
     requestAnimationFrame(frame);
+    // Under the translator nobody sees her, except under its "Fragen".
+    const covered = document.body.classList;
+    if (covered.contains('translating') && !covered.contains('tr-asking')) return;
     const now = time / 1000;
     // Every picture up to about 100 a second (a 90 Hz screen gets all of its
     // own, a 120 Hz one every other). Half as many only where little moves:

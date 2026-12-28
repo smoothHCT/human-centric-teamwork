@@ -1,10 +1,10 @@
 // The tab "Lesen": a photo (camera.js) or a file (docx.js). Its start page, the
 // translating of a file part by part, and the list of what is done. Everything
 // stays on the phone: the list in localStorage, the files in IndexedDB.
-import { enter, h, icon, iconButton, head, sky, row, card, toggle, badge } from './ui.js';
+import { enter, still, h, icon, head, topBar, sky, row, card, toggle, badge } from './ui.js';
 import { german } from './languages.js';
 import { numbers } from './checks.js';
-import { createCamera, readingLanguages, languagePair } from './camera.js';
+import { createCamera, readingLanguages, languagePair, appear, vanish } from './camera.js';
 import { openDocument, textOf, LIMITS } from './docx.js';
 
 const DONE = 'translate.done';
@@ -117,21 +117,45 @@ export function createReading(ctx) {
   const el = h('div', { class: 'tr-screen tr-reading' }, start, camera.el, docView, file);
   camera.el.hidden = true;
   let packsNote = null;
+  let jobNote = null; // the running file on the start page: {job, sub, fill}
+
+  // The camera and a file come over the start page and leave it again; what
+  // lies below stays on the screen until it is covered.
+  const screens = { start, camera: camera.el, doc: docView };
+  let covering = 0; // the timer that clears away what is covered
 
   function setView(next) {
-    if (view === 'camera' && next !== 'camera') camera.stop();
-    const changed = view !== next;
+    const from = view;
+    const changed = from !== next;
     view = next;
-    start.hidden = next !== 'start';
-    camera.el.hidden = next !== 'camera';
-    docView.hidden = next !== 'doc';
-    ctx.tabs(next === 'start');
-    if (next === 'start') renderStart();
-    if (!changed) return;
+    clearTimeout(covering);
+    if (next === 'start') {
+      ctx.tabs(true);
+      renderStart();
+    }
+    if (!changed) {
+      if (next !== 'start' && !el.hidden) ctx.tabs(false);
+      return;
+    }
+    const gone = () => {
+      if (from === 'camera') camera.stop();
+      screens[from].hidden = true;
+    };
+    if (next === 'start') {
+      start.hidden = false;
+      // The last picture stays in the camera while it sinks away.
+      if (from === 'camera') camera.stop();
+      vanish(screens[from], from === 'camera' ? { y: 70, time: 300 } : { x: 56, time: 280 }, () => { screens[from].hidden = true; });
+      return;
+    }
     // The camera rises over everything, a file comes from the right.
-    if (next === 'camera') enter(camera.el, { y: 90, time: 420 });
-    else if (next === 'doc') enter(docView, { x: 44, y: 0 });
-    else enter(start, { y: 0, scale: 0.97 });
+    appear(screens[next], next === 'camera' ? { y: 70, time: 400 } : { x: 56, y: 0, time: 360 });
+    covering = setTimeout(() => {
+      if (view !== next) return;
+      if (from !== 'start') gone();
+      start.hidden = true;
+      if (!el.hidden) ctx.tabs(false); // another tab may be open by now
+    }, still(el) ? 0 : 420);
   }
 
   // ------------------------------------------------------------------ start
@@ -141,6 +165,30 @@ export function createReading(ctx) {
     return packs.length ? `${packs.filter((pack) => pack.on).length} von ${packs.length} an` : '';
   };
 
+  const jobText = (current) => (current.state === 'running'
+    ? current.download || `Wird übersetzt · Teil ${Math.min(current.next + 1, current.parts.length)} von ${current.parts.length}`
+    : current.state === 'ready' ? 'Noch nicht übersetzt' : 'Angehalten');
+
+  function jobCard(current) {
+    const fill = h('i');
+    fill.style.scale = `${current.next / current.parts.length} 1`;
+    const made = card(
+      row({ title: current.name, iconName: 'file', end: icon('right', 18), onclick: () => showJob(), sub: jobText(current) }),
+      h('div', { class: 'tr-progress', 'aria-hidden': 'true' }, fill));
+    made.classList.add('tr-job');
+    jobNote = { job: current, sub: made.querySelector('small'), fill };
+    return made;
+  }
+
+  function doneRow(item) {
+    const made = card(h('button', { type: 'button', class: 'tr-row', onclick: () => reopen(item) },
+      h('i', { class: 'tr-type', 'aria-hidden': 'true' }, /\.docx$/i.test(item.name) ? 'DOC' : /\.(md|markdown)$/i.test(item.name) ? 'MD' : 'TXT'),
+      h('span', {}, h('b', {}, item.name), h('small', {}, `${item.count} ${item.count === 1 ? 'Absatz' : 'Absätze'} · ${ago(item.at)}`)),
+      icon('right', 18)));
+    made.classList.add('tr-done');
+    return made;
+  }
+
   function renderStart() {
     const { layout = true, bilingual = false } = ctx.prefs.get();
     const tile = (name, title, sub, onclick) => h('button', { type: 'button', class: 'tr-tile', 'data-tile': name, onclick },
@@ -148,35 +196,30 @@ export function createReading(ctx) {
     const switchRow = (label, key, on) => h('div', { class: 'tr-row' }, h('span', {}, h('b', {}, label)),
       toggle(on, label, (value) => ctx.prefs.set({ [key]: value })));
     packsNote = h('em', {}, packsText());
+    jobNote = null;
     const done = list();
+    const options = card(
+      switchRow('Layout beibehalten', 'layout', layout),
+      switchRow('Zweisprachig nebeneinander', 'bilingual', bilingual),
+      h('button', { type: 'button', class: 'tr-row tr-glossary', onclick: () => ctx.panel('packs') },
+        h('span', {}, h('b', {}, 'Fachglossar')), h('span', { class: 'tr-end' }, packsNote, icon('down', 16))));
+    options.classList.add('tr-options');
+    // Drawn anew where it was left.
+    const scrolled = start.querySelector('.tr-scroll')?.scrollTop ?? 0;
     start.replaceChildren(
       sky('blue', 330),
-      head({
-        onleft: ctx.close,
-        right: [iconButton('clock', 'Verlauf', () => ctx.panel('history')), iconButton('dots', 'Einstellungen', () => ctx.panel('settings'))],
-      }),
+      topBar(ctx),
       h('div', { class: 'tr-scroll' },
         h('div', { class: 'tr-title' }, h('h1', {}, 'Lesen'), h('p', {}, 'Foto oder Datei, ohne Upload')),
         h('div', { class: 'tr-tiles' },
           tile('photo', 'Foto', 'Text im Bild', () => { setView('camera'); camera.open(); }),
           tile('file', 'Datei', 'Word, Text, Markdown', () => file.click())),
-        card(
-          switchRow('Layout beibehalten', 'layout', layout),
-          switchRow('Zweisprachig nebeneinander', 'bilingual', bilingual),
-          row({ title: 'Fachglossar', end: h('span', { class: 'tr-end' }, packsNote, icon('right', 18)), onclick: () => ctx.panel('packs') })),
-        job && job.state !== 'done' && h('h4', {}, 'Offen'),
-        job && job.state !== 'done' && card(row({
-          title: job.name, iconName: 'file', end: icon('right', 18), onclick: () => showJob(),
-          sub: job.state === 'running' ? 'Wird übersetzt …' : job.state === 'ready' ? 'Noch nicht übersetzt' : 'Angehalten',
-        })),
+        options,
+        job && job.state !== 'done' && jobCard(job),
         done.length > 0 && h('h4', {}, 'Fertig'),
-        done.length > 0 && card(done.map((item) => row({
-          title: item.name, iconName: 'file', end: icon('right', 18),
-          sub: `${item.count} ${item.count === 1 ? 'Absatz' : 'Absätze'} · ${ago(item.at)}`,
-          onclick: () => reopen(item),
-        }))),
-        h('p', { class: 'tr-note' }, 'Maschinell übersetzt von Google, auf deinem Handy.')),
+        done.map(doneRow)),
     );
+    start.querySelector('.tr-scroll').scrollTop = scrolled;
   }
 
   // The number of packs may change in the panel above this page.
@@ -301,6 +344,7 @@ export function createReading(ctx) {
     const current = job;
     const title = h('div', { class: 'tr-title' }, h('h1', {}, current.name));
     const bar = h('div', { class: 'tr-progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-label': 'Fortschritt' }, h('i'));
+    bar.firstElementChild.style.scale = `${current.next / current.parts.length} 1`;
     const status = h('p', { class: 'tr-status', role: 'status' });
     const setup = h('div', { class: 'tr-setup' });
     const checks = h('div', { class: 'tr-checks' });
@@ -320,12 +364,19 @@ export function createReading(ctx) {
   }
 
   function refresh(current) {
+    if (jobNote?.job === current && current.state !== 'done') {
+      jobNote.sub.textContent = jobText(current);
+      jobNote.fill.style.scale = `${current.next / current.parts.length} 1`;
+    }
     if (!parts || parts.job !== current) return;
     const { bar, status, setup, checks, pairs, more, foot, actions } = parts;
     const { state, next } = current;
     const total = current.parts.length;
+    // What appears on a screen that is already there fades in.
+    const live = parts.state !== '';
+    if (status.hidden && state !== 'ready' && live) { enter(bar, { y: 0 }); enter(status); }
     bar.hidden = status.hidden = state === 'ready';
-    bar.firstElementChild.style.width = `${(next / total) * 100}%`;
+    bar.firstElementChild.style.scale = `${next / total} 1`;
     bar.setAttribute('aria-valuemax', total);
     bar.setAttribute('aria-valuenow', next);
     const at = `Teil ${Math.min(next + 1, total)} von ${total}`;
@@ -336,6 +387,7 @@ export function createReading(ctx) {
 
     if (state === 'ready') renderSetup(setup, current);
     else setup.replaceChildren();
+    let added = 0;
 
     // New paragraphs that are translated now.
     const { paragraphs } = current.doc;
@@ -354,22 +406,27 @@ export function createReading(ctx) {
       }
       // Lines with a number that differs are shown even past the limit.
       if (parts.count <= SHOWN || (check.has && !check.ok)) {
-        pairs.append(h('div', { class: check.has && !check.ok ? 'tr-pair-row warn' : 'tr-pair-row' },
+        const made = h('div', { class: check.has && !check.ok ? 'tr-pair-row warn' : 'tr-pair-row' },
           h('small', { dir: 'auto' }, source),
           h('p', { dir: 'auto' }, target),
           check.has && !check.ok && h('span', { class: 'tr-numbers bad' }, icon('warn', 16),
-            `Zahl weicht ab: ${check.missing.join(' ') || '–'} → ${check.extra.join(' ') || 'fehlt'}`)));
+            `Zahl weicht ab: ${check.missing.join(' ') || '–'} → ${check.extra.join(' ') || 'fehlt'}`));
+        pairs.append(made);
+        if (live) enter(made, { y: 10, delay: Math.min(added++ * 40, 400) });
       }
     }
+    if (live && pairs.hidden && pairs.childElementCount) enter(pairs, { y: 0 });
     pairs.hidden = !pairs.childElementCount;
     more.hidden = parts.count <= SHOWN;
     more.textContent = more.hidden ? '' : `${parts.count - SHOWN} weitere Absätze stehen in der gespeicherten Datei.`;
 
+    const unchecked = !checks.childElementCount;
     checks.replaceChildren(...[
       parts.wrong ? h('span', { class: 'tr-numbers bad' }, icon('warn', 16), `Zahlen weichen ab in ${parts.wrong} ${parts.wrong === 1 ? 'Absatz' : 'Absätzen'}`)
         : state === 'done' && parts.numbers && h('span', { class: 'tr-numbers ok' }, icon('check', 16), 'Zahlen gleich'),
       current.missed.size > 0 && h('p', { class: 'tr-note' }, `Nicht angekommen: ${[...current.missed].slice(0, 5).join(', ')}`),
     ].filter(Boolean));
+    if (live && unchecked && checks.childElementCount) enter(checks, { y: 6 });
 
     if (parts.state !== state) {
       parts.state = state;
@@ -389,6 +446,7 @@ export function createReading(ctx) {
         state === 'done' && action('share', 'share', 'Teilen', () => hand(current, 'tr.sharefile')),
       ].filter(Boolean));
       actions.hidden = !actions.childElementCount;
+      if (live) { enter(foot, { y: 8 }); enter(actions, { y: 8 }); }
     }
   }
 
@@ -444,6 +502,8 @@ export function createReading(ctx) {
       if (view === 'camera') camera.resume();
     },
     hide() {
+      clearTimeout(covering);
+      for (const [name, screen] of Object.entries(screens)) if (name !== view) screen.hidden = true;
       camera.stop();
       ctx.bridge.hush();
       ctx.tabs(true);

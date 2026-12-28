@@ -75,16 +75,16 @@ function phone() {
   check('the first note is gone', await page.locator('.tr-note-first').count() === 0);
 
   // the pill travels and stretches on its way
-  const pill = () => page.evaluate(() => { const s = getComputedStyle(document.querySelector('.tr-tabs'), '::before'); return { left: parseFloat(s.left), width: parseFloat(s.width) }; });
+  const pill = () => page.evaluate(() => { const box = document.querySelector('.tr-tabs > i').getBoundingClientRect(); return { left: box.x, width: box.width }; });
   const before = await pill();
   await page.evaluate(() => document.querySelector('.tr-tabs [data-tab="read"]').click());
-  await page.waitForTimeout(90);
+  await page.waitForTimeout(170); // it is longest a little before halfway
   const mid = await pill();
   await page.waitForTimeout(700);
   const after = await pill();
   check('the pill slides to the other tab', after.left > before.left + 20 && mid.left > before.left && mid.left < after.left, { before, mid, after });
   check('and stretches on the way', mid.width > before.width + 4, { before, mid });
-  seen = await halfway(page, '.tr-reading', `document.querySelector('.tr-tabs [data-tab="speak"]').click(); document.querySelector('.tr-tabs [data-tab="read"]').click()`);
+  seen = await halfway(page, '.tr-reading .tr-scroll', `document.querySelector('.tr-tabs [data-tab="speak"]').click(); document.querySelector('.tr-tabs [data-tab="read"]').click()`);
   check('the other tab comes in from its side', moving(seen), seen);
   await page.click('.tr-tabs [data-tab="read"]');
   await page.waitForTimeout(600);
@@ -93,39 +93,54 @@ function phone() {
   await page.waitForTimeout(600);
   await page.evaluate(() => window.appBack());
   await page.waitForTimeout(600);
-  seen = await halfway(page, '.tr-speak', click('.tr-tabs [data-tab="speak"]'));
+  seen = await halfway(page, '.tr-speak .tr-langs', click('.tr-tabs [data-tab="speak"]'));
   check('and back again', moving(seen), seen);
 
+  // "Fragen": the chat with her shows through, and back
+  await page.click('.tr-tabs [data-tab="ask"]');
+  await page.waitForTimeout(700);
+  check('asking: she shows through, the tabs stay', await page.evaluate(() => document.querySelector('.tr').classList.contains('asking')) && await page.isVisible('.tr-tabs'));
+  await page.click('.tr-tabs [data-tab="speak"]');
+  await page.waitForTimeout(700);
+  check('and the translator is whole again', await page.evaluate(() => !document.querySelector('.tr').classList.contains('asking')) && await page.isVisible('.tr-langs'));
+
   // panels
-  seen = await halfway(page, '.tr-panels > .tr-screen', click('.tr-speak [aria-label="Verlauf"]'));
-  check('the history slides in', moving(seen) && seen.middle.x < seen.end.x, seen);
-  seen = await halfway(page, '.tr-panels', click('.tr-panels [aria-label="Schließen"]'));
-  check('and fades out again', leaving(seen), seen);
-  seen = await halfway(page, '.tr-panels > .tr-screen', click('.tr-speak [aria-label="Mehr"]'));
-  check('the settings rise', moving(seen) && seen.middle.y > seen.end.y, seen);
-  await page.evaluate(() => window.appBack());
-  await page.waitForTimeout(500);
+  const closePanels = async () => {
+    while (await page.locator('.tr-panels:not([hidden]) > *').count()) {
+      await page.evaluate(() => window.appBack());
+      await page.waitForTimeout(500);
+    }
+  };
+  seen = await halfway(page, '.tr-panels > .tr-p-sheet', click('.tr-speak [aria-label="Verlauf"]'));
+  check('the history rises', moving(seen) && seen.middle.y > seen.end.y, seen);
+  seen = await halfway(page, '.tr-panels', 'window.appBack()');
+  check('and sinks away again', leaving(seen), seen);
+  seen = await halfway(page, '.tr-panels > .tr-p-drawer', click('.tr-speak [aria-label="Menü"]'));
+  check('the menu slides in from the left', moving(seen) && seen.middle.x < seen.end.x, seen);
+  seen = await halfway(page, '.tr-panels > .tr-p-sheet', `[...document.querySelectorAll('.tr-p-drawer button')].find((b) => b.textContent.trim() === 'Einstellungen').click()`);
+  check('the settings rise', moving(seen), seen);
+  await closePanels();
   check('closed again, nothing left behind', await page.locator('.tr-panels > *').count() === 0);
 
   // the language sheet
-  seen = await halfway(page, 'dialog.tr-sheet', click('.tr-half .tr-lang'));
+  seen = await halfway(page, 'dialog.tr-sheet', click('.tr-langs .tr-lang[data-who="other"]'));
   check('the language sheet comes from below', moving(seen) && seen.middle.y > seen.end.y, seen);
   seen = await halfway(page, 'dialog.tr-sheet', click('dialog.tr-sheet .tr-row'), 100);
   check('and goes back there', Boolean(seen.middle?.shown) && !seen.end, seen);
   await page.waitForTimeout(300);
 
   // the two languages change places
-  seen = await halfway(page, '.tr-low .tr-lang', click('.tr-mid [aria-label="Sprachen tauschen"]'));
+  seen = await halfway(page, '.tr-lang[data-who="me"] span', click('.tr-langs [aria-label="Sprachen tauschen"]'));
   check('swapped names glide', moving(seen), seen);
-  await page.click('.tr-mid [aria-label="Sprachen tauschen"]');
+  await page.click('.tr-langs [aria-label="Sprachen tauschen"]');
   await page.waitForTimeout(500);
 
   // a conversation
-  seen = await halfway(page, '.tr-speak', `${click('.tr-speak .tr-mic[data-who="me"]')}; window.__emit({ type: 'mic', state: 'listening', level: 0.5 })`);
+  seen = await halfway(page, '.tr-turn.tr-live', `${click('.tr-speak .tr-mic[data-who="me"]')}; window.__emit({ type: 'mic', state: 'listening', level: 0.5 })`);
   check('the conversation comes in softly', moving(seen), seen);
   seen = await halfway(page, '.tr-turn:not(.tr-live)', `window.__emit({ type: 'heard', text: 'Wo ist der Bahnhof?', final: true }); window.__emit({ type: 'mic', state: 'off' })`, 30);
   check('a new sentence comes up from below', moving(seen), seen);
-  seen = await halfway(page, '.tr-speak', click('.tr-bar [aria-label="Gegenüber-Ansicht"]'));
+  seen = await halfway(page, '.tr-facing', click('.tr-dock [aria-label="Gegenüber-Ansicht"]'));
   check('face to face opens softly', moving(seen), seen);
   await page.evaluate(() => window.appBack());
   await page.waitForTimeout(600);

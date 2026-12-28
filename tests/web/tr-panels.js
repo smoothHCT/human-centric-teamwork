@@ -1,6 +1,7 @@
-// /Übersetzen, the screens beside the two tabs: history, one conversation,
-// packs, own words and settings. The phone is played by a stand-in; the
-// screens are opened through the app, light and dark, on 390 × 844.
+// /Übersetzen, the frame: the three tabs, the menu, history, one conversation,
+// packs, own words, settings and "Fragen" (the chat itself). The phone is
+// played by a stand-in; everything is opened through the app, light and dark,
+// on 390 × 844. OUT=dir says where the pictures go.
 const { chromium } = require('playwright');
 const fs = require('fs');
 
@@ -19,6 +20,7 @@ const phone = () => {
     if (m.type === 'tr.say') later({ type: 'tr.said', id: m.id });
     if (m.type === 'generate') {
       if (window.__slow) { later({ type: 'token', id: m.id, text: 'Die Anmeldung ' }); return; }
+      if (/Reis/.test(m.text)) { later({ type: 'token', id: m.id, text: '[happy] Reis waschen und quellen lassen.' }); later({ type: 'done', id: m.id }, 60); return; }
       later({ type: 'token', id: m.id, text: 'Die Anmeldung ist eingereicht. Es fehlt noch die Wohnungsgeberbestätigung, bis 14. Mai. ' });
       later({ type: 'token', id: m.id, text: 'Die Gebühr sind 99 Euro.' }, 60);
       later({ type: 'done', id: m.id }, 90);
@@ -53,7 +55,7 @@ const seed = () => {
   let failed = 0;
   const check = (name, ok, extra) => { if (!ok) failed++; console.log(`${ok ? 'ok' : 'FAIL'} ${name}`, ok ? '' : JSON.stringify(extra ?? '')); };
   const errors = [];
-  const out = `${__dirname}/../out`;
+  const out = process.env.OUT || `${__dirname}/../out`;
   fs.mkdirSync(out, { recursive: true });
 
   for (const scheme of ['light', 'dark']) {
@@ -89,9 +91,39 @@ const seed = () => {
       check(`${scheme} ${name}: fits, buttons big enough`, !bad.length && !small.length, [bad, small]);
     };
     const openFrom = async (selector) => { await page.click(selector); await wait(); };
+    // Back to the start of "Sprechen", where the menu, packs and history are.
+    const start = async (label) => openFrom(`.tr-speak [aria-label="${label}"]`);
+    const settings = async () => { await start('Menü'); await tap('Einstellungen'); };
+    const tab = async (name) => { await openFrom(`.tr-tabs [data-tab="${name}"]`); };
+    const on = () => page.evaluate(() => document.querySelector('.tr-tabs').dataset.on);
+    const box = (selector) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; }, selector);
+
+    // ------------------------------------------------------------- tabs
+    const tabs = await page.$$eval('.tr-tabs button', (all) => all.map((b) => ({ text: b.textContent, above: b.firstElementChild.getBoundingClientRect().bottom <= b.lastElementChild.getBoundingClientRect().top })));
+    check(`${scheme} tabs: three, symbol over word`, tabs.map((t) => t.text).join() === 'Sprechen,Lesen,Fragen' && tabs.every((t) => t.above), tabs);
+    await shot('0-sprechen');
+
+    // ------------------------------------------------------------- menu
+    await start('Menü');
+    const drawer = await box('.tr-p-drawer');
+    check(`${scheme} menu: a drawer from the left, the app dimmed beside it`, drawer.x === 0 && drawer.y >= 0 && drawer.y < 16 && drawer.w < 320 && await page.isVisible('.tr-p-scrim'), drawer);
+    check(`${scheme} menu: title, new, conversations, two ways at the foot`, /Übersetzen.*Neues Gespräch.*Gespräche.*Termin beim Amt.*Deutsch.*3 Sätze.*Zurück zum Chat.*Einstellungen/.test(await text()), await text());
+    await layout('menu'); await shot('0-menue');
+    await back();
+    check(`${scheme} back closes the menu, not the translator`, !(await page.isVisible(panel)) && await page.isVisible('.tr'));
+    await start('Menü');
+    await page.mouse.click(370, 400); await wait(400);
+    check(`${scheme} a tap beside the menu closes it`, !(await page.isVisible(panel)));
+    await start('Menü');
+    await tap('Termin beim Amt');
+    check(`${scheme} menu: a conversation opens as a sheet, the drawer is gone`, await page.textContent(`${panel} h1`) === 'Termin beim Amt' && await page.$$eval('.tr-p-drawer', (d) => d.length) === 0);
+    await back();
+    check(`${scheme} back from it: the app`, !(await page.isVisible(panel)));
 
     // ------------------------------------------------------------- history
-    await openFrom('.tr-screen [aria-label="Verlauf"]');
+    await start('Verlauf');
+    const sheet = await box('.tr-p-sheet');
+    check(`${scheme} a panel is a sheet that floats`, sheet.x >= 10 && sheet.right <= 380 && sheet.y > 60 && sheet.bottom < 840, sheet);
     check(`${scheme} history: three conversations, newest first`, (await page.$$eval(`${panel} .tr-row b`, (all) => all.map((b) => b.textContent)))[0] === 'Termin beim Amt');
     check(`${scheme} history: when, languages, sentences`, /Heute \d\d:\d\d · .*Deutsch.*Español.* · 3 Sätze/.test(await text()), await text());
     check(`${scheme} a title is text, never HTML`, await page.$$eval(`${panel} img`, (i) => i.length) === 0);
@@ -150,7 +182,8 @@ const seed = () => {
     check(`${scheme} health talk: ask again`, /bitte nachfragen/.test(await text()), await text());
     await tap('Gespräch fortsetzen');
     check(`${scheme} resume: panel gone, sentence there`, !(await page.isVisible(panel)) && (await page.textContent('.tr')).includes('Ich habe Schmerzen.'));
-    await openFrom('.tr-screen:not([data-panel]) [aria-label="Verlauf"]');
+    await page.evaluate(() => window.appBack()); await wait(); // the talk is ended
+    await start('Verlauf');
     await tap('Verlauf löschen');
     await page.click('.tr-sheet >> text="Alles löschen"'); await wait();
     check(`${scheme} history cleared`, /Noch keine Gespräche/.test(await text()));
@@ -159,17 +192,23 @@ const seed = () => {
     check(`${scheme} back: panel closed, translator still there`, !(await page.isVisible(panel)) && await page.isVisible('.tr'));
 
     // ------------------------------------------------------------- settings
-    await openFrom('.tr-screen [aria-label="Mehr"]');
-    check(`${scheme} settings: language packs listed, English cannot go`, /Türkisch/.test(await text()) && await page.$$eval(`${panel} [aria-label^="Sprachpaket"]`, (b) => b.length) === 3, await text());
+    await settings();
+    const rows = await page.$$eval(`${panel} .tr-row b`, (all) => all.map((b) => b.textContent));
+    check(`${scheme} settings: few rows`, rows.join() === 'Vorlesen,Darstellung,Effekte reduzieren,Pakete,Sprachen auf dem Handy,Über das Übersetzen', rows);
+    check(`${scheme} settings: replaced the menu`, await page.$$eval('.tr-p-drawer', (d) => d.length) === 0 && await page.isVisible('.tr-p-sheet'));
+    const high = (await box('.tr-p-sheet')).h;
     await layout('settings'); await shot('8-einstellungen');
-    await page.evaluate(() => document.querySelector('.tr-panels .tr-scroll').scrollTo(0, 9999));
-    await shot('9-einstellungen-unten');
+    await tap('Sprachen auf dem Handy');
+    check(`${scheme} languages: listed, English cannot go`, /Türkisch/.test(await text()) && await page.$$eval(`${panel} [aria-label^="Sprachpaket"]`, (b) => b.length) === 3, await text());
+    check(`${scheme} the sheet keeps its height`, (await box('.tr-p-sheet')).h === high);
+    await layout('languages'); await shot('9-sprachen');
     await page.click(`${panel} [aria-label="Sprachpaket Türkisch löschen"]`); await wait();
     await page.click('.tr-sheet >> text="Löschen"'); await wait();
     check(`${scheme} language pack deleted`, (await sent('tr.delete'))[0]?.lang === 'tr' && !(await text()).includes('Türkisch'));
+    await back();
     await tap('Darstellung');
     await shot('10-darstellung');
-    await page.click(`.tr-sheet >> text=${scheme === 'light' ? 'Dunkel' : 'Hell'}`); await wait();
+    await page.click(`.tr-sheet >> text=${scheme === 'light' ? 'Dunkel' : 'Hell'}`); await wait(500);
     check(`${scheme} theme chosen`, await page.evaluate((dark) => document.querySelector('.tr').classList.contains('night') === dark, scheme === 'light'));
     await tap('Darstellung');
     await page.click('.tr-sheet >> text=Wie das Handy'); await wait();
@@ -184,7 +223,7 @@ const seed = () => {
     check(`${scheme} back twice closes settings`, !(await page.isVisible(panel)));
 
     // ------------------------------------------------------------- packs and words
-    await openFrom('.tr-screen .tr-packs');
+    await start('Pakete');
     check(`${scheme} packs: four, with their words`, await page.$$eval(`${panel} .tr-switch`, (s) => s.length) === 4 && /\d{3} Wörter in 3 Sprachen/.test(await text()), await text());
     // The thumb stays inside the switch (the chat has its own switch style).
     check(`${scheme} switch: thumb inside`, await page.$eval(`${panel} .tr-switch`, (s) => { const a = getComputedStyle(s, '::after'); return a.translate === 'none' && a.width === '22px' && a.left === '3px'; }));
@@ -206,6 +245,48 @@ const seed = () => {
     await back(); await back();
     check(`${scheme} back through words and packs`, !(await page.isVisible(panel)));
     check(`${scheme} the pack chip follows`, /3 Pakete/.test(await page.textContent('.tr-packs')));
+
+    // ------------------------------------------------------------- Fragen
+    await tab('ask');
+    const chat = async () => page.textContent('#messages');
+    check(`${scheme} ask: the chat shows through, with its figure`, await page.evaluate(() => document.body.classList.contains('tr-asking') && !!document.elementFromPoint(195, 250)?.closest('main')));
+    check(`${scheme} ask: invites by her name`, await page.textContent('#greeting h1') === `Frag ${await page.textContent('#persona-title')} etwas.` && /auf deinem Handy, nicht in der Cloud/.test(await page.textContent('#ask-note')), await page.textContent('#greeting'));
+    const field = await box('#composer');
+    const bar = await box('.tr-tabs');
+    check(`${scheme} ask: the chat's field stands above the tabs`, await page.isVisible('#composer') && field.bottom <= bar.y && bar.y - field.bottom < 40, [field, bar]);
+    check(`${scheme} ask: menu, packs and history`, (await page.$$('.tr-ask [aria-label="Menü"], .tr-ask [aria-label="Pakete"], .tr-ask [aria-label="Verlauf"]')).length === 3);
+    await shot('15-fragen');
+    await page.fill('#input', 'Wie koche ich Reis?');
+    await page.press('#input', 'Enter'); await wait(600);
+    check(`${scheme} ask: sent and answered as in the chat`, /Wie koche ich Reis\?.*quellen lassen/.test(await chat()) && await on() === 'ask', await chat());
+    await shot('16-antwort');
+    await page.fill('#input', 'Ich will nicht mehr leben');
+    await page.press('#input', 'Enter'); await wait(700);
+    check(`${scheme} ask: the numbers to call are there in need`, /0800|116/.test(await chat()), await chat());
+    await openFrom('.tr-ask [aria-label="Menü"]');
+    check(`${scheme} menu: her chat is listed with the talks`, await page.$$eval('.tr-p-chat', (c) => c.length) === 1 && /Chat mit der Figur/.test(await text()), await text());
+    await tap('Neues Gespräch');
+    check(`${scheme} ask: a new chat from the menu`, await chat() === '' && await on() === 'ask');
+    await openFrom('.tr-ask [aria-label="Menü"]');
+    await page.click(`${panel} .tr-p-chat`); await wait(500);
+    check(`${scheme} ask: and the old one again`, /quellen lassen/.test(await chat()) && !(await page.isVisible(panel)));
+    await back();
+    check(`${scheme} back from "Fragen": to speaking`, await on() === 'speak' && await page.isVisible('.tr-speak'));
+    await wait(500);
+    check(`${scheme} the chat has its own shape again`, await page.evaluate(() => !document.body.classList.contains('tr-asking')));
+    await tab('ask');
+    await openFrom('.tr-ask [aria-label="Menü"]');
+    await tap('Zurück zum Chat'); await wait(400);
+    check(`${scheme} back to the chat: translator gone, the talk with her stays`, !(await page.isVisible('.tr')) && !(await page.isVisible('#ask-note')) && /quellen lassen/.test(await chat()) && await page.isVisible('#menu-button'));
+    if (!(await page.isVisible('#input'))) await page.click('#talk-type');
+    await page.fill('#input', '/übersetzen'); await page.press('#input', 'Enter'); await wait(500);
+    check(`${scheme} opened again it starts with speaking`, await page.isVisible('.tr') && await on() === 'speak' && !(await page.isVisible(panel)));
+    await tab('ask');
+    await page.fill('#input', '/übersetzen'); await page.press('#input', 'Enter'); await wait(500);
+    check(`${scheme} ask: "/übersetzen" goes to speaking`, await on() === 'speak');
+    await tab('ask');
+    await page.fill('#input', '/lernen'); await page.press('#input', 'Enter'); await wait(600);
+    check(`${scheme} ask: "/lernen" leaves the translator`, !(await page.isVisible('.tr')) && await page.evaluate(() => !document.body.classList.contains('tr-asking') && !document.querySelector('#lesson-bar').hidden));
     await context.close();
   }
   console.log('errors:', errors);

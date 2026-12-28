@@ -1,6 +1,7 @@
-// The screens beside the two tabs: history, one conversation, packs, own words
-// and settings. They lie over the tab that opened them.
-import { after, enter, badge, card, h, head, icon, iconButton, row, sheet, sky, toggle } from './ui.js';
+// The screens beside the tabs, over the tab that opened them: the menu as a
+// drawer from the left; history, one conversation, packs, own words and
+// settings as a sheet that floats above the app.
+import { after, EASE, enter, still, badge, card, h, icon, iconButton, row, sheet, toggle } from './ui.js';
 import { german, own } from './languages.js';
 import { dates, numbers } from './checks.js';
 
@@ -11,6 +12,9 @@ const THEMES = [['auto', 'Wie das Handy'], ['light', 'Hell'], ['dark', 'Dunkel']
 const ANSWER_MS = 8000;
 
 const bidi = (text) => `\u2068${text}\u2069`; // an Arabic name inside a German line
+// What can move when its view is drawn again, and what it is known by.
+const PIECES = '.tr-row, h4, .tr-note, .tr-p-wide, .tr-danger, .tr-p-tools, .tr-p-line';
+const known = (node) => (node.matches('.tr-row') ? node.querySelector('b')?.textContent : node.textContent);
 const clock = (at) => new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
@@ -46,6 +50,8 @@ export function createPanels(ctx) {
   let message = ''; // what went wrong on this screen
   let shown = ''; // the view on the screen, to keep its scroll position
   let printBadge = null;
+  // Behind the drawer or sheet: a tap beside it closes.
+  const scrim = h('div', { class: 'tr-p-scrim', onclick: () => close() });
 
   const top = () => stack[stack.length - 1];
   const night = () => Boolean(el.closest('.tr')?.classList.contains('night'));
@@ -54,10 +60,12 @@ export function createPanels(ctx) {
   function open(name, arg) {
     ctx.bridge.hush();
     message = '';
+    if (!stack.length) el.replaceChildren(); // what was still on its way out
+    if (top()?.name === 'menu' && name !== 'menu') stack = []; // the drawer makes way
     const last = top();
     if (!last || last.name !== name || last.arg !== arg) stack.push({ name, arg });
     el.hidden = false;
-    if (name === 'settings') loadLangs();
+    if (name === 'langs') loadLangs();
     render();
   }
 
@@ -84,6 +92,33 @@ export function createPanels(ctx) {
     after(el, () => { if (!stack.length) el.replaceChildren(); }, 320);
   }
 
+  // A drawer or sheet that another replaces leaves over it.
+  function retire(surface) {
+    if (still(el)) return surface.remove();
+    surface.className += ' tr-p-gone';
+    surface.removeAttribute('data-panel');
+    surface.inert = true;
+    const to = surface.classList.contains('tr-p-drawer') ? { translate: '-100% 0' } : { translate: '0 48px', opacity: 0 };
+    surface.animate([{ translate: '0 0', opacity: 1 }, to], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+      .finished.finally(() => surface.remove());
+  }
+
+  // Drawn again, what moved glides to its new place and what is new fades in.
+  const places = (scroll) => new Map([...(scroll?.querySelectorAll(PIECES) ?? [])].map((node) => [known(node), node.getBoundingClientRect().top]));
+  function glide(scroll, before) {
+    if (still(el)) return;
+    const nodes = [...scroll.querySelectorAll(PIECES)];
+    for (const node of nodes) {
+      const old = before.get(known(node));
+      if (old === undefined) {
+        if (nodes.length > before.size) enter(node, { y: 6 });
+        continue;
+      }
+      const way = old - node.getBoundingClientRect().top;
+      if (Math.abs(way) > 1) node.animate([{ translate: `0 ${way}px` }, { translate: '0 0' }], { duration: 320, easing: EASE });
+    }
+  }
+
   function render() {
     if (!stack.length) return;
     const { name, arg } = top();
@@ -95,26 +130,74 @@ export function createPanels(ctx) {
     const key = `${stack.length}:${name}:${arg ?? ''}`;
     const changed = key !== shown;
     const from = Number(shown.split(':')[0]) || 0; // how deep it was
-    const before = key === shown ? el.querySelector('.tr-scroll')?.scrollTop ?? 0 : 0;
+    const drawer = name === 'menu';
+    const kind = drawer ? 'tr-p-drawer' : 'tr-p-sheet';
+
+    // The drawer or sheet stays while what is in it changes.
+    let surface = el.querySelector(':scope > .tr-screen:not(.tr-p-gone)');
+    const replaced = surface && !surface.classList.contains(kind) ? surface : null;
+    if (replaced) surface = null;
+    const fresh = !surface;
+    const old = surface?.querySelector(':scope > .tr-p-content:not(.tr-p-old)');
+    const oldScroll = old?.querySelector('.tr-scroll');
+    const scrolled = changed ? 0 : oldScroll?.scrollTop ?? 0;
+    const before = changed ? null : places(oldScroll);
+    const focused = !changed && old?.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
     shown = key;
-    const cross = stack.length === 1 && (name === 'history' || name === 'settings');
-    const background = sky(view.sky ?? 'blue', 0);
-    background.style.setProperty('--h', `calc(var(--top, 0px) + ${view.height ?? 330}px)`);
+
     const scroll = h('div', { class: 'tr-scroll' },
-      h('div', { class: 'tr-title' }, h('h1', { dir: 'auto' }, view.title), view.sub && h('p', {}, view.sub)),
       message && h('p', { class: 'tr-p-message', role: 'alert' }, message),
       view.body.flat(Infinity));
-    el.replaceChildren(h('div', { class: 'tr-screen', 'data-panel': name },
-      background,
-      head({ left: cross ? 'x' : 'back', onleft: back }),
-      scroll));
-    scroll.scrollTop = before;
-    if (!changed) return;
-    // The history slides in from the left, the other lists rise; deeper comes
-    // from the right and back from the left.
-    const screen = el.firstChild;
-    if (!from) enter(screen, name === 'history' ? { x: -56, y: 0, time: 380 } : { y: 48, scale: 0.98, time: 380 });
-    else enter(screen, { x: stack.length > from ? 44 : -44, y: 0 });
+    let content = h('div', { class: 'tr-p-content' },
+      h('div', { class: 'tr-p-top' },
+        stack.length > 1 && iconButton('back', 'Zurück', back, 'tr-p-nav'),
+        h('div', { class: 'tr-title' }, h('h1', { dir: 'auto' }, view.title), view.sub && h('p', {}, view.sub)),
+        !drawer && iconButton('x', 'Schließen', close, 'tr-p-nav')),
+      view.fixed,
+      scroll,
+      view.foot && h('div', { class: 'tr-p-foot-bar' }, view.foot));
+
+    if (!scrim.isConnected) {
+      el.prepend(scrim);
+      enter(scrim, { y: 0, time: 300 });
+    }
+    if (fresh) {
+      surface = h('div', { class: `tr-screen ${kind}`, role: 'group' }, content);
+      el.insertBefore(surface, replaced ?? null);
+    } else if (!old) surface.append(content);
+    else if (changed) old.replaceWith(content);
+    else {
+      // The same view drawn again: what is still coming in goes on doing so.
+      old.replaceChildren(...content.childNodes);
+      content = old;
+    }
+    surface.dataset.panel = name;
+    surface.setAttribute('aria-label', view.title);
+    if (replaced) retire(replaced);
+    scroll.scrollTop = scrolled;
+    if (focused) content.querySelector(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+
+    if (!changed) return glide(scroll, before);
+    if (fresh && drawer) {
+      // The drawer slides in from the left, its rows follow one after another.
+      if (still(el)) return;
+      surface.animate([{ translate: '-100% 0' }, { translate: '0 0' }], { duration: 420, easing: EASE });
+      content.querySelectorAll('.tr-p-top, .tr-p-new, .tr-p-talk').forEach((node, i) => enter(node, { x: -14, y: 0, delay: 60 + Math.min(i, 8) * 28 }));
+    } else if (fresh) {
+      enter(surface, { y: 48, scale: 0.98, time: 380, delay: replaced ? 90 : 0 });
+    } else {
+      // Deeper comes from the right and back from the left, once the old one
+      // is nearly gone: two lists over each other cannot be read.
+      const way = stack.length >= from ? 44 : -44;
+      enter(content, { x: way, y: 0, delay: 80, time: 300 });
+      if (old && !still(el)) {
+        old.className += ' tr-p-old';
+        old.inert = true;
+        surface.append(old);
+        old.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${-way / 2}px 0` }], { duration: 110, easing: 'ease-out', fill: 'forwards' })
+          .finished.finally(() => old.remove());
+      }
+    }
   }
 
   function say(text) {
@@ -143,21 +226,61 @@ export function createPanels(ctx) {
     'Alle gespeicherten Gespräche werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen.',
     'Alles löschen', () => { stopSummary(); ctx.history.clear(); render(); });
 
+  // ---------------------------------------------------------------- menu
+
+  const talkLine = (one) => `${bidi(own(one.me))} / ${bidi(own(one.other))} · ${many(one.count, 'Satz', 'Sätze')}`;
+
+  // The talks of "Sprechen" and the chats of "Fragen" in one list, newest first.
+  function menu() {
+    const talks = ctx.history.list().map((one) => ({
+      at: one.at, title: one.title || 'Gespräch', sub: `${stamp(one.at)} · ${talkLine(one)}`, onclick: () => open('conversation', one.id),
+    }));
+    const chats = (ctx.chat?.list() ?? []).map((one) => ({
+      at: one.updated, title: one.title || 'Chat', sub: `${stamp(one.updated)} · Chat mit der Figur`, chat: true,
+      onclick: () => { close(); ctx.tab('ask'); ctx.chat.open(one.id); },
+    }));
+    const all = [...talks, ...chats].sort((a, b) => b.at - a.at);
+    return {
+      title: 'Übersetzen',
+      fixed: h('div', { class: 'tr-p-new' }, wide('Neues Gespräch', 'plus', fresh, 'tr-quiet'), all.length > 0 && section('Gespräche')),
+      body: [
+        all.map((one) => h('button', { type: 'button', class: `tr-p-talk${one.chat ? ' tr-p-chat' : ''}`, onclick: one.onclick },
+          h('b', { dir: 'auto' }, one.title), h('small', {}, one.sub))),
+        !all.length && note('Noch keine Gespräche.'),
+      ],
+      foot: [
+        wide('Zurück zum Chat', 'back', () => ctx.close(), 'tr-quiet'),
+        wide('Einstellungen', null, () => open('settings'), 'tr-quiet'),
+      ],
+    };
+  }
+
+  const stamp = (at) => `${new Date(at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${clock(at)}`;
+
+  // A new conversation of the kind that is open.
+  function fresh() {
+    const asking = ctx.current() === 'ask';
+    close();
+    if (asking) ctx.chat.fresh();
+    else ctx.resume(null);
+  }
+
   // ---------------------------------------------------------------- history
 
   function history() {
     const list = ctx.history.list();
+    const chats = ctx.chat?.list() ?? [];
     return {
       title: 'Verlauf',
-      height: 270, // the headings below stand on the pale part
       body: [
-        wide('Neues Gespräch', 'plus', () => { close(); ctx.resume(null); }),
-        list.length > 0 && section('Gespräche'),
-        list.length > 0 && card(list.map((one) => link(one.title || 'Gespräch',
-          `${when(one.at)} · ${bidi(own(one.me))} / ${bidi(own(one.other))} · ${many(one.count, 'Satz', 'Sätze')}`,
+        wide('Neues Gespräch', 'plus', fresh, 'tr-quiet'),
+        list.length > 0 && card(list.map((one) => link(one.title || 'Gespräch', `${when(one.at)} · ${talkLine(one)}`,
           '', () => open('conversation', one.id)))),
         list.length > 0 && danger('Verlauf löschen', forgetAll),
-        !list.length && note('Noch keine Gespräche. Was du unter „Sprechen“ übersetzt, wird nur auf diesem Handy gemerkt.'),
+        chats.length > 0 && section('Chats mit der Figur'),
+        chats.length > 0 && card(chats.map((one) => link(one.title || 'Chat', stamp(one.updated), '',
+          () => { close(); ctx.tab('ask'); ctx.chat.open(one.id); }))),
+        !list.length && !chats.length && note('Noch keine Gespräche. Sie werden nur auf diesem Handy gemerkt.'),
       ],
     };
   }
@@ -233,9 +356,7 @@ export function createPanels(ctx) {
         button('Nochmal versuchen', () => summarise(one.id))));
     }
     if (!one.summary) {
-      return card(h('div', { class: 'tr-p-sum' }, label,
-        h('p', { class: 'tr-p-text' }, 'Die Figur kann das Gespräch kurz zusammenfassen.'),
-        button('Zusammenfassen', () => summarise(one.id))));
+      return card(h('div', { class: 'tr-p-sum' }, label, button('Zusammenfassen', () => summarise(one.id))));
     }
     // A figure the model brought along by itself is pointed out.
     const source = one.turns.map((turn) => `${turn.source} | ${turn.target} | ${turn.original ?? ''}`).join(' | ');
@@ -288,7 +409,7 @@ export function createPanels(ctx) {
     const title = text.length > 100 ? `${text.slice(0, 99)}…` : text;
     const label = `${date.label}${date.time ? `, ${date.time}` : ''}`;
     const original = turn.original ?? turn.source;
-    return card(
+    const box = card(
       link('Erinnern', `${label}, in den Kalender`, 'bell', () => {
         if (!ctx.bridge.available) return say('Der Kalender geht nur in der App.');
         ctx.bridge.post({ type: 'tr.calendar', title: `${one.title || 'Gespräch'}: ${title}`, date: date.iso, time: date.time });
@@ -299,24 +420,27 @@ export function createPanels(ctx) {
         original !== text && h('small', {}, 'Übersetzt:'),
         original !== text && h('q', { dir: 'auto', lang: 'de' }, text),
         original !== text && google()));
+    box.classList.add('tr-p-remind');
+    return box;
   }
 
   function conversation(id) {
     const one = ctx.history.get(id);
     if (!one) return null;
     const count = many(one.turns.length, 'Satz', 'Sätze');
+    const tool = (label, iconName, onclick) => h('button', { type: 'button', onclick }, icon(iconName, 21), h('span', {}, label));
     return {
-      sky: 'ember',
       title: one.title || 'Gespräch',
       sub: `${when(one.at)} · ${count}`,
       body: [
         summaryCard(one),
         card(
           link('Sätze lesen', count, 'keys', () => open('turns', id)),
-          link('Gespräch fortsetzen', `${bidi(own(one.me))} / ${bidi(own(one.other))}`, 'mic', () => { close(); ctx.resume(id); }),
-          link('PDF speichern', 'Gesprächsprotokoll', 'file', () => print(one)),
-          link('Teilen', '', 'share', () => (ctx.bridge.available ? ctx.share(ctx.history.text(id)) : say('Teilen geht nur in der App.'))),
-          link('Umbenennen', '', 'edit', () => rename(one))),
+          link('Gespräch fortsetzen', `${bidi(own(one.me))} / ${bidi(own(one.other))}`, 'mic', () => { close(); ctx.resume(id); })),
+        h('div', { class: 'tr-p-tools' },
+          tool('PDF speichern', 'file', () => print(one)),
+          tool('Teilen', 'share', () => (ctx.bridge.available ? ctx.share(ctx.history.text(id)) : say('Teilen geht nur in der App.'))),
+          tool('Umbenennen', 'edit', () => rename(one))),
         appointments(one).slice(0, 4).map((date) => reminder(one, date)),
         danger('Gespräch löschen', () => confirm('Gespräch löschen?', `„${one.title || 'Gespräch'}“ (${count}) wird von diesem Handy gelöscht.`, 'Löschen', () => {
           stopSummary();
@@ -351,8 +475,6 @@ export function createPanels(ctx) {
     const one = ctx.history.get(id);
     if (!one) return null;
     return {
-      sky: 'ember',
-      height: 230,
       title: one.title || 'Gespräch',
       sub: many(one.turns.length, 'Satz', 'Sätze'),
       body: [
@@ -388,11 +510,10 @@ export function createPanels(ctx) {
         card(all.map((pack) => row({
           title: pack.name,
           iconName: pack.icon,
-          end: toggle(pack.on, pack.name, (on) => { ctx.words.setPack(pack.id, on); render(); }),
+          end: toggle(pack.on, pack.name, (on) => { ctx.words.setPack(pack.id, on); render(); slide(pack.name, on); }),
         }))),
         card(link('Eigene Wörter', `${many(mine, 'Wort', 'Wörter')} · gehen immer vor`, 'edit', () => open('words'))),
-        note('Deine Wörter  ›  Pakete  ›  Google'),
-        note('Die Pakete gelten zwischen Deutsch, Englisch und Spanisch. Kommt ein Wort nicht an, steht das unter der Übersetzung.'),
+        note('Die Pakete gelten zwischen Deutsch, Englisch und Spanisch.'),
       ],
     };
   }
@@ -424,7 +545,6 @@ export function createPanels(ctx) {
       title: 'Eigene Wörter',
       sub: 'Gilt in beide Richtungen, auch für Namen.',
       body: [
-        card(h('p', { class: 'tr-p-equals' }, h('b', {}, 'Wort'), ' = ', h('b', {}, 'Übersetzung'))),
         list.length > 0 && card(list.map((entry, index) => row({
           title: entry.word,
           sub: elsewhere(entry) ? `${bidi(entry.translation)} · nur ${entry.langs.map(german).join(' und ')}` : entry.translation,
@@ -446,7 +566,7 @@ export function createPanels(ctx) {
     waiting = null;
     if (message_.type === 'tr.error') langs = { downloaded: langs?.downloaded ?? null, error: message_.message };
     else langs = { downloaded: message_.downloaded ?? [], error: '' };
-    if (top()?.name === 'settings') render();
+    if (top()?.name === 'langs') render();
   };
   ctx.bridge.on('tr.langs', answered);
   ctx.bridge.on('tr.error', answered);
@@ -494,45 +614,42 @@ export function createPanels(ctx) {
     }))));
   }
 
-  async function chooseMine() {
-    const { me, other } = ctx.prefs.get();
-    const code = await ctx.pickLanguage({ current: me, title: 'Meine Sprache' });
-    if (!code || code === me) return;
-    ctx.prefs.set({ me: code, ...(code === other && { other: me }) });
+  // A switch that was drawn anew still glides to where it was put.
+  function slide(label, on) {
+    const input = el.querySelector(`.tr-p-content:not(.tr-p-old) .tr-switch[aria-label="${CSS.escape(label)}"]`);
+    if (!input) return;
+    input.checked = !on;
+    void getComputedStyle(input, '::after').transform; // where it starts from
+    input.checked = on;
   }
 
+  // Few rows: what is changed rarely lies one step further.
   function settings() {
     const prefs = ctx.prefs.get();
-    const switcher = (title, key, sub = '') => row({ title, sub, end: toggle(prefs[key], title, (on) => ctx.prefs.set({ [key]: on })) });
+    const switcher = (title, key) => row({ title, end: toggle(prefs[key], title, (on) => { ctx.prefs.set({ [key]: on }); slide(title, on); }) });
     return {
       title: 'Einstellungen',
-      height: 190,
       body: [
-        section('Sprache und Ton'),
         card(
-          link('Meine Sprache', bidi(own(prefs.me)), '', chooseMine),
-          switcher('Vorlesen', 'speak', 'Übersetzungen laut vorlesen')),
-        section('Aussehen'),
-        card(
+          switcher('Vorlesen', 'speak'),
           link('Darstellung', THEMES.find(([value]) => value === prefs.theme)?.[1] ?? 'Wie das Handy', '', chooseTheme),
           switcher('Effekte reduzieren', 'reduce')),
-        section('Wörter'),
+        h('hr', { class: 'tr-p-line-between' }),
         card(
-          link('Pakete', `${ctx.words.activeCount()} von ${ctx.words.packs().length} an`, 'cube', () => open('packs')),
-          link('Eigene Wörter', many(ctx.words.own().length, 'Wort', 'Wörter'), 'edit', () => open('words'))),
-        section('Sprachpakete von Google'),
-        packRows(),
-        section('Daten'),
-        card(link('Verlauf löschen', many(ctx.history.list().length, 'Gespräch', 'Gespräche'), 'trash', forgetAll),
-          link('Über das Übersetzen', '', 'lock', () => open('about'))),
+          link('Pakete', `${ctx.words.activeCount()} von ${ctx.words.packs().length} an`, '', () => open('packs')),
+          link('Sprachen auf dem Handy', '', '', () => open('langs')),
+          link('Über das Übersetzen', '', '', () => open('about'))),
       ],
     };
+  }
+
+  function languages() {
+    return { title: 'Sprachen', sub: 'Sprachpakete von Google', body: [packRows()] };
   }
 
   function about() {
     return {
       title: 'Über das Übersetzen',
-      height: 260,
       body: [
         card(h('div', { class: 'tr-p-sum' },
           h('p', { class: 'tr-p-text' }, 'Die Übersetzung macht „Google Translate“, direkt auf deinem Handy. Texte und Fotos werden zum Übersetzen nicht an Google geschickt.'),
@@ -549,7 +666,7 @@ export function createPanels(ctx) {
     };
   }
 
-  const views = { history, conversation, turns, packs, words, settings, about };
+  const views = { menu, history, conversation, turns, packs, words, settings, langs: languages, about };
 
   ctx.prefs.watch(() => { if (stack.length) render(); });
 

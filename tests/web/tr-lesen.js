@@ -168,20 +168,22 @@ function phone({ menu, german, options }) {
   await page.waitForTimeout(400);
   await shot(page, '02-live');
   check('camera: asked first, live, tabs hidden', (await sent(page, 'tr.camera')).length === 1 && (await tracks(page))[0] === 'live' && await page.locator('.tr-tabs').isHidden());
-  check('camera: shutter is called "Mit Google übersetzen"', await page.locator('.tr-shutter').getAttribute('aria-label') === 'Mit Google übersetzen' && await page.locator('.tr-caption').isVisible());
+  check('camera: shutter is called "Mit Google übersetzen"', await page.locator('.tr-shutter').getAttribute('aria-label') === 'Mit Google übersetzen' && (await page.locator('.tr-cam-hint').textContent()) === 'Text in den Rahmen halten');
   const frame = await page.locator('.tr-stage').boundingBox();
   await page.click('.tr-shutter');
   await page.waitForSelector('.tr-cam[data-view="result"]');
   const read = (await sent(page, 'tr.read'))[0];
   const size = await page.evaluate(() => { const c = document.querySelector('.tr-photo canvas'); return [c.width, c.height]; });
-  const after = await page.locator('.tr-photo').boundingBox();
+  await page.waitForTimeout(500);
+  const after = await page.locator('.tr-stage').boundingBox();
   check('shutter: JPEG up to 2000 px sent, camera let go', read.image.startsWith('data:image/jpeg') && Math.max(...size) <= 2000 && (await tracks(page)).length === 0, size);
-  check('shutter: the photo stays where the frame was', Math.abs(after.width - frame.width) < 4 && Math.abs(after.height - frame.height) < 4 && Math.abs(after.y - frame.y) < 4, { frame, after });
+  check('shutter: the photo stays where the preview was, in its shape', Math.abs(after.width - frame.width) < 2 && Math.abs(after.height - frame.height) < 2 && Math.abs(after.y - frame.y) < 2 && Math.abs(size[0] / size[1] - frame.width / frame.height) < 0.01, { frame, after, size });
   await shot(page, '03-captured');
-  await page.click('.tr-shutter');
+  await page.click('.tr-cam [data-do="new"]');
   await page.waitForFunction(() => document.querySelector('.tr-cam-video').srcObject);
   check('"Neues Foto": live again', await page.locator('.tr-cam').getAttribute('data-view') === 'live');
   await page.click('.tr-cam .tr-head .tr-round >> nth=0');
+  await page.waitForTimeout(150); // the camera is let go right after the still picture is up
   check('close: camera off, start page and tabs back', (await tracks(page)).length === 0 && await page.locator('.tr-tabs').isVisible() && await page.locator('.tr-start').isVisible());
 
   // ---- a photo from the gallery: marks, translation, lines
@@ -209,15 +211,16 @@ function phone({ menu, german, options }) {
   check('box scaled to the shown size (aspect kept)', Math.abs(geometry.w / geometry.h - 900 / 800) < 0.01 && Math.abs(geometry.x - 70 * geometry.w / 900) < 6 && geometry.angle === '-1.6deg', geometry);
   check('colours measured in the photo', geometry.back[0] > 220 && geometry.back[2] > 190 && geometry.ink[0] < 90, geometry);
   check('text fits into its box', geometry.inside);
-  check('badge and switcher', await page.locator('.tr-cam .tr-badge').isVisible() && (await page.locator('.tr-segment button').allTextContents()).join('|') === 'Original|Deutsch');
-  await page.click('.tr-segment >> text=Original');
-  check('"Original": the photo itself', await page.locator('.tr-line span').count() === 0);
+  check('badge and the switch to the original', await page.locator('.tr-cam .tr-badge').isVisible() && await page.locator('.tr-flip').isVisible() && await page.locator('.tr-flip').getAttribute('aria-label') === 'Original zeigen');
+  const seen = () => page.evaluate(() => getComputedStyle(document.querySelector('.tr-line span')).opacity);
+  await page.click('.tr-flip');
+  await page.waitForTimeout(400);
+  check('"Original": the photo itself', await seen() === '0' && await page.locator('.tr-flip').getAttribute('aria-label') === 'Übersetzung zeigen');
   await shot(page, '06-original');
-  await page.click('.tr-segment >> text=Deutsch');
-  await page.click('.tr-cam-tools [aria-label="Alles kopieren"]');
-  const copied = (await sent(page, 'copy'))[0].text;
-  check('copy all, with prices', copied.includes('Kalte Tomatensuppe  6,50 €') && copied.split('\n').length === MENU.length, copied);
-  await page.click('.tr-cam-tools [aria-label="Alles vorlesen"]');
+  await page.locator('.tr-stage').click({ position: { x: 20, y: 20 } });
+  await page.waitForTimeout(400);
+  check('a tap beside the lines: the translation again', await seen() === '1');
+  await page.click('.tr-cam-actions [aria-label="Alles vorlesen"]');
   await page.waitForTimeout(600);
   const said = await sent(page, 'tr.say');
   check('read all in German, line by line', said.length === MENU.length && said[0].lang === 'de-DE' && said[1].text === 'Kalte Tomatensuppe, 6,50 €', said);
@@ -258,6 +261,9 @@ function phone({ menu, german, options }) {
   await page.click('.tr-astext');
   await page.waitForTimeout(400);
   await shot(page, '10-text');
+  await page.click('.tr-textview-tools [aria-label="Alles kopieren"]');
+  const copied = (await sent(page, 'copy'))[0].text;
+  check('copy all, with prices', copied.includes('Kalte Tomatensuppe  6,50 €') && copied.split('\n').length === MENU.length, copied);
   const due = await page.locator('.tr-deadline').textContent();
   check('deadline with the original line', due.includes('Frist: 14. Mai · Erinnern') && due.includes('antes del 14 de mayo') && due.includes('Datum im Original prüfen'), due);
   await page.click('.tr-deadline button');
@@ -277,7 +283,7 @@ function phone({ menu, german, options }) {
   await page.waitForTimeout(200);
   check('the figure can be stopped', (await sent(page, 'stop')).length === 1 && /abgebrochen|Abgebrochen/.test(await page.locator('.tr-text .tr-answerbox').textContent()));
   check('Android back: text → photo → camera → start', await page.evaluate(() => {
-    const view = () => [!document.querySelector('.tr-text').hidden, document.querySelector('.tr-cam').dataset.view, !document.querySelector('.tr-start').hidden].join();
+    const view = () => ['text' in document.querySelector('.tr-cam').dataset, document.querySelector('.tr-cam').dataset.view, !document.querySelector('.tr-start').hidden].join();
     const seen = [];
     for (let i = 0; i < 3; i++) { window.appBack(); seen.push(view()); }
     return seen.join(' ') === 'false,result,false false,live,false false,live,true';
@@ -290,6 +296,7 @@ function phone({ menu, german, options }) {
   page = await app({ granted: false, empty: true });
   await page.click('[data-tile="photo"]');
   await page.waitForSelector('.tr-nocam:not([hidden])');
+  await page.waitForTimeout(400);
   await shot(page, '12-no-camera');
   check('no permission: gallery is offered', await page.locator('.tr-nocam button.tr-primary').isVisible() && await page.locator('.tr-shutter').isHidden());
   await page.locator('input[data-pick="photo"]').setInputFiles(photo);
@@ -394,13 +401,17 @@ function phone({ menu, german, options }) {
     page = await app({ viewport, prefs });
     await shot(page, `20-${name}-start`);
     await page.click('[data-tile="photo"]');
+    await page.waitForFunction(() => document.querySelector('.tr-cam-video').videoWidth > 0);
+    await page.waitForTimeout(600);
+    await shot(page, `21-${name}-live`);
+    const shutter = await page.locator('.tr-shutter').boundingBox();
     await page.locator('input[data-pick="photo"]').setInputFiles(photo);
     await page.waitForSelector('.tr-cam[data-view="result"]');
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(600);
     await shot(page, `21-${name}-result`);
     const stage = await page.locator('.tr-stage').boundingBox();
-    const shutter = await page.locator('.tr-shutter').boundingBox();
-    check(`${name}: room for the photo, the shutter on screen`, stage.height > 100 && shutter.y + shutter.height <= viewport.height + 1, { stage, shutter });
+    const next = await page.locator('.tr-cam [data-do="new"]').boundingBox();
+    check(`${name}: room for the photo, shutter and "Neues Foto" on screen`, stage.height > 100 && shutter.y + shutter.height <= viewport.height + 1 && next.y + next.height <= viewport.height + 1, { stage, shutter, next });
     await page.click('.tr-line[data-i="3"]');
     await page.waitForTimeout(500);
     await shot(page, `22-${name}-sheet`);
@@ -410,6 +421,150 @@ function phone({ menu, german, options }) {
     await shot(page, `23-${name}-text`);
     await page.context().close();
   }
+
+  // ---- the real photo: the preview's cut, sharper; cancelling; a phone without
+  // ImageCapture; focus and zoom. The camera is a drawn picture, 1440 x 1920.
+  const lens = (options) => {
+    const paint = (width, height) => { // the middle of a 3 : 4 scene, in this shape
+      const canvas = Object.assign(document.createElement('canvas'), { width, height });
+      const g = canvas.getContext('2d');
+      const k = Math.max(width / 300, height / 400);
+      g.translate((width - 300 * k) / 2, (height - 400 * k) / 2);
+      g.scale(k, k);
+      [['#c33', 0, 0], ['#3a3', 150, 0], ['#36c', 0, 200], ['#db3', 150, 200]].forEach(([colour, x, y]) => { g.fillStyle = colour; g.fillRect(x, y, 150, 200); });
+      g.fillStyle = '#fff';
+      for (let y = 30; y < 400; y += 45) g.fillRect(40 + y / 8, y, 90, 12);
+      return canvas;
+    };
+    window.__asked = [];
+    window.__applied = [];
+    window.__opened = [];
+    navigator.mediaDevices.getUserMedia = async (wish) => {
+      window.__opened.push(wish.video);
+      const canvas = paint(options.width ?? 1440, options.height ?? 1920);
+      const stream = canvas.captureStream(15);
+      const redraw = setInterval(() => canvas.getContext('2d').fillRect(0, 0, 0, 0), 60);
+      const track = stream.getVideoTracks()[0];
+      const stop = track.stop.bind(track);
+      track.stop = () => { clearInterval(redraw); stop(); };
+      if (options.lens) {
+        track.getCapabilities = () => ({ focusMode: ['continuous', 'single-shot'], zoom: { min: 1, max: 4, step: 0.1 }, torch: true });
+        track.applyConstraints = async (c) => { window.__applied.push(c.advanced[0]); };
+      }
+      return stream;
+    };
+    if (options.none) { delete window.ImageCapture; return; }
+    window.ImageCapture = class {
+      async getPhotoCapabilities() { return { imageWidth: { max: 4000 }, imageHeight: { max: 3000 }, fillLightMode: ['off', 'flash'] }; }
+      async takePhoto(wishes) {
+        window.__asked.push(wishes);
+        await new Promise((done) => setTimeout(done, options.slow ?? 100));
+        const [w, h] = options.photo ?? [3000, 4000];
+        return new Promise((done) => paint(w, h).toBlob(done, 'image/jpeg', 0.95));
+      }
+    };
+  };
+  const camera = async (options = {}) => {
+    const made = await app();
+    await made.evaluate(`(${lens.toString()})(${JSON.stringify(options)})`);
+    await made.evaluate(() => new MutationObserver((list) => {
+      for (const each of list) for (const node of each.addedNodes) window.__first ??= node;
+    }).observe(document.querySelector('.tr-photo'), { childList: true }));
+    await made.click('[data-tile="photo"]');
+    await made.waitForSelector('.tr-shutter:not([disabled])');
+    await made.waitForTimeout(600);
+    return made;
+  };
+  // How far apart the frozen preview and the photo that is read are, 0 … 255.
+  const apart = (page) => page.evaluate(() => {
+    const small = (source) => { const c = Object.assign(document.createElement('canvas'), { width: 24, height: 32 }); const g = c.getContext('2d'); g.drawImage(source, 0, 0, 24, 32); return g.getImageData(0, 0, 24, 32).data; };
+    const a = small(window.__first);
+    const b = small(document.querySelector('.tr-photo canvas:last-child'));
+    return a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
+  });
+
+  for (const [name, options] of [['a 3 : 4 preview', {}], ['a 9 : 16 preview', { width: 1080, height: 1920 }]]) {
+    page = await camera(options);
+    const stage = await page.locator('.tr-stage').boundingBox();
+    await page.click('.tr-shutter');
+    await page.waitForSelector('.tr-cam[data-view="result"]');
+    await page.waitForTimeout(500);
+    const got = await page.evaluate(() => { const c = document.querySelector('.tr-photo canvas'); return [c.width, c.height]; });
+    const difference = await apart(page);
+    check(`${name}: the photo, not a frame, is read; same cut as seen`, Math.max(...got) === 2560 && Math.abs(got[0] / got[1] - stage.width / stage.height) < 0.01 && difference < 8, { got, difference, stage });
+    const [wishes] = await page.evaluate(() => window.__asked);
+    check(`${name}: the whole sensor is asked for, without flash`, wishes.imageWidth === 4000 && wishes.imageHeight === 3000 && wishes.fillLightMode === 'off', wishes);
+    await page.context().close();
+  }
+
+  // a photo that does not show what the preview showed is not used
+  for (const [name, options] of [['turned', { photo: [4000, 3000] }], ['narrower than the preview', { photo: [2250, 4000] }]]) {
+    page = await camera(options);
+    await page.click('.tr-shutter');
+    await page.waitForSelector('.tr-cam[data-view="result"]');
+    await page.waitForTimeout(500);
+    const got = await page.evaluate(() => document.querySelector('.tr-photo canvas').height);
+    check(`a ${name} photo: the preview's frame instead`, got <= 1920 && await apart(page) < 8, got);
+    await page.context().close();
+  }
+
+  // cancelling while the photo is taken
+  page = await camera({ slow: 1500 });
+  await page.click('.tr-shutter');
+  await page.waitForTimeout(150);
+  check('taking: the preview stands still, the shutter waits', await page.locator('.tr-photo canvas').count() === 1 && await page.locator('.tr-shutter').isDisabled() && /still/.test(await page.locator('.tr-cam-hint').textContent()));
+  await page.evaluate(() => window.appBack());
+  await page.waitForSelector('.tr-shutter:not([disabled])');
+  await page.waitForTimeout(1800);
+  check('back while taking: the camera again, nothing is read', (await sent(page, 'tr.read')).length === 0 && await page.locator('.tr-cam').getAttribute('data-view') === 'live' && await page.locator('.tr-photo canvas').count() === 0);
+  await page.click('.tr-shutter');
+  await page.click('.tr-cam .tr-head .tr-round >> nth=0');
+  await page.waitForTimeout(1900);
+  check('closing while taking: nothing is read, camera off', (await sent(page, 'tr.read')).length === 0 && (await tracks(page)).every((state) => state === 'ended') && await page.locator('.tr-start').isVisible());
+  await page.click('[data-tile="photo"]');
+  await page.waitForSelector('.tr-shutter:not([disabled])');
+  await page.click('.tr-shutter');
+  await page.waitForSelector('.tr-cam[data-view="result"]');
+  check('and the shutter works again', (await sent(page, 'tr.read')).length === 1);
+  await page.context().close();
+
+  // without ImageCapture: a larger preview, its frame is the photo
+  page = await camera({ none: true });
+  await page.click('.tr-shutter');
+  await page.waitForSelector('.tr-cam[data-view="result"]');
+  const asked2 = await page.evaluate(() => window.__opened[0].width.ideal);
+  check('no ImageCapture: asks for a larger preview and reads its frame', asked2 === 2560 && (await sent(page, 'tr.read')).length === 1, asked2);
+  await page.context().close();
+
+  // tap to focus, two fingers to zoom, the light
+  page = await camera({ lens: true });
+  check('a preview the phone can move: 1920 wide', await page.evaluate(() => window.__opened[0].width.ideal) === 1920);
+  const box = await page.locator('.tr-stage').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.5);
+  await page.waitForTimeout(150);
+  const focus = await page.evaluate(() => window.__applied.at(-1));
+  check('a tap focuses there', focus.focusMode === 'single-shot' && Math.abs(focus.pointsOfInterest[0].x - 0.25) < 0.08 && Math.abs(focus.pointsOfInterest[0].y - 0.5) < 0.05 && await page.locator('.tr-focus').isVisible(), focus);
+  await page.waitForTimeout(3400);
+  const back = await page.evaluate(() => window.__applied.at(-1));
+  check('then the focus follows again', back.focusMode === 'continuous' && !back.pointsOfInterest && await page.locator('.tr-focus').isHidden(), back);
+  const fingers = (type, id, x, y) => page.evaluate(([t, i, px, py]) => document.querySelector('.tr-stage').dispatchEvent(new PointerEvent(t, { pointerId: i, clientX: px, clientY: py, bubbles: true })), [type, id, x, y]);
+  await page.evaluate(() => { document.querySelector('.tr-stage').setPointerCapture = null; });
+  await fingers('pointerdown', 11, 150, 300);
+  await fingers('pointerdown', 12, 250, 300);
+  await fingers('pointermove', 12, 350, 300);
+  await page.waitForTimeout(100);
+  const zoomed = await page.evaluate(() => window.__applied.at(-1));
+  check('two fingers zoom', zoomed.zoom === 2 && zoomed.focusMode === 'continuous' && /2,0×/.test(await page.locator('.tr-zoom').textContent()), zoomed);
+  await fingers('pointerup', 12, 350, 300);
+  await fingers('pointerup', 11, 150, 300);
+  await page.click('.tr-head [aria-label="Blitz"]');
+  await page.waitForTimeout(100);
+  const lit = await page.evaluate(() => window.__applied.at(-1));
+  check('the light keeps zoom and focus', lit.torch === true && lit.zoom === 2 && lit.focusMode === 'continuous', lit);
+  await page.click('.tr-shutter');
+  await page.waitForSelector('.tr-cam[data-view="result"]');
+  check('with the light on, the photo is taken with flash', await page.evaluate(() => window.__asked[0].fillLightMode) === 'flash');
+  await page.context().close();
 
   check('no script errors', errors.length === 0, errors);
   console.log(failed ? `${failed} FAILED` : 'all passed');

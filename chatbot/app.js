@@ -374,6 +374,8 @@ function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
   const words = speakable(text);
   if (!voiceReady() || muted || !/\p{L}|\d/u.test(words)) return;
   if (document.hidden && backend.ears) return;
+  // Not under "Sprechen" or "Lesen": there nobody sees who is talking.
+  if (document.body.classList.contains('translating') && !onFragen()) return;
   clearTimeout(cheering);
   voicing = true;
   pose('speaking');
@@ -591,7 +593,8 @@ function updateControls() {
   if (talking !== awake) backend.awake?.(awake = talking);
   avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim() && !photo);
-  const typing = !may().mic || !backend.ears || fieldSwitch.checked || keyboard
+  // (Under the translator's "Fragen" the field is always there.)
+  const typing = onFragen() || !may().mic || !backend.ears || fieldSwitch.checked || keyboard
     || (!listening && (input.value.trim() !== '' || photo !== null));
   // Without free chat the field is there only while something is to be typed.
   composer.hidden = !typing || (!may().chat && !lesson.playing() && !lesson.reviewing());
@@ -619,10 +622,15 @@ function updateControls() {
   $('to-learn').hidden = may().chat || !age.group();
   // Said on the very first start, and always where only learning is offered.
   // (Until the age is known, the question itself says it.)
-  $('program-note').hidden = !age.group() || (may().chat && memory.chats().length > 0);
+  $('program-note').hidden = !age.group() || (!onFragen() && may().chat && memory.chats().length > 0);
+  askNote.hidden = !onFragen();
   if (!greetingEl.hidden) {
     // Large behind her head, so without the little picture.
-    greetingEl.querySelector('h1').textContent = greeting(new Date().getHours()).replace(/!?\s*[\p{Extended_Pictographic}\u{FE0F}]+/u, '');
+    greetingEl.querySelector('h1').textContent = onFragen() ? `Frag ${personaTitle.textContent} etwas.`
+      : greeting(new Date().getHours()).replace(/!?\s*[\p{Extended_Pictographic}\u{FE0F}]+/u, '');
+    // Said only where it is true: nothing that is asked leaves the device.
+    const local = !online() && !searching();
+    askNote.textContent = local ? `Denkt auf deinem ${backend.tr ? 'Handy' : 'Gerät'}, nicht in der Cloud` : '';
   }
   // (In the app the switch for her voice is in the menu; the browser has no such tab.)
   speakerButton.hidden = !voiceReady() || Boolean(backend.keys);
@@ -1159,6 +1167,7 @@ function showName() {
   // In a scene it is whoever plays it. (A child's screen is headed „Lernen“.)
   personaTitle.textContent = age.group() === 'kid' ? 'Lernen'
     : cast ? FIGURES[cast].name : (may().friend && friend.on && friend.name) || persona.name;
+  if (onFragen()) updateControls(); // "Frag … etwas."
 }
 
 function friendChanged(change) {
@@ -1310,6 +1319,7 @@ const lesson = createLesson({
 function startLesson() {
   if (!age.group()) return askForAge(); // nothing starts without an answer
   if (!ready) return showNotice('Sobald das Modell bereit ist, geht es los.');
+  if (onFragen()) translator.close(); // learning has the screen to itself
   keepPending();
   stopListening();
   setPhoto(null);
@@ -1335,6 +1345,7 @@ async function askForAge({ confirm = false } = {}) {
   if (!group || group === age.group()) return;
   keepPending(); // still under the old rules
   age.set(group);
+  translator.close(); // it may not be offered any more
   // What the app held back until now was no choice of the person's: getting it
   // back must not count as having just chosen an online service.
   if (first) keysKnown = false;
@@ -1467,7 +1478,11 @@ const translator = createTranslator({
     stop: () => backend.ears.stop(),
     finish: () => backend.ears.finish(),
   },
-  ask: (system, text, signal) => backend.stream([{ role: 'system', content: system }, { role: 'user', content: text }], signal),
+  ask(system, text, signal) {
+    controller?.abort(); // one answer at a time: hers makes way
+    hush();
+    return backend.stream([{ role: 'system', content: system }, { role: 'user', content: text }], signal);
+  },
   notice: (text) => showNotice(text),
   online: () => Boolean(online()),
   // Up to 12 there is neither chat, microphone nor photo, so no translator.
@@ -1490,7 +1505,62 @@ const translator = createTranslator({
     input.blur();
   },
   onClose() { guestEars = null; },
+  onLeaveAsk() {
+    stopListening();
+    hush();
+    input.blur();
+  },
+  // The tab "Fragen" is this chat itself, with the figure and every rule of it.
+  chat: {
+    show: showAsking,
+    inLesson: () => lesson.active(),
+    stopListening() {
+      if (!listening) return false;
+      stopListening();
+      return true;
+    },
+    list: () => (may().chat ? memory.chats() : []),
+    open(id) {
+      openChat(id);
+      appear(messagesEl);
+    },
+    fresh() {
+      newChat();
+      appear(greetingEl);
+    },
+  },
 });
+
+// Under "Fragen" the field stands above the translator's tabs, and until
+// something is asked the chat invites to it (see updateControls).
+const askNote = Object.assign(document.createElement('div'), { id: 'ask-note', hidden: true });
+greetingEl.querySelector('h1').after(askNote);
+const onFragen = () => document.body.classList.contains('tr-asking');
+
+function showAsking(on) {
+  if (on === onFragen()) return;
+  // Where the newest words stand, to let them glide from there.
+  const last = () => messagesEl.lastElementChild?.getBoundingClientRect().bottom;
+  const before = last();
+  document.body.classList.toggle('tr-asking', on);
+  if (on) {
+    guestEars = null; // the microphone is the chat's again
+    keyboard = false;
+    if (lesson.active()) lesson.leave();
+  }
+  updateControls();
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (!on && !calm.matches) {
+    const way = before - last();
+    if (Math.abs(way) > 1) messagesEl.animate([{ translate: `0 ${way}px` }, { translate: '0 0' }], { duration: 340, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    appear(greetingEl);
+  }
+}
+
+// What was swapped at once comes up softly.
+function appear(element) {
+  if (!calm.matches) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out' });
+}
 
 function translate(tab) {
   translator.open(tab);
@@ -1724,17 +1794,19 @@ function newChat() {
 }
 resetButton.addEventListener('click', newChat);
 
+function openChat(id) {
+  if (!may().chat) return;
+  if (id === memory.currentId() && !lesson.active()) return; // a reply may be on its way
+  keepPending();
+  memory.open(id);
+  showChat();
+}
+
 const menu = createMenu({
   memory,
   backend,
   newChat,
-  openChat(id) {
-    if (!may().chat) return;
-    if (id === memory.currentId() && !lesson.active()) return; // a reply may be on its way
-    keepPending();
-    memory.open(id);
-    showChat();
-  },
+  openChat,
   // The open chat was deleted.
   chatRemoved: showChat,
   usePersona,

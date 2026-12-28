@@ -1,7 +1,7 @@
 // The camera of "Lesen": point it at a menu or a letter, take the picture, and
 // the translation stands where the words were. Google's translator on the phone
 // does the translating; the figure only explains, and says that it is her.
-import { enter, h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
+import { after, EASE, enter, still, h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
 
@@ -66,6 +66,38 @@ const QUESTIONS = 'Du nennst auf Deutsch drei bis fünf kurze Fragen, die man be
 
 const wrap = (text) => `<text>\n${text.replace(/<\/?text>/gi, '').slice(0, 6000)}\n</text>`;
 const night = () => Boolean(document.querySelector('.tr.night'));
+const HINT = 'Text in den Rahmen halten';
+
+// ---------------------------------------------------- coming and going softly
+
+const leaving = new WeakMap(); // element → its way out
+
+/** `el` is on the screen again, coming from `from` (as ui.js `enter`). */
+export function appear(el, from) {
+  const way = leaving.get(el);
+  if (way) { leaving.delete(el); way.cancel(); }
+  el.style.pointerEvents = '';
+  if (!el.hidden && !way) return;
+  el.hidden = false;
+  enter(el, from);
+}
+
+/** `el` fades away towards `x`, `y`, and only then is gone. `then` afterwards. */
+export function vanish(el, { x = 0, y = 0, scale = 1, time = 240 } = {}, then = () => { el.hidden = true; }) {
+  if (leaving.has(el)) return;
+  if (el.hidden || !el.animate || still(el)) return then();
+  el.style.pointerEvents = 'none';
+  const way = el.animate([{ opacity: getComputedStyle(el).opacity, translate: '0px 0px', scale: 1 }, { opacity: 0, translate: `${x}px ${y}px`, scale }],
+    { duration: time, easing: EASE, fill: 'forwards' });
+  leaving.set(el, way);
+  way.addEventListener('finish', () => {
+    if (leaving.get(el) !== way) return;
+    leaving.delete(el);
+    el.style.pointerEvents = '';
+    then();
+    way.cancel();
+  });
+}
 
 /**
  * `ctx` as index.js gives it; `onleave` back to the start of "Lesen".
@@ -75,6 +107,7 @@ export function createCamera(ctx, { onleave }) {
   let view = 'live'; // 'live' | 'nocam' | 'busy' | 'result' | 'failed'
   let stream = null;
   let cameraRun = 0; // raised by each start and stop
+  let taking = false; // the photo is being taken
   let photo = null; // canvas
   let found = null; // {from, width, height, units}
   let texts = [];
@@ -82,19 +115,25 @@ export function createCamera(ctx, { onleave }) {
   let reading = null; // AbortController
   let original = false; // showing the photo's own words
   let marks = false; // boxes while translating
+  let lines = []; // the line buttons on the photo, one per unit
+  let colours = null; // paper and ink of each line, measured once
   let asking = null; // AbortController of the figure
   let openSheets = [];
   let voice = 0; // raised to stop reading aloud
   let speaking = false;
   let torchOn = false;
+  let textOpen = false; // the text view lies over the photo
+  let focusing = 0; // the timer back to the camera's own focus
+  let settings = {}; // what the running camera was asked to do
 
   // ------------------------------------------------------------------ parts
 
   const video = h('video', { class: 'tr-cam-video', playsinline: true, autoplay: true, 'aria-label': 'Kamerabild' });
   video.muted = true;
   const flash = iconButton('flash', 'Blitz', () => torch(!torchOn));
-  flash.hidden = true;
-  const gallery = iconButton('img', 'Foto aus der Galerie', () => file.click());
+  flash.classList.add('off');
+  const flip = h('button', { type: 'button', class: 'tr-round tr-flip off', 'aria-label': 'Original zeigen', title: 'Original zeigen', 'aria-pressed': 'false', onclick: () => setOriginal(!original) }, 'A文');
+  const gallery = iconButton('img', 'Foto aus der Galerie mit Google übersetzen', () => file.click(), 'tr-round tr-gallery');
   const file = h('input', { type: 'file', accept: 'image/*', class: 'tr-file', hidden: true, 'data-pick': 'photo' });
   file.addEventListener('change', () => {
     const [chosen] = file.files;
@@ -102,65 +141,112 @@ export function createCamera(ctx, { onleave }) {
     if (chosen) openImage(chosen);
   });
   const pairSlot = h('span', {});
-  const bar = head({ onleft: () => onleave(), leftLabel: 'Kamera schließen', title: pairSlot, right: [flash, gallery] });
-  const pill = h('div', { class: 'tr-cam-pill', role: 'status', 'aria-live': 'polite' });
+  const bar = head({ onleft: () => onleave(), leftLabel: 'Kamera schließen', title: pairSlot, right: [h('span', { class: 'tr-cam-right' }, flash, flip)] });
+
   const holder = h('div', { class: 'tr-photo' });
   const layer = h('div', { class: 'tr-lines' });
+  const corners = h('div', { class: 'tr-corners', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+  const ring = h('div', { class: 'tr-focus', hidden: true, 'aria-hidden': 'true' });
+  const zoomNote = h('div', { class: 'tr-zoom', hidden: true, role: 'status' });
   const fallback = h('div', { class: 'tr-nocam', hidden: true });
-  const stage = h('div', { class: 'tr-stage' }, holder, layer, h('div', { class: 'tr-corners', 'aria-hidden': 'true' }), fallback);
+  const stage = h('div', { class: 'tr-stage' }, video, holder, layer, corners, ring, zoomNote, fallback);
 
-  const showOriginal = h('button', { type: 'button', onclick: () => setOriginal(true) }, 'Original');
-  const showTranslated = h('button', { type: 'button', onclick: () => setOriginal(false) });
-  const asText = h('button', { type: 'button', class: 'tr-astext', onclick: () => openText() }, icon('file', 18), 'Als Text');
-  const switcher = h('div', { class: 'tr-switcher' },
-    h('div', { class: 'tr-segment', role: 'group', 'aria-label': 'Anzeige' }, showOriginal, showTranslated), asText);
-  const badgeSlot = h('div', { class: 'tr-badge-slot' });
+  const hint = h('p', { class: 'tr-cam-hint', 'aria-live': 'polite' }, HINT);
+  const shutter = h('button', { type: 'button', class: 'tr-shutter', 'aria-label': 'Mit Google übersetzen', title: 'Mit Google übersetzen', disabled: true, onclick: () => capture() }, h('u'));
+  const controls = h('div', { class: 'tr-cam-live' }, hint, h('div', { class: 'tr-cam-tools' }, gallery, shutter, h('span')));
+
+  // The card that rises once there is a photo.
+  const pill = h('p', { class: 'tr-cam-pill', role: 'status', 'aria-live': 'polite' });
+  const progress = h('div', { class: 'tr-cam-bar', 'aria-hidden': 'true' }, h('i'));
   const sound = iconButton('sound', 'Alles vorlesen', () => readAll(), 'tr-round tr-cam-side');
-  const copy = iconButton('copy', 'Alles kopieren', () => copyAll(), 'tr-round tr-cam-side');
-  const shutter = h('button', { type: 'button', class: 'tr-shutter', onclick: () => press() }, h('u'));
-  const caption = h('div', { class: 'tr-caption', 'aria-hidden': 'true' });
-  const low = h('div', { class: 'tr-cam-low' }, switcher, badgeSlot, h('div', { class: 'tr-cam-tools' }, sound, shutter, copy), caption);
-  const main = h('div', { class: 'tr-cam-main' }, video, bar, h('div', { class: 'tr-cam-pillrow' }, pill), stage, low, file);
+  const asText = h('button', { type: 'button', class: 'tr-quiet tr-astext', onclick: () => openText() }, 'Als Text');
+  const newPhoto = h('button', { type: 'button', class: 'tr-primary', 'data-do': 'new', onclick: () => live() }, 'Neues Foto');
+  const cancel = h('button', { type: 'button', class: 'tr-quiet', 'data-do': 'cancel', onclick: () => live() }, 'Abbrechen');
+  const actions = h('div', { class: 'tr-cam-actions' }, sound, asText, cancel, newPhoto);
+  const badgeSlot = h('div', { class: 'tr-badge-slot' });
+  const sheetCard = h('div', { class: 'tr-cam-sheet', hidden: true },
+    h('button', { type: 'button', class: 'tr-cam-grab', 'aria-label': 'Neues Foto', tabindex: '-1', onclick: () => live() }, h('i')),
+    h('div', { class: 'tr-cam-status' }, icon('lock', 15), pill),
+    progress, actions, badgeSlot);
+
+  const low = h('div', { class: 'tr-cam-low' }, controls, sheetCard);
+  const main = h('div', { class: 'tr-cam-main' }, bar, stage, low, file);
   const textView = h('div', { class: 'tr-screen tr-text', hidden: true });
   const el = h('div', { class: 'tr-screen tr-cam', 'data-view': view }, main, textView);
 
-  new ResizeObserver(() => { if (view !== 'live' && view !== 'nocam') drawLines(); }).observe(stage);
+  new ResizeObserver(() => { if (photo) drawLines(true); }).observe(stage);
   // In the background the camera is let go.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { quiet(); stopCamera(); }
+    if (document.hidden) { quiet(); if (view === 'live') freeze(); stopCamera(); }
     else if (view === 'live' && el.getClientRects().length) startCamera();
   });
 
   // ------------------------------------------------------------------ views
 
   function setView(next, message = '') {
+    const before = view;
     view = next;
     el.dataset.view = next;
-    const done = next === 'result';
-    video.hidden = next !== 'live';
-    fallback.hidden = next !== 'nocam';
-    holder.hidden = layer.hidden = next === 'live' || next === 'nocam';
-    // Hidden, not gone: the frame keeps its size from the live picture to the photo.
-    switcher.style.visibility = sound.style.visibility = copy.style.visibility = done ? 'visible' : 'hidden';
-    shutter.hidden = next === 'nocam';
-    const label = next === 'live' ? 'Mit Google übersetzen' : next === 'busy' ? 'Abbrechen' : 'Neues Foto';
-    shutter.setAttribute('aria-label', label);
-    shutter.title = label;
-    caption.textContent = next === 'nocam' ? '' : label;
-    badgeSlot.replaceChildren(...(done ? [badge(true, ctx.open)] : []));
-    if (next !== 'live') flash.hidden = true;
-    say(message);
+    const sheetOn = next === 'busy' || next === 'result' || next === 'failed';
+    const changed = before !== next;
+    if (next === 'live') appear(controls, { y: 14 });
+    else vanish(controls, { y: 14, time: 180 });
+    if (sheetOn) appear(sheetCard, { y: 110, time: 420 });
+    else vanish(sheetCard, { y: 80 });
+    if (next === 'nocam') appear(fallback);
+    else vanish(fallback);
+    // What the card offers. While it leaves, it stays as it was.
+    if (sheetOn) {
+      for (const [button, on] of [[sound, next === 'result'], [asText, next === 'result'], [cancel, next === 'busy'], [newPhoto, next === 'result' || next === 'failed']]) {
+        if (on && button.hidden && changed) enter(button, { y: 8 });
+        button.hidden = !on;
+      }
+      badgeSlot.replaceChildren(...(next === 'result' ? [badge(night(), ctx.open)] : []));
+      if (next === 'result' && changed) enter(badgeSlot, { y: 0 });
+    }
+    flip.classList.toggle('off', next !== 'result');
+    if (next !== 'live') flash.classList.add('off');
+    if (next === 'busy') working(0.55, 7);
+    say(message || (next === 'live' ? HINT : ''));
     header();
   }
 
-  const say = (message) => { pill.textContent = message; pill.hidden = !message; };
+  // The bar creeps towards `to` within `seconds`: it shows that work goes on.
+  function working(to, seconds) {
+    appear(progress, { y: 0 });
+    progress.style.visibility = '';
+    const fill = progress.firstElementChild;
+    if (fill.style.scale === '') {
+      fill.style.transition = 'none';
+      fill.style.scale = '0.04 1';
+      fill.getBoundingClientRect();
+    }
+    fill.style.transition = `scale ${seconds}s cubic-bezier(0.15, 0.6, 0.3, 1)`;
+    fill.style.scale = `${to} 1`;
+  }
+
+  function workDone() {
+    const fill = progress.firstElementChild;
+    fill.style.transition = 'scale 0.25s';
+    fill.style.scale = '1 1';
+    // Its room stays: the card does not move.
+    vanish(progress, { time: 420 }, () => { progress.style.visibility = 'hidden'; fill.style.scale = ''; });
+  }
+
+  function say(message) {
+    const target = view === 'live' ? hint : pill;
+    if (view === 'nocam' || target.textContent === message) return;
+    target.textContent = message;
+    enter(target, { y: 5, time: 240 });
+  }
 
   function header() {
     const { from, to } = readingLanguages(ctx);
     pairSlot.replaceChildren(languagePair(ctx, found?.from || from, to, again));
-    showTranslated.textContent = own(to);
-    showOriginal.setAttribute('aria-pressed', original);
-    showTranslated.setAttribute('aria-pressed', !original);
+    const label = original ? 'Übersetzung zeigen' : 'Original zeigen';
+    flip.setAttribute('aria-label', label);
+    flip.title = label;
+    flip.setAttribute('aria-pressed', original);
   }
 
   // Another language: the same photo once more.
@@ -178,110 +264,265 @@ export function createCamera(ctx, { onleave }) {
     let granted = false;
     try { granted = await ctx.bridge.camera(); } catch { /* treated as no */ }
     if (run !== cameraRun) return;
-    if (!granted) return noCamera('Ohne Erlaubnis keine Kamera. Du kannst sie in den Einstellungen des Handys erlauben oder ein Foto wählen.');
+    if (!granted) return noCamera('Ohne Erlaubnis keine Kamera. Erlaube sie in den Einstellungen des Handys oder wähle ein Foto.');
+    // A preview the phone can move smoothly; the sharpness comes from the photo.
+    // Without ImageCapture the frame is the photo: then it has to be larger.
+    const long = window.ImageCapture ? 1920 : 2560;
     let next;
     try {
-      next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: long }, height: { ideal: long * 0.75 }, frameRate: { ideal: 30 } } });
     } catch {
       if (run === cameraRun) noCamera('Keine Kamera verfügbar. Wähle ein Foto aus der Galerie.');
       return;
     }
     if (run !== cameraRun) return next.getTracks().forEach((track) => track.stop());
     stream = next;
-    keepSharp(stream.getVideoTracks()[0]);
+    const track = stream.getVideoTracks()[0];
+    keepSharp(track);
+    // Not to be seen before it plays: it would show, vanish and fade in again.
+    video.style.opacity = '0';
     video.srcObject = stream;
-    video.addEventListener('playing', () => enter(video, { y: 0, time: 460 }), { once: true });
+    video.addEventListener('playing', () => {
+      if (run !== cameraRun) return;
+      video.style.opacity = '';
+      shutter.disabled = false;
+      flash.classList.toggle('off', !track.getCapabilities?.().torch);
+      // The picture fades in; one still on the screen fades out over it. Under
+      // a whole one the video is simply there, under a pale one it comes too.
+      if ([...holder.children].every((canvas) => canvas.classList.contains('old'))) enter(video, { y: 0, time: 460 });
+      clearPhoto();
+    }, { once: true });
     try { await video.play(); } catch { /* autoplay does it */ }
-    if (run !== cameraRun) return;
-    flash.hidden = !stream.getVideoTracks()[0]?.getCapabilities?.().torch;
-    say('Halte die Kamera auf den Text');
   }
 
   function stopCamera() {
     cameraRun += 1;
-    stream?.getTracks().forEach((track) => track.stop()); // the torch goes out with it
+    taking = false;
+    delete el.dataset.taking;
+    clearTimeout(focusing);
+    // Let go a few screen frames later: the still picture laid over the camera
+    // has to be on the screen first, or the stage is black for a moment. In the
+    // background nothing is seen and the camera goes at once.
+    const gone = stream;
     stream = null;
-    video.srcObject = null;
+    const release = () => {
+      gone?.getTracks().forEach((track) => track.stop()); // the torch goes out with it
+      if (video.srcObject === gone) video.srcObject = null;
+    };
+    if (gone && !document.hidden) setTimeout(release, 90);
+    else release();
+    settings = {};
     torchOn = false;
-    flash.hidden = true;
+    shutter.disabled = true;
+    flash.classList.add('off');
     flash.removeAttribute('aria-pressed');
+    ring.hidden = zoomNote.hidden = true;
+  }
+
+  // What the camera is asked, all of it each time: one does not undo another.
+  async function set(patch) {
+    const track = stream?.getVideoTracks()[0];
+    settings = { ...settings, ...patch };
+    for (const [key, value] of Object.entries(settings)) if (value === undefined) delete settings[key];
+    await track?.applyConstraints({ advanced: [{ ...settings }] });
   }
 
   async function torch(on) {
     try {
-      await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] });
+      await set({ torch: on });
       torchOn = on;
       flash.setAttribute('aria-pressed', on);
     } catch { ctx.notice('Der Blitz geht gerade nicht.'); }
   }
 
+  const can = () => stream?.getVideoTracks()[0]?.getCapabilities?.() ?? {};
+
+  // The focus follows, where the camera can do that.
+  function keepSharp(track) {
+    if (track?.getCapabilities?.().focusMode?.includes('continuous')) set({ focusMode: 'continuous' }).catch(() => {});
+  }
+
+  // A tap: sharp there, if the camera can be told where.
+  function focusAt(x, y) {
+    if (!video.videoWidth || !can().focusMode?.includes('single-shot') || !navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest) return;
+    const crop = cropOf();
+    const box = stage.getBoundingClientRect();
+    const point = {
+      x: Math.min(1, Math.max(0, (crop.x + ((x - box.left) / box.width) * crop.width) / video.videoWidth)),
+      y: Math.min(1, Math.max(0, (crop.y + ((y - box.top) / box.height) * crop.height) / video.videoHeight)),
+    };
+    Object.assign(ring.style, { left: `${x - box.left}px`, top: `${y - box.top}px` });
+    vanish(ring, { time: 0 });
+    appear(ring, { y: 0, scale: 1.6, time: 300 });
+    set({ focusMode: 'single-shot', pointsOfInterest: [point] }).catch(() => {});
+    clearTimeout(focusing);
+    focusing = setTimeout(() => {
+      vanish(ring);
+      if (can().focusMode?.includes('continuous')) set({ focusMode: 'continuous', pointsOfInterest: undefined }).catch(() => {});
+    }, 3000);
+  }
+
+  // Two fingers zoom, where the camera can.
+  let zooming = false; // one request at a time
+  let wanted = 0;
+  let noteTimer = 0;
+  async function zoomTo(value) {
+    const range = can().zoom;
+    if (!range) return;
+    wanted = Math.min(range.max, Math.max(range.min, value));
+    zoomNote.textContent = `${(wanted / range.min).toFixed(1).replace('.', ',')}×`;
+    appear(zoomNote, { y: 0 });
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => vanish(zoomNote), 900);
+    if (zooming) return;
+    zooming = true;
+    let sent = 0;
+    while (sent !== wanted && stream) {
+      sent = wanted;
+      await set({ zoom: sent }).catch(() => {});
+    }
+    zooming = false;
+  }
+
+  const fingers = new Map(); // pointer → {x, y}
+  let pinch = null; // {distance, zoom}
+  let tap = null; // {id, x, y}
+  const apart = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  stage.addEventListener('pointerdown', (event) => {
+    if (view !== 'live' || !stream || taking) return;
+    stage.setPointerCapture?.(event.pointerId);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    tap = fingers.size === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+    if (fingers.size === 2 && can().zoom) pinch = { distance: apart() || 1, zoom: stream.getVideoTracks()[0].getSettings?.().zoom ?? can().zoom.min };
+  });
+  stage.addEventListener('pointermove', (event) => {
+    if (!fingers.has(event.pointerId)) return;
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (tap && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 12) tap = null;
+    if (pinch && fingers.size === 2) zoomTo(pinch.zoom * (apart() / pinch.distance));
+  });
+  const lift = (event) => {
+    fingers.delete(event.pointerId);
+    if (fingers.size < 2) pinch = null;
+    if (event.type === 'pointerup' && tap?.id === event.pointerId) focusAt(tap.x, tap.y);
+    if (tap?.id === event.pointerId) tap = null;
+  };
+  stage.addEventListener('pointerup', lift);
+  stage.addEventListener('pointercancel', lift);
+  // On the photo a tap beside the lines switches to the original and back.
+  stage.addEventListener('click', (event) => {
+    if (view === 'result' && !event.target.closest('.tr-line')) setOriginal(!original);
+  });
+
   function noCamera(message) {
-    setView('nocam');
+    clearPhoto();
     fallback.replaceChildren(h('i', { class: 'tr-ico' }, icon('img', 24)), h('p', {}, message),
-      h('button', { type: 'button', class: 'tr-primary', onclick: () => file.click() }, 'Foto wählen'),
+      h('button', { type: 'button', class: 'tr-primary', 'aria-label': 'Foto wählen und mit Google übersetzen', onclick: () => file.click() }, 'Foto wählen'),
       h('button', { type: 'button', class: 'tr-again', onclick: () => live() }, 'Kamera noch einmal versuchen'));
+    setView('nocam');
   }
 
   function live() {
     reset();
     photo = null;
-    holder.replaceChildren();
+    // The old picture stays, pale, until the camera shows the next one.
+    for (const canvas of holder.children) canvas.classList.add('old');
     setView('live');
     startCamera();
   }
 
-  // The focus follows, where the camera can do that.
-  function keepSharp(track) {
-    if (track?.getCapabilities?.().focusMode?.includes('continuous')) {
-      track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+  // ------------------------------------------------------------------ photo
+
+  // Laid over what is there, fading in. A picture of the same shape stays
+  // below until it is covered (no dip to black); another one fades away.
+  function showPhoto(canvas, fade = true) {
+    canvas.classList.remove('old');
+    const old = [...holder.children].filter((other) => other !== canvas);
+    holder.append(canvas);
+    if (!fade || still(el)) return old.forEach((other) => other.remove());
+    enter(canvas, { y: 0, time: 280 });
+    for (const other of old) {
+      if (Math.abs(other.width / other.height - canvas.width / canvas.height) < 0.02) setTimeout(() => other.remove(), 300);
+      else vanish(other, { time: 280 }, () => other.remove());
     }
+  }
+
+  function clearPhoto() {
+    const old = [...holder.children];
+    for (const canvas of old) vanish(canvas, { time: 320 }, () => canvas.remove());
+  }
+
+  // What the stage shows of the video, in the video's own pixels.
+  function cropOf() {
+    const frame = stage.getBoundingClientRect();
+    const scale = Math.max(frame.width / video.videoWidth, frame.height / video.videoHeight);
+    const width = frame.width / scale;
+    const height = frame.height / scale;
+    return { x: (video.videoWidth - width) / 2, y: (video.videoHeight - height) / 2, width, height };
+  }
+
+  // The picture that is on the screen stands still, so that nothing jumps.
+  function freeze() {
+    if (!stream || !video.videoWidth || !stage.clientWidth) return null;
+    const crop = cropOf();
+    const canvas = canvasFor(video, crop.x, crop.y, crop.width, crop.height);
+    showPhoto(canvas, false);
+    return canvas;
   }
 
   /**
    * A real photo, far sharper than a frame of the preview, or null where the
-   * phone gives none that fits the preview.
+   * phone gives none.
    */
   async function photograph(track) {
     if (!window.ImageCapture || !track) return null;
+    let late = false;
     const take = async () => {
       const camera = new ImageCapture(track);
-      const can = await camera.getPhotoCapabilities().catch(() => null);
-      const size = can?.imageWidth?.max ? { imageWidth: Math.min(can.imageWidth.max, 4096), imageHeight: Math.min(can.imageHeight.max, 4096) } : {};
-      const blob = await camera.takePhoto(size).catch(() => camera.takePhoto());
-      return createImageBitmap(blob, { imageOrientation: 'from-image' });
+      const offers = await camera.getPhotoCapabilities().catch(() => null);
+      const wishes = {};
+      if (offers?.imageWidth?.max && offers.imageHeight?.max) { // the whole sensor, 4 : 3
+        wishes.imageWidth = Math.min(offers.imageWidth.max, 4096);
+        wishes.imageHeight = Math.min(offers.imageHeight.max, Math.round(wishes.imageWidth * 0.75));
+      }
+      const light = torchOn ? 'flash' : 'off';
+      if (offers?.fillLightMode?.includes(light)) wishes.fillLightMode = light;
+      const blob = await camera.takePhoto(wishes).catch(() => camera.takePhoto());
+      const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+      if (late) bitmap.close();
+      return late ? null : bitmap;
     };
-    const patience = new Promise((done) => setTimeout(done, 4000, null));
+    const patience = new Promise((done) => setTimeout(() => { late = true; done(null); }, 4000));
     return Promise.race([take(), patience]).catch(() => null);
   }
 
-  // What the frame shows of the video (which covers the whole screen).
-  let taking = false;
-
   async function capture() {
-    if (!video.videoWidth || taking) return;
-    const shown = video.getBoundingClientRect();
-    const frame = stage.getBoundingClientRect();
-    const scale = Math.max(shown.width / video.videoWidth, shown.height / video.videoHeight);
-    const left = shown.left + (shown.width - video.videoWidth * scale) / 2;
-    const top = shown.top + (shown.height - video.videoHeight * scale) / 2;
-    const x = Math.max(0, (frame.left - left) / scale);
-    const y = Math.max(0, (frame.top - top) / scale);
-    const width = Math.min(video.videoWidth - x, frame.width / scale);
-    const height = Math.min(video.videoHeight - y, frame.height / scale);
+    if (view !== 'live' || !video.videoWidth || taking) return;
+    const crop = cropOf();
+    const across = video.videoWidth;
+    const down = video.videoHeight;
     // The preview stands still at once, while the photo is taken.
+    const stillFrame = freeze();
+    if (!stillFrame) return;
     taking = true;
+    el.dataset.taking = '';
+    shutter.disabled = true;
     const run = cameraRun;
-    video.pause();
     say('Halte kurz still …');
-    let picture = await photograph(stream?.getVideoTracks()[0]);
-    taking = false;
-    if (run !== cameraRun) return; // the camera was left meanwhile
-    // The preview shows the middle of the photo, in its own shape.
-    const k = picture ? Math.min(picture.width / video.videoWidth, picture.height / video.videoHeight) : 0;
-    if (k <= 1 || (picture.width > picture.height) !== (video.videoWidth > video.videoHeight)) picture = null;
-    const canvas = picture
-      ? canvasFor(picture, (picture.width - video.videoWidth * k) / 2 + x * k, (picture.height - video.videoHeight * k) / 2 + y * k, width * k, height * k)
-      : canvasFor(video, x, y, width, height);
+    const picture = await photograph(stream?.getVideoTracks()[0]);
+    if (run !== cameraRun) return picture?.close?.(); // left or cancelled meanwhile
+    // The preview shows the middle of the photo. A photo that is turned, no
+    // larger, or narrower than the preview is not used.
+    const shape = (w, h_) => Math.max(w, h_) / Math.min(w, h_);
+    const k = picture ? Math.min(picture.width / across, picture.height / down) : 0;
+    const fits = k > 1 && (picture.width > picture.height) === (across > down) && shape(picture.width, picture.height) <= shape(across, down) * 1.02;
+    const canvas = fits
+      ? canvasFor(picture, (picture.width - across * k) / 2 + crop.x * k, (picture.height - down * k) / 2 + crop.y * k, crop.width * k, crop.height * k)
+      : stillFrame;
+    picture?.close?.();
     stopCamera();
     read(canvas);
   }
@@ -299,31 +540,37 @@ export function createCamera(ctx, { onleave }) {
     return canvas;
   }
 
+  // As the phone's reader takes it; built without holding up the screen.
+  const jpeg = (canvas) => new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return reject(new Error('Das Foto ist zu groß für dieses Handy.'));
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    }, 'image/jpeg', 0.92);
+  });
+
   async function openImage(chosen) {
+    if (view === 'live') freeze();
     reset();
     stopCamera();
     const control = new AbortController();
     reading = control;
     photo = null;
-    holder.replaceChildren();
     setView('busy', 'Öffne das Foto …');
     let bitmap;
     try {
       if (chosen.size > 40 * 1024 * 1024) throw new Error();
       bitmap = await createImageBitmap(chosen, { imageOrientation: 'from-image' });
     } catch {
-      if (reading === control) setView('failed', 'Dieses Bild lässt sich nicht öffnen.');
+      if (reading === control) { clearPhoto(); workDone(); setView('failed', 'Dieses Bild lässt sich nicht öffnen.'); }
       return;
     }
-    if (reading !== control) return;
+    if (reading !== control) return bitmap.close();
     const canvas = canvasFor(bitmap, 0, 0, bitmap.width, bitmap.height);
     bitmap.close();
     read(canvas);
-  }
-
-  function press() {
-    if (view === 'live') capture();
-    else live();
   }
 
   // ---------------------------------------------------------------- reading
@@ -338,9 +585,10 @@ export function createCamera(ctx, { onleave }) {
     used = [];
     original = false;
     marks = false;
-    layer.replaceChildren(); drawnStage = '';
-    textView.hidden = true;
-    main.hidden = false;
+    colours = null;
+    for (const line of lines) vanish(line, { time: 200 }, () => line.remove());
+    lines = [];
+    closeText(true);
   }
 
   async function read(canvas) {
@@ -348,13 +596,16 @@ export function createCamera(ctx, { onleave }) {
     const control = new AbortController();
     reading = control;
     photo = canvas;
-    holder.replaceChildren(canvas);
+    if (canvas.parentElement !== holder) showPhoto(canvas);
+    progress.firstElementChild.style.scale = '';
     setView('busy', 'Lese den Text …');
-    drawLines();
+    working(0.55, 7);
     const { from, to } = readingLanguages(ctx);
     let nothing = false;
     try {
-      const answer = await ctx.bridge.read(canvas.toDataURL('image/jpeg', 0.92), from, to, {
+      const image = await jpeg(canvas);
+      if (control.signal.aborted) return;
+      const answer = await ctx.bridge.read(image, from, to, {
         signal: control.signal,
         onFound(message) {
           if (!message.units.length) { nothing = true; control.abort(); return; }
@@ -362,6 +613,7 @@ export function createCamera(ctx, { onleave }) {
           marks = true;
           header();
           drawLines();
+          working(0.92, 9);
           const n = message.units.length;
           say(`${n} ${n === 1 ? 'Zeile' : 'Zeilen'} erkannt · übersetze …`);
         },
@@ -373,15 +625,18 @@ export function createCamera(ctx, { onleave }) {
       texts = await withOwnWords(found, to, answer.texts, control.signal);
       if (control.signal.aborted) return;
       marks = false;
-      setView('result', found.from === to ? `Der Text ist schon ${german(to)}. Oben kannst du die Sprache ändern.` : 'Tippe auf eine Zeile');
+      workDone();
+      setView('result', found.from === to ? `Schon auf ${german(to)}. Sprache oben ändern.` : 'Tippe auf eine Zeile');
       drawLines();
     } catch (error) {
       if (reading !== control) return;
-      if (nothing) return setView('failed', 'Kein Text gefunden. Geh näher heran oder mach mehr Licht.');
-      if (error.name === 'AbortError') return;
+      if (!nothing && error.name === 'AbortError') return;
       marks = false;
-      layer.replaceChildren(); drawnStage = '';
-      setView('failed', error.message || 'Das hat nicht geklappt.');
+      found = null;
+      for (const line of lines) vanish(line, { time: 200 }, () => line.remove());
+      lines = [];
+      workDone();
+      setView('failed', nothing ? 'Kein Text gefunden. Geh näher heran oder mach mehr Licht.' : error.message || 'Das hat nicht geklappt.');
     }
   }
 
@@ -408,7 +663,7 @@ export function createCamera(ctx, { onleave }) {
     return check.has && !check.ok;
   };
 
-  // The photo fills the stage as far as its shape allows; the lines lie on it.
+  // The photo lies contained in the stage; the lines' layer exactly on it.
   function place() {
     const width = found?.width || photo.width;
     const height = found?.height || photo.height;
@@ -416,45 +671,51 @@ export function createCamera(ctx, { onleave }) {
     const box = { w: photo.width * k, h: photo.height * k };
     box.x = (stage.clientWidth - box.w) / 2;
     box.y = (stage.clientHeight - box.h) / 2;
-    for (const element of [holder, layer]) Object.assign(element.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
+    Object.assign(layer.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
     return { sx: box.w / width, sy: box.h / height, fx: photo.width / width, fy: photo.height / height };
   }
 
-  let drawnStage = ''; // which lines came in last
-
-  function drawLines() {
+  // A line keeps its element from the mark to the translation, so that the one
+  // turns softly into the other. `moved` after the stage changed its size.
+  function drawLines(moved = false) {
     if (!photo || !stage.clientWidth) return;
     const { sx, sy, fx, fy } = place();
     if (!found) return;
-    const pixels = marks ? null : photo.getContext('2d').getImageData(0, 0, photo.width, photo.height);
     const done = view === 'result';
-    const stageNow = done ? `result ${original}` : marks ? 'marks' : '';
-    const fresh = stageNow !== drawnStage;
-    drawnStage = stageNow;
-    layer.replaceChildren(...found.units.map((unit, i) => {
+    if (done && !colours) {
+      const pixels = photo.getContext('2d').getImageData(0, 0, photo.width, photo.height);
+      colours = found.units.map(({ box: [x, y, w, height], angle }) => coloursOf(pixels, [x * fx, y * fy, w * fx, height * fy], angle || 0));
+    }
+    found.units.forEach((unit, i) => {
       const [x, y, w, height] = unit.box;
       const pad = Math.min(height * sy * 0.16, 6);
-      const block = unit.kind === 'block';
-      const line = h('button', {
-        type: 'button', class: `tr-line${marks ? ' mark' : ''}${block ? ' block' : ''}${done && original ? ' orig' : ''}${done && differs(i) ? ' warn' : ''}`,
-        'data-i': i, dir: 'auto', disabled: !done,
-        'aria-label': done ? `${original ? unit.text : texts[i]}${unit.price ? `, ${unit.price}` : ''}. Mehr zeigen` : unit.text,
-        onclick: () => openLine(i),
-      });
+      const late = Math.min(i * 30, 450);
+      let line = lines[i];
+      const fresh = !line;
+      if (fresh) {
+        line = lines[i] = h('button', { type: 'button', 'data-i': i, dir: 'auto', onclick: () => openLine(i) });
+        layer.append(line);
+      }
+      line.className = `tr-line${marks ? ' mark' : ''}${unit.kind === 'block' ? ' block' : ''}${done && original ? ' orig' : ''}${done && differs(i) ? ' warn' : ''}`;
+      line.disabled = !done;
+      line.setAttribute('aria-label', done ? `${original ? unit.text : texts[i]}${unit.price ? `, ${unit.price}` : ''}. Mehr zeigen` : unit.text);
       Object.assign(line.style, {
         left: `${x * sx - pad}px`, top: `${y * sy - pad}px`, width: `${w * sx + 2 * pad}px`, height: `${height * sy + 2 * pad}px`,
         rotate: `${unit.angle || 0}deg`, padding: `0 ${pad}px`,
       });
-      if (pixels && !original) {
-        const colours = coloursOf(pixels, [x * fx, y * fy, w * fx, height * fy], unit.angle || 0);
-        line.style.background = colours.back;
-        line.style.color = colours.ink;
-        line.append(h('span', {}, texts[i] ?? unit.text));
+      line.style.background = done && !original ? colours[i].back : '';
+      line.style.color = done ? colours[i].ink : '';
+      if (fresh) enter(line, { y: 0, delay: late, time: 320 });
+      if (!done) return;
+      let span = line.firstElementChild;
+      const arrived = !span;
+      if (arrived) line.append(span = h('span', {}, texts[i] ?? unit.text));
+      if (arrived || moved) {
+        span.removeAttribute('style');
+        fit(line);
       }
-      return line;
-    }));
-    for (const line of layer.children) fit(line);
-    if (fresh && stageNow) [...layer.children].forEach((line, i) => enter(line, { y: 6, delay: Math.min(i * 30, 450) }));
+      if (arrived) enter(span, { y: 0, delay: late, time: 320 });
+    });
   }
 
   // Makes the translation fit into the box of the original.
@@ -490,6 +751,7 @@ export function createCamera(ctx, { onleave }) {
   }
 
   function setOriginal(value) {
+    if (view !== 'result') return;
     original = value;
     quiet();
     header();
@@ -574,8 +836,10 @@ export function createCamera(ctx, { onleave }) {
     asking = control;
     const out = h('p', { class: 'tr-answer', dir: 'auto' }, '…');
     const stop = h('button', { type: 'button', class: 'tr-again', onclick: () => control.abort() }, 'Abbrechen');
+    const unseen = box.hidden;
     box.hidden = false;
     box.replaceChildren(h('small', {}, who), out, stop);
+    if (unseen) enter(box);
     let all = '';
     try {
       for await (const piece of ctx.ask(system, text, control.signal)) {
@@ -740,16 +1004,22 @@ export function createCamera(ctx, { onleave }) {
         h('button', { type: 'button', class: 'tr-mainbutton', 'aria-label': 'Neues Foto', onclick: () => live() }, icon('cam', 30)),
         iconButton('copy', 'Alles kopieren', () => copyAll(), 'tr-round tr-cam-side')));
     original = false;
-    main.hidden = true;
-    textView.hidden = false;
-    enter(textView, { y: 48, time: 380 });
+    textOpen = true;
+    el.dataset.text = '';
+    appear(textView, { y: 48, time: 380 });
+    // Once it covers the photo, nothing below is to be reached.
+    after(el, () => { if (textOpen) main.style.visibility = 'hidden'; }, 390);
   }
 
-  function closeText() {
+  function closeText(atOnce = false) {
+    if (!textOpen) return;
+    textOpen = false;
+    delete el.dataset.text;
     asking?.abort();
     quiet();
-    textView.hidden = true;
-    main.hidden = false;
+    main.style.visibility = '';
+    if (atOnce) textView.hidden = true;
+    else vanish(textView, { y: 48 });
     header();
     drawLines();
   }
@@ -787,7 +1057,10 @@ export function createCamera(ctx, { onleave }) {
   return {
     el,
     /** The camera, fresh. */
-    open: () => live(),
+    open() {
+      holder.replaceChildren();
+      live();
+    },
     openImage,
     /** Back on screen: the live picture again, a photo stays. */
     resume() {
@@ -795,16 +1068,22 @@ export function createCamera(ctx, { onleave }) {
       if (view === 'live') startCamera();
     },
     stop() {
+      if (view === 'live') freeze();
       stopCamera();
       quiet();
       closeSheets();
-      if (view === 'busy') { reading?.abort(); reading = null; photo = null; found = null; holder.replaceChildren(); layer.replaceChildren(); drawnStage = ''; setView('live'); }
+      if (view === 'busy') {
+        reset();
+        photo = null;
+        workDone();
+        setView('live');
+      }
     },
     /** True if it went back a step itself. */
     back() {
       if (openSheets.length) { openSheets.at(-1).close(); return true; }
-      if (!textView.hidden) { closeText(); return true; }
-      if (view !== 'live' && view !== 'nocam') { live(); return true; }
+      if (textOpen) { closeText(); return true; }
+      if (taking || (view !== 'live' && view !== 'nocam')) { live(); return true; }
       return false;
     },
   };

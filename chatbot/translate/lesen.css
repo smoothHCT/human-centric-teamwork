@@ -3,42 +3,121 @@
 .tr-reading .tr-scroll { padding-bottom: 12px; }
 
 /* ----------------------------------------------------------------- start */
-.tr-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.tr .tr-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px 8px 20px; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); }
-.tr .tr-tile .tr-icon { width: 30px; height: 30px; margin-bottom: 8px; }
+/* The camera and a file lie over everything, the two tabs below too. */
+.tr .tr-reading { position: static; isolation: auto; }
+.tr .tr-reading > .tr-cam, .tr .tr-reading > .tr-doc { position: absolute; inset: 0; z-index: 3; }
+.tr-doc { background: var(--bg); }
+.tr-start .tr-scroll { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+.tr-reading .tr-start .tr-scroll > .tr-title { align-self: center; padding: 18px 8px 10px; }
+.tr-start .tr-title h1 { font-size: 40px; line-height: 1.15; }
+.tr-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tr .tr-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 100px; padding: 14px 8px; border-radius: 26px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); }
+.tr .tr-tile .tr-icon { width: 30px; height: 30px; margin-bottom: 4px; }
 .tr-tile b { color: var(--label); font-size: 17px; font-weight: 600; }
-.tr-tile small { color: var(--secondary); font-size: 12px; }
-.tr-end { flex: none !important; flex-direction: row !important; align-items: center; gap: 2px; color: var(--secondary); font-size: 13px; }
+.tr-tile small { color: var(--secondary); font-size: 12px; text-align: center; }
+
+.tr-options { padding: 14px 14px 6px; gap: 9px; }
+.tr .tr-options .tr-row { min-height: 48px; padding: 8px 14px 8px 18px; border: 1px solid var(--separator); border-radius: 17px; }
+.tr-options .tr-row b { font-weight: 600; }
+.tr .tr-options .tr-glossary { min-height: 48px; padding: 4px 4px 4px 19px; border: 0; }
+.tr-end { flex: none !important; flex-direction: row !important; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px 0 14px; border: 1px solid var(--separator); border-radius: 999px; font-size: 13px; font-weight: 600; }
 .tr-end em { font-style: normal; }
-.tr-end .tr-icon { width: 18px; height: 18px; }
+.tr-end .tr-icon { width: 16px; height: 16px; }
+
+.tr-job { padding-bottom: 14px; }
+.tr .tr-job .tr-row { border: 0; }
+.tr-job .tr-progress { margin: 0 18px; background: var(--fill); }
+.tr-job .tr-progress i { background: var(--tint); }
+
+.tr .tr-start h4 { margin-top: 10px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.tr .tr-done .tr-row { gap: 12px; min-height: 60px; padding: 10px 14px; border: 0; }
+.tr-done { border-radius: 20px; }
+.tr-type { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--fill); color: var(--tint); font-style: normal; font-size: 10.5px; font-weight: 700; }
+.tr-done .tr-row b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-done .tr-row small { font-size: 12px; }
+.tr-done .tr-row > .tr-icon { color: var(--secondary); }
+.tr-empty { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--secondary); }
 
 /* ---------------------------------------------------------------- camera */
-.tr-cam { background: #140f0c; color: #fff; }
+/* Dark around the picture in both looks; the card below follows the theme. */
+.tr-cam { background: #0e0c14; color: #fff; }
 .tr-cam-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.tr-cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* Around the frame the picture is dimmed: what is bright gets read. */
-.tr-cam-main > .tr-head, .tr-cam-pillrow, .tr-cam-low { position: relative; z-index: 2; background: rgb(12 9 14 / 0.55); }
-.tr-cam-pillrow { flex: none; display: flex; justify-content: center; align-items: center; height: 46px; padding: 0 14px; }
-.tr-cam-pill { max-width: 100%; box-sizing: border-box; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding: 7px 16px; border-radius: 22px; background: rgb(255 255 255 / 0.2); backdrop-filter: blur(20px); text-align: center; font-size: 13px; line-height: 1.25; font-weight: 600; }
-.tr-stage { position: relative; z-index: 1; flex: 1; min-height: 0; }
-.tr-corners { display: none; position: absolute; inset: 8px; border: 1.5px solid rgb(255 255 255 / 0.4); border-radius: 18px; pointer-events: none; }
-.tr-cam[data-view="live"] .tr-corners { display: block; }
-.tr-photo, .tr-lines { position: absolute; }
-.tr-photo canvas { display: block; width: 100%; height: 100%; }
+.tr-cam-main > .tr-head { flex: none; z-index: 2; }
+.tr-cam .tr-head .tr-round { background: none; }
+.tr .tr-cam-right { display: grid; }
+.tr-cam-right > * { grid-area: 1 / 1; transition: opacity 0.25s, visibility 0.25s; }
+.tr .tr-cam-right > .off { visibility: hidden; opacity: 0; }
+.tr .tr-cam .tr-head .tr-round[aria-pressed="true"] { background: #fff; color: #1a1722; }
+.tr .tr-flip { font-size: 14px; font-weight: 700; }
+
+/* The preview, 3 : 4 where the screen allows: what is seen is what is taken. */
+.tr-stage { position: relative; z-index: 1; flex: 1000 1 0px; min-height: 0; max-height: 133.34vw; overflow: hidden; touch-action: none; }
+.tr-cam-video, .tr-photo, .tr-photo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tr-cam-video { object-fit: cover; pointer-events: none; }
+.tr-photo canvas { display: block; object-fit: contain; }
+.tr-photo { pointer-events: none; }
+.tr-photo canvas { transition: opacity 0.3s; }
+.tr-photo canvas.old { opacity: 0.35; }
+.tr-lines { position: absolute; }
+
+/* Four corners frame the text. */
+.tr-corners { position: absolute; inset: 30px 22px 38px; pointer-events: none; transition: opacity 0.3s, scale 0.35s var(--spring); }
+.tr-corners i { position: absolute; width: 42px; height: 42px; border: 0 solid rgb(255 255 255 / 0.92); filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.35)); }
+.tr-corners i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; border-top-left-radius: 16px; }
+.tr-corners i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; border-top-right-radius: 16px; border-color: #c9bcff; }
+.tr-corners i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; border-bottom-left-radius: 16px; border-color: #c9bcff; }
+.tr-corners i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; border-bottom-right-radius: 16px; }
+.tr-cam:not([data-view="live"]) .tr-corners { opacity: 0; scale: 1.05; }
+.tr-cam[data-taking] .tr-corners { scale: 0.95; }
+
+.tr-focus { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 6px rgb(0 0 0 / 0.4); pointer-events: none; }
+.tr-zoom { position: absolute; left: 0; right: 0; bottom: 12px; width: fit-content; margin: auto; padding: 4px 12px; border-radius: 999px; background: rgb(12 9 14 / 0.6); font-size: 13px; font-weight: 600; pointer-events: none; }
+
+.tr-cam-low { flex: 1 0 auto; min-height: 196px; display: grid; grid-template-columns: minmax(0, 1fr); }
+.tr-cam-live, .tr-cam-sheet { grid-area: 1 / 1; }
+.tr-cam-live { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 14px); }
+.tr-cam-hint { margin: 0; font-size: 15px; text-align: center; }
+.tr-cam-tools { display: flex; align-items: center; justify-content: center; gap: 52px; }
+.tr-cam-tools > span { width: 46px; }
+.tr .tr-cam-side { width: 46px; height: 46px; flex: none; }
+.tr .tr-shutter { display: grid; place-items: center; flex: none; width: 80px; height: 80px; padding: 0; border: 4px solid #e9e4ff; border-radius: 50%; transition: scale 0.2s var(--spring), opacity 0.26s; }
+.tr .tr-shutter:disabled { opacity: 0.4; cursor: default; }
+.tr-shutter u { display: block; width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(150deg, #c9bcff, #86309f 45%, #3c1c7a); transition: scale 0.2s var(--spring); }
+.tr-cam[data-taking] .tr-shutter u { scale: 0.8; }
+
+/* The card with what was found. */
+.tr-cam-sheet { align-self: end; display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 10px calc(env(safe-area-inset-bottom) + 10px); padding: 0 14px 8px; border-radius: 28px; background: var(--card); color: var(--label); }
+.tr .tr-cam-grab { width: 100%; height: 20px; padding: 0; display: grid; place-items: center; }
+.tr-cam-grab i { width: 38px; height: 4px; border-radius: 4px; background: var(--separator); }
+.tr-cam-status { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; max-width: 100%; margin-top: -6px; }
+.tr-cam-status .tr-icon { color: var(--secondary); }
+.tr-cam-pill { margin: 0; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; line-height: 1.3; font-weight: 600; text-align: center; }
+.tr-cam-bar { width: 100%; height: 4px; border-radius: 4px; background: var(--fill); overflow: hidden; }
+.tr-cam-bar i { display: block; height: 100%; background: var(--tint); transform-origin: left center; }
+.tr-cam-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.tr-cam-actions > button:not(.tr-cam-side) { flex: 1; max-width: 220px; }
+.tr .tr-cam-actions .tr-cam-side { background: var(--fill); color: var(--tint); }
+.tr .tr-cam-actions .tr-quiet { background: var(--fill); box-shadow: none; padding: 10px 12px; white-space: nowrap; }
+.tr .tr-cam-actions .tr-primary { padding: 10px 12px; white-space: nowrap; }
+.tr-badge-slot { display: flex; justify-content: center; align-items: center; height: 24px; }
 
 .tr .tr-pair { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; }
 .tr .tr-pair i { font-style: normal; opacity: 0.8; }
 .tr .tr-pair button { min-height: 40px; padding: 0 7px; border-radius: 999px; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tr-cam .tr-round[aria-pressed="true"] { background: #fff; color: #1a1722; }
 
 /* A line of the photo: first marked, then written over in the other language. */
 .tr .tr-line { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; margin: 0; border-radius: 5px; text-align: left; line-height: 1.15; letter-spacing: normal; box-shadow: inset 0 -2px 0 rgb(122 92 255 / 0.55); }
 .tr-line span { display: block; flex: none; white-space: nowrap; transform-origin: left center; }
 .tr-line.block { align-items: flex-start; }
 .tr-line.block span { white-space: normal; }
-.tr .tr-line.mark { background: rgb(122 92 255 / 0.2); border-radius: 7px; box-shadow: 0 0 0 1.5px #7a5cff, 0 0 14px rgb(122 92 255 / 0.5); animation: tr-line-mark 1.2s ease-in-out infinite alternate; }
-@keyframes tr-line-mark { to { box-shadow: 0 0 0 1.5px #a993ff, 0 0 20px rgb(122 92 255 / 0.85); } }
+.tr .tr-line { transition: background-color 0.3s, color 0.3s, box-shadow 0.3s, scale 0.2s var(--spring); }
+.tr-line span { transition: opacity 0.25s; }
+.tr .tr-line.mark { background: rgb(122 92 255 / 0.16); border-radius: 8px; box-shadow: none; }
+.tr-line::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px #a993ff, 0 0 16px rgb(122 92 255 / 0.7); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.tr-line.mark::after { animation: tr-line-mark 1.1s ease-in-out infinite alternate; }
+@keyframes tr-line-mark { from { opacity: 0.35; } to { opacity: 1; } }
 .tr .tr-line.orig { background: transparent; }
+.tr-line.orig span { opacity: 0; }
 .tr .tr-line.warn { box-shadow: inset 0 -3px 0 #f0892b; }
 .tr .tr-line.tap, .tr .tr-line.saying { z-index: 2; background: #5a43cf !important; color: #fff !important; box-shadow: 0 0 0 3px #fff, 0 8px 20px rgb(60 40 160 / 0.45); }
 .tr .tr-line.orig.tap, .tr .tr-line.orig.saying { background: rgb(90 67 207 / 0.3) !important; }
@@ -49,32 +128,18 @@
 .tr .tr-again { min-height: 40px; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--tint); align-self: center; }
 .tr .tr-nocam .tr-again { color: #fff; opacity: 0.85; }
 
-.tr-cam-low { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px calc(env(safe-area-inset-bottom) + 10px); }
-.tr-switcher { display: flex; align-items: center; gap: 8px; max-width: 100%; }
-.tr-segment { display: flex; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.18); min-width: 0; }
-.tr .tr-segment button { padding: 8px 20px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tr .tr-segment button[aria-pressed="true"] { background: #fff; color: #1a1722; }
-.tr .tr-astext { display: flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / 0.18); font-size: 13px; font-weight: 600; }
-.tr .tr-astext .tr-icon { width: 18px; height: 18px; }
-.tr-badge-slot { display: flex; justify-content: center; align-items: center; height: 24px; }
-.tr-cam-tools { display: flex; align-items: center; justify-content: center; gap: 52px; }
-.tr .tr-cam-side { width: 46px; height: 46px; }
-.tr-cam-low .tr-cam-side { background: rgb(255 255 255 / 0.14); }
-.tr .tr-shutter { display: grid; place-items: center; flex: none; width: 78px; height: 78px; padding: 0; border: 3px solid #fff; border-radius: 50%; }
-.tr-shutter u { display: block; width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(160deg, #86309f, #3c1c7a); transition: all 0.2s var(--spring); }
-.tr-cam[data-view="busy"] .tr-shutter u { width: 28px; height: 28px; border-radius: 8px; }
-.tr-caption { height: 15px; font-size: 12px; line-height: 15px; opacity: 0.85; }
-
-/* A low screen (held sideways): less room for what is below. */
-@media (max-height: 520px) {
-  .tr-cam-low { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-  .tr-caption { display: none; }
-  .tr-cam-pillrow { height: 34px; }
+/* A low screen (held sideways): the picture left, the rest beside it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tr-cam-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr); }
+  .tr-cam-main > .tr-head { grid-column: 1 / -1; }
+  .tr-stage { max-height: none; }
+  .tr-cam-low { min-height: 0; overflow-y: auto; }
+  .tr-cam-sheet { align-self: center; }
 }
 
 /* ------------------------------------------------------------------ text */
 @media (max-height: 520px) { .tr-thumb-box { display: none; } }
-.tr-text { color: var(--label); background: var(--bg); }
+.tr .tr-cam > .tr-text { position: absolute; inset: 0; z-index: 3; color: var(--label); background: var(--bg); }
 .tr-text .tr-scroll { padding-bottom: 8px; }
 .tr-thumb-box { display: flex; justify-content: center; padding: 8px 0 6px; }
 .tr-thumb { display: block; max-width: 72%; max-height: 190px; width: auto; height: auto; border-radius: 8px; rotate: -1.6deg; box-shadow: 0 18px 34px rgb(20 8 50 / 0.35); }
@@ -124,7 +189,7 @@
 /* ----------------------------------------------------------------- files */
 .tr-doc .tr-title h1 { font-size: 30px; line-height: 1.15; }
 .tr-progress { height: 5px; flex: none; margin: 0 4px; border-radius: 5px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
-.tr-progress i { display: block; height: 100%; border-radius: 5px; background: #fff; transition: width 0.3s; }
+.tr-progress i { display: block; height: 100%; border-radius: 5px; background: #fff; transform-origin: left center; transition: scale 0.4s var(--spring); }
 .tr-status { margin: 0; padding: 0 10px; text-align: center; color: #fff; font-size: 13px; text-shadow: 0 1px 6px rgb(30 0 60 / 0.4); }
 .tr-setup { display: flex; flex-direction: column; gap: 14px; }
 .tr-setup:empty, .tr-checks:empty { display: none; }
@@ -141,6 +206,3 @@
 .tr-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tr-actions { flex: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px calc(env(safe-area-inset-bottom) + 14px); }
 .tr .tr-actions button { min-height: 48px; padding: 0 16px; white-space: nowrap; font-size: 14px; }
-
-/* Under the rising camera everything turns dark too: no light strip above it. */
-.tr:has(.tr-reading:not([hidden]) > .tr-cam:not([hidden])) { background: #140f0c; }

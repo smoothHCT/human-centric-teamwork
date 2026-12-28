@@ -377,7 +377,7 @@ class MainActivity : Activity() {
         // (Not the age question at the first start: there, back leaves the app.)
         // The page's own views go back first (window.appBack), then its sheets.
         const val CLOSE_SHEET = "(() => { if (window.appBack?.()) return true; " +
-            "const sheet = document.querySelector('dialog[open]:not([data-required])'); " +
+            "const sheet = [...document.querySelectorAll('dialog[open]:not([data-required])')].pop(); " +
             "sheet?.close(); return !!sheet; })()"
     }
 }

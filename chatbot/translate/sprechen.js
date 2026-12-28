@@ -1,7 +1,11 @@
 // "Sprechen": two people, two languages, one phone. Google's translator does the
 // translating (ctx.words.translate, ctx.bridge); the model only says a sentence
 // more simply when asked (ctx.ask).
-import { after, EASE, enter, still, h, icon, iconButton, head, sky, badge, sheet } from './ui.js';
+//
+// The screen stays put: head, the two languages, what was said, and one big
+// button. Its parts are made once and only changed, so nothing flickers and
+// what moves can move on. Face to face lies over it.
+import { after, EASE, enter, still, h, icon, iconButton, topBar, sky, badge } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
 
@@ -9,15 +13,17 @@ const SAVED = 'Das Gespräch wird auf diesem Handy gespeichert.';
 const NOT_SAVED = 'Das Gespräch wird nicht gespeichert.';
 const NO_SAVING = 'Nicht speichern';
 const INTERPRETER = 'Bei Diagnose oder Unterschrift: Dolmetscher verlangen, nicht Kinder übersetzen lassen.';
+const HOLD_MS = 450; // held this long, letting go ends the sentence
 // What an interpreter should be there for: health, signatures, offices, courts.
 const SERIOUS = /(?<!\p{L})(?:diagnos|befund|unterschr(?:ei|ie)b|unterschrift|unterzeichn|einwillig|vollmacht|operation|operier|therapie|medikament|krankheit|krankenhaus|klinik|(?:haus|zahn|kinder|fach|frauen|augen|not)?(?:arzt|ärzt)|amt(?!\p{L})|ämter|(?:jugend|sozial|finanz|arbeits|bürger|standes|ausländer|ordnungs|gesundheits|wohnungs|einwohnermelde)amt|jobcenter|behörde|asyl|abschieb|polizei|anwalt|anwält|richter|amtsgericht|vor gericht|gerichtstermin|\p{L}*vertrag(?!en)|kündigung)/iu;
 
 const SIMPLER = (language) => `Du formulierst einen Satz einfacher, damit man ihn leicht versteht und gut übersetzen kann. Antworte nur mit dem einfacheren Satz auf ${language}, ohne Anführungszeichen und ohne Erklärung. Behalte alle Zahlen, Uhrzeiten, Daten, Preise und Namen genau bei. Füge nichts hinzu und lass nichts Wichtiges weg.`;
 
 // The model's answer without a mood tag or quotes around it.
-const tidy = (text) => text.replace(/\[[a-z_]+\]/gi, '').trim().replace(/^["„“»«]+|["„“”»«]+$/g, '').trim();
+const tidy = (text) => text.replace(/\[[a-z_]+\]/gi, '').trim().replace(/^["„“”»«]+|["„“”»«]+$/g, '').trim();
 const germanOf = (item) => (item.from === 'de' ? item.source : item.to === 'de' ? item.target ?? '' : '');
 const size = (text) => (text.length <= 40 ? 'tr-big' : text.length <= 100 ? 'tr-mid-size' : 'tr-small');
+const clock = (at) => new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 // Large type gets smaller until no word has to be torn apart.
 function fit(node) {
   node.style.fontSize = '';
@@ -26,20 +32,152 @@ function fit(node) {
   node.style.overflowWrap = '';
 }
 
+// The light in the big button: soft bands that breathe, and grow with the voice
+// while it listens. One small canvas that only runs while somebody can see it.
+const BANDS = [ // [by day, by night, up or down, thickness, speed, start]
+  ['#f0559d', '#ff7fc0', -0.15, 0.17, 0.62, 0],
+  ['#8a55ee', '#a78bff', -0.07, 0.19, 0.55, 1.3],
+  ['#4b46d6', '#6b73ff', 0.02, 0.17, 0.71, 2.6],
+  ['#1f7fe8', '#3f9bff', 0.09, 0.18, 0.58, 3.7],
+  ['#12afc8', '#5ed8e6', 0.16, 0.14, 0.66, 4.9],
+];
+const STEPS = 36;
+
+function createWave(canvas, halo, night) {
+  const brush = canvas.getContext('2d');
+  let frame = 0;
+  let before = 0;
+  let painted = 0;
+  let phase = 1.7;
+  let level = 0;
+  let loud = 0; // what the microphone says
+  let hot = 0; // 0 resting … 1 listening
+  let listening = false;
+  let fills = null; // the gradients for this size and light
+  let made = '';
+
+  function prepare() {
+    const ratio = Math.min(2.5, window.devicePixelRatio || 1);
+    const width = Math.round(canvas.clientWidth * ratio);
+    const height = Math.round(canvas.clientHeight * ratio);
+    if (!width || !height) return false;
+    const dark = night();
+    const want = `${width} ${height} ${dark}`;
+    if (made === want) return true;
+    made = want;
+    canvas.width = width;
+    canvas.height = height;
+    const fill = (colour) => {
+      const across = brush.createLinearGradient(width * 0.07, 0, width * 0.93, 0);
+      across.addColorStop(0, `${colour}00`);
+      across.addColorStop(0.3, colour);
+      across.addColorStop(0.7, colour);
+      across.addColorStop(1, `${colour}00`);
+      return across;
+    };
+    fills = { dark, bands: BANDS.map(([day, dusk]) => fill(dark ? dusk : day)), core: fill('#ffffff') };
+    return true;
+  }
+
+  // One lens: thin at both ends, its middle swinging slowly.
+  function lens(fill, alpha, up, thick, at, strength) {
+    const { width, height } = canvas;
+    const top = [];
+    const low = [];
+    for (let i = 0; i <= STEPS; i++) {
+      const u = i / STEPS;
+      const ends = Math.sin(Math.PI * u) ** 1.7;
+      const middle = height / 2 + ends * height * (up * (0.4 + 0.8 * strength) + Math.sin(u * 5.8 + at) * (0.05 + 0.13 * strength));
+      const half = ends * height * thick * (0.3 + 0.85 * strength) * (0.7 + 0.3 * Math.sin(u * 8.1 - at * 0.8));
+      const x = width * (0.07 + 0.86 * u);
+      top.push([x, middle - half]);
+      low.push([x, middle + half * 0.8]);
+    }
+    brush.globalAlpha = alpha;
+    brush.fillStyle = fill;
+    brush.beginPath();
+    top.forEach(([x, y], i) => (i ? brush.lineTo(x, y) : brush.moveTo(x, y)));
+    for (let i = STEPS; i >= 0; i--) brush.lineTo(low[i][0], low[i][1]);
+    brush.fill();
+  }
+
+  function paint() {
+    if (!prepare()) return;
+    const strength = 0.38 + 0.62 * hot * (0.35 + 0.65 * level);
+    brush.globalCompositeOperation = 'source-over';
+    brush.clearRect(0, 0, canvas.width, canvas.height);
+    brush.globalCompositeOperation = fills.dark ? 'lighter' : 'multiply';
+    BANDS.forEach(([, , up, thick, speed, start], i) => {
+      const at = phase * speed * 2 + start;
+      lens(fills.bands[i], fills.dark ? 0.15 : 0.12, up, thick * 1.75, at, strength); // the soft edge
+      lens(fills.bands[i], fills.dark ? 0.55 : 0.48, up, thick, at, strength);
+    });
+    brush.globalCompositeOperation = 'source-over';
+    lens(fills.core, fills.dark ? 0.62 : 0.75, 0.01, 0.055, phase * 1.4 + 0.8, strength);
+    brush.globalAlpha = 1;
+  }
+
+  function glow() {
+    halo.style.opacity = (hot * (0.5 + 0.5 * level)).toFixed(3);
+    halo.style.scale = (1 + hot * level * 0.1).toFixed(3);
+  }
+
+  function step(now) {
+    frame = requestAnimationFrame(step);
+    const passed = before ? Math.min(0.1, (now - before) / 1000) : 0.016;
+    before = now;
+    // Quickly up, slowly down: the voice is followed without flicker.
+    const want = listening ? loud : 0;
+    level += (want - level) * (1 - Math.exp(-passed / (want > level ? 0.06 : 0.26)));
+    hot += ((listening ? 1 : 0) - hot) * (1 - Math.exp(-passed / 0.28));
+    phase += passed * (0.55 + 1.2 * hot + 1.4 * level);
+    glow();
+    if (hot < 0.02 && now - painted < 30) return; // at rest half as often
+    painted = now;
+    paint();
+  }
+
+  return {
+    listen(on) {
+      listening = on;
+      if (!on) loud = 0;
+    },
+    level(value) { loud = Math.max(0, Math.min(1, value)); },
+    /** `moving` false: nothing runs. */
+    run(moving) {
+      if (moving) {
+        if (!frame) { before = 0; frame = requestAnimationFrame(step); }
+        return;
+      }
+      cancelAnimationFrame(frame);
+      frame = 0;
+    },
+    /** One picture, where nothing is to move. */
+    still() {
+      hot = listening ? 1 : 0;
+      level = 0;
+      glow();
+      paint();
+    },
+  };
+}
+
 export function createSpeaking(ctx) {
   const el = h('div', { class: 'tr-screen tr-speak' });
   let view = 'start'; // 'start' | 'talk' | 'face'
+  let typing = false; // the text field instead of the big button
   let talk = newTalk();
   let hearing = null; // {who, text} while the microphone is open
   let voice = null; // {key} while something is read aloud
   let shown = false;
+  let covered = false; // a panel lies over this screen
   let watched = false;
   let toastText = '';
   let toastTimer = 0;
   let toEnd = false; // the conversation scrolls to the newest after the next drawing
-  let drawnView = '';
+  let reveal = null; // the sentence whose buttons have just opened
   let nextKey = 0;
-  const dialogs = new Set(); // our own sheets and signs
+  const dialogs = new Set(); // our own signs
   const cards = new Map(); // language → the saving sentences in it
 
   function newTalk() {
@@ -55,11 +193,18 @@ export function createSpeaking(ctx) {
   function toast(text) {
     toastText = text;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastText = ''; el.querySelector('.tr-toast')?.remove(); }, 6000);
-    el.querySelector('.tr-toast')?.remove();
-    const said = h('p', { class: 'tr-toast', role: 'status' }, text);
-    el.append(said);
-    enter(said, { y: 10 });
+    let said = el.querySelector('.tr-toast:not(.tr-gone)');
+    if (!said) {
+      said = h('p', { class: 'tr-toast', role: 'status' });
+      el.append(said);
+      enter(said, { y: -10 });
+    }
+    said.textContent = text;
+    toastTimer = setTimeout(() => {
+      toastText = '';
+      said.classList.add('tr-gone');
+      after(el, () => said.remove(), 260);
+    }, 6000);
   }
 
   // ---------------------------------------------------------------- reading aloud
@@ -106,30 +251,31 @@ export function createSpeaking(ctx) {
     toEnd = true;
     draw();
     ctx.ears.listen(langOf(who), {
-      mic: ({ state, level = 0, error = '' }) => {
+      mic: ({ state, level = 0, error = '', refused = false }) => {
         if (hearing !== session) return;
-        if (state !== 'off') return el.querySelector('.tr-mic.tr-on')?.style.setProperty('--level', level);
+        if (state !== 'off') return pills.forEach((pill) => pill.wave.level(level));
         hearing = null;
         if (error) toast(error);
-        else if (session.text) return submit(session.who, session.text);
-        else toast('Ich habe nichts gehört. Tippe nochmal aufs Mikrofon.');
+        else if (session.text) return submit(session.who, session.text, {}, true);
+        else if (!refused) toast('Ich habe nichts gehört. Tippe nochmal.');
         settle();
       },
       heard: (text, final) => {
         if (hearing !== session) return;
         session.text = text;
         if (!final) {
-          const live = el.querySelector('.tr-live-text');
-          if (live) {
-            live.textContent = text;
-            live.classList.remove('tr-faint');
-          }
-          scrollToEnd();
+          flip(() => {
+            for (const live of el.querySelectorAll('.tr-speak .tr-live-text:not(.tr-ghost *)')) {
+              live.textContent = text;
+              live.classList.remove('tr-faint');
+            }
+            scrollToEnd();
+          });
           return;
         }
         hearing = null;
-        if (text) return submit(session.who, text);
-        toast('Ich habe nichts verstanden. Tippe nochmal aufs Mikrofon.');
+        if (text) return submit(session.who, text, {}, true);
+        toast('Ich habe nichts verstanden. Tippe nochmal.');
         settle();
       },
     });
@@ -142,12 +288,13 @@ export function createSpeaking(ctx) {
     // Should none come, what was heard so far is taken after all.
     if (session && !session.ending && ctx.ears?.finish) {
       session.ending = true;
+      draw();
       ctx.ears.finish();
       setTimeout(() => { if (hearing === session) finishHearing(); }, 2500);
       return;
     }
     dropHearing();
-    if (session?.text) return submit(session.who, session.text);
+    if (session?.text) return submit(session.who, session.text, {}, true);
     settle();
   }
 
@@ -157,7 +304,7 @@ export function createSpeaking(ctx) {
     ctx.ears?.stop();
   }
 
-  // Nothing said yet: back to the two big names.
+  // Nothing said yet: back to the start.
   function settle() {
     if (view === 'talk' && !talk.items.length && !hearing) view = 'start';
     draw();
@@ -165,10 +312,16 @@ export function createSpeaking(ctx) {
 
   // ---------------------------------------------------------------- translating
 
-  function submit(who, source, extra = {}) {
+  // `spoken`: the card that showed the words while they were said becomes the
+  // card of this sentence, so nothing leaves and comes again.
+  function submit(who, source, extra = {}, spoken = false) {
     const first = !talk.items.length && !talk.saved;
     if (first) Object.assign(talk, { me: prefs().me, other: prefs().other });
     const item = { key: ++nextKey, who, from: langOf(who), to: langOf(opposite(who)), source, ...extra };
+    if (spoken && live?.isConnected) {
+      turnCache.set(item, { node: live, mark: mark() });
+      live = null;
+    }
     talk.items.push(item);
     if (first) showSaving(talk);
     if (view === 'start') view = 'talk';
@@ -254,6 +407,9 @@ export function createSpeaking(ctx) {
     draw();
   }
 
+  // What a note about saving depends on.
+  const savingState = () => talk.card && [talk.card.lang, Boolean(talk.card.texts), Boolean(talk.card.failed), talk.noSave].join();
+
   function savingCard() {
     const card = talk.card;
     if (!card) return null;
@@ -282,14 +438,17 @@ export function createSpeaking(ctx) {
       for await (const part of ctx.ask(SIMPLER(german(item.from)), item.source, abort.signal)) {
         if (abort.signal.aborted) break;
         item.simpler.text += part;
-        const live = el.querySelector('.tr-simpler-text');
-        if (live) live.textContent = tidy(item.simpler.text);
-        scrollToEnd();
+        flip(() => {
+          const writing = inner.querySelector('.tr-simpler-text');
+          if (writing) writing.textContent = tidy(item.simpler.text);
+          scrollToEnd();
+        });
       }
       if (abort.signal.aborted || mine !== talk) return;
       const text = tidy(item.simpler.text);
       if (!text) throw new Error('Es kam keine Antwort.');
       item.simpler = null;
+      item.open = false;
       submit(item.who, text, { simple: true, original: item.original ?? item.source, from: item.from, to: item.to });
     } catch (error) {
       if (!abort.signal.aborted) {
@@ -316,24 +475,68 @@ export function createSpeaking(ctx) {
   const chip = (label, onclick, iconName, extra = {}) =>
     h('button', { type: 'button', class: 'tr-chip', onclick, ...extra }, iconName && icon(iconName, 15), label);
 
-  function micButton(who, cls = '') {
-    const active = hearing?.who === who;
-    const lang = langOf(who);
-    const label = active ? 'Fertig, mit Google übersetzen' : `${german(lang)} sprechen, mit Google übersetzen`;
-    return h('button', {
-      type: 'button', class: `tr-mic ${cls}${active ? ' tr-on' : ''}`, 'data-who': who,
-      'aria-label': label, title: label, onclick: () => listen(who),
-    }, icon(active ? 'stop' : 'mic', 30));
+  // The big button: a tap starts and the next one ends; held, it listens as long
+  // as it is held. The other one's words end here too.
+  function createPill() {
+    const canvas = h('canvas', { class: 'tr-wave', 'aria-hidden': 'true' });
+    const halo = h('span', { class: 'tr-halo', 'aria-hidden': 'true' });
+    let press = null;
+    const button = h('button', {
+      type: 'button', class: 'tr-mic tr-talk', 'data-who': 'me',
+      onpointerdown: (event) => {
+        if (event.button) return;
+        press = null;
+        if (hearing) return;
+        press = { at: performance.now() };
+        listen('me');
+      },
+      onpointerup: () => {
+        if (press && hearing && performance.now() - press.at >= HOLD_MS) finishHearing();
+      },
+      onpointercancel: () => { press = null; },
+      onclick: (event) => {
+        // This click belongs to the press that started the listening.
+        const started = press && event.detail;
+        press = null;
+        if (started) return;
+        if (hearing) finishHearing(); else listen('me');
+      },
+      oncontextmenu: (event) => event.preventDefault(),
+    }, halo, h('span', { class: 'tr-shell' }), h('span', { class: 'tr-lit' }), canvas);
+    return { el: button, wave: createWave(canvas, halo, () => Boolean(el.closest('.tr.night'))) };
   }
 
-  const languageButton = (who) => {
-    const code = langOf(who);
+  function paintPill(pill) {
+    const who = hearing?.who ?? 'me';
+    const label = hearing ? 'Fertig, mit Google übersetzen' : `${german(langOf(who))} sprechen, mit Google übersetzen`;
+    pill.el.dataset.who = who;
+    pill.el.classList.toggle('tr-on', Boolean(hearing));
+    pill.el.setAttribute('aria-label', label);
+    pill.el.title = label;
+    pill.wave.listen(Boolean(hearing) && !hearing.ending);
+  }
+
+  // The waves move only where somebody sees them.
+  function runWaves() {
+    for (const pill of pills) {
+      const onScreen = shown && !document.hidden && !covered && !dialogs.size && pill.el.isConnected
+        && (pill === facePill ? view === 'face' : view !== 'face' && !typing);
+      const quiet = still(el);
+      pill.wave.run(onScreen && !quiet);
+      if (onScreen && quiet) pill.wave.still();
+    }
+  }
+
+  // The other one's own, small, with their language in their own words.
+  function otherMic() {
+    const lang = langOf('other');
+    const on = hearing?.who === 'other';
+    const label = on ? 'Fertig, mit Google übersetzen' : `${german(lang)} sprechen, mit Google übersetzen`;
     return h('button', {
-      type: 'button', class: 'tr-lang', 'data-who': who,
-      'aria-label': `${who === 'me' ? 'Deine Sprache' : 'Sprache des Gegenübers'}: ${german(code)}. Ändern`,
-      onclick: () => choose(who),
-    }, h('span', { dir: 'auto', lang: code }, own(code)), icon('down', 18));
-  };
+      type: 'button', class: `tr-mic tr-theirs-mic${on ? ' tr-on' : ''}`, 'data-who': 'other',
+      'aria-label': label, title: label, onclick: () => listen('other'),
+    }, icon(on ? 'stop' : 'mic', 17), h('span', { dir: 'auto', lang }, own(lang)));
+  }
 
   async function choose(who) {
     dropHearing();
@@ -348,10 +551,16 @@ export function createSpeaking(ctx) {
     hush();
     settle();
     ctx.prefs.set({ me: prefs().other, other: prefs().me });
-    // The two names change places: each comes from where the other was.
-    el.querySelectorAll('.tr-lang').forEach((name, i) => enter(name, { y: i ? -34 : 34, time: 420 }));
-    el.querySelector('[aria-label="Sprachen tauschen"] svg')?.animate?.(
-      still(el) ? [] : [{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 420, easing: EASE });
+    if (still(el) || view === 'face') return;
+    // The two names pass each other on the way to their new places.
+    const [left, right] = [names.me, names.other];
+    const way = (right.parentElement.offsetLeft - left.parentElement.offsetLeft) * 0.45;
+    // Never quite gone, so that there is no blink on the way.
+    for (const [name, from] of [[left, way], [right, -way]]) {
+      name.animate([{ translate: `${from}px 0px`, opacity: 0.35 }, { translate: '0px 0px', opacity: 1 }], { duration: 380, easing: EASE });
+    }
+    swapButton.querySelector('svg').animate([{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 380, easing: EASE });
+    dock.querySelector('.tr-theirs-mic')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 380, easing: EASE });
   }
 
   function face(open) {
@@ -361,51 +570,102 @@ export function createSpeaking(ctx) {
     draw();
   }
 
-  const speakSwitch = () => {
-    const on = prefs().speak;
-    const label = on ? 'Vorlesen ist an' : 'Vorlesen ist aus';
-    return h('button', {
-      type: 'button', class: `tr-side tr-speak-switch${on ? '' : ' tr-off'}`, 'aria-label': label, title: label, 'aria-pressed': String(on),
-      onclick: () => {
-        if (on) hush();
-        ctx.prefs.set({ speak: !on });
-        toast(on ? 'Vorlesen ist aus.' : 'Vorlesen ist an.');
-      },
-    }, icon('sound', 23));
-  };
+  // ---------------------------------------------------------------- the parts of the screen
 
-  const keysButton = () => iconButton('keys', 'Tippen', type, 'tr-side tr-keys');
-
-  const panelButtons = () => [
-    iconButton('clock', 'Verlauf', () => { dropHearing(); settle(); ctx.panel('history'); }),
-    iconButton('dots', 'Mehr', () => { dropHearing(); settle(); ctx.panel('settings'); }),
-  ];
-
-  const background = (colour, height) => {
+  const backdrop = (colour, cls) => {
     const layer = sky(colour, 0);
-    layer.style.setProperty('--h', height);
+    layer.classList.add(cls);
     return layer;
   };
 
-  // ---------------------------------------------------------------- the start
+  const endButton = h('button', { type: 'button', class: 'tr-newtalk', 'aria-label': 'Gespräch beenden', onclick: () => end() }, icon('plus', 15), 'Neues Gespräch');
+  const bar = topBar(ctx, { center: endButton });
+  // Menu, packs and history: the microphone does not stay open behind them.
+  bar.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button && button !== endButton) { dropHearing(); settle(); }
+  }, true);
 
-  function startView() {
-    let on = 0;
-    try { on = (ctx.words.packs?.() ?? []).filter((pack) => pack.on).length; } catch { /* none */ }
-    return [
-      background('blue', 'calc(var(--top, 0px) + min(402px, 52%))'),
-      head({ onleft: ctx.close, right: panelButtons() }),
-      h('div', { class: 'tr-half' }, languageButton('other'), micButton('other', 'tr-white')),
-      h('div', { class: 'tr-mid' },
-        iconButton('swap', 'Sprachen tauschen', swap, 'tr-pill'),
-        h('button', { type: 'button', class: 'tr-pill tr-packs', onclick: () => ctx.panel('packs') },
-          icon('cube', 17), on === 1 ? '1 Paket' : on ? `${on} Pakete` : 'Pakete'),
-        iconButton('flip', 'Gegenüber-Ansicht', () => face(true), 'tr-pill')),
-      h('div', { class: 'tr-low' },
-        !ctx.bridge.available && h('p', { class: 'tr-note' }, 'Übersetzen geht nur in der App.'),
-        languageButton('me'),
-        h('div', { class: 'tr-tools' }, speakSwitch(), micButton('me'), keysButton())),
-    ];
+  const names = {};
+  const column = (who) => {
+    names[who] = h('span', { dir: 'auto' });
+    return h('button', { type: 'button', class: 'tr-lang', 'data-who': who, onclick: () => choose(who) },
+      h('small', {}, who === 'me' ? 'Du' : 'Gegenüber'), names[who]);
+  };
+  const swapButton = iconButton('swap', 'Sprachen tauschen', swap, 'tr-swap');
+  swapButton.querySelector('svg').style.transformOrigin = '50% 50%';
+  const languages = h('div', { class: 'tr-langs' }, column('me'), swapButton, column('other'));
+
+  const word = h('h1', {});
+  const under = h('p', { class: 'tr-hello-sub' });
+  const packs = h('button', { type: 'button', class: 'tr-packs', onclick: () => ctx.panel('packs') });
+  const empty = h('div', { class: 'tr-hello' }, word, under, packs,
+    !ctx.bridge.available && h('p', { class: 'tr-note' }, 'Übersetzen geht nur in der App.'));
+
+  const inner = h('div', { class: 'tr-flow-in' });
+  const flow = h('div', { class: 'tr-flow' }, inner);
+  const body = h('div', { class: 'tr-body' }, empty, flow);
+
+  const dockPill = createPill();
+  const facePill = createPill();
+  const pills = [dockPill, facePill];
+  const theirSlot = h('div', { class: 'tr-slot' });
+  const hint = h('p', { class: 'tr-say-hint', 'aria-hidden': 'true' });
+  const speakRow = h('div', { class: 'tr-speakrow' },
+    h('div', { class: 'tr-trio' },
+      iconButton('flip', 'Gegenüber-Ansicht', () => face(true), 'tr-side'),
+      dockPill.el,
+      iconButton('keys', 'Tippen', () => setTyping(true), 'tr-side tr-keys')),
+    h('div', { class: 'tr-under-pill' }, theirSlot, hint));
+
+  // Typing: who writes, the field, and the way back to speaking.
+  let writer = 'me';
+  const field = h('textarea', { class: 'tr-field', rows: '1', maxlength: '2000', 'aria-label': 'Text zum Übersetzen', placeholder: 'Text eingeben', dir: 'auto' });
+  const send = h('button', { type: 'submit', class: 'tr-send', 'aria-label': 'Mit Google übersetzen', title: 'Mit Google übersetzen' }, icon('send', 22));
+  send.disabled = true;
+  const grow = () => {
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(130, field.scrollHeight)}px`;
+  };
+  field.addEventListener('input', () => { send.disabled = !field.value.trim(); grow(); });
+  const ways = ['me', 'other'].map((side) => h('button', {
+    type: 'button', 'data-who': side,
+    onclick: () => { writer = side; paintWays(); field.focus(); },
+  }));
+  const paintWays = () => ways.forEach((way) => {
+    const side = way.dataset.who;
+    way.setAttribute('aria-pressed', String(side === writer));
+    way.textContent = `${own(langOf(side))} → ${own(langOf(opposite(side)))}`;
+  });
+  const form = h('form', {
+    onsubmit: (event) => {
+      event.preventDefault();
+      const text = field.value.trim();
+      if (!text) return;
+      field.value = '';
+      send.disabled = true;
+      grow();
+      field.blur(); // the keyboard goes, the answer is to be seen
+      hush();
+      submit(writer, text);
+    },
+  }, iconButton('mic', 'Zurück zum Sprechen', () => setTyping(false), 'tr-side tr-back'), field, send);
+  field.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
+  });
+  const typeBox = h('div', { class: 'tr-write' }, h('div', { class: 'tr-ways', role: 'group', 'aria-label': 'Richtung' }, ways), form);
+  const dock = h('div', { class: 'tr-dock' }, speakRow, typeBox);
+
+  el.append(backdrop('blue', 'tr-sky-start'), backdrop('blue', 'tr-sky-talk'), bar, languages, body, dock);
+
+  function setTyping(on) {
+    dropHearing();
+    typing = on;
+    toEnd = true;
+    if (!on) field.blur();
+    settle();
+    if (on) field.focus();
+    keyboard();
   }
 
   // ---------------------------------------------------------------- the conversation
@@ -445,80 +705,222 @@ export function createSpeaking(ctx) {
       h('small', {}, 'Datum im Original prüfen: ', h('q', { dir: 'auto' }, item.original ?? item.source))));
   }
 
-  function actions(item, latest) {
-    const playing = voice?.key === item.key;
-    const again = () => readOrStop(item.target, item.to, item.key);
-    const copy = () => { ctx.copy(item.target); toast('Kopiert.'); };
-    if (!latest && !item.open) {
-      return h('div', { class: 'tr-tags' },
-        iconButton(playing ? 'stop' : 'sound', playing ? 'Vorlesen anhalten' : 'Nochmal vorlesen', again, 'tr-chip tr-only-icon'),
-        iconButton('copy', 'Kopieren', copy, 'tr-chip tr-only-icon'),
-        iconButton('dots', 'Mehr zu diesem Satz', () => { item.open = true; draw(); }, 'tr-chip tr-only-icon'));
-    }
+  // What is not needed all the time waits behind the three dots.
+  function actions(item) {
     const mine = item.who === 'me';
-    return h('div', { class: 'tr-tags' },
-      chip(playing ? 'Stopp' : 'Nochmal', again, playing ? 'stop' : 'sound'),
-      chip('Kopieren', copy, 'copy'),
+    return h('div', { class: 'tr-tags tr-actions' },
+      chip('Kopieren', () => { ctx.copy(item.target); toast('Kopiert.'); }, 'copy'),
       mine && chip('Einfacher sagen', () => simplify(item), null, { disabled: busyModel() }),
       mine && chip('Selbst sagen', () => sign(item, true)));
   }
 
-  function bubble(item, latest) {
-    const cls = `tr-turn${item.who === 'other' ? ' tr-theirs' : ''}`;
+  function tools(item) {
+    const playing = voice?.key === item.key;
+    const more = iconButton('dots', 'Mehr zu diesem Satz', () => {
+      const open = !item.open;
+      for (const other of talk.items) other.open = false;
+      item.open = open;
+      if (open) reveal = item;
+      draw();
+    }, 'tr-tool tr-more');
+    more.setAttribute('aria-expanded', String(Boolean(item.open)));
+    return h('span', { class: 'tr-tools' },
+      iconButton(playing ? 'stop' : 'sound', playing ? 'Vorlesen anhalten' : 'Nochmal vorlesen',
+        () => readOrStop(item.target, item.to, item.key), `tr-tool${playing ? ' tr-playing' : ''}`),
+      more);
+  }
+
+  const meta = (item, end = item.state === 'done' && !item.simpler && tools(item)) => h('p', { class: 'tr-meta' },
+    h('span', {}, `${item.who === 'me' ? 'Für dein Gegenüber' : 'Für dich'}${item.at ? ` · ${clock(item.at)}` : ''}`),
+    end);
+
+  // The words of a new translation arrive one after the other.
+  function write(node, text) {
+    const parts = text.split(/(\s+)/);
+    if (still(el) || parts.length > 160) { node.textContent = text; return; }
+    const step = Math.min(34, 420 / parts.length);
+    node.replaceChildren(...parts.map((part, i) => {
+      if (!part.trim()) return document.createTextNode(part);
+      const piece = h('span', {}, part);
+      piece.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: i * step, easing: 'ease-out', fill: 'backwards' });
+      return piece;
+    }));
+  }
+
+  // One sentence: the translation large, what was said small below.
+  function turnParts(item, entry) {
     const simpleNote = item.simple && h('p', { class: 'tr-figure' },
       'Von der Figur einfacher gesagt, kann falsch sein.',
       SERIOUS.test(germanOf(item)) && ' Bei Gesundheit und Gericht: bitte nachfragen.');
     const source = h('small', { dir: 'auto', lang: item.from }, item.source);
     if (item.state === 'busy') {
-      return h('article', { class: cls, 'data-state': 'busy', 'aria-busy': 'true' }, simpleNote, source,
+      // The words stay where they were said until the translation takes their place.
+      return [meta(item, chip('Abbrechen', () => discard(item))), simpleNote,
+        h('p', { class: 'tr-pending', dir: 'auto', lang: item.from }, item.source),
         h('p', { class: 'tr-wait' }, item.download
           ? `Sprache wird geladen: ${item.download.map(german).join(', ')}. Nur beim ersten Mal, etwa 30 MB.`
-          : 'Übersetze mit Google …'),
-        h('div', { class: 'tr-loading', 'aria-hidden': 'true' }),
-        h('div', { class: 'tr-tags' }, chip('Abbrechen', () => discard(item))));
+          : 'Übersetze mit Google …')];
     }
     if (item.state === 'error') {
-      return h('article', { class: cls, 'data-state': 'error' }, simpleNote, source,
+      return [meta(item), simpleNote, source,
         h('p', { class: 'tr-error', role: 'alert' }, `Die Übersetzung hat nicht geklappt. ${item.error}`),
         h('div', { class: 'tr-tags' },
           chip('Nochmal versuchen', () => translate(item, talk)),
-          chip('Verwerfen', () => discard(item))));
+          chip('Verwerfen', () => discard(item)))];
     }
-    return h('article', { class: cls, 'data-state': 'done' }, simpleNote, source,
-      h('button', { type: 'button', class: 'tr-out', dir: 'auto', lang: item.to, title: 'Groß zeigen', onclick: () => sign(item) }, item.target),
-      mark(),
-      checks(item),
-      reminders(item),
+    const out = h('button', {
+      type: 'button', class: `tr-out${item.target.length > 100 ? ' tr-long' : ''}`, dir: 'auto', lang: item.to,
+      title: 'Groß zeigen', onclick: () => sign(item, item.who === 'me'),
+    }, item.target);
+    if (entry.was === 'busy') write(out, item.target);
+    return [meta(item), simpleNote, out, source, entry.mark, checks(item), reminders(item),
       item.simpler
         ? h('div', { class: 'tr-simpler' },
           h('small', {}, 'Die Figur formuliert einfacher …'),
           h('p', { class: 'tr-simpler-text', dir: 'auto' }, tidy(item.simpler.text)),
           h('div', { class: 'tr-tags' }, chip('Abbrechen', () => stopSimpler(item))))
-        : actions(item, latest));
+        : item.open && actions(item)];
+  }
+
+  const turnCache = new WeakMap(); // item → {node, mark, sig, was}
+  let live = null; // the card for the words being said
+  let liveFor = null;
+  let consent = null; // the note about saving, and what it showed
+  let interpreterNote = null;
+
+  // A card is only filled anew when what it shows has changed.
+  function turnOf(item) {
+    let entry = turnCache.get(item);
+    if (!entry) {
+      entry = { node: h('article'), mark: mark() };
+      turnCache.set(item, entry);
+    }
+    const sig = JSON.stringify([item.state, item.error, item.download, item.target, Boolean(item.open),
+      voice?.key === item.key, Boolean(item.simpler), item.open && busyModel()]);
+    if (entry.sig !== sig) {
+      const opened = item.open && !entry.node.querySelector('.tr-actions');
+      entry.node.className = `tr-turn${item.who === 'other' ? ' tr-theirs' : ''}`;
+      entry.node.dataset.state = item.state;
+      entry.node.toggleAttribute('aria-busy', item.state === 'busy');
+      entry.node.removeAttribute('aria-live');
+      const focused = entry.node.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+      entry.node.replaceChildren(...turnParts(item, entry).flat().filter(Boolean));
+      if (focused) entry.node.querySelector(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      if (opened) enter(entry.node.querySelector('.tr-actions'), { y: -6 });
+      entry.sig = sig;
+      entry.was = item.state;
+    }
+    return entry.node;
+  }
+
+  function liveCard() {
+    if (!live?.isConnected || liveFor !== hearing) {
+      liveFor = hearing;
+      live = h('article', { class: `tr-turn tr-live${hearing.who === 'other' ? ' tr-theirs' : ''}`, 'aria-live': 'polite' },
+        h('p', { class: 'tr-meta' }, h('span', {}, `Ich höre zu · ${own(langOf(hearing.who))}`)),
+        h('p', { class: `tr-live-text${hearing.text ? '' : ' tr-faint'}`, dir: 'auto', lang: langOf(hearing.who) }, hearing.text || '…'));
+    }
+    return live;
+  }
+
+  function flowNodes() {
+    if (view === 'start') return [];
+    const nodes = [];
+    const state = savingState();
+    if (state) {
+      if (consent?.talk !== talk) consent = { talk, state, node: savingCard() };
+      else if (consent.state !== state) {
+        // It stays where it is; only its words are new.
+        consent.node.replaceChildren(...savingCard().childNodes);
+        for (const child of consent.node.children) enter(child, { y: 6 });
+        consent.state = state;
+      }
+      nodes.push(consent.node);
+    }
+    const serious = talk.items.find((item) => SERIOUS.test(germanOf(item)));
+    for (const item of talk.items) {
+      if (item === serious) nodes.push(interpreterNote ??= interpreter());
+      nodes.push(turnOf(item));
+    }
+    if (hearing) nodes.push(liveCard());
+    return nodes;
+  }
+
+  // A card that goes fades where it was.
+  function leave(node, box, base) {
+    const ghost = node.cloneNode(true);
+    ghost.removeAttribute('data-state');
+    ghost.removeAttribute('aria-live');
+    for (const labelled of ghost.querySelectorAll('[aria-label]')) labelled.removeAttribute('aria-label');
+    if (ghost.classList.replace('tr-live', 'tr-was-live')) ghost.querySelector('.tr-live-text').className = 'tr-pending';
+    ghost.classList.add('tr-ghost');
+    ghost.inert = true;
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.cssText = `top:${box.top - base.top}px;left:${box.left - base.left}px;width:${box.width}px`;
+    body.prepend(ghost);
+    ghost.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 12px' }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => ghost.remove(), 170);
+  }
+
+  // Whatever `change` moves in the list glides to its new place.
+  function flip(change) {
+    if (still(el) || !shown || view === 'face') return change();
+    const tops = new Map([...inner.children].map((node) => [node, node.getBoundingClientRect().top]));
+    change();
+    for (const [node, top] of tops) {
+      if (node.parentNode !== inner) continue;
+      const moved = top - node.getBoundingClientRect().top;
+      if (Math.abs(moved) > 1) node.animate([{ translate: `0px ${moved}px` }, { translate: '0px 0px' }], { duration: 340, easing: EASE, composite: 'add' });
+    }
+  }
+
+  // The newest at the bottom. At the first sentence the note about saving, which is for the other
+  // person, is shown whole from the top; a hint about interpreters is not scrolled past either.
+  function scrollToEnd() {
+    let top = flow.scrollHeight;
+    const where = (node) => node.getBoundingClientRect().top - flow.getBoundingClientRect().top + flow.scrollTop;
+    const hint = inner.querySelector('.tr-hint');
+    if (talk.card && talk.items.length === 1 && !hearing) top = 0;
+    else if (hint && !hearing && hint.nextElementSibling === inner.lastElementChild) {
+      top = Math.min(top - flow.clientHeight, where(hint) - 8);
+    }
+    flow.scrollTop = Math.max(0, top);
+  }
+
+  function paintFlow() {
+    const atEnd = flow.scrollHeight - flow.scrollTop - flow.clientHeight < 48;
+    const nodes = flowNodes();
+    flip(() => {
+      const kept = new Set(nodes);
+      const gone = [...inner.children].filter((node) => !kept.has(node));
+      const fresh = nodes.filter((node) => node.parentNode !== inner);
+      if (gone.length && !still(el)) {
+        const base = body.getBoundingClientRect();
+        const boxes = gone.map((node) => node.getBoundingClientRect());
+        gone.forEach((node, i) => { if (boxes[i].bottom > base.top && boxes[i].width) leave(node, boxes[i], base); });
+      }
+      gone.forEach((node) => node.remove());
+      nodes.forEach((node, i) => { if (inner.children[i] !== node) inner.insertBefore(node, inner.children[i] ?? null); });
+      if (toEnd || atEnd) scrollToEnd();
+      const row = reveal && turnCache.get(reveal)?.node.querySelector('.tr-actions');
+      if (row) flow.scrollTop += Math.max(0, row.getBoundingClientRect().bottom + 10 - flow.getBoundingClientRect().bottom);
+      reveal = null;
+      // One new sentence comes from its speaker's side; a whole conversation at once.
+      const sentences = fresh.filter((node) => node.matches('.tr-turn'));
+      if (sentences.length > 1) enter(inner, { y: 14 });
+      else if (sentences.length) enter(sentences[0], { x: sentences[0].matches('.tr-theirs') ? -26 : 26, y: 12, time: 420 });
+      fresh.filter((node) => !node.matches('.tr-turn')).forEach((node) => enter(node, { y: 10 }));
+    });
+    toEnd = false;
   }
 
   const interpreter = () => h('p', { class: 'tr-hint', role: 'note' }, INTERPRETER);
 
-  function talkView() {
-    const latest = newest();
-    const serious = talk.items.find((item) => SERIOUS.test(germanOf(item)));
-    const live = hearing && h('article', { class: `tr-turn tr-live${hearing.who === 'other' ? ' tr-theirs' : ''}`, 'aria-live': 'polite' },
-      h('small', {}, `Ich höre zu · ${own(langOf(hearing.who))}`),
-      h('p', { class: `tr-live-text${hearing.text ? '' : ' tr-faint'}`, dir: 'auto' }, hearing.text || '…'));
-    const turns = talk.items.flatMap((item) => [bubble(item, item === latest), item === serious && interpreter()]);
-    return [
-      background('blue', 'calc(var(--top, 0px) + 132px)'),
-      head({ leftLabel: 'Gespräch beenden', onleft: end, title: `${own(prefs().me)} · ${own(prefs().other)}`, right: panelButtons() }),
-      h('div', { class: 'tr-flow' }, h('div', {}, savingCard(), turns, live)),
-      h('div', { class: 'tr-bar' },
-        iconButton('flip', 'Gegenüber-Ansicht', () => face(true), 'tr-side'),
-        h('div', {}, micButton('other', 'tr-white tr-second'), h('small', { dir: 'auto' }, own(prefs().other))),
-        h('div', {}, micButton('me'), h('small', { dir: 'auto' }, own(prefs().me))),
-        keysButton()),
-    ];
-  }
-
   // ---------------------------------------------------------------- face to face
+
+  // Lies over everything; the other one reads the upper half from across.
+  let facing = null; // {el, top, bottom} while it is open or fading
+  let facingGone = 0;
 
   // One person's half: the newest translation into their language.
   function half(who) {
@@ -547,8 +949,8 @@ export function createSpeaking(ctx) {
         top ? badge(true, ctx.open) : mark(),
         !top && checks(done),
         !top && reminders(done));
-    } else if (!top) {
-      content.push(h('p', { class: 'tr-mid-size tr-faint' }, 'Tippe aufs Mikrofon und sprich.'));
+    } else {
+      content.push(h('p', { class: 'tr-idle', dir: 'auto', lang }, own(lang)));
     }
     // A number that differs in what the other one is shown, told to me.
     const shownToThem = !top && [...talk.items].reverse().find((item) => item.to === prefs().other && item.state === 'done');
@@ -556,32 +958,76 @@ export function createSpeaking(ctx) {
     if (differs) content.push(warning(`Dein Satz: ${differs}`));
     return h('section', { class: `tr-face ${top ? 'tr-face-top' : 'tr-face-bottom'}`, 'data-who': who },
       h('div', { class: 'tr-face-in' },
+        h('small', { dir: 'auto' }, top ? own(lang) : 'Für dich'),
         h('div', { class: 'tr-face-text' },
           h('div', {},
-            h('small', { dir: 'auto' }, top ? own(lang) : 'Für dich'),
-            content,
+            content.filter(Boolean),
             !top && talk.items.some((item) => SERIOUS.test(germanOf(item))) && interpreter())),
         note, // outside the part that scrolls, so its button is always there
-        micButton(who)));
+        top && otherMic()));
   }
 
-  function faceView() {
-    return [
-      background('violet', '60%'),
-      half('other'),
-      h('div', { class: 'tr-mid' },
-        iconButton('x', 'Gegenüber-Ansicht schließen', () => face(false), 'tr-pill'),
-        h('span', { class: 'tr-pill tr-packs' }, 'Gegenüber-Ansicht'),
-        iconButton('swap', 'Sprachen tauschen', swap, 'tr-pill')),
-      half('me'),
-    ];
+  const halfState = (who) => {
+    const item = [...talk.items].reverse().find((one) => one.to === langOf(who));
+    const done = [...talk.items].reverse().find((one) => one.to === langOf(who) && one.state === 'done');
+    const theirs = [...talk.items].reverse().find((one) => one.to === prefs().other && one.state === 'done');
+    return JSON.stringify([langOf(who), who === 'other' && savingState(), who === 'other' && talk.items.length <= 2,
+      hearing?.who === who, hearing?.who === 'other', item?.key, item?.state, item?.error, item?.download, done?.key,
+      who === 'me' && theirs?.key, talk.items.some((one) => SERIOUS.test(germanOf(one)))]);
+  };
+
+  function paintFace() {
+    if (view === 'face' && !facing?.el.isConnected) {
+      const overlay = h('div', { class: 'tr-facing' },
+        h('div', {}),
+        h('div', { class: 'tr-face-mid' },
+          iconButton('x', 'Gegenüber-Ansicht schließen', () => face(false), 'tr-side'),
+          facePill.el,
+          iconButton('swap', 'Sprachen tauschen', swap, 'tr-side')),
+        h('div', {}));
+      facing = { el: overlay, seen: {} };
+      el.style.zIndex = '2'; // over the tabs below as well
+      el.append(overlay);
+    }
+    if (!facing) return;
+    clearTimeout(facingGone);
+    const open = view === 'face';
+    if (open || facing.el.classList.contains('tr-open')) {
+      [['other', 0], ['me', 2]].forEach(([who, place]) => {
+        const state = halfState(who);
+        if (facing.seen[who]?.state === state) return;
+        const old = facing.el.children[place];
+        const scrolled = old.querySelector('.tr-face-text');
+        const part = half(who);
+        facing.el.replaceChild(part, old);
+        if (scrolled) part.querySelector('.tr-face-text').scrollTop = scrolled.scrollTop;
+        const out = part.querySelector('.tr-out');
+        if (out) fit(out);
+        // Only a new sentence comes in; the rest is simply there.
+        const before = facing.seen[who];
+        const said = out?.textContent ?? '';
+        if (before && said && before.said !== said) enter(out, { y: 14 });
+        facing.seen[who] = { state, said: said || before?.said || '' };
+      });
+    }
+    facing.el.classList.toggle('tr-open', open);
+    facing.el.inert = !open;
+    if (!open) {
+      const leaving = facing;
+      const gone = () => {
+        leaving.el.remove();
+        if (facing === leaving) { facing = null; el.style.zIndex = ''; }
+      };
+      if (still(el) || !shown) gone();
+      else facingGone = setTimeout(gone, 340);
+    }
   }
 
-  // ---------------------------------------------------------------- the sign and typing
+  // ---------------------------------------------------------------- the sign
 
   function track(dialog) {
     dialogs.add(dialog);
-    dialog.addEventListener('close', () => dialogs.delete(dialog));
+    dialog.addEventListener('close', () => { dialogs.delete(dialog); runWaves(); });
   }
 
   const closeDialogs = () => [...dialogs].forEach((dialog) => dialog.close());
@@ -606,87 +1052,89 @@ export function createSpeaking(ctx) {
     (el.closest('.tr') ?? document.body).append(dialog);
     dialog.showModal();
     fit(dialog.querySelector('h1'));
-  }
-
-  function type() {
-    dropHearing();
-    settle();
-    let who = 'me';
-    const { el: dialog, body, close } = sheet({ label: 'Tippen' });
-    dialog.classList.add('tr-type');
-    track(dialog);
-    const field = h('textarea', { class: 'tr-field', rows: '3', maxlength: '2000', 'aria-label': 'Text zum Übersetzen', placeholder: 'Text eingeben', dir: 'auto' });
-    const go = h('button', { type: 'submit', class: 'tr-primary' }, 'Mit Google übersetzen');
-    go.disabled = true;
-    field.addEventListener('input', () => { go.disabled = !field.value.trim(); });
-    const ways = ['me', 'other'].map((side) => h('button', {
-      type: 'button', 'data-who': side, 'aria-pressed': String(side === who),
-      onclick: () => {
-        who = side;
-        ways.forEach((way) => way.setAttribute('aria-pressed', String(way.dataset.who === side)));
-        field.focus();
-      },
-    }, `${own(langOf(side))} → ${own(langOf(opposite(side)))}`));
-    const form = h('form', {
-      onsubmit: (event) => {
-        event.preventDefault();
-        const text = field.value.trim();
-        if (!text) return;
-        close();
-        hush();
-        submit(who, text);
-      },
-    }, h('div', { class: 'tr-ways', role: 'group', 'aria-label': 'Richtung' }, ways), field, go);
-    field.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
-    });
-    body.append(form);
-    field.focus();
+    runWaves();
   }
 
   // ---------------------------------------------------------------- the screen
 
-  // The newest at the bottom; at the first sentence the note about saving stays in sight.
-  function scrollToEnd() {
-    const flow = el.querySelector('.tr-flow');
-    if (flow) flow.scrollTop = talk.card && talk.items.length === 1 && !hearing ? 0 : flow.scrollHeight;
+  function paintLanguages() {
+    for (const who of ['me', 'other']) {
+      const code = langOf(who);
+      const span = names[who];
+      span.parentElement.setAttribute('aria-label', `${who === 'me' ? 'Deine Sprache' : 'Sprache des Gegenübers'}: ${german(code)}. Ändern`);
+      if (span.lang === code) continue;
+      if (span.lang) enter(span, { y: 8 });
+      span.lang = code;
+      span.textContent = own(code);
+    }
   }
 
-  // What is new comes in softly; a redraw of the same things stays quiet.
-  const seen = new WeakSet(); // turns that have been on the screen
-  const answered = new WeakSet(); // and translations
+  function paintEmpty() {
+    const text = typing ? 'Schreib' : 'Sprich';
+    if (word.dataset.text !== text) {
+      if (word.dataset.text) enter(word, { y: 8 });
+      word.dataset.text = text;
+      word.replaceChildren(text, h('span', {}, '.'));
+      under.textContent = typing ? 'Unten eingeben, Google übersetzt.' : 'Tippe unten und sprich.';
+    }
+    let on = 0;
+    try { on = (ctx.words.packs?.() ?? []).filter((pack) => pack.on).length; } catch { /* none */ }
+    packs.classList.toggle('tr-none', !on);
+    const label = on === 1 ? '1 Paket aktiv' : `${on} Pakete aktiv`;
+    if (packs.textContent !== label) packs.replaceChildren(icon('cube', 16), label);
+    empty.classList.toggle('tr-gone', view !== 'start');
+    empty.inert = view !== 'start';
+  }
 
-  function moveIn() {
-    const changed = Boolean(drawnView) && drawnView !== view;
-    if (changed) enter(el, view === 'face' ? { y: 0, scale: 0.94, time: 420 } : { y: view === 'start' ? -14 : 22 });
-    const turns = view === 'talk' ? el.querySelectorAll('.tr-turn:not(.tr-live)') : [];
-    talk.items.forEach((item, i) => {
-      const turn = turns[i];
-      if (!turn) return;
-      if (!seen.has(item) && !changed) enter(turn, { y: 26 });
-      else if (item.state === 'done' && !answered.has(item)) enter(turn.querySelector('.tr-out'), { y: 8 });
-      seen.add(item);
-      if (item.state === 'done') answered.add(item);
-    });
+  function paintDock() {
+    paintPill(dockPill);
+    paintPill(facePill);
+    const sig = `${langOf('other')} ${Boolean(hearing)}`;
+    if (theirSlot.dataset.sig !== sig) {
+      theirSlot.dataset.sig = sig;
+      theirSlot.replaceChildren(...(view === 'face' ? [] : [otherMic()]));
+    }
+    hint.textContent = !hearing ? '' : hearing.ending ? 'Einen Moment …' : 'Tippe zum Beenden';
+    speakRow.classList.toggle('tr-busy', Boolean(hearing));
+    paintWays();
+    speakRow.inert = typing;
+    typeBox.inert = !typing;
   }
 
   function draw() {
     if (!shown) return;
-    const scrolled = el.querySelector('.tr-flow')?.scrollTop ?? 0;
-    const focused = el.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
     el.dataset.view = view;
-    const parts = view === 'start' ? startView() : view === 'face' ? faceView() : talkView();
-    el.replaceChildren(...parts);
-    if (toastText) el.append(h('p', { class: 'tr-toast', role: 'status' }, toastText));
-    moveIn();
-    if (toEnd || drawnView !== view) scrollToEnd();
-    else if (view === 'talk') el.querySelector('.tr-flow').scrollTop = scrolled;
-    toEnd = false;
-    drawnView = view;
-    el.querySelectorAll('.tr-face .tr-out').forEach(fit);
-    if (focused) el.querySelector(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-    ctx.tabs(view === 'start');
+    el.toggleAttribute('data-typing', typing);
+    endButton.inert = view !== 'talk';
+    // What lies under "face to face" cannot be reached.
+    for (const part of [bar, languages, body, dock]) part.inert = view === 'face';
+    paintLanguages();
+    paintEmpty();
+    paintDock();
+    paintFlow();
+    paintFace();
+    if (toastText && !el.querySelector('.tr-toast')) el.append(h('p', { class: 'tr-toast', role: 'status' }, toastText));
+    runWaves();
+    keyboard();
   }
+
+  // An open keyboard takes the room of the tabs.
+  let tallest = 0;
+  let height = innerHeight;
+  function keyboard() {
+    tallest = Math.max(tallest, innerHeight);
+    if (shown) ctx.tabs(!(typing && innerHeight < tallest - 160));
+  }
+  addEventListener('resize', () => {
+    const rose = height - innerHeight;
+    height = innerHeight;
+    if (!shown) return;
+    keyboard();
+    // The phone moves the field at once: let it travel instead.
+    if (typing && Math.abs(rose) > 120 && !still(el)) dock.animate([{ translate: `0px ${rose}px` }, { translate: '0px 0px' }], { duration: 300, easing: EASE });
+  });
+  document.addEventListener('visibilitychange', runWaves);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', runWaves);
 
   function stopWork() {
     for (const item of talk.items) {
@@ -701,6 +1149,8 @@ export function createSpeaking(ctx) {
     stopWork();
     talk = newTalk();
     view = 'start';
+    typing = false;
+    field.blur();
     draw();
   }
 
@@ -710,13 +1160,19 @@ export function createSpeaking(ctx) {
     if (watched || !root) return;
     watched = true;
     new MutationObserver((records) => {
-      const closed = records.some((record) => (record.type === 'childList'
+      const mine = records.filter((record) => record.target === root || record.target.parentElement === root);
+      if (!mine.length) return;
+      const wasCovered = covered;
+      covered = [...root.children].some((child) => !child.hidden && child.matches('.tr-panels, .tr-note-first'));
+      const closed = mine.some((record) => (record.type === 'childList'
         ? record.target === root && record.removedNodes.length > 0
-        : record.target.parentElement === root && record.target !== el && record.target.hidden && !record.target.matches('.tr-tabs')));
-      if (!closed || !shown) return;
-      if (talk.saved && !ctx.history.get(talk.id)) end();
-      else draw();
-    }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+        : record.target !== root && record.target !== el && record.target.hidden && !record.target.matches('.tr-tabs')));
+      if (!shown) return;
+      if (closed) {
+        if (talk.saved && !ctx.history.get(talk.id)) end();
+        else draw();
+      } else if (covered !== wasCovered) runWaves();
+    }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   }
 
   ctx.prefs.watch(() => draw());
@@ -739,13 +1195,17 @@ export function createSpeaking(ctx) {
         item.simpler = null;
       }
       if (view === 'talk' && !talk.items.length) view = 'start';
+      draw();
       shown = false;
+      field.blur();
+      runWaves();
       ctx.tabs(true);
     },
     back() {
       if (dialogs.size) closeDialogs();
       else if (hearing) { dropHearing(); settle(); }
       else if (view === 'face') face(false);
+      else if (typing) setTyping(false);
       else if (view === 'talk') end();
       else return false;
       return true;
@@ -757,6 +1217,7 @@ export function createSpeaking(ctx) {
       stopWork();
       talk = newTalk();
       view = 'start';
+      typing = false;
       const saved = id === undefined || id === null ? null : ctx.history.get(id);
       if (saved?.turns?.length) {
         const { me, other } = saved;

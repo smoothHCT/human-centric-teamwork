@@ -874,3 +874,35 @@ body[data-figure="brave"] #bloom { background: radial-gradient(closest-side, #ff
 #lesson-bar.steps:has(button:nth-child(3)) { flex-direction: column; gap: 6px; }
 #lesson-bar.steps:has(button:nth-child(3)) button.step { flex: none; width: 100%; min-height: 46px; }
 #lesson-bar.steps:has(button:nth-child(3)) button.step.large { min-height: 56px; font-size: 18px; }
+
+/* ---------------------------------------------------------- translate, ask */
+
+/* The translator's tab "Fragen" is this chat: its three tabs lie below and its
+   head takes the corners. The figure stays exactly where she is; only the field
+   moves up above the tabs. */
+.tools { transition: opacity 0.3s; }
+body.tr-asking { --tr-bar: calc(env(safe-area-inset-bottom) + 82px); }
+body.tr-asking :is(#menu-button, header .tools) { opacity: 0; visibility: hidden; }
+body.tr-asking .dock { bottom: var(--tr-bar); }
+body.tr-asking .chat #messages {
+  padding-bottom: calc(var(--dock, 68px) + var(--tr-bar) + 8px);
+  scroll-padding-bottom: calc(var(--dock, 68px) + var(--tr-bar) + 8px);
+  -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - var(--dock, 68px) - var(--tr-bar) - 8px), transparent calc(100% - var(--tr-bar) - 16px));
+  mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - var(--dock, 68px) - var(--tr-bar) - 8px), transparent calc(100% - var(--tr-bar) - 16px));
+}
+body.tr-asking #greeting { text-align: center; }
+body.tr-asking #greeting h1 { margin-bottom: 8px; font-size: min(32px, 8.4vw); }
+body.tr-asking #greeting .ideas { display: none; }
+body.tr-asking #setup { margin-top: 12px; }
+#ask-note { font-size: 13px; font-weight: 600; color: #146c37; }
+#ask-note:empty { display: none; }
+#ask-note::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #30b866; vertical-align: 1px; }
+@media (max-width: 760px) {
+  body.tr-asking #greeting { bottom: calc(var(--dock, 100px) + var(--tr-bar) + 22px); }
+}
+/* With the keyboard up the tabs make room. */
+.tr-tabs { transition: opacity 0.2s; }
+@media (max-height: 620px) {
+  body.tr-asking:has(#input:focus) { --tr-bar: 0px; }
+  body.tr-asking:has(#input:focus) .tr-tabs { opacity: 0; pointer-events: none; }
+}

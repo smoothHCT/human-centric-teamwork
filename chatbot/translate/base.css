@@ -1,13 +1,29 @@
 /* /Übersetzen: the view, its colours and the pieces every screen uses. */
-.tr { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--label); isolation: isolate; }
+.tr { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow: hidden; color: var(--label); isolation: isolate; }
+/* The ground is a layer of its own: "Fragen" fades it away over the chat. */
+.tr::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); transition: opacity 0.34s var(--spring); }
+.tr.asking::before { opacity: 0; }
+.tr.asking { pointer-events: none; }
+.tr.asking > :is(.tr-tabs, .tr-panels, .tr-note-first, dialog) { pointer-events: auto; }
+.tr.asking[hidden] > * { pointer-events: none; }
+.tr-ask { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* (The middle of its head is left to the chat: the figure's name stands there.) */
+.tr.asking .tr-ask .tr-head { pointer-events: none; }
+.tr.asking .tr-ask .tr-head button { pointer-events: auto; filter: drop-shadow(0 1px 3px rgb(0 0 30 / 0.3)); }
+.tr.asking .tr-ask .tr-round { background: none; }
+/* A screen on its way out, over the place where it stood. */
+.tr .tr-leaving[hidden] { display: flex !important; position: absolute; z-index: 1; left: 0; right: 0; flex-direction: column; pointer-events: none; }
+/* (It takes its ground along, so that it goes as one piece; the chat has none.) */
+.tr .tr-leaving:not(.tr-ask)[hidden] { background: var(--bg); }
 .tr[hidden], .tr [hidden] { display: none !important; }
 /* The translator rises over the chat and sinks away again. */
-.tr { transition: opacity 0.26s var(--spring), translate 0.36s var(--spring), background-color 0.3s, display 0.3s allow-discrete; }
+.tr { transition: opacity 0.26s var(--spring), translate 0.36s var(--spring), display 0.3s allow-discrete; }
 .tr[hidden] { opacity: 0; translate: 0 32px; pointer-events: none; }
 @starting-style { .tr:not([hidden]) { opacity: 0; translate: 0 32px; } }
-/* A panel sinks away; how it comes in is panels.js's matter. */
-.tr .tr-panels { transition: opacity 0.22s var(--spring), translate 0.3s var(--spring), display 0.3s allow-discrete; }
-.tr .tr-panels[hidden] { opacity: 0; translate: 0 36px; pointer-events: none; }
+/* A panel goes: its ground fades, the drawer or sheet leaves (panels.css). How
+   it comes in is panels.js's matter. */
+.tr .tr-panels { transition: opacity 0.24s var(--spring), display 0.3s allow-discrete; }
+.tr .tr-panels[hidden] { opacity: 0; pointer-events: none; }
 .tr.night { --bg: #0e0c14; --card: #1b1825; --label: #f3f1f8; --secondary: #a9a3bb; --separator: rgb(255 255 255 / 0.12); --fill: #262232; --tint: #b3a3ff; --tint-fill: #f3f1f8; --pane: rgb(40 36 54 / 0.72); --shadow: 0 12px 30px rgb(0 0 0 / 0.4); color-scheme: dark; }
 
 /* A screen of a tab or panel: head, then its content; it fills the view. */
@@ -39,11 +55,22 @@
 .tr-title h1 { font-size: 36px; font-weight: 300; letter-spacing: -0.03em; margin: 0; overflow-wrap: anywhere; }
 .tr-title p { margin: 2px 0 0; font-size: 14px; font-weight: 500; opacity: 0.82; }
 
-.tr-tabs { position: relative; isolation: isolate; align-self: center; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 4px 0 calc(env(safe-area-inset-bottom) + 14px); padding: 4px; border-radius: 999px; background: var(--control); }
-.tr .tr-tabs button { padding: 10px 30px; border-radius: 999px; font-size: 15px; color: var(--secondary); }
-.tr .tr-tabs button[aria-current="true"] { color: var(--label); font-weight: 600; }
-.tr-tabs::before { content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; right: calc(50% + 1px); border-radius: 999px; background: var(--card); box-shadow: var(--shadow); transition: left 0.26s var(--spring), right 0.46s var(--spring); }
-.tr-tabs[data-on="read"]::before { left: calc(50% + 1px); right: 4px; transition: right 0.26s var(--spring), left 0.46s var(--spring); }
+/* The three tabs: a floating bar, symbol over word, and a bright pill that
+   travels to the chosen one (index.js stretches it on the way). */
+.tr-tabs, .tr-tabs-ghost { isolation: isolate; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border-radius: 40px; background: var(--card); box-shadow: var(--shadow), inset 0 0 0 1px var(--separator); }
+.tr-tabs { position: relative; align-self: center; flex: none; width: calc(100% - 28px); max-width: 440px; margin: 4px 0 calc(env(safe-area-inset-bottom) + 12px); }
+.tr-tabs-ghost { position: absolute; z-index: 2; pointer-events: none; }
+.tr :is(.tr-tabs, .tr-tabs-ghost) button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 60px; padding: 0; border: 0; background: none; font: 600 12px/1.2 inherit; font-family: inherit; color: var(--secondary); }
+.tr :is(.tr-tabs, .tr-tabs-ghost) button[aria-current="true"] { color: #2b1d6b; }
+:is(.tr-tabs, .tr-tabs-ghost) > i { position: absolute; z-index: -1; top: 5px; left: 5px; width: calc((100% - 10px) / 3); height: 60px; border-radius: 999px; background: linear-gradient(135deg, #d9d2fa, #f1eefd 46%, #cfdcfb); box-shadow: 0 2px 10px rgb(75 60 140 / 0.16); transition: translate 0.44s var(--spring); }
+:is(.tr-tabs, .tr-tabs-ghost)[data-on="read"] > i { translate: 100% 0; }
+:is(.tr-tabs, .tr-tabs-ghost)[data-on="ask"] > i { translate: 200% 0; }
+/* The figure, as small as a tab's symbol. */
+.tr-orb { position: relative; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #ffc2d6 28%, #a58cf5 62%, #2268c8); }
+.tr-orb::before, .tr-orb::after { content: ""; position: absolute; top: 10px; width: 3px; height: 5px; border-radius: 3px; background: #1a1050; left: 8px; }
+.tr-orb::after { left: 14px; }
+/* Under "Fragen" the chat is light whatever the phone says: so is the bar. */
+.tr.night.asking > .tr-tabs { --card: #fff; --secondary: #625c74; --separator: rgb(60 50 100 / 0.16); --shadow: 0 12px 30px rgb(75 60 140 / 0.13); }
 
 .tr-card { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; flex: none; }
 .tr .tr-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; text-align: left; border-bottom: 1px solid var(--separator); min-height: 56px; }
@@ -84,7 +111,8 @@
 .tr .tr-chips button { padding: 9px 16px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; }
 .tr .tr-chips button.on { background: var(--tint-fill); color: var(--bg); }
 
-.tr-notice { position: absolute; z-index: 6; left: 18px; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 84px); margin: auto; width: fit-content; max-width: calc(100% - 36px); padding: 11px 18px; border-radius: 20px; background: rgb(20 18 23 / 0.92); color: #fff; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; }
+.tr-notice.leaving { opacity: 0; transition: opacity 0.22s; }
+.tr-notice { position: absolute; z-index: 6; left: 18px; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 94px); margin: auto; width: fit-content; max-width: calc(100% - 36px); padding: 11px 18px; border-radius: 20px; background: rgb(20 18 23 / 0.92); color: #fff; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; }
 .tr .tr-badge { padding: 4px; min-height: 0; align-self: center; flex: none; display: inline-flex; }
 .tr-badge img { height: 15px; width: auto; max-width: 100%; display: block; }
 

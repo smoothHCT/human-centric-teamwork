@@ -1,17 +1,63 @@
-/* History, conversation, packs, own words and settings. */
-.tr-panels { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--bg); }
-.tr-panels .tr-scroll { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
-.tr-panels .tr-title { margin: 0 -18px; padding-top: 6px; }
-.tr-panels .tr-title h1 { line-height: 1.15; }
-.tr-panels h4 { margin-top: 8px; }
-.tr-panels .tr-row b { font-weight: 400; }
+/* The menu (a drawer), history, conversation, packs, own words and settings
+   (a sheet that floats above the app). */
+.tr-panels { position: absolute; inset: 0; z-index: 3; }
+.tr-p-scrim { position: absolute; inset: 0; background: rgb(14 10 30 / 0.45); }
+
+/* Both keep their place and size; only what is inside scrolls. A soft piece of
+   the sky lies at their top. */
+.tr-panels > .tr-screen { position: absolute; overflow: hidden; background: linear-gradient(color-mix(in oklab, #59a6ea 22%, var(--bg)), color-mix(in oklab, #86309f 6%, var(--bg)) 90px, var(--bg) 190px); color: var(--label); box-shadow: 0 24px 60px rgb(14 10 30 / 0.32), inset 0 0 0 1px var(--separator); transition: translate 0.24s var(--spring); }
+.tr-panels > .tr-p-sheet { top: calc(var(--top, 0px) + 62px); bottom: calc(env(safe-area-inset-bottom) + 12px); left: 0; right: 0; width: min(520px, calc(100% - 24px)); margin: 0 auto; border-radius: 32px; }
+.tr-panels > .tr-p-drawer { top: calc(var(--top, 0px) + 8px); bottom: calc(env(safe-area-inset-bottom) + 8px); left: 0; width: min(300px, 78%); border-radius: 0 32px 32px 0; }
+.tr-panels[hidden] > .tr-p-sheet { translate: 0 44px; }
+.tr-panels[hidden] > .tr-p-drawer { translate: -100% 0; }
+
+.tr-p-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tr-p-content.tr-p-old { position: absolute; inset: 0; pointer-events: none; }
+
+.tr-p-top { display: flex; align-items: flex-start; gap: 6px; padding: 16px 14px 10px 22px; }
+.tr-panels .tr-p-top .tr-title { flex: 1; min-width: 0; padding: 4px 0 0; color: var(--label); }
+.tr-panels .tr-title h1 { font-size: 30px; line-height: 1.15; }
+.tr-panels .tr-title p { color: var(--secondary); opacity: 1; }
+.tr .tr-p-nav { width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--control); color: var(--label); }
+.tr .tr-p-nav:first-child { margin-left: -8px; }
+
+.tr-panels .tr-scroll { padding: 6px 14px 22px; -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); }
+
+/* Every row is a card of its own, with a fine edge. */
+.tr-panels .tr-card:not(.tr-p-remind):has(> .tr-row) { background: none; box-shadow: none; border-radius: 0; gap: 8px; overflow: visible; }
+.tr-panels .tr-card:not(.tr-p-remind) > .tr-row { min-height: 60px; padding: 12px 18px; border: 1px solid var(--separator); border-radius: 22px; background: var(--card); }
+.tr .tr-panels .tr-card > button.tr-row:active { background: var(--fill); }
+.tr-panels .tr-card { border: 1px solid var(--separator); box-shadow: none; }
+.tr-panels .tr-card:not(.tr-p-remind):has(> .tr-row) { border: 0; }
+.tr-panels .tr-row b { font-weight: 600; }
+.tr-panels h4 { margin: 8px 0 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.tr-p-line-between { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--separator); flex: none; }
 .tr-panels .tr-note { white-space: pre-wrap; }
 .tr-p-go { flex: none !important; color: var(--secondary); }
+
+/* The menu: title, a new talk, the talks, and at the foot two ways on. */
+.tr-p-drawer .tr-p-top { padding: 24px 16px 12px; }
+.tr-panels .tr-p-drawer .tr-title h1 { font-size: 32px; }
+.tr-p-new { display: flex; flex-direction: column; gap: 16px; padding: 0 14px 4px; flex: none; }
+.tr-panels .tr-p-new h4 { margin: 0; }
+.tr .tr-p-drawer .tr-p-wide { min-height: 50px; justify-content: flex-start; border: 1px solid var(--separator); box-shadow: none; }
+.tr-panels .tr-p-drawer .tr-scroll { gap: 8px; padding-bottom: 14px; }
+.tr .tr-p-talk { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 60px; padding: 10px 16px 11px; border: 1px solid var(--separator); border-radius: 22px; background: var(--card); text-align: left; }
+.tr-p-talk b, .tr-p-talk small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tr-p-talk b { font-size: 17px; font-weight: 500; }
+.tr-p-talk small { font-size: 12px; color: var(--secondary); }
+/* A chat with the figure wears a small light in front of its name. */
+.tr-p-chat b::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffc2d6 35%, #8d6cf5); }
+.tr-p-foot-bar { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 8px 14px calc(env(safe-area-inset-bottom) + 16px); }
 
 .tr .tr-p-wide { width: 100%; flex: none; min-height: 56px; }
 .tr .tr-p-destroy { background: var(--danger); color: #fff; }
 .tr.night .tr-p-destroy { background: #ffb4ab; color: #410002; }
 .tr.night .tr-danger { color: #ffb4ab; }
+
+/* What else can be done with a conversation, side by side. */
+.tr-p-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tr .tr-p-tools button { display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 64px; padding: 11px 4px; border: 1px solid var(--separator); border-radius: 20px; background: var(--card); font-size: 12px; font-weight: 600; }
 
 .tr-p-message { margin: 0; padding: 12px 18px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); color: var(--danger); font-size: 14px; line-height: 1.4; }
 .tr.night .tr-p-message, .tr.night .tr-p-fail { color: #ffb4ab; }
@@ -34,7 +80,7 @@
 .tr-p-original q { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* The sentences of a conversation. */
-.tr-p-line { display: flex; flex-direction: column; gap: 6px; margin-right: 24px; padding: 14px 18px 8px; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); }
+.tr-p-line { display: flex; flex-direction: column; gap: 6px; margin-right: 24px; padding: 14px 18px 8px; border: 1px solid var(--separator); border-radius: 24px; background: var(--card); }
 .tr-p-line.tr-p-theirs { margin: 0 0 0 24px; background: var(--fill); }
 .tr-p-line p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .tr-p-line > small, .tr-p-source { font-size: 12px; color: var(--secondary); }
@@ -50,8 +96,6 @@
 .tr-p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .tr-p-foot .tr-badge { margin-right: auto; margin-left: -4px; }
 .tr .tr-p-small { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--secondary); }
-
-.tr-p-equals { margin: 0; padding: 16px 18px; text-align: center; font-size: 15px; color: var(--secondary); }
 
 .tr-p-question { margin: 0; padding: 0 8px; color: var(--label); font-size: 19px; font-weight: 600; }
 .tr-sheet-body .tr-p-text { padding: 0 8px; color: var(--secondary); }

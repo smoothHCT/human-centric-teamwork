@@ -46,6 +46,7 @@ const STANDINS = {
   'panels.js': `
     export function createPanels(ctx) {
       const el = document.createElement('div');
+      el.className = 'tr-panels';
       el.hidden = true;
       window.__ctx = ctx;
       window.__panels = [];
@@ -107,7 +108,7 @@ function phone() {
   const check = (name, ok, extra) => { ok ? passed++ : failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`, ok ? '' : JSON.stringify(extra ?? '')); };
   const standinCheck = (name, ok, extra) => { if (!REAL) check(name, ok, extra); };
 
-  async function open({ width = 390, height = 844, scheme = 'light' } = {}) {
+  async function open({ width = 390, height = 844, scheme = 'light', prefs = null } = {}) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: scheme });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -117,7 +118,10 @@ function phone() {
       }
     }
     await page.addInitScript(phone);
-    await page.addInitScript(() => { localStorage.setItem('age', 'adult'); });
+    await page.addInitScript((kept) => {
+      localStorage.setItem('age', 'adult');
+      if (kept) localStorage.setItem('translate.prefs', JSON.stringify(kept));
+    }, prefs);
     await page.goto(`http://localhost:${PORT}/`);
     await page.waitForTimeout(1200);
     await page.evaluate(() => document.documentElement.style.setProperty('--top', '34px'));
@@ -141,7 +145,8 @@ function phone() {
   const view = () => page.getAttribute('.tr-speak', 'data-view');
   const turns = () => page.evaluate(() => [...(window.__history?.values() ?? [])].flatMap((c) => c.turns));
   const wait = (ms = 200) => page.waitForTimeout(ms);
-  const mic = (who) => page.click(`.tr-speak .tr-mic[data-who="${who}"]`);
+  // Face to face lies over the screen and has its own buttons.
+  const mic = async (who) => page.click(`.tr-speak ${(await count('.tr-facing.tr-open')) ? '.tr-facing ' : ''}.tr-mic[data-who="${who}"]`);
   const say = async (who, words, { final = true } = {}) => {
     await mic(who);
     await emit({ type: 'mic', state: 'listening', level: 0.6, onDevice: true });
@@ -153,42 +158,75 @@ function phone() {
   };
   const last = '.tr-turn:not(.tr-live) >> nth=-1';
   const chip = (label) => page.locator(last).locator('.tr-chip', { hasText: label });
+  // What is not needed all the time waits behind the three dots.
+  const act = async (label) => {
+    if (!(await chip(label).count())) await page.locator(last).locator('[aria-label="Mehr zu diesem Satz"]').click();
+    await chip(label).click();
+  };
+  const language = (who) => text(`.tr-lang[data-who="${who}"] span`);
+  const tabsShown = () => page.isVisible('.tr-tabs');
+  // Where the big button is, and whether its wave moves.
+  const place = () => page.evaluate(() => { const r = document.querySelector('.tr-talk').getBoundingClientRect(); return `${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)}`; });
+  const moves = async (ms = 250) => {
+    const picture = () => page.evaluate(() => document.querySelector('.tr-dock .tr-wave').toDataURL());
+    const first = await picture();
+    await wait(ms);
+    return first !== await picture();
+  };
 
   // ---- the start
-  check('start: the other language above, mine below', (await text('.tr-half .tr-lang')) === 'Español' && (await text('.tr-low .tr-lang')) === 'Deutsch');
+  check('start: my language on the left, the other one on the right', (await language('me')) === 'Deutsch' && (await language('other')) === 'Español');
   check('both microphones say that Google translates', await count('.tr-mic[aria-label$="mit Google übersetzen"]') === 2);
-  check('the two tabs are there', await page.isVisible('.tr-tabs'));
+  check('the two tabs are there', await tabsShown());
   standinCheck('packs are counted', (await text('button.tr-packs')).includes('4 Pakete'));
+  check('the wave moves at rest', await moves());
   await shot('start-light');
 
-  await page.click('.tr-half .tr-lang');
+  await page.click('.tr-lang[data-who="other"]');
   await page.locator('.tr-sheet .tr-row', { hasText: 'Französisch' }).click();
   await wait();
-  check('tapping a language changes it', (await text('.tr-half .tr-lang')) === 'Français');
-  await page.click('.tr-half .tr-lang');
+  check('tapping a language changes it', (await language('other')) === 'Français');
+  await page.click('.tr-lang[data-who="other"]');
   await page.locator('.tr-sheet .tr-row', { hasText: 'Deutsch' }).click();
   await wait();
-  check('choosing my language for the other swaps them', (await text('.tr-half .tr-lang')) === 'Deutsch' && (await text('.tr-low .tr-lang')) === 'Français');
-  await page.click('.tr-mid [aria-label="Sprachen tauschen"]');
-  check('swap', (await text('.tr-half .tr-lang')) === 'Français');
-  await page.click('.tr-half .tr-lang');
+  check('choosing my language for the other swaps them', (await language('other')) === 'Deutsch' && (await language('me')) === 'Français');
+  await page.click('.tr-langs [aria-label="Sprachen tauschen"]');
+  check('swap', (await language('other')) === 'Français');
+  await page.click('.tr-lang[data-who="other"]');
   await page.locator('.tr-sheet .tr-row', { hasText: 'Spanisch' }).click();
   await wait();
-  await page.click('.tr-speak-switch');
-  check('reading aloud can be switched off', await page.getAttribute('.tr-speak-switch', 'aria-pressed') === 'false');
-  await page.click('.tr-speak-switch');
 
   if (!REAL) {
     await page.click('button.tr-packs');
     await page.evaluate(() => { window.__packs = 1; window.__closePanel(); });
     await wait();
     check('after the panel the pack count is new', (await text('button.tr-packs')).includes('1 Paket'));
-    for (const label of ['Verlauf', 'Mehr']) {
-      await page.click(`.tr-speak [aria-label="${label}"]`);
+    for (const label of ['Menü', 'Pakete', 'Verlauf']) {
+      await page.click(`.tr-speak .tr-head [aria-label="${label}"]`);
       await page.evaluate(() => window.__closePanel());
     }
-    check('packs, history and settings open their panels', (await page.evaluate(() => window.__panels.join())) === 'packs,history,settings');
+    check('menu, packs and history open their panels', (await page.evaluate(() => window.__panels.join())) === 'packs,menu,packs,history');
   }
+
+  // ---- held down, and let go again
+  await clear();
+  const resting = await place();
+  const [x, y] = resting.split(',').map(Number);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await emit({ type: 'heard', text: 'Guten', final: false });
+  await wait(600);
+  check('held: it listens', (await log('listen')).length === 1 && (await log('unlisten')).length === 0);
+  check('and the button stays where it was', await place() === resting, [resting, await place()]);
+  await page.mouse.up();
+  check('letting go ends the sentence', (await log('unlisten'))[0]?.finish === true);
+  await emit({ type: 'heard', text: 'Guten Morgen', final: true });
+  await emit({ type: 'mic', state: 'off', error: '' });
+  await wait(300);
+  check('and it is translated', (await text('.tr-turn .tr-out')) === 'es: Guten Morgen');
+  await page.click('.tr-head [aria-label="Gespräch beenden"]');
+  await wait(300);
+  await page.evaluate(() => window.__history?.clear());
 
   await mic('me');
   await emit({ type: 'mic', state: 'off', error: '' });
@@ -201,10 +239,12 @@ function phone() {
 
   // ---- the conversation
   await clear();
+  await set({ sayTime: 2000 }); // long enough to be caught while it reads
   await say('me', 'Mein Termin ist am 14. Mai um 10:30 Uhr.', { final: false });
   check('listening: in my language', (await log('listen'))[0]?.lang === 'de-DE');
   check('the words appear while I speak', (await text('.tr-live-text')) === 'Mein Ter');
-  check('no tabs in a conversation', !(await page.isVisible('.tr-tabs')));
+  check('the tabs stay in a conversation', await tabsShown());
+  check('the button has not moved', await place() === resting);
   await shot('listening');
   await emit({ type: 'heard', text: 'Mein Termin ist am 14. Mai um 10:30 Uhr.', final: true });
   await emit({ type: 'mic', state: 'off', error: '' });
@@ -213,7 +253,7 @@ function phone() {
   check('with the original small', (await text('.tr-turn > small')) === 'Mein Termin ist am 14. Mai um 10:30 Uhr.');
   check('with Google\'s mark', await page.isVisible('.tr-turn .tr-badge >> nth=0'));
   check('and read aloud in the other language', (await log('tr.say'))[0]?.lang === 'es-ES');
-  check('which can be stopped', await chip('Stopp').count() === 1);
+  check('which can be stopped', await count('.tr-turn [aria-label="Vorlesen anhalten"]') === 1);
   standinCheck('the numbers are the same, no more is claimed', (await text('.tr-turn .tr-ok')) === 'Zahlen gleich');
   check('the other is told in their language that this is saved',
     (await text('.tr-consent p')) === 'La conversación se guarda en este teléfono.' && /No guardar/.test(await text('.tr-nosave')) && await page.isVisible('.tr-consent .tr-badge >> nth=0'));
@@ -224,6 +264,7 @@ function phone() {
     check('"Erinnern" opens the calendar', event?.date === '2027-05-14' && event.time === '10:30', event);
   }
 
+  await set({ sayTime: 250 });
   await clear();
   await mic('other');
   check('the microphone silences reading aloud first', (await page.evaluate(() => window.__log.map((m) => m.type).filter((t) => t === 'tr.hush' || t === 'listen'))).join() === 'tr.hush,listen');
@@ -242,7 +283,7 @@ function phone() {
   await clear();
   await mic('me');
   await wait();
-  check('nothing is read while the microphone is open', (await log('tr.hush')).length >= 1 && (await log('tr.say')).length === 0 && await chip('Stopp').count() === 0);
+  check('nothing is read while the microphone is open', (await log('tr.hush')).length >= 1 && (await log('tr.say')).length === 0 && await count('[aria-label="Vorlesen anhalten"]') === 0);
   await page.click('.tr-mic.tr-on');
   check('the stop button asks the phone to finish', (await log('unlisten'))[0]?.finish === true);
   await emit({ type: 'mic', state: 'off', error: '' }); // as the phone does after silence
@@ -252,21 +293,21 @@ function phone() {
   await say('me', 'Wo unterschreibe ich?');
   check('the hint only once in a conversation', await count('.tr-hint') === 1);
   standinCheck('every sentence is saved', (await turns()).length === 4);
-  await page.locator(last).locator('[aria-label="Kopieren"], .tr-chip:has-text("Kopieren")').click();
+  check('no row of buttons until asked for', await count('.tr-actions') === 0 && await count('[aria-label="Mehr zu diesem Satz"]') === 4);
+  await act('Kopieren');
   check('copy', (await log('copy'))[0]?.text === '¿Dónde firmo?');
   await clear();
-  await chip('Nochmal').click();
+  await page.locator(last).locator('[aria-label="Nochmal vorlesen"]').click();
   await wait();
   check('once more', (await log('tr.say'))[0]?.text === '¿Dónde firmo?');
-  check('older sentences keep their buttons small', await count('.tr-only-icon[aria-label="Mehr zu diesem Satz"]') === 3);
   await page.locator('[aria-label="Mehr zu diesem Satz"] >> nth=0').click();
-  check('and open them', await count('.tr-turn >> nth=0 >> .tr-chip:has-text("Einfacher sagen")') === 1);
+  check('the three dots open them, one sentence at a time', await count('.tr-actions') === 1 && await count('.tr-turn >> nth=0 >> .tr-chip:has-text("Einfacher sagen")') === 1);
   standinCheck('badge next to every translation', await count('.tr-turn .tr-mark') === await count('.tr-turn .tr-out'));
   await shot('talk-light');
 
   // ---- saying it more simply
   await set({ think: 500 });
-  await chip('Einfacher sagen').click();
+  await act('Einfacher sagen');
   await wait(100);
   check('the model is asked', (await log('generate'))[0]?.text === 'Wo unterschreibe ich?' && /Deutsch/.test((await log('generate'))[0].system));
   await page.locator('.tr-simpler .tr-chip', { hasText: 'Abbrechen' }).click();
@@ -274,7 +315,7 @@ function phone() {
   check('and can be stopped', (await log('stop')).length === 1 && await count('.tr-simpler') === 0);
   await set({ think: 30, answer: '[happy] „Wo muss ich unterschreiben?“' });
   await clear();
-  await chip('Einfacher sagen').click();
+  await act('Einfacher sagen');
   await wait(600);
   check('the simpler sentence is translated by Google', (await log('tr.translate'))[0]?.texts[0] === 'Wo muss ich unterschreiben?');
   check('and marked as the model\'s', /Von der Figur/.test(await text('.tr-figure')) && /bitte nachfragen/.test(await text('.tr-figure')));
@@ -292,7 +333,7 @@ function phone() {
   await wait();
   await wait(500); // it fades out first
   check('and closes again', await count('dialog.tr-sign') === 0);
-  await chip('Selbst sagen').click();
+  await act('Selbst sagen');
   await clear();
   await page.click('dialog.tr-sign .tr-listen');
   check('"Selbst sagen": the sentence large, to listen to', (await log('tr.say'))[0]?.lang === 'es-ES');
@@ -328,21 +369,24 @@ function phone() {
 
   // ---- typing
   await page.click('.tr-keys');
-  check('the button that translates is named', (await text('.tr-type .tr-primary')) === 'Mit Google übersetzen' && await page.isDisabled('.tr-type .tr-primary'));
+  check('the button that translates is named', (await page.getAttribute('.tr-write .tr-send', 'aria-label')) === 'Mit Google übersetzen' && await page.isDisabled('.tr-write .tr-send'));
   await page.click('.tr-ways [data-who="other"]');
-  await page.fill('.tr-type textarea', 'Abajo a la derecha, por favor.');
+  await page.fill('.tr-write textarea', 'Abajo a la derecha, por favor.');
   await shot('typing');
   await clear();
-  await page.click('.tr-type .tr-primary');
+  await page.click('.tr-write .tr-send');
   await wait(500);
   const typed = (await log('tr.translate')).find((m) => m.texts.length === 1);
   check('typed, in the chosen direction', typed?.from === 'es' && typed.to === 'de' && (await text('.tr-theirs .tr-out')) === 'Unten rechts, bitte.', typed);
   check('a new conversation is told about saving again', await count('.tr-nosave') === 1);
+  await page.click('[aria-label="Zurück zum Sprechen"]');
+  await wait(400);
+  check('and back to the big button', await page.isVisible('.tr-talk') && !(await page.isVisible('.tr-write textarea')));
 
   // ---- face to face
-  await page.click('.tr-bar [aria-label="Gegenüber-Ansicht"]');
+  await page.click('.tr-dock [aria-label="Gegenüber-Ansicht"]');
   check('face to face: the upper half upside down', await page.evaluate(() => getComputedStyle(document.querySelector('.tr-face-top')).rotate) === '180deg');
-  check('both microphones', await count('.tr-face .tr-mic') === 2);
+  check('both microphones', await count('.tr-facing .tr-mic') === 2);
   await say('me', 'Wo muss ich unterschreiben?');
   check('each half has what is meant for it', (await text('.tr-face-top .tr-out')) === '¿Dónde tengo que firmar?' && (await text('.tr-face-bottom .tr-out')) === 'Unten rechts, bitte.');
   check('nothing German on the side of the other', await count('.tr-face-top .tr-tag') === 0);
@@ -353,13 +397,15 @@ function phone() {
   check('their words appear in their half', (await text('.tr-face-top .tr-live-text')) === 'Abajo a');
   check('the back button stops listening first', await page.evaluate(() => window.appBack()) && await count('.tr-mic.tr-on') === 0 && await view() === 'face');
   check('then leaves face to face', await page.evaluate(() => window.appBack()) && await view() === 'talk');
+  await wait(500);
+  check('which is gone once it has faded', await count('.tr-facing') === 0);
   check('then ends the conversation', await page.evaluate(() => window.appBack()) && await view() === 'start');
 
   // ---- from the history
   if (!REAL) {
     const id = await page.evaluate(() => [...window.__history.keys()].pop());
     await page.evaluate((i) => window.__ctx.resume(i), id);
-    await wait();
+    await wait(400);
     check('a saved conversation again', await view() === 'talk' && await count('.tr-turn') === 2 && await count('.tr-consent') === 0);
     await page.click('.tr-head [aria-label="Verlauf"]');
     await page.evaluate((i) => { window.__history.delete(i); window.__closePanel(); }, id);
@@ -369,11 +415,28 @@ function phone() {
     check('an unknown id starts a new one', await view() === 'start');
   }
 
-  // ---- reading switched off, the other tab
-  await page.click('.tr-speak-switch');
-  await clear();
-  await say('me', 'Guten Tag');
-  check('switched off, nothing is read', (await log('tr.say')).length === 0);
+  // ---- reading switched off, and when nothing is to be seen
+  const mute = await open({ prefs: { speak: false, noted: true } });
+  await mute.click('.tr-mic[data-who="me"]');
+  await mute.evaluate(() => { window.__emit({ type: 'heard', text: 'Guten Tag', final: true }); window.__emit({ type: 'mic', state: 'off' }); });
+  await mute.waitForTimeout(400);
+  check('switched off, nothing is read', (await mute.evaluate(() => window.__log.filter((m) => m.type === 'tr.say').length)) === 0 && await mute.locator('.tr-out').count() === 1);
+  await mute.close();
+
+  if (!REAL) {
+    await page.click('.tr-head [aria-label="Verlauf"]');
+    await wait(100);
+    check('a panel over it: the wave rests', !(await moves()));
+    await page.evaluate(() => window.__closePanel());
+    await wait(100);
+    check('and moves again', await moves());
+  }
+  await page.click('.tr-tabs [data-tab="read"]');
+  await wait(100);
+  check('on the other tab it rests', !(await moves()));
+  await page.click('.tr-tabs [data-tab="speak"]');
+  await wait(400);
+
   await clear();
   await mic('me');
   await emit({ type: 'heard', text: 'Guten', final: false });
@@ -399,7 +462,7 @@ function phone() {
   await tell(night, 'other', 'Son 45 euros, por favor.');
   await shot('talk-dark', night);
   check('dark ground: the white mark', await night.isVisible('.tr-turn .tr-on-night img >> nth=0') && !(await night.isVisible('.tr-turn .tr-on-day img >> nth=0')));
-  await night.click('.tr-bar [aria-label="Gegenüber-Ansicht"]');
+  await night.click('.tr-dock [aria-label="Gegenüber-Ansicht"]');
   await shot('face-dark', night);
 
   const small = await open({ width: 360, height: 640 });
@@ -411,8 +474,28 @@ function phone() {
   await shot('start-small', small);
   await tell(small, 'me', 'Mein Termin ist am 14. Mai um 10:30 Uhr.');
   check('small phone: the conversation fits', await fits());
+  // what matters at the first sentence is on the screen without scrolling
+  const seen = (selector) => small.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const room = document.querySelector('.tr-speak .tr-flow')?.getBoundingClientRect();
+    const box = el?.getBoundingClientRect();
+    return Boolean(box && room) && box.top >= room.top - 1 && box.bottom <= room.bottom + 1;
+  }, selector);
+  await small.waitForTimeout(600);
+  check('small phone: "Nicht speichern" for the other person is in sight', await seen('.tr-consent .tr-nosave'));
+  const serious = await open({ width: 360, height: 640 });
+  await serious.click('.tr-mic[data-who="me"]');
+  await serious.evaluate(() => { window.__emit({ type: 'heard', text: 'Wo muss ich unterschreiben?', final: true }); window.__emit({ type: 'mic', state: 'off' }); });
+  await serious.waitForTimeout(900);
+  check('small phone: the hint about interpreters is in sight', await serious.evaluate(() => {
+    const room = document.querySelector('.tr-speak .tr-flow').getBoundingClientRect();
+    const box = document.querySelector('.tr-hint').getBoundingClientRect();
+    return box.top >= room.top - 1 && box.bottom <= room.bottom + 1;
+  }));
+  await serious.close();
   await shot('talk-small', small);
-  await small.click('.tr-bar [aria-label="Gegenüber-Ansicht"]');
+  await small.click('.tr-dock [aria-label="Gegenüber-Ansicht"]');
+  await small.waitForTimeout(400);
   check('small phone: face to face fits', await fits());
   check('small phone: "Nicht speichern" can be reached across the table', await small.evaluate(() => {
     const button = document.querySelector('.tr-face-top .tr-nosave');
