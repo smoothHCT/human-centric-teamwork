@@ -6,6 +6,7 @@ export default {
       title: 'Doppelkontinent Amerika',
       branch: '',
       wish: 'große Berge und Schlucht oder Regenwaldfluss in Amerika; andes grand canyon',
+      picture: { src: 'img/school/g8-1.jpg', alt: 'Die Anden: ein schneebedeckter Gipfel, braune Berge, grüner Wald und ein Wasserfall.', caption: 'Frederic Edwin Church, „Heart of the Andes“, 1859. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g8-1-1',
@@ -54,6 +55,7 @@ export default {
       title: 'China und Indien',
       branch: '',
       wish: 'Reisterrassen oder belebte Großstadt in Asien; rice terraces china india',
+      picture: { src: 'img/school/g8-2.jpg', alt: 'Die Hafenstadt Kanton in China um 1850: viele Boote auf dem Fluss, dahinter Handelshäuser mit Flaggen.', caption: 'Unbekannt, „Canton Waterfront (The Hongs at Canton)“, 1847–56. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g8-2-1',
@@ -102,6 +104,7 @@ export default {
       title: 'Russland',
       branch: '',
       wish: 'verschneiter Nadelwald oder Baikalsee in Sibirien; siberia taiga baikal',
+      picture: { src: 'img/school/g8-3.jpg', alt: 'Der zugefrorene Baikalsee und verschneite Berge, vom Weltraum aus gesehen.', caption: 'NASA, „iss066e141226“, 2022. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g8-3-1',
@@ -150,6 +153,7 @@ export default {
       title: 'Globale Verflechtungen im Alltag',
       branch: '',
       wish: 'Containerschiff voller Frachtcontainer; container ship port',
+      picture: { src: 'img/school/g8-4.jpg', alt: 'Ein großes Handelssegelschiff und viele kleinere Boote vor dem Hafen von New York.', caption: 'Fitz Henry Lane, „The Golden State Entering New York Harbor“, 1854. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g8-4-1',
@@ -198,6 +202,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'Menschen diskutieren an einem Tisch mit Karte; people discussing map table',
+      picture: { src: 'img/school/g8-5.jpg', alt: 'Alter Stich: Gelehrte stehen vor einer großen Wandkarte und besprechen sich.', caption: 'Bartolomeo Fenice, „Francesco I d’Este Invites Foreign Scholars to Court“, 1659. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g8-5-1',

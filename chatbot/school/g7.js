@@ -6,6 +6,7 @@ export default {
       title: 'Planetarische Grundlagen im Zusammenhang mit Klima und Vegetation',
       branch: '',
       wish: 'die Erde halb im Sonnenlicht, halb in der Nacht; earth day night terminator',
+      picture: { src: 'img/school/g7-1.jpg', alt: 'Blick von der Raumstation: Auf der Erde geht die helle Tagseite in die dunkle Nachtseite über.', caption: 'NASA, „iss068e068975“, 2023. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g7-1-1',
@@ -54,6 +55,7 @@ export default {
       title: 'Afrika südlich der Sahara',
       branch: '',
       wish: 'Savannenlandschaft in Afrika mit Schirmakazien; african savanna acacia',
+      picture: { src: 'img/school/g7-2.jpg', alt: 'Die Erde vom Weltraum aus mit Afrika: oben braune Wüste, weiter südlich grünere Gebiete und Wolken.', caption: 'NASA, „Blue Marble, Eastern Hemisphere March 2014“, 2014. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g7-2-1',
@@ -102,6 +104,7 @@ export default {
       title: 'Nordafrika und westliches Asien',
       branch: '',
       wish: 'Oase mit Dattelpalmen in der Wüste; desert oasis palms',
+      picture: { src: 'img/school/g7-3.jpg', alt: 'Reiter auf Kamelen verlassen eine Oase mit Palmen und dichten Bäumen.', caption: 'Jean-Léon Gérôme, „Leaving the Oasis“, 1880er-Jahre. The Cleveland Museum of Art, CC0.' },
       stations: [
         {
           id: 'g7-3-1',
@@ -150,6 +153,7 @@ export default {
       title: 'Asiatisch-pazifische Inselwelt',
       branch: '',
       wish: 'tropische Inseln mit Vulkan in Indonesien; indonesia volcano island',
+      picture: { src: 'img/school/g7-4.jpg', alt: 'Die Insel Java vom Weltraum aus: eine Reihe von Vulkanen, ringsum tiefblaues Meer.', caption: 'NASA, „Volcanoes, Central Java, Indonesia“, 1992. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g7-4-1',
@@ -198,6 +202,7 @@ export default {
       title: 'Japan und Australien im Vergleich',
       branch: '',
       wish: 'Berg Fuji oder rotes australisches Outback; mount fuji outback',
+      picture: { src: 'img/school/g7-5.jpg', alt: 'Der Berg Fuji leuchtet rot vor einem blauen Himmel mit kleinen weißen Wolken.', caption: 'Katsushika Hokusai, „South Wind, Clear Sky“ (Red Fuji), um 1830–32. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g7-5-1',
@@ -246,6 +251,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'Weltkarte mit Stecknadeln an der Wand; world map pins',
+      picture: { src: 'img/school/g7-6.jpg', alt: 'Gestickte Weltkarte mit zwei Erdhälften und den Namen der Kontinente und Ozeane.', caption: 'Unbekannt, „Embroidered map sampler“, 1783. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g7-6-1',
