@@ -6,6 +6,7 @@ export default {
       title: 'Genetik',
       branch: '',
       wish: 'Gregor Mendel im Klostergarten mit Erbsenpflanzen oder Modell der DNA-Doppelhelix; Gregor Mendel, pea plants, DNA model',
+      picture: { src: 'img/school/b10-1.jpg', alt: 'Grüne Erbsenschoten mit weißen Blüten und Ranken.', caption: 'Unbekannt, „A cultivar of garden pea (Pisum sativum) …“, um 1890 (Ausschnitt). Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'b10-1-1',
@@ -151,6 +152,7 @@ export default {
       title: 'Lokale und globale Auswirkungen auf Ökosysteme durch Eingriffe des Menschen',
       branch: '',
       wish: 'Flusslandschaft oder Wiese, in die der Mensch eingreift; river landscape factory fields oil painting',
+      picture: { src: 'img/school/b10-2.jpg', alt: 'Grünes Tal mit Bach und Wiesen, oben am Rand ein Bergwerk mit Schornsteinen.', caption: 'George Price Boyce, „Autumn landscape with a colliery“, 1866–67 (Ausschnitt). The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'b10-2-1',
@@ -237,6 +239,7 @@ export default {
       title: 'Verantwortungsvolle Elternschaft',
       branch: '',
       wish: 'Familie, die sich um ein kleines Kind kümmert; family parents child interior painting',
+      picture: { src: 'img/school/b10-3.jpg', alt: 'Ein Kind macht im Garten die ersten Schritte; die Mutter stützt es, der Vater breitet die Arme aus.', caption: 'Vincent van Gogh, „First Steps, after Millet“, 1890 (Ausschnitt). The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'b10-3-1',

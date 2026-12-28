@@ -7,6 +7,7 @@ export default {
       title: "Die Zelle – Grundbaustein aller Lebewesen",
       branch: "",
       wish: "Pflanzenzellen unter dem Mikroskop mit Zellwänden und Chloroplasten; plant cells microscope chloroplasts",
+      picture: { src: "img/school/b7-1.jpg", alt: "Zeichnung von Pflanzenzellen unter dem Mikroskop: viele eckige Kammern mit Zellwänden.", caption: "Gustave Chauveaud, „Plant cell structure (?)“, um 1910–1930 (Ausschnitt). Wellcome Collection, Public Domain Mark." },
       stations: [
         {
           id: "b7-1-1",
@@ -62,6 +63,7 @@ export default {
       title: "Stoffwechselvorgänge bei Pflanzen",
       branch: "",
       wish: "Grünes Blatt im Gegenlicht mit sichtbaren Blattadern; green leaf backlit veins",
+      picture: { src: "img/school/b7-2.jpg", alt: "Zweige mit großen grünen Blättern, auf denen man die Blattadern sieht.", caption: "Anonym (britisch), „Leaves“, 19. Jahrhundert (Ausschnitt). The Metropolitan Museum of Art, CC0." },
       stations: [
         {
           id: "b7-2-1",
@@ -117,6 +119,7 @@ export default {
       title: "Organsysteme des Menschen",
       branch: "",
       wish: "Anatomische Darstellung oder Modell der menschlichen Organe; human anatomy organs illustration",
+      picture: { src: "img/school/b7-3.jpg", alt: "Lehrtafel: Magen und Darm, Lunge, Herz und Gehirn rund um eine Turnhalle für die Muskeln.", caption: "C. Bethmont, „Anatomie et physiologie“, um 1860 (Ausschnitt). Wellcome Collection, Public Domain Mark." },
       stations: [
         {
           id: "b7-3-1",

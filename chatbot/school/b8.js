@@ -6,6 +6,7 @@ export default {
       title: 'Pilze, Bakterien und Viren',
       branch: '',
       wish: 'Pilze auf einem Waldboden, mit Hut und Stiel; mushrooms forest still life',
+      picture: { src: 'img/school/b8-1.jpg', alt: 'Braune Pilze mit Hut und Stiel, einer davon längs durchgeschnitten.', caption: 'Georg Wilhelm Baurenfeind, „Mushrooms“, 1751 (Ausschnitt). Cleveland Museum of Art, CC0.' },
       stations: [
         {
           id: 'b8-1-1',
@@ -103,6 +104,7 @@ export default {
       title: 'Schutz- und Abwehrsystem beim Menschen',
       branch: '',
       wish: 'Arztbesuch mit Impfung eines Kindes; vaccination doctor child painting',
+      picture: { src: 'img/school/b8-2.jpg', alt: 'Ein Arzt impft ein kleines Kind, das auf dem Schoß seiner Mutter sitzt; die Familie schaut zu.', caption: 'Eugène-Ernest Hillemacher, „Edward Jenner vaccinating a boy“, 1884 (Ausschnitt). Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'b8-2-1',
@@ -194,6 +196,7 @@ export default {
       title: 'Menschliche Sexualität und Entwicklung',
       branch: '',
       wish: 'Mutter oder Eltern mit neugeborenem Kind; mother newborn baby painting',
+      picture: { src: 'img/school/b8-3.jpg', alt: 'Eine Mutter hält ihr Baby mit weißem Häubchen vor gelbem Hintergrund.', caption: 'Vincent van Gogh, „Madame Roulin and Her Baby“, 1888 (Ausschnitt). The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'b8-3-1',
@@ -285,6 +288,7 @@ export default {
       title: 'Evolution',
       branch: '',
       wish: 'Fossil des Urvogels Archaeopteryx oder Finken der Galápagos-Inseln; Archaeopteryx fossil, Galapagos finches',
+      picture: { src: 'img/school/b8-4.jpg', alt: 'Versteinertes Skelett eines Fischsauriers in einer Steinplatte.', caption: 'Henry O’Neill, „Fossilized skeleton of ichthyosaurus chiropolyostinus“, 1834 (Ausschnitt). Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'b8-4-1',
