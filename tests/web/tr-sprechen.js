@@ -244,7 +244,10 @@ function phone() {
   await wait();
   check('nothing is read while the microphone is open', (await log('tr.hush')).length >= 1 && (await log('tr.say')).length === 0 && await chip('Stopp').count() === 0);
   await page.click('.tr-mic.tr-on');
-  check('the stop button closes the microphone', (await log('unlisten')).length === 1 && await count('.tr-live') === 0);
+  check('the stop button asks the phone to finish', (await log('unlisten'))[0]?.finish === true);
+  await emit({ type: 'mic', state: 'off', error: '' }); // as the phone does after silence
+  await wait();
+  check('nothing said: the live bubble goes', await count('.tr-live') === 0);
   await set({ sayTime: 250 });
   await say('me', 'Wo unterschreibe ich?');
   check('the hint only once in a conversation', await count('.tr-hint') === 1);
@@ -370,6 +373,15 @@ function phone() {
   await clear();
   await say('me', 'Guten Tag');
   check('switched off, nothing is read', (await log('tr.say')).length === 0);
+  await clear();
+  await mic('me');
+  await emit({ type: 'heard', text: 'Guten', final: false });
+  await page.click('.tr-mic.tr-on');
+  await emit({ type: 'heard', text: 'Guten Abend zusammen', final: true });
+  await emit({ type: 'mic', state: 'off', error: '' });
+  await wait(250);
+  check('stop: the end of the sentence still arrives', (await log('tr.translate')).some((m) => m.texts[0] === 'Guten Abend zusammen'));
+  await clear();
   await mic('me');
   await page.evaluate(() => document.querySelector('.tr-head [aria-label="Gespräch beenden"]').click());
   check('ending while listening closes the microphone', (await log('unlisten')).length === 1);
