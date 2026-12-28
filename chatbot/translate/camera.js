@@ -5,7 +5,7 @@ import { enter, h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
 
-const LONGEST = 2000; // px, the longest side of the photo that is read
+const LONGEST = 2560; // px, the longest side of the photo that is read (as the phone's reader)
 
 /** Which way reading translates: from '' (the phone finds out) into yours. */
 export function readingLanguages(ctx) {
@@ -181,13 +181,14 @@ export function createCamera(ctx, { onleave }) {
     if (!granted) return noCamera('Ohne Erlaubnis keine Kamera. Du kannst sie in den Einstellungen des Handys erlauben oder ein Foto wählen.');
     let next;
     try {
-      next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+      next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
     } catch {
       if (run === cameraRun) noCamera('Keine Kamera verfügbar. Wähle ein Foto aus der Galerie.');
       return;
     }
     if (run !== cameraRun) return next.getTracks().forEach((track) => track.stop());
     stream = next;
+    keepSharp(stream.getVideoTracks()[0]);
     video.srcObject = stream;
     video.addEventListener('playing', () => enter(video, { y: 0, time: 460 }), { once: true });
     try { await video.play(); } catch { /* autoplay does it */ }
@@ -229,9 +230,35 @@ export function createCamera(ctx, { onleave }) {
     startCamera();
   }
 
+  // The focus follows, where the camera can do that.
+  function keepSharp(track) {
+    if (track?.getCapabilities?.().focusMode?.includes('continuous')) {
+      track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    }
+  }
+
+  /**
+   * A real photo, far sharper than a frame of the preview, or null where the
+   * phone gives none that fits the preview.
+   */
+  async function photograph(track) {
+    if (!window.ImageCapture || !track) return null;
+    const take = async () => {
+      const camera = new ImageCapture(track);
+      const can = await camera.getPhotoCapabilities().catch(() => null);
+      const size = can?.imageWidth?.max ? { imageWidth: Math.min(can.imageWidth.max, 4096), imageHeight: Math.min(can.imageHeight.max, 4096) } : {};
+      const blob = await camera.takePhoto(size).catch(() => camera.takePhoto());
+      return createImageBitmap(blob, { imageOrientation: 'from-image' });
+    };
+    const patience = new Promise((done) => setTimeout(done, 4000, null));
+    return Promise.race([take(), patience]).catch(() => null);
+  }
+
   // What the frame shows of the video (which covers the whole screen).
-  function capture() {
-    if (!video.videoWidth) return;
+  let taking = false;
+
+  async function capture() {
+    if (!video.videoWidth || taking) return;
     const shown = video.getBoundingClientRect();
     const frame = stage.getBoundingClientRect();
     const scale = Math.max(shown.width / video.videoWidth, shown.height / video.videoHeight);
@@ -241,7 +268,20 @@ export function createCamera(ctx, { onleave }) {
     const y = Math.max(0, (frame.top - top) / scale);
     const width = Math.min(video.videoWidth - x, frame.width / scale);
     const height = Math.min(video.videoHeight - y, frame.height / scale);
-    const canvas = canvasFor(video, x, y, width, height);
+    // The preview stands still at once, while the photo is taken.
+    taking = true;
+    const run = cameraRun;
+    video.pause();
+    say('Halte kurz still …');
+    let picture = await photograph(stream?.getVideoTracks()[0]);
+    taking = false;
+    if (run !== cameraRun) return; // the camera was left meanwhile
+    // The preview shows the middle of the photo, in its own shape.
+    const k = picture ? Math.min(picture.width / video.videoWidth, picture.height / video.videoHeight) : 0;
+    if (k <= 1 || (picture.width > picture.height) !== (video.videoWidth > video.videoHeight)) picture = null;
+    const canvas = picture
+      ? canvasFor(picture, (picture.width - video.videoWidth * k) / 2 + x * k, (picture.height - video.videoHeight * k) / 2 + y * k, width * k, height * k)
+      : canvasFor(video, x, y, width, height);
     stopCamera();
     read(canvas);
   }
@@ -314,7 +354,7 @@ export function createCamera(ctx, { onleave }) {
     const { from, to } = readingLanguages(ctx);
     let nothing = false;
     try {
-      const answer = await ctx.bridge.read(canvas.toDataURL('image/jpeg', 0.85), from, to, {
+      const answer = await ctx.bridge.read(canvas.toDataURL('image/jpeg', 0.92), from, to, {
         signal: control.signal,
         onFound(message) {
           if (!message.units.length) { nothing = true; control.abort(); return; }
