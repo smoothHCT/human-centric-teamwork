@@ -1,0 +1,84 @@
+# Android-App
+
+Dieselbe Figur und Oberfläche wie in [`../chatbot`](../chatbot), aber das Modell
+läuft direkt in der App (Googles [LiteRT-LM](https://developers.google.com/edge/litert-lm/android)).
+Ollama wird nicht gebraucht.
+
+## Voraussetzungen am Handy
+
+- Android 8 oder neuer, 64-Bit (arm64)
+- etwa 3 GB freier Speicher für das Modell
+- empfohlen: mindestens 6 GB RAM
+
+## Installieren
+
+1. `app-release.apk` auf dem Handy öffnen und die Installation aus dieser
+   Quelle erlauben.
+2. In der App auf **Modell laden** tippen (einmalig 2,5 GB, am besten im WLAN).
+   Die Datei kommt von
+   [huggingface.co/litert-community](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)
+   und wird nach dem Download anhand ihrer Prüfsumme kontrolliert.
+
+Danach funktionieren Chat und Fotos ohne Internet. Die App nutzt die Grafikeinheit und
+weicht auf den Prozessor aus, falls das nicht klappt.
+
+## Stimme
+
+[Pocket TTS](https://huggingface.co/kyutai/pocket-tts) von Kyutai, deutsches
+Modell in der ONNX-Fassung von
+[KevinAHM](https://huggingface.co/KevinAHM/pocket-tts-onnx) (beides CC BY 4.0),
+ausgeführt mit ONNX Runtime; die Stimmen „Anna“ und „Mary“ stammen aus
+[Kyutais Stimmsammlung](https://huggingface.co/kyutai/tts-voices). In der App
+einmal auf **Stimme laden** tippen (140 MB). Der Knopf mit den zwei Pfeilen
+wechselt zwischen Anna und Mary, der Lautsprecher schaltet stumm.
+
+Zum Englischlernen gibt es dieselben zwei Stimmen mit dem englischen Modell, als
+eigenen Download (140 MB), der erst auf Wunsch geladen wird. Englisch wird nie mit
+dem deutschen Modell vorgelesen. Mit einem ElevenLabs-Schlüssel ist der Download
+nicht nötig. Zum Verstehen wird die Spracherkennung auf britisches Englisch
+gestellt.
+
+## Fotos
+
+Der Kamera-Knopf im Eingabefeld öffnet Galerie oder Kamera. Gemma sieht sich
+das Foto auf dem Handy an; es wird nirgendwohin geschickt.
+
+## Übersetzen
+
+`/Übersetzen` nutzt Googles [ML Kit](https://developers.google.com/ml-kit) auf dem
+Handy: Übersetzer, Texterkennung (nur lateinische Schrift) und Spracherkennung
+eines Textes. Jede Sprache wird einmal geladen (etwa 30 MB), auch über mobile
+Daten. Texte und Fotos gehen dafür nicht an Google, ML Kit meldet Google aber
+Nutzungsdaten. Vorgelesen wird mit den Stimmen des Handys. Öffnen lässt es sich
+auch über die Kachel „Übersetzen“ in den Schnelleinstellungen und durch langes
+Drücken auf das App-Symbol.
+
+## Online-Dienste (freiwillig)
+
+Über das Regler-Symbol oben trägst du eigene Schlüssel ein. Sie werden nur in
+den privaten Daten der App gespeichert. Ohne Schlüssel bleibt alles wie oben.
+
+- **[ElevenLabs](https://elevenlabs.io/app/developers/api-keys):** menschlichere
+  Stimme. Jede Antwort geht zum Vorlesen an ElevenLabs. Genutzt werden die
+  Frauenstimmen deines Kontos, der Pfeil-Knopf wechselt zwischen ihnen. Ist
+  der Dienst nicht erreichbar oder das Guthaben leer, spricht die Stimme auf
+  dem Handy weiter, falls sie geladen ist. Beschränkst du die Rechte des
+  Schlüssels, braucht er „Text to Speech“ und „Voices“ (lesen).
+- **[Tavily](https://app.tavily.com):** Websuche. Gemma entscheidet selbst, wann
+  sie sucht (Wetter, Nachrichten, Preise, Öffnungszeiten …) oder wenn du darum
+  bittest. Nur die Suchwörter gehen an Tavily. Das kleine Modell kann Treffer
+  falsch zusammenfassen oder auch einmal unnötig suchen.
+
+## Selbst bauen
+
+Mit installiertem Android SDK (Plattform 36) und JDK 21:
+
+```sh
+./gradlew :app:assembleRelease
+```
+
+Die APK liegt dann in `app/build/outputs/apk/release/`. Sie ist mit dem
+lokalen Debug-Schlüssel signiert: Zum Weitergeben per Sideload reicht das, für
+den Play Store braucht es einen eigenen Schlüssel. Eine APK, die auf einem
+anderen Rechner gebaut wurde, lässt sich nicht als Update darüber installieren
+(erst deinstallieren, das Modell wird dann erneut geladen).

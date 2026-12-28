@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Gemma Chat</string>
+    <string name="tr_label">Übersetzen</string>
+    <string name="tr_long_label">Übersetzen: Sprechen und Lesen</string>
+    <color name="background">#F8F6FB</color>
+    <color name="icon_background">#FFFFFF</color>
+    <style name="Theme.Chatbot" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+    </style>
+</resources>
