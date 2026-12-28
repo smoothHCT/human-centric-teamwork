@@ -664,7 +664,7 @@ body[data-age="teen"] .under-18 { display: block; }
 @media (min-width: 761px) { .way-head { margin-top: 96px; } }
 .way-head p { margin: 0; }
 .way-head .rest { font-weight: 600; font-size: 15px; }
-.way-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.way-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .way-title h3 { margin: 0; font-size: 26px; letter-spacing: -0.03em; }
 .jump { display: flex; padding: 0 2px; border-radius: 999px; background: rgb(255 255 255 / 0.6); box-shadow: var(--lift); }
 /* Small to look at, large enough for a finger. */
@@ -778,7 +778,7 @@ body[data-age="teen"] .under-18 { display: block; }
 /* The two subjects, where the title of the path stands. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .subjects { display: flex; padding: 0 2px; border-radius: 999px; background: rgb(255 255 255 / 0.6); box-shadow: var(--lift); }
-.subjects button { position: relative; isolation: isolate; height: 44px; padding: 0 14px; color: var(--tint); font-size: 15px; font-weight: 700; }
+.subjects button { position: relative; isolation: isolate; height: 44px; padding: 0 12px; color: var(--tint); font-size: 14px; font-weight: 700; }
 .subjects button::before { content: ""; position: absolute; z-index: -1; inset: 4px 2px; border-radius: 999px; }
 .subjects button[aria-pressed="true"] { color: #fff; }
 .subjects button[aria-pressed="true"]::before { background: var(--tint-fill); }
@@ -819,6 +819,18 @@ body[data-age="teen"] .under-18 { display: block; }
 .physics .aside { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--fill); font-size: 14px; }
 .physics textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--fill); color: inherit; font: inherit; font-size: 16px; resize: none; }
 .physics .model { display: flex; flex-direction: column; gap: 2px; animation: fade-up 0.25s var(--spring); }
+/* A number on keys of its own, and how it is worked out. */
+.number { display: flex; align-items: center; justify-content: center; min-height: 48px; border-bottom: 2px solid var(--separator); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.keys .tile { min-height: 46px; font-size: 19px; font-weight: 600; }
+.keys .tile.small { font-size: 14px; }
+.keys .tile.ok { background: var(--tint-fill); color: #fff; }
+.keys .tile:disabled { opacity: 0.4; }
+.physics .how { padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: 14px; }
+.station img[data-station="papier"], .strip[data-station="papier"] { object-fit: contain; background: #ebebeb; }
+.station img[data-station="weizen"], .strip[data-station="weizen"] { object-position: 50% 75%; }
+.station img[data-station="raten"], .strip[data-station="raten"] { object-position: 50% 55%; }
+.station img[data-station="teich"], .strip[data-station="teich"] { object-position: 50% 75%; }
 /* While the painting is looked at, it has nearly the whole screen. */
 @media (max-width: 760px) {
   main:has(.dock.in-picture) .stage { height: 76px; }

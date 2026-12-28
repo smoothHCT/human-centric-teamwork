@@ -2,13 +2,6 @@
 // The model explains nothing here – it can get physics wrong. The texts follow
 // docs/physik-plan.md and are not yet checked by a teacher.
 
-const RANK = { kid: 0, teen: 1, adult: 2 };
-// Whether something meant „from“ an age group is meant for this one.
-export const fits = (group, from = 'kid') => RANK[group] >= RANK[from];
-const only = (group, list) => list.filter((each) => fits(group, each.from));
-
-export const CHAPTER = 'Schwerkraft';
-
 const STATIONS = [
   {
     id: 'apfel',
@@ -152,42 +145,13 @@ const STATIONS = [
   },
 ];
 
-// The stations as an age group gets them.
-export const stationsFor = (group) => STATIONS.map((station) => ({
-  ...station,
-  experiment: only(group, station.experiment),
-  observe: only(group, station.observe),
-  explain: only(group, station.explain),
-  tasks: only(group, station.tasks),
-  aside: station.aside && fits(group, station.aside.from) ? station.aside : null,
-}));
-
-// --------------------------------------------------------------- the progress
-
-// { done, tried }: the tasks are finished; the experiment was made at home.
-export const progress = (lessons, id) => {
-  const own = lessons.physics?.stations?.[id];
-  return { done: own?.done === true, tried: own?.tried === true };
+// guess, other: how the guess is asked for, and what is said when something
+// else was seen than usual.
+export const PHYSICS = {
+  id: 'physics',
+  chapter: 'Schwerkraft',
+  guess: 'Was vermutest du? Raten ist erlaubt.',
+  guessed: 'vermutet',
+  other: (usual) => `Meistens sieht man: „${usual}“. Probier es gern noch einmal.`,
+  stations: STATIONS,
 };
-
-export const stateOf = ({ done, tried }) => (done ? (tried ? 'laut dir ausprobiert' : 'gelernt') : 'neu');
-export const ringOf = ({ done, tried }) => (done ? (tried ? 'full' : 'half') : 'empty');
-
-// Where one goes on: the first station not done; the last when all are.
-export const nextPhysics = (lessons, group) => {
-  const all = stationsFor(group);
-  return all.find(({ id }) => !progress(lessons, id).done) ?? all.at(-1);
-};
-
-// Nothing is ever taken back.
-export function markPhysics(lessons, id, { done = false, tried = false } = {}) {
-  const before = progress(lessons, id);
-  return {
-    ...lessons.physics,
-    stations: { ...lessons.physics?.stations, [id]: { done: before.done || done, tried: before.tried || tried } },
-  };
-}
-
-// Recall questions, repeated like the English sentences.
-export const recallCard = (station) => ({ de: station.recall.q, en: station.recall.a });
-export const physicsCards = (lessons) => (Array.isArray(lessons.physics?.cards) ? lessons.physics.cards.filter((each) => each?.en && each?.de) : []);

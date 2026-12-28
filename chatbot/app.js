@@ -1486,7 +1486,7 @@ function showCommandHint() {
   const offers = [
     ...(!may().friend ? [] : [memory.friend().on
       ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
-    lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch und Physik'],
+    lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch, Physik, Mathe'],
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
   commandHint.replaceChildren(...offers.map(([command, label]) => {

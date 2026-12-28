@@ -7,7 +7,9 @@
 import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nextScene, review, scenePrompt, summary, usedPhrases } from './learn.js';
 import { ENOUGH_ENGLISH, ageGroup, cardsFor, doneSentence, levelsFor, mark } from './course.js';
 import { button, createCourse, make } from './course-ui.js';
-import { createPhysics } from './physics-ui.js';
+import { createStations } from './station-ui.js';
+import { PHYSICS } from './physics.js';
+import { MATHS } from './math.js';
 import { inCrisis, readReply } from './reply.js';
 import { castOf } from './figures.js';
 
@@ -29,7 +31,7 @@ export function createLesson(app) {
   let reveal = null; // shows the solution while a sentence is being repeated
 
   const lessons = () => memory.lessons();
-  const subject = () => (lessons().subject === 'physics' ? 'physics' : 'english');
+  const subject = () => (['physics', 'math'].includes(lessons().subject) ? lessons().subject : 'english');
   // 'kid' (up to 12), 'teen' or 'adult'
   const group = () => ageGroup(app.group?.());
   const due = () => dueCards(cardsFor(lessons().cards, group()), new Date());
@@ -142,17 +144,21 @@ export function createLesson(app) {
       path();
     },
   });
-  const physics = createPhysics(app, { group, open, leave: () => leave(), danger: (text) => {
+  const stationHost = { group, open, leave: () => leave(), danger: (text) => {
     // „Sent nowhere“ holds here too: the fixed words of this device alone.
     leave();
     app.help(text);
-  } }, course);
+  } };
+  const bySubject = {
+    physics: createStations(app, stationHost, course, PHYSICS),
+    math: createStations(app, stationHost, course, MATHS),
+  };
 
   // ----------------------------------------------------------------- scenes
 
   // The way through the subject that was chosen last.
   function path() {
-    if (subject() === 'physics') return physics.path();
+    if (subject() !== 'english') return bySubject[subject()].path();
     course.path();
     backend.english?.ask();
   }

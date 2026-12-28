@@ -1,6 +1,7 @@
-// The screens of physics: a little gallery of stations, and for each station
-// picture, guess, experiment at home, explanation, a few tasks and „in your own
-// words“. The texts are in physics.js; nothing here asks the model.
+// The screens of a subject made of stations (physics, maths): a little gallery,
+// and for each station picture, guess, experiment at home, explanation, a few
+// tasks and „in your own words“. The texts are in the subject; nothing here
+// asks the model.
 
 import { addCards, dueCards, review } from './learn.js';
 import { faceOf } from './faces.js';
@@ -8,13 +9,15 @@ import { FIGURES } from './figures.js';
 import { enoughToday, shuffled, standing } from './course.js';
 import { button, make } from './course-ui.js';
 import { inCrisis } from './reply.js';
-import { CHAPTER, markPhysics, nextPhysics, physicsCards, progress, recallCard, ringOf, stateOf, stationsFor } from './physics.js';
+import { cardsOf, markStation, nextStationOf, progress, recallCard, ringOf, stateOf, stationsFor } from './subject.js';
 
 /** host: { group(), open(mode), leave(), danger(text) } */
-export function createPhysics(app, host, course) {
+export function createStations(app, host, course, subject) {
   const { memory, messages } = app;
   const lessons = () => memory.lessons();
-  const keep = (change) => memory.setLessons({ physics: { ...lessons().physics, ...change } });
+  const keep = (change) => memory.setLessons({ [subject.id]: { ...lessons()[subject.id], ...change } });
+  const cards = () => cardsOf(lessons(), subject);
+  const mark = (station, what) => keep(markStation(lessons(), subject, station.id, what));
 
   const painting = (station, className = '') => {
     const image = make('img', { src: station.image, alt: station.alt, className, decoding: 'async' });
@@ -41,23 +44,23 @@ export function createPhysics(app, host, course) {
     host.open('path');
     const group = host.group();
     const now = new Date();
-    const stations = stationsFor(group);
-    const next = nextPhysics(lessons(), group);
+    const stations = stationsFor(subject, group);
+    const next = nextStationOf(lessons(), subject, group);
     const rest = enoughToday(lessons().log, group, now);
-    const due = dueCards(physicsCards(lessons()), now);
+    const due = dueCards(cards(), now);
     const lines = standing(lessons().log, group, now);
     course.setHead(make('div', { className: 'way-head' },
       course.titleRow(),
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
 
-    messages.append(make('p', { className: 'chapter', textContent: `Kapitel 1: ${CHAPTER}` }));
+    messages.append(make('p', { className: 'chapter', textContent: `Kapitel 1: ${subject.chapter}` }));
     if (due.length) {
       const many = due.length === 1 ? '1 Frage' : `${due.length} Fragen`;
       messages.append(button(`${many} von früher wiederholen`, () => recall(due), 'recall'));
     }
     stations.forEach((station, at) => {
-      const own = progress(lessons(), station.id);
+      const own = progress(lessons(), subject, station.id);
       const current = station.id === next.id && !own.done;
       const card = button('', () => open(station), current ? 'station current' : 'station');
       card.dataset.station = station.id;
@@ -144,7 +147,7 @@ export function createPhysics(app, host, course) {
     sheet(run, 'guess',
       painting(station, 'strip'),
       make('h3', { textContent: station.question }),
-      make('p', { className: 'small', textContent: 'Was vermutest du? Raten ist erlaubt.' }),
+      make('p', { className: 'small', textContent: subject.guess }),
       choices(station.guesses, (at) => {
         run.guess = station.guesses[at];
         next.disabled = false;
@@ -166,7 +169,7 @@ export function createPhysics(app, host, course) {
     const { station } = run;
     run.seen = [];
     const next = under('Weiter', () => {
-      keep(markPhysics(lessons(), station.id, { tried: true }));
+      mark(station, { tried: true });
       onward(run);
     }, false);
     const groups = station.observe.map((group, at) => choices(group.options, (chosen) => {
@@ -181,36 +184,68 @@ export function createPhysics(app, host, course) {
     // Seen something else? That happens; the usual result is said, kindly.
     const other = run.tried ? station.observe.filter((group, i) => group.usual !== undefined && run.seen[i] === 1) : [];
     sheet(run, 'explain',
-      make('p', { className: 'small', textContent: `Du hattest vermutet: „${run.guess}“` }),
+      make('p', { className: 'small', textContent: `Du hattest ${subject.guessed}: „${run.guess}“` }),
       make('p', {}, 'Am besten passt: ', make('b', { textContent: station.answer })),
       ...(run.tried ? [] : [make('p', { textContent: station.skipped })]),
-      ...other.map((group) => make('p', { textContent: `Meistens sieht man: „${group.options[group.usual]}“. Probier es gern noch einmal.` })),
+      ...other.map((group) => make('p', { textContent: subject.other(group.options[group.usual]) })),
       ...station.explain.map(({ text }) => make('p', { textContent: text })),
       ...(station.aside ? [make('div', { className: 'aside' }, make('h4', { textContent: station.aside.title }), make('p', { textContent: station.aside.text }))] : []));
     under('Weiter', () => onward(run));
   }
 
+  // A number is typed on keys of its own: no free text, no system keyboard.
+  function keypad(check) {
+    let value = '';
+    const shown = make('output', { className: 'number', ariaLabel: 'Deine Zahl' });
+    const draw = () => {
+      shown.textContent = value;
+      ok.disabled = !value;
+    };
+    const key = (label, run, className = 'tile') => button(label, () => { run(); draw(); }, className);
+    const digit = (n) => key(String(n), () => { if (value.length < 7) value = String(Number(value + n)); });
+    const ok = button('OK', () => {
+      for (const each of pad.children) each.disabled = true;
+      check(Number(value));
+    }, 'tile ok');
+    const pad = make('div', { className: 'keys' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
+      key('Löschen', () => { value = value.slice(0, -1); }, 'tile small'), digit(0), ok);
+    draw();
+    return [shown, pad];
+  }
+
   function ask(run, { task, retry }) {
-    const [right] = task.options; // written first, shown in any order
-    const options = shuffled(task.options);
+    const typed = task.number !== undefined;
+    const right = typed ? task.number : task.options[0]; // written first, shown in any order
+    const options = typed ? [] : shuffled(task.options);
     const result = make('p', { className: 'feedback', role: 'status' });
+    const how = make('p', { className: 'how' });
+    how.hidden = true;
     const next = under('Weiter', () => onward(run), false);
-    const list = choices(options, (at) => {
-      const good = options[at] === right;
-      for (const [i, each] of [...list.children].entries()) {
-        each.disabled = true;
-        if (options[i] === right) each.classList.add(good ? 'matched' : 'hint');
+    const answered = (good) => {
+      result.textContent = good ? 'Richtig.' : `Noch nicht ganz. Richtig ist: ${right.toLocaleString('de-DE')}`;
+      if (task.how) {
+        how.textContent = `So rechnet man: ${task.how}`;
+        how.hidden = false;
       }
-      result.textContent = good ? 'Richtig.' : `Noch nicht ganz. Richtig ist: ${right}`;
       // A task that went wrong comes back once, at the end of the tasks.
       if (!good && !retry) run.queue.splice(run.queue.length - 1, 0, { show: ask, task, retry: true });
       next.disabled = false;
       app.answered?.(good);
       app.glide();
+    };
+    const list = typed ? null : choices(options, (at) => {
+      const good = options[at] === right;
+      for (const [i, each] of [...list.children].entries()) {
+        each.disabled = true;
+        if (options[i] === right) each.classList.add(good ? 'matched' : 'hint');
+      }
+      answered(good);
     });
     sheet(run, 'ask',
       ...(retry ? [make('p', { className: 'small', textContent: 'Noch einmal' })] : []),
-      make('h3', { textContent: task.q }), list, result);
+      make('h3', { textContent: task.q }),
+      ...(typed ? keypad((value) => answered(value === right)) : [list]),
+      result, how);
   }
 
   function inOwnWords(run) {
@@ -234,9 +269,9 @@ export function createPhysics(app, host, course) {
 
   function finish(run) {
     const { station } = run;
-    keep(markPhysics(lessons(), station.id, { done: true }));
-    keep({ cards: addCards(physicsCards(lessons()), [recallCard(station)], new Date()) });
-    const result = course.reward({ kind: 'physics', scene: station.id }, `Du hast die Station „${station.name}“ geschafft.`);
+    mark(station, { done: true });
+    keep({ cards: addCards(cards(), [recallCard(station)], new Date()) });
+    const result = course.reward({ kind: subject.id, scene: station.id }, `Du hast die Station „${station.name}“ geschafft.`);
     host.open('after');
     app.figure?.(station.friend);
     const card = course.sheet(
@@ -255,7 +290,7 @@ export function createPhysics(app, host, course) {
     host.open('round');
     const [current, ...rest] = waiting;
     if (!current) {
-      const result = course.reward({ kind: 'recall' }, rated === 1 ? 'Du hast eine Frage wiederholt.' : `Du hast ${rated} Fragen wiederholt.`);
+      const result = course.reward({ kind: 'recall', scene: subject.id }, rated === 1 ? 'Du hast eine Frage wiederholt.' : `Du hast ${rated} Fragen wiederholt.`);
       host.open('after');
       course.sheet(...course.praise(result));
       course.ending(result.rest);
@@ -265,7 +300,7 @@ export function createPhysics(app, host, course) {
     }
     // Knowing and not knowing yet both count.
     const rate = (knew) => {
-      keep({ cards: review(physicsCards(lessons()), current, knew, new Date()) });
+      keep({ cards: review(cards(), current, knew, new Date()) });
       recall(rest, rated + 1);
     };
     const card = course.sheet(

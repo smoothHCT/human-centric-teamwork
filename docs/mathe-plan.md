@@ -35,9 +35,10 @@ In den Aufgaben steht die richtige Antwort zuerst (die App mischt). „Zahl:“ 
 
 ## Kapitel 1: Verdoppeln und Halbieren
 
+Gebaut ist es in `chatbot/math.js`; **dort steht der gültige Wortlaut.** Gegenüber diesem Entwurf wurden die Gemälde getauscht, aus Reiskörnern Weizenkörner (rund 740 Milliarden Tonnen bei 40 mg je Korn, etwa 900 heutige Welt-Weizenernten) und aus den Türmen zwei Seerosenteiche, dazu die Seerosen-Rätselfrage (Tag 29).
+
 ### Station 1: Wie dick wird gefaltetes Papier? (Pling)
-- **Gemälde:** Thomas Frye, „Mädchen baut ein Kartenhaus“, Mitte 18. Jh., Met (gemeinfrei, geprüft). https://www.metmuseum.org/art/collection/search/436821
-- **Alt:** „Ein Mädchen sitzt an einem Tisch und baut ein Haus aus Spielkarten.“
+- **Gemälde:** Piet Mondrian, Rautenkomposition, 1921, Art Institute of Chicago (gemeinfrei): Felder aus Linien, passend zu den gefalteten Feldern.
 - **Frage:** „Du faltest ein Blatt viermal hintereinander in der Mitte und klappst es wieder auf. Wie viele Felder siehst du?“
 - **Schätzen:** 8 / 16 / 5. **Am besten passt:** 16.
 - **Versuch (Alle):** „Falte ein Blatt Papier einmal in der Mitte und dann noch dreimal. Schätze vor jedem Mal, wie viele Felder es werden. Klapp es auf und zähl.“ **Ab 13:** „Falte ein neues Blatt so oft, wie du kannst, und zähl die Male.“
@@ -51,8 +52,7 @@ In den Aufgaben steht die richtige Antwort zuerst (die App mischt). „Zahl:“ 
 - **So würde ich es sagen:** „Jedes Falten verdoppelt die Lagen.“ **Wiederholung:** „Wie viele Lagen sind es nach dreimal Falten?“ „8.“
 
 ### Station 2: Reiskörner auf dem Schachbrett (Pfiff)
-- **Gemälde:** Liberale da Verona, „Die Schachspieler“, um 1475, Met (gemeinfrei, geprüft; das Brett ist gut zu sehen). https://www.metmuseum.org/art/collection/search/436884
-- **Alt:** „Zwei junge Leute spielen Schach, andere stehen dabei und schauen zu.“
+- **Gemälde:** Vincent van Gogh, „Weizenfeld mit Zypressen“, 1889, Met (gemeinfrei). Die Legende wird im Deutschen als Weizenkornlegende erzählt.
 - **Frage:** „Auf das erste Feld eines Schachbretts kommt 1 Reiskorn, auf das zweite 2, dann 4, immer doppelt so viele. Wie viele kommen auf das achte Feld?“
 - **Schätzen:** 16 / 64 / 128. **Am besten passt:** 128.
 - **Versuch (Alle):** „Mal acht Kästchen in eine Reihe. Lege Papierschnipsel in die ersten fünf: 1, 2, 4, 8, 16. In die letzten drei schreibst du nur die Zahl.“ (31 Schnipsel)
@@ -67,8 +67,7 @@ In den Aufgaben steht die richtige Antwort zuerst (die App mischt). „Zahl:“ 
 - **So würde ich es sagen:** „Wer immer verdoppelt, ist bald bei riesigen Zahlen.“ **Wiederholung:** „Immer doppelt: Was kommt nach 16?“ „32.“
 
 ### Station 3: Wie viele Fragen braucht man? (Glimm)
-- **Gemälde:** Gerard ter Borch, „Neugier“, um 1660–62, Met (gemeinfrei, geprüft). https://www.metmuseum.org/art/collection/search/435714
-- **Alt:** „Eine Frau schreibt an einem Tisch, eine andere schaut ihr über die Schulter, eine dritte steht daneben.“
+- **Gemälde:** Georges Seurat, „La Grande Jatte“, 1884–86, Art Institute of Chicago (gemeinfrei): viele Personen, eine ist gesucht.
 - **Frage:** „Jemand denkt sich eine Zahl von 1 bis 16. Du darfst nur Fragen stellen, die mit Ja oder Nein beantwortet werden. Wie viele reichen immer, wenn du geschickt fragst?“
 - **Schätzen:** 4 / 8 / 15. **Am besten passt:** 4.
 - **Versuch (Alle, zu zweit):** „Schreib die Zahlen 1 bis 16 auf. Die andere Person denkt sich eine davon. Frag: ‚Ist sie größer als 8?‘ Streiche die Hälfte, die nicht passt, und frag wieder nach der Mitte.“ **Ab 13:** „Spielt auch eine Runde mit 1 bis 100.“
@@ -82,8 +81,7 @@ In den Aufgaben steht die richtige Antwort zuerst (die App mischt). „Zahl:“ 
 - **So würde ich es sagen:** „Eine gute Frage teilt in zwei Hälften.“ **Wiederholung:** „Wie viele Ja-Nein-Fragen reichen für 1 bis 16?“ „4.“
 
 ### Station 4: Immer dazu oder immer doppelt? (Moos)
-- **Gemälde:** Adriaen Isenbrant, „Mann, der Gold wägt“, um 1515–20, Met (gemeinfrei, geprüft). https://www.metmuseum.org/art/collection/search/436722
-- **Alt:** „Ein Mann mit schwarzer Kappe wägt Goldmünzen mit einer kleinen Waage.“
+- **Gemälde:** Claude Monet, „Seerosen“, 1906, Art Institute of Chicago (gemeinfrei): Teiche, auf denen Blätter dazukommen oder sich verdoppeln.
 - **Frage:** „Wäge ab: Turm A wächst 2, 4, 6 – jede Runde kommen 2 Kästchen dazu. Turm B wächst 1, 2, 4 – er verdoppelt sich. Welcher ist in Runde 6 höher?“
 - **Schätzen:** Turm A / Turm B / Beide gleich. **Am besten passt:** Turm B.
 - **Versuch (Alle):** „Zeichne auf Karopapier für die Runden 1 bis 6 beide Türme aus Kästchen nebeneinander. Vergleiche nach jeder Runde.“

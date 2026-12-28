@@ -146,7 +146,7 @@ export function createCourse(app, host) {
   }
   // What is learned: the two subjects, and beside them what belongs to one.
   function titleRow(...beside) {
-    const subjects = [['english', 'Englisch'], ['physics', 'Physik']].map(([id, name]) => {
+    const subjects = [['english', 'Englisch'], ['physics', 'Physik'], ['math', 'Mathe']].map(([id, name]) => {
       const each = button(name, () => { if (host.subject() !== id) host.choose(id); });
       each.setAttribute('aria-pressed', String(host.subject() === id));
       return each;

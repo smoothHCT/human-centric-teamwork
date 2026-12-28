@@ -11,10 +11,9 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let failed = 0, passed = 0; const errors = [];
   const check = (name, ok, extra) => { ok ? passed++ : failed++; console.log(`${ok ? 'ok' : 'FAIL'} ${name}`, ok ? '' : JSON.stringify(extra ?? '')); };
-  const { STATIONS, contents } = await (async () => {
-    const module = await import(__dirname + '/../../chatbot/physics.js');
-    return { STATIONS: module.stationsFor('adult'), contents: module };
-  })();
+  const { stationsFor } = await import(__dirname + '/../../chatbot/subject.js');
+  const { PHYSICS } = await import(__dirname + '/../../chatbot/physics.js');
+  const contents = { stationsFor: (group) => stationsFor(PHYSICS, group) };
 
   const open = async (age, size = { width: 390, height: 844 }, day = 13) => {
     const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2 });
