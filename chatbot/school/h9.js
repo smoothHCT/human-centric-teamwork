@@ -6,6 +6,7 @@ export default {
       title: 'Imperialismus und Erster Weltkrieg',
       branch: '',
       wish: 'Gräberfeld und Gedenkstätte für die Gefallenen des Ersten Weltkriegs bei Verdun; Verdun Douaumont cemetery',
+      picture: { src: 'img/school/h9-1.jpg', alt: 'Gräber mit Holzkreuzen und rotem Klatschmohn auf einem Friedhof im Ersten Weltkrieg', caption: 'Unbekannt, „Kerkhof met klaprozen“ (Autochrom), 1914–1918. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h9-1-1',
@@ -274,6 +275,7 @@ export default {
       title: 'Jugend und Jugendkultur im Wandel der Zeit (Längsschnitt)',
       branch: '',
       wish: 'alter Klassenraum mit Holzbänken und Schiefertafeln in einem Schulmuseum; old classroom school museum',
+      picture: { src: 'img/school/h9-5.jpg', alt: 'Jungen spielen barfuß auf einer Wiese vor einem roten Schulhaus', caption: 'Winslow Homer, „Snap the Whip“, 1872. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'h9-5-1',
@@ -328,6 +330,7 @@ export default {
       title: 'Menschenrechte – Rechte für alle Menschen (Längsschnitt)',
       branch: '',
       wish: 'Grundgesetz-Artikel als Inschrift an einer Glaswand in Berlin oder Straße der Menschenrechte in Nürnberg; Way of Human Rights Nuremberg',
+      picture: { src: 'img/school/h9-6.jpg', alt: 'Gedruckte französische Erklärung der Menschen- und Bürgerrechte mit Figuren, die für Eintracht und Wachsamkeit stehen', caption: 'Jacques Le Roy und Laurent Guyot, „Déclaration des droits de l’homme et du citoyen“, 1793. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h9-6-1',

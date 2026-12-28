@@ -6,6 +6,7 @@ export default {
       title: 'Nachkriegszeit und politischer Neubeginn in Deutschland',
       branch: '',
       wish: 'Trümmerfrauen oder Wiederaufbau in einer zerstörten deutschen Stadt 1945/46; rubble women Germany 1946',
+      picture: { src: 'img/school/h10-1.jpg', alt: 'Das beschädigte Brandenburger Tor zwischen Trümmern und Ruinen in Berlin im Mai 1945', caption: 'Unbekannt, „Brandenburger Tor in mei 1945“, 1945. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h10-1-1',
@@ -61,6 +62,7 @@ export default {
       title: 'Die Teilung Deutschlands',
       branch: '',
       wish: 'erhaltene Reste der Berliner Mauer mit Todesstreifen an der Gedenkstätte Bernauer Straße; Berlin Wall Memorial Bernauer',
+      picture: { src: 'img/school/h10-2.jpg', alt: 'Menschen in West-Berlin stehen vor der Mauer, hinter der die Versöhnungskirche aufragt', caption: 'Unbekannt, „Berlijnse muur voor de Versöhnungskirche, gezien vanuit West-Berlijn“, 1962. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h10-2-1',
@@ -192,6 +194,7 @@ export default {
       title: 'Herausforderungen und Chancen globaler Entwicklungen der Gegenwart',
       branch: '',
       wish: 'Gebäude der Vereinten Nationen in New York mit den Flaggen vieler Staaten; United Nations headquarters flags',
+      picture: { src: 'img/school/h10-4.jpg', alt: 'Blick über den East River auf das Hochhaus der Vereinten Nationen in New York, davor sitzt ein Mensch auf einer Bank', caption: 'Unbekannt (Keystone), „Gezicht op het hoofdkwartier van de Verenigde Naties aan de East River in Manhattan, New York“, 1950. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h10-4-1',
@@ -246,6 +249,7 @@ export default {
       title: 'Migration in der Geschichte (Längsschnitt)',
       branch: '',
       wish: 'Auswandererschiff oder wartende Auswandererfamilien in einem deutschen Hafen im 19. Jahrhundert; emigrants Hamburg ship',
+      picture: { src: 'img/school/h10-5.jpg', alt: 'Auswandererfamilien mit Kindern und Decken an Deck eines Dampfschiffs auf dem Atlantik', caption: 'Jan van der Mey, „Emigranten op het dek van stoomschip The Zeeland“, um 1902. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h10-5-1',
@@ -300,6 +304,7 @@ export default {
       title: 'Geschichtskultur – wie wir mit Geschichte umgehen (Längsschnitt)',
       branch: '',
       wish: 'Stelenfeld des Denkmals für die ermordeten Juden Europas in Berlin; Holocaust Memorial Berlin stelae',
+      picture: { src: 'img/school/h10-6.jpg', alt: 'Denkmal für die Dichter Goethe und Schiller in Weimar auf einer farbigen alten Postkarte', caption: 'Knackstedt & Näther (Druck), „Weimar. Goethe-Schiller-Denkmal“, 1905–1930. Rijksmuseum, Public Domain.' },
       stations: [
         {
           id: 'h10-6-1',
