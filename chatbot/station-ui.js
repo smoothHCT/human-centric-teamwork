@@ -44,37 +44,69 @@ export function createStations(app, host, course, subject) {
     host.open('path');
     const group = host.group();
     const now = new Date();
-    const stations = stationsFor(subject, group);
-    const next = nextStationOf(lessons(), subject, group);
+    const years = subject.years ?? [];
+    // Year and Zweig are the pupil's, the same in every subject.
+    const year = years.find((each) => each.year === lessons().year) ?? null;
+    const branch = lessons().branch === 'II/III' ? 'II/III' : 'I';
+    const chapters = year?.chapters.filter((each) => !each.branch || each.branch === branch) ?? [];
+    const stations = year ? chapters.flatMap((chapter) => chapter.stations) : stationsFor(subject, group);
+    const next = stations.find((each) => !progress(lessons(), subject, each.id).done) ?? stations.at(-1);
     const rest = enoughToday(lessons().log, group, now);
     const due = dueCards(cards(), now);
     const lines = standing(lessons().log, group, now);
+    // Like A1, A2, B1 in English: the school years, and beside them „Entdecken“.
+    const pick = (label, pressed, change) => {
+      const each = button(label, () => { memory.setLessons(change); path(); });
+      each.setAttribute('aria-pressed', String(pressed));
+      return each;
+    };
+    const picker = years.length
+      ? [make('div', { className: 'years', role: 'group', ariaLabel: 'Klasse wählen' },
+        pick('Entdecken', !year, { year: 0 }),
+        ...years.map((each) => pick(String(each.year), each === year, { year: each.year })))]
+      : [];
+    // From the year on where the Zweige learn different things.
+    if (year?.chapters.some((each) => each.branch)) {
+      picker.push(make('div', { className: 'years', role: 'group', ariaLabel: 'Zweig wählen' },
+        ...['I', 'II/III'].map((each) => pick(`Zweig ${each}`, each === branch, { branch: each }))));
+    }
     course.setHead(make('div', { className: 'way-head' },
       course.titleRow(),
+      ...picker,
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
 
-    messages.append(make('p', { className: 'chapter', textContent: `Kapitel 1: ${subject.chapter}` }));
+    messages.append(make('p', { className: 'chapter', textContent: year ? `${year.year}. Klasse Realschule` : `Kapitel 1: ${subject.chapter}` }));
     if (due.length) {
       const many = due.length === 1 ? '1 Frage' : `${due.length} Fragen`;
       messages.append(button(`${many} von früher wiederholen`, () => recall(due), 'recall'));
     }
-    stations.forEach((station, at) => {
+    const stationCard = (station, place) => {
       const own = progress(lessons(), subject, station.id);
-      const current = station.id === next.id && !own.done;
+      const current = station.id === next?.id && !own.done;
       const card = button('', () => open(station), current ? 'station current' : 'station');
       card.dataset.station = station.id;
-      card.dataset.fill = ringOf(own);
+      card.dataset.fill = station.image ? ringOf(own) : own.done ? 'full' : 'empty';
+      if (!station.image) card.classList.add('plain');
       card.append(
-        painting(station),
+        ...(station.image ? [painting(station)] : []),
         ...(current ? [make('em', { textContent: 'Als Nächstes' })] : []),
         make('span', { className: 'words' },
           make('b', { textContent: station.title }),
-          make('span', {}, faceOf(station.friend), make('span', { textContent: `Station ${at + 1} mit ${FIGURES[station.friend].name}, ${stateOf(own)}` }))),
+          make('span', {}, faceOf(station.friend), make('span', { textContent: `${place}${FIGURES[station.friend].name}, ${stateOf(own)}` }))),
         make('i', { ariaHidden: 'true' }));
       messages.append(card);
-    });
-    messages.append(make('p', { className: 'way-end', textContent: 'Hier endet der Weg.' }));
+    };
+    if (year) {
+      for (const chapter of chapters) {
+        messages.append(make('h4', { className: 'topic', textContent: chapter.title }));
+        for (const station of chapter.stations) stationCard(station, '');
+      }
+      if (!chapters.length) messages.append(make('p', { className: 'topic', textContent: `In Zweig ${branch} gibt es das Fach in der ${year.year}. Klasse noch nicht.` }));
+    } else {
+      stations.forEach((station, at) => stationCard(station, `Station ${at + 1} mit `));
+    }
+    messages.append(make('p', { className: 'way-end', textContent: year ? `Ende der ${year.year}. Klasse.` : 'Hier endet der Weg.' }));
     course.steps(course.done(rest));
     course.top();
     // Down to where one goes on, if that is not in view. (Once the height of
@@ -90,8 +122,10 @@ export function createStations(app, host, course, subject) {
   // ------------------------------------------------------------- one station
 
   function open(station) {
+    // A picture station explores; a school station explains, then practises.
+    const before = station.image ? [look, guess, tryIt, observe, explain] : [learn, example];
     const queue = [
-      { show: look }, { show: guess }, { show: tryIt }, { show: observe }, { show: explain },
+      ...before.map((screen) => ({ show: screen })),
       ...station.tasks.map((task) => ({ show: ask, task })),
       { show: inOwnWords },
     ];
@@ -193,22 +227,51 @@ export function createStations(app, host, course, subject) {
     under('Weiter', () => onward(run));
   }
 
+  function learn(run) {
+    const { station } = run;
+    sheet(run, 'explain',
+      make('h3', { textContent: station.title }),
+      make('p', { className: 'small', textContent: station.intro }),
+      ...station.explain.map((textContent) => make('p', { textContent })));
+    under('Weiter', () => onward(run));
+  }
+
+  // First the question alone, to think about; then the way to its answer.
+  function example(run) {
+    const { q, steps } = run.station.example;
+    const card = sheet(run, 'example',
+      make('h3', { textContent: 'Ein Beispiel' }),
+      make('p', { textContent: q }));
+    under('Lösung zeigen', () => {
+      card.append(make('ol', { className: 'steps' }, ...steps.map((textContent) => make('li', { textContent }))));
+      under('Jetzt du', () => onward(run));
+      app.glide();
+    });
+  }
+
   // A number is typed on keys of its own: no free text, no system keyboard.
-  function keypad(check) {
+  // At school it may be below zero or have a comma.
+  function keypad(check, { school, unit }) {
     let value = '';
     const shown = make('output', { className: 'number', ariaLabel: 'Deine Zahl' });
     const draw = () => {
-      shown.textContent = value;
-      ok.disabled = !value;
+      shown.textContent = value && unit ? `${value} ${unit}` : value;
+      ok.disabled = !/\d$/.test(value);
     };
     const key = (label, run, className = 'tile') => button(label, () => { run(); draw(); }, className);
-    const digit = (n) => key(String(n), () => { if (value.length < 7) value = String(Number(value + n)); });
+    const digit = (n) => key(String(n), () => {
+      if (value.replace(/\D/g, '').length < 9) value = /^−?0$/.test(value) ? value.slice(0, -1) + n : value + n;
+    });
+    const erase = key('Löschen', () => { value = value.slice(0, -1); }, 'tile small');
     const ok = button('OK', () => {
       for (const each of pad.children) each.disabled = true;
-      check(Number(value));
-    }, 'tile ok');
-    const pad = make('div', { className: 'keys' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
-      key('Löschen', () => { value = value.slice(0, -1); }, 'tile small'), digit(0), ok);
+      check(Number(value.replace('−', '-').replace(',', '.')));
+    }, school ? 'tile ok wide' : 'tile ok');
+    const last = school
+      ? [key('−', () => { value = value.startsWith('−') ? value.slice(1) : `−${value}`; }), digit(0),
+        key(',', () => { if (!value.includes(',')) value = /\d$/.test(value) ? `${value},` : `${value}0,`; }), erase, ok]
+      : [erase, digit(0), ok];
+    const pad = make('div', { className: 'keys' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit), ...last);
     draw();
     return [shown, pad];
   }
@@ -222,7 +285,8 @@ export function createStations(app, host, course, subject) {
     how.hidden = true;
     const next = under('Weiter', () => onward(run), false);
     const answered = (good) => {
-      result.textContent = good ? 'Richtig.' : `Noch nicht ganz. Richtig ist: ${right.toLocaleString('de-DE')}`;
+      const said = typed ? `${right.toLocaleString('de-DE')}${task.unit ? ` ${task.unit}` : ''}` : right;
+      result.textContent = good ? 'Richtig.' : `Noch nicht ganz. Richtig ist: ${said}`;
       if (task.how) {
         how.textContent = `So rechnet man: ${task.how}`;
         how.hidden = false;
@@ -244,7 +308,7 @@ export function createStations(app, host, course, subject) {
     sheet(run, 'ask',
       ...(retry ? [make('p', { className: 'small', textContent: 'Noch einmal' })] : []),
       make('h3', { textContent: task.q }),
-      ...(typed ? keypad((value) => answered(value === right)) : [list]),
+      ...(typed ? keypad((value) => answered(Math.abs(value - right) < 1e-9), { school: !run.station.image, unit: task.unit }) : [list]),
       result, how);
   }
 
@@ -271,7 +335,7 @@ export function createStations(app, host, course, subject) {
     const { station } = run;
     mark(station, { done: true });
     keep({ cards: addCards(cards(), [recallCard(station)], new Date()) });
-    const result = course.reward({ kind: subject.id, scene: station.id }, `Du hast die Station „${station.name}“ geschafft.`);
+    const result = course.reward({ kind: subject.id, scene: station.id }, `Du hast die Station „${station.name ?? station.title}“ geschafft.`);
     host.open('after');
     app.figure?.(station.friend);
     const card = course.sheet(

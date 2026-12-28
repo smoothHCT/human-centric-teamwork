@@ -819,6 +819,18 @@ body[data-age="teen"] .under-18 { display: block; }
 .physics .aside { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--fill); font-size: 14px; }
 .physics textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--fill); color: inherit; font: inherit; font-size: 16px; resize: none; }
 .physics .model { display: flex; flex-direction: column; gap: 2px; animation: fade-up 0.25s var(--spring); }
+/* The school years, like the levels of English; scrolled sideways if need be. */
+.years { display: flex; align-self: flex-start; max-width: 100%; overflow-x: auto; padding: 0 2px; border-radius: 999px; background: rgb(255 255 255 / 0.6); box-shadow: var(--lift); }
+.years button { position: relative; isolation: isolate; flex: none; min-width: 44px; height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 600; }
+.years button::before { content: ""; position: absolute; z-index: -1; inset: 4px 2px; border-radius: 999px; }
+.years button[aria-pressed="true"] { color: #fff; }
+.years button[aria-pressed="true"]::before { background: var(--tint-fill); }
+.topic { flex: none; margin: 8px 8px 8px; font-size: 15px; font-weight: 700; color: var(--secondary); }
+.station.plain .words { padding-top: 14px; padding-bottom: 14px; }
+.station.plain em { position: static; display: inline-block; margin: 12px 0 -6px 14px; }
+.station.plain > i { bottom: 50%; translate: 0 50%; }
+.physics .steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 22px; }
+.keys .tile.ok.wide { grid-column: span 2; }
 /* A number on keys of its own, and how it is worked out. */
 .number { display: flex; align-items: center; justify-content: center; min-height: 48px; border-bottom: 2px solid var(--separator); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

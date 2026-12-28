@@ -1,0 +1,50 @@
+# Schulstoff: Format für die Jahrgangsdateien
+
+Eine Datei je Fach und Jahr: `chatbot/school/m5.js` … `m10.js` (Mathe), `p7.js` … (Physik).
+Nur Daten, kein Code außer `export default`.
+
+```js
+export default {
+  year: 7,
+  chapters: [ // ein Kapitel je Lernbereich des Lehrplans, in dessen Reihenfolge
+    {
+      id: 'm7-1',                 // <datei>-<nr>
+      title: 'Terme',             // Titel des Lernbereichs
+      branch: '',                 // '' = alle, 'I' = nur Zweig I, 'II/III'
+      stations: [                 // 2 je Lernbereich (1–3 erlaubt)
+        {
+          id: 'm7-1-1',           // <kapitel>-<nr>, nie wiederverwendet
+          title: 'Was ist ein Term?',
+          friend: 'warm',         // warm | cheerful | calm | witty | brave
+          intro: 'Ein Satz aus dem Alltag, warum man das braucht.',
+          explain: ['Kurze Absätze, höchstens 3, je höchstens 300 Zeichen.'],
+          example: { q: 'Beispielaufgabe', steps: ['Schritt 1', 'Schritt 2'] },
+          tasks: [                // 4 oder 5
+            { q: 'Frage?', options: ['richtig', 'falsch', 'falsch'], how: 'Rechenweg' },
+            { q: 'Frage?', number: -3.5, calc: '(1 - 8) / 2', unit: 'cm', how: 'Rechenweg' },
+          ],
+          say: 'Ein Merksatz.',
+          recall: { q: 'Kurze Frage für morgen?', a: 'Kurze Antwort.' },
+        },
+      ],
+    },
+  ],
+};
+```
+
+Zweige: Ein Lernbereich, der in I und II/III gleich ist, steht **einmal** mit `branch: ''`. Unterscheidet er sich,
+gibt es je ein Kapitel mit `branch: 'I'` und `branch: 'II/III'` (mit eigenen Nummern), oder ein gemeinsames plus ein
+zusätzliches nur für I. Die App zeigt je Zweig die Kapitel in der Reihenfolge der Datei – diese soll zur Reihenfolge im
+Lehrplan passen. Große Lernbereiche (über 25 Stunden) bekommen 3 Stationen, sonst 2; kleine Unterschiede brauchen
+kein eigenes Kapitel.
+
+Regeln für Aufgaben:
+- `options`: genau 3 verschiedene, die richtige zuerst (die App mischt). Genau eine ist richtig; keine zweite Schreibweise desselben Werts.
+- `number`: getippte Zahl, höchstens 2 Nachkommastellen, Betrag unter 10.000.000, Ergebnis exakt (sonst in der Frage das Runden verlangen). `calc` ist ein JavaScript-Ausdruck (Zahlen, + − * / **, Klammern, `Math.…`), der den Wert unabhängig ergibt. Mindestens 2 je Station in Mathe.
+- Brüche, Terme, Gleichungen und Text als Antwort: `options`.
+- Die Frage muss für sich allein verständlich sein (sie kommt nach einem Fehler noch einmal), ohne Bild und ohne „oben“.
+- Kein Zeichnen, kein Messen am Bildschirm, keine Versuche zu Hause (ungetestet).
+
+Sprache: Deutsch, Du, für das Alter des Jahrgangs, keine Wörter wie „leicht“ oder „einfach“. Dezimalkomma, Tausenderpunkt, „·“ und „:“ wie in der bayerischen Schule. Physik: Einheiten immer dazu; g = 9,81 N/kg (oder wie in der Frage gesagt).
+
+Prüfen: `node tests/unit/school.mjs m7` (nur die eigene Datei) oder ohne Angabe alle.
