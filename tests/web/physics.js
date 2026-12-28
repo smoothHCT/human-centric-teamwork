@@ -156,10 +156,10 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const small = await open('teen', { width: 360, height: 640 });
   await physics(small);
   await small.shot('physik-klein-pfad');
-  check('the head of the path fits a narrow screen', await small.page.evaluate(() => [...document.querySelectorAll('.subjects button, .jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
+  check('the head of the path fits a narrow screen', await small.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
   await station(small, 3, { age: 'teen' });
   await small.tap('.subjects >> text=Englisch');
-  check('and with the levels beside the subjects too', await small.page.evaluate(() => [...document.querySelectorAll('.subjects button, .jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
+  check('and with the levels beside the subjects too', await small.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
   await small.shot('physik-klein-englisch');
   // someone who writes that they want to die
   await small.tap('.subjects >> text=Physik');
