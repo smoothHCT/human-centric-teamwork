@@ -7,6 +7,7 @@ export default {
       title: "Leben und Herrschaft im Mittelalter",
       branch: "",
       wish: "Buchmalerei mit Bauern bei der Feldarbeit vor einer Burg; Très Riches Heures peasants",
+      picture: { src: 'img/school/h7-1.jpg', alt: 'Buchmalerei: Bauern pflügen mit einem Pferd und säen auf einem umzäunten Feld', caption: 'Werkstatt des Meisters Jakobs IV. von Schottland, „September Calendar Page; Plowing and Sowing“, um 1510–1520 (Ausschnitt). J. Paul Getty Museum, CC0.' },
       stations: [
         {
           id: "h7-1-1",
@@ -87,6 +88,7 @@ export default {
       title: "Europa im Wandel vom Mittelalter zur Neuzeit",
       branch: "",
       wish: "Alte Druckerpresse oder Werkstatt zur Zeit Gutenbergs; Gutenberg printing press",
+      picture: { src: 'img/school/h7-2.jpg', alt: 'Kupferstich einer Druckerei: Setzer legen Buchstaben, ein Drucker zieht an der Presse', caption: 'Jan Collaert I nach Stradanus, „The Invention of Book Printing“ (Nova Reperta, Blatt 4), um 1600. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h7-2-1",
@@ -142,6 +144,7 @@ export default {
       title: "Reformation und Konfessionalisierung",
       branch: "",
       wish: "Gemälde oder Porträt von Martin Luther oder die Wartburg; Martin Luther Wartburg",
+      picture: { src: 'img/school/h7-3.jpg', alt: 'Gemälde: Martin Luther mit schwarzer Kappe und schwarzem Gewand', caption: 'Lucas Cranach der Ältere, „Martin Luther (1483–1546)“, wohl 1532. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h7-3-1",
@@ -197,6 +200,7 @@ export default {
       title: "Dreißigjähriger Krieg und Absolutismus",
       branch: "",
       wish: "Schloss Versailles mit Park oder Porträt Ludwigs XIV.; Palace of Versailles Louis XIV",
+      picture: { src: 'img/school/h7-4.jpg', alt: 'Radierung: das Schloss Versailles mit Gartenanlagen, Brunnen und vielen Spaziergängern', caption: 'Adam Perelle, „Veue du chasteau de Versailles“, 1680er Jahre. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h7-4-1",
@@ -275,6 +279,7 @@ export default {
       title: "Bauwerke als Ausdruck politischen und religiösen Denkens (Längsschnitt)",
       branch: "",
       wish: "Gotischer Dom mit hohen Türmen, z. B. Regensburg; Regensburg cathedral gothic",
+      picture: { src: 'img/school/h7-5.jpg', alt: 'Gemälde: die gotische Kathedrale von Salisbury in England mit ihrem sehr hohen spitzen Turm, gerahmt von Bäumen', caption: 'John Constable, „Salisbury Cathedral from the Bishop’s Grounds“, um 1825. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h7-5-1",
@@ -329,6 +334,7 @@ export default {
       title: "Warenaustausch und Kulturtransfer (Längsschnitt)",
       branch: "",
       wish: "Historisches Handelsschiff (Kogge) im Hafen oder die Fuggerei in Augsburg; Hanse cog ship",
+      picture: { src: 'img/school/h7-6.jpg', alt: 'Beide Seiten einer englischen Goldmünze: links der König in einem Segelschiff des Mittelalters, rechts ein verziertes Kreuz', caption: 'England, Eduard III., „Noble: Edward III Standing in Ship with Shield of Arms“, 1351. The Cleveland Museum of Art, CC0.' },
       stations: [
         {
           id: "h7-6-1",

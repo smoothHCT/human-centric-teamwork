@@ -7,6 +7,7 @@ export default {
       title: "Der Mensch und seine Geschichte",
       branch: "",
       wish: "Höhlenmalerei mit Tieren aus der Altsteinzeit; Lascaux cave painting",
+      picture: { src: 'img/school/h6-1.jpg', alt: 'Ein Faustkeil aus braunem Feuerstein aus der Altsteinzeit', caption: 'Ägypten (Haraga), Altsteinzeit, „Hand Axe“, vor etwa 10.000 v. Chr. The Cleveland Museum of Art, CC0.' },
       stations: [
         {
           id: "h6-1-1",
@@ -61,6 +62,7 @@ export default {
       title: "Ägypten – eine frühe Hochkultur",
       branch: "",
       wish: "Pyramiden von Gizeh oder fruchtbares Niltal am Wüstenrand; Giza pyramids Nile",
+      picture: { src: 'img/school/h6-2.jpg', alt: 'Menschen sitzen am Ufer des Nils, auf der anderen Seite stehen die Pyramiden von Gizeh', caption: 'Louis Haghe nach David Roberts, „Pyramids at Gîza, seen from the banks of the Nile“, 1846. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: "h6-2-1",
@@ -116,6 +118,7 @@ export default {
       title: "Die griechische Antike",
       branch: "",
       wish: "Parthenon auf der Akropolis in Athen; Parthenon Acropolis Athens",
+      picture: { src: 'img/school/h6-3.jpg', alt: 'Der Parthenon-Tempel auf der Akropolis im Abendlicht, davor Säulen und Steinblöcke', caption: 'Frederic Edwin Church, „The Parthenon“, 1871. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h6-3-1",
@@ -193,6 +196,7 @@ export default {
       title: "Das Imperium Romanum",
       branch: "",
       wish: "Kolosseum oder römisches Aquädukt; Colosseum Roman aqueduct",
+      picture: { src: 'img/school/h6-4.jpg', alt: 'Radierung des Kolosseums in Rom mit seinen Reihen von Rundbögen', caption: 'Giovanni Battista Piranesi, „View of the Flavian Amphitheater, called the Colosseum“, 1750/59. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: "h6-4-1",
@@ -270,6 +274,7 @@ export default {
       title: "Von der Antike zum Frühmittelalter",
       branch: "",
       wish: "Karl der Große oder Pfalzkapelle im Aachener Dom; Charlemagne Aachen chapel",
+      picture: { src: 'img/school/h6-5.jpg', alt: 'Altes Foto des Aachener Doms: der runde Bau mit der Kuppel ist die Pfalzkapelle Karls des Großen, rechts der später angebaute hohe Chor', caption: 'Unbekannt, „Aachen, der Dom“, 1892. Rijksmuseum, Public Domain Mark.' },
       stations: [
         {
           id: "h6-5-1",
@@ -348,6 +353,7 @@ export default {
       title: "Technik verändert das Leben der Menschen (Längsschnitt)",
       branch: "",
       wish: "Römisches Aquädukt Pont du Gard; Pont du Gard aqueduct",
+      picture: { src: 'img/school/h6-6.jpg', alt: 'Altes Foto der römischen Wasserleitungsbrücke Pont du Gard mit drei Reihen von Bögen, die sich im Fluss spiegeln', caption: 'Édouard Baldus, „Pont du Gard“, um 1861. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h6-6-1",
@@ -402,6 +408,7 @@ export default {
       title: "Menschen machen Geschichte (Längsschnitt)",
       branch: "",
       wish: "Statue oder Büste von Hatschepsut, Alexander oder Caesar; Hatshepsut statue",
+      picture: { src: 'img/school/h6-7.jpg', alt: 'Steinrelief: Hatschepsut im Profil mit Königskopftuch und Königsbart, daneben ihr Königsname in einem Oval', caption: 'Ägypten, Neues Reich, „Hatshepsut statue base“, um 1473–1458 v. Chr. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h6-7-1",

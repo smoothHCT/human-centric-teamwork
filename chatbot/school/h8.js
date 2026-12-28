@@ -7,6 +7,7 @@ export default {
       title: "Aufklärung, Unabhängigkeit der USA und Französische Revolution",
       branch: "",
       wish: "Gemälde zur Französischen Revolution, z. B. Sturm auf die Bastille; storming of the Bastille painting",
+      picture: { src: 'img/school/h8-1.jpg', alt: 'Kupferstich: Bewaffnete stürmen mit Gewehren und Kanonen die Festung Bastille, überall Pulverdampf', caption: 'Isidore Stanislas Henri Helman nach Charles Monnet, „Prise de la Bastille“, 1795/96 (Ausschnitt). Rijksmuseum, Public Domain Mark.' },
       stations: [
         {
           id: "h8-1-1",
@@ -86,6 +87,7 @@ export default {
       title: "Napoleon und die Umgestaltung Europas",
       branch: "",
       wish: "Gemälde Napoleons zu Pferd oder Völkerschlacht bei Leipzig; Napoleon painting David",
+      picture: { src: 'img/school/h8-2.jpg', alt: 'Gemälde: Napoleon auf einem Schimmel grüßt seine Reiter, die jubelnd mit erhobenen Säbeln vorbeigaloppieren', caption: 'Ernest Meissonier, „1807, Friedland“, um 1861–1875. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: "h8-2-1",
@@ -196,6 +198,7 @@ export default {
       title: "Industrialisierung und Soziale Frage",
       branch: "",
       wish: "Gemälde einer Fabrikhalle oder eines Eisenwalzwerks; Menzel iron rolling mill",
+      picture: { src: 'img/school/h8-4.jpg', alt: 'Gemälde: Arbeiter in einer Eisengießerei tragen gemeinsam eine Pfanne mit glühendem Metall', caption: 'Pieter de Josselin de Jong, „Interieur van een ijzergieterij“, 1880–1906. Rijksmuseum, Public Domain Mark.' },
       stations: [
         {
           id: "h8-4-1",
@@ -251,6 +254,7 @@ export default {
       title: "Das Deutsche Kaiserreich",
       branch: "",
       wish: "Gemälde der Kaiserproklamation in Versailles oder Porträt Bismarcks; proclamation of German Empire Werner",
+      picture: { src: 'img/school/h8-5.jpg', alt: 'Porträt (Schwarz-Weiß-Abbildung eines Gemäldes): der alte Otto von Bismarck mit Schnurrbart, Mütze und dunklem Mantel', caption: 'Franz Seraph von Lenbach, „Prince Otto von Bismarck“, 1896. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: "h8-5-1",
@@ -359,6 +363,7 @@ export default {
       title: "Kriege und ihre Folgen (Längsschnitt)",
       branch: "",
       wish: "Frühe Helfer des Roten Kreuzes versorgen Verwundete; Red Cross 19th century ambulance painting",
+      picture: { src: 'img/school/h8-7.jpg', alt: 'Kolorierter Holzstich: Frauen und Männer tragen verwundete Soldaten zu einem Lazarett mit der Fahne des Roten Kreuzes', caption: 'A. H., „The War: Women Carrying Wounded Soldiers to the Hospital at Ivanitza“, 19. Jahrhundert. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: "h8-7-1",
