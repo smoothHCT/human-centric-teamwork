@@ -1,7 +1,7 @@
 // /Übersetzen: the view over the chat, its two tabs and what they share.
 import { createBridge } from './bridge.js';
 import { pickLanguage, speechTag } from './languages.js';
-import { h } from './ui.js';
+import { after, enter, h } from './ui.js';
 import { createWords } from './words.js';
 import { createHistory } from './history.js';
 import { createSpeaking } from './sprechen.js';
@@ -74,7 +74,11 @@ export function createTranslator(app) {
     /** The tab, 'speak' or 'read'. */
     tab: (name) => show(name),
     /** A tab's own screens hide the two tabs below. */
-    tabs(visible) { parts.tabs.hidden = !visible; },
+    tabs(visible) {
+      const back = visible && parts.tabs.hidden;
+      parts.tabs.hidden = !visible;
+      if (back) enter(parts.tabs, { y: 20 });
+    },
     /** From the history: that conversation again in "Sprechen". */
     resume(id) { show('speak'); parts.speaking.load(id); },
     close,
@@ -104,12 +108,16 @@ export function createTranslator(app) {
   function show(name) {
     const next = name === 'read' ? parts.reading : parts.speaking;
     if (parts.current !== next) {
+      const switching = Boolean(parts.current);
       parts.current?.hide();
       if (parts.current) parts.current.el.hidden = true;
       parts.current = next;
       next.el.hidden = false;
       next.show();
+      // It comes from the side its tab is on.
+      if (switching) enter(next.el, { x: name === 'read' ? 36 : -36, y: 0 });
     }
+    parts.tabs.dataset.on = name;
     for (const button of parts.tabs.children) button.setAttribute('aria-current', button.dataset.tab === name);
   }
 
@@ -150,8 +158,13 @@ export function createTranslator(app) {
         h('p', {}, 'Texte und Fotos werden zum Übersetzen nicht an Google geschickt. Google bekommt aber Nutzungsdaten, zum Beispiel Sprachpaar, Gerät und Dauer. Jede Sprache wird einmal geladen (etwa 30 MB).'),
         h('p', {}, 'Erklärt die Figur etwas, nutzt sie dein gewähltes Modell. Ist das ein Online-Modell, geht dieser Text dorthin.'),
         h('p', {}, 'Übersetzungen können falsch sein. Prüfe Wichtiges, vor allem bei Gesundheit, Geld und Verträgen.'),
-        h('button', { type: 'button', class: 'tr-primary', onclick: () => { prefs.set({ noted: true }); box.remove(); } }, 'Verstanden')));
+        h('button', { type: 'button', class: 'tr-primary', onclick: () => {
+          prefs.set({ noted: true });
+          box.classList.add('leaving');
+          after(box, () => box.remove(), 240);
+        } }, 'Verstanden')));
     root.append(box);
+    enter(box.firstChild, { y: 80, time: 460, delay: 120 });
   }
 
   function close() {

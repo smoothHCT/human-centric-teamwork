@@ -290,6 +290,7 @@ function phone() {
   await shot('sign');
   await page.keyboard.press('Escape');
   await wait();
+  await wait(500); // it fades out first
   check('and closes again', await count('dialog.tr-sign') === 0);
   await chip('Selbst sagen').click();
   await clear();

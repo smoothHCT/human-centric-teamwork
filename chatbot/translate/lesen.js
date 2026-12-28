@@ -1,7 +1,7 @@
 // The tab "Lesen": a photo (camera.js) or a file (docx.js). Its start page, the
 // translating of a file part by part, and the list of what is done. Everything
 // stays on the phone: the list in localStorage, the files in IndexedDB.
-import { h, icon, iconButton, head, sky, row, card, toggle, badge } from './ui.js';
+import { enter, h, icon, iconButton, head, sky, row, card, toggle, badge } from './ui.js';
 import { german } from './languages.js';
 import { numbers } from './checks.js';
 import { createCamera, readingLanguages, languagePair } from './camera.js';
@@ -120,12 +120,18 @@ export function createReading(ctx) {
 
   function setView(next) {
     if (view === 'camera' && next !== 'camera') camera.stop();
+    const changed = view !== next;
     view = next;
     start.hidden = next !== 'start';
     camera.el.hidden = next !== 'camera';
     docView.hidden = next !== 'doc';
     ctx.tabs(next === 'start');
     if (next === 'start') renderStart();
+    if (!changed) return;
+    // The camera rises over everything, a file comes from the right.
+    if (next === 'camera') enter(camera.el, { y: 90, time: 420 });
+    else if (next === 'doc') enter(docView, { x: 44, y: 0 });
+    else enter(start, { y: 0, scale: 0.97 });
   }
 
   // ------------------------------------------------------------------ start

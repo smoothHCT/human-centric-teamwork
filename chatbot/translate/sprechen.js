@@ -1,7 +1,7 @@
 // "Sprechen": two people, two languages, one phone. Google's translator does the
 // translating (ctx.words.translate, ctx.bridge); the model only says a sentence
 // more simply when asked (ctx.ask).
-import { h, icon, iconButton, head, sky, badge, sheet } from './ui.js';
+import { after, EASE, enter, still, h, icon, iconButton, head, sky, badge, sheet } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
 
@@ -57,7 +57,9 @@ export function createSpeaking(ctx) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastText = ''; el.querySelector('.tr-toast')?.remove(); }, 6000);
     el.querySelector('.tr-toast')?.remove();
-    el.append(h('p', { class: 'tr-toast', role: 'status' }, text));
+    const said = h('p', { class: 'tr-toast', role: 'status' }, text);
+    el.append(said);
+    enter(said, { y: 10 });
   }
 
   // ---------------------------------------------------------------- reading aloud
@@ -346,6 +348,10 @@ export function createSpeaking(ctx) {
     hush();
     settle();
     ctx.prefs.set({ me: prefs().other, other: prefs().me });
+    // The two names change places: each comes from where the other was.
+    el.querySelectorAll('.tr-lang').forEach((name, i) => enter(name, { y: i ? -34 : 34, time: 420 }));
+    el.querySelector('[aria-label="Sprachen tauschen"] svg')?.animate?.(
+      still(el) ? [] : [{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 420, easing: EASE });
   }
 
   function face(open) {
@@ -593,7 +599,7 @@ export function createSpeaking(ctx) {
       practice && h('button', { type: 'button', class: 'tr-listen', onclick: () => read(item.target, item.to, item.key) }, icon('sound', 20), 'Anhören'),
       h('div', { class: 'tr-under' }, h('p', { dir: 'auto', lang: item.from }, item.source), mark()));
     dialog.addEventListener('close', () => {
-      dialog.remove();
+      after(dialog, () => dialog.remove());
       if (voice?.key === item.key) { hush(); draw(); }
     });
     track(dialog);
@@ -646,6 +652,24 @@ export function createSpeaking(ctx) {
     if (flow) flow.scrollTop = talk.card && talk.items.length === 1 && !hearing ? 0 : flow.scrollHeight;
   }
 
+  // What is new comes in softly; a redraw of the same things stays quiet.
+  const seen = new WeakSet(); // turns that have been on the screen
+  const answered = new WeakSet(); // and translations
+
+  function moveIn() {
+    const changed = Boolean(drawnView) && drawnView !== view;
+    if (changed) enter(el, view === 'face' ? { y: 0, scale: 0.94, time: 420 } : { y: view === 'start' ? -14 : 22 });
+    const turns = view === 'talk' ? el.querySelectorAll('.tr-turn:not(.tr-live)') : [];
+    talk.items.forEach((item, i) => {
+      const turn = turns[i];
+      if (!turn) return;
+      if (!seen.has(item) && !changed) enter(turn, { y: 26 });
+      else if (item.state === 'done' && !answered.has(item)) enter(turn.querySelector('.tr-out'), { y: 8 });
+      seen.add(item);
+      if (item.state === 'done') answered.add(item);
+    });
+  }
+
   function draw() {
     if (!shown) return;
     const scrolled = el.querySelector('.tr-flow')?.scrollTop ?? 0;
@@ -654,6 +678,7 @@ export function createSpeaking(ctx) {
     const parts = view === 'start' ? startView() : view === 'face' ? faceView() : talkView();
     el.replaceChildren(...parts);
     if (toastText) el.append(h('p', { class: 'tr-toast', role: 'status' }, toastText));
+    moveIn();
     if (toEnd || drawnView !== view) scrollToEnd();
     else if (view === 'talk') el.querySelector('.tr-flow').scrollTop = scrolled;
     toEnd = false;

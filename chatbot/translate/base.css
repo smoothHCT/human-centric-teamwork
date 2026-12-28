@@ -1,6 +1,13 @@
 /* /Übersetzen: the view, its colours and the pieces every screen uses. */
 .tr { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--label); isolation: isolate; }
 .tr[hidden], .tr [hidden] { display: none !important; }
+/* The translator rises over the chat and sinks away again. */
+.tr { transition: opacity 0.26s var(--spring), translate 0.36s var(--spring), background-color 0.3s, display 0.3s allow-discrete; }
+.tr[hidden] { opacity: 0; translate: 0 32px; pointer-events: none; }
+@starting-style { .tr:not([hidden]) { opacity: 0; translate: 0 32px; } }
+/* A panel sinks away; how it comes in is panels.js's matter. */
+.tr .tr-panels { transition: opacity 0.22s var(--spring), translate 0.3s var(--spring), display 0.3s allow-discrete; }
+.tr .tr-panels[hidden] { opacity: 0; translate: 0 36px; pointer-events: none; }
 .tr.night { --bg: #0e0c14; --card: #1b1825; --label: #f3f1f8; --secondary: #a9a3bb; --separator: rgb(255 255 255 / 0.12); --fill: #262232; --tint: #b3a3ff; --tint-fill: #f3f1f8; --pane: rgb(40 36 54 / 0.72); --shadow: 0 12px 30px rgb(0 0 0 / 0.4); color-scheme: dark; }
 
 /* A screen of a tab or panel: head, then its content; it fills the view. */
@@ -18,7 +25,9 @@
 .night .tr-violet { --c1: #1c0d3d; --c2: #3f1750; --c3: #52223c; --c4: #241523; --counter: rgb(40 70 190 / 0.28); }
 .night .tr-ember { --c1: #3d0f0a; --c2: #5c2110; --c3: #5a2c1a; --c4: #261813; --counter: rgb(60 50 190 / 0.28); }
 
-.tr button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.tr button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; transition: scale 0.2s var(--spring), background-color 0.25s, color 0.25s, opacity 0.2s; }
+.tr button:active:not(:disabled) { scale: 0.96; }
+.tr .tr-row:active { scale: 0.985; background: var(--fill); }
 .tr-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* (inset, position, pointer-events: undo style.css's rule for the chat's own `header`.) */
@@ -30,9 +39,11 @@
 .tr-title h1 { font-size: 36px; font-weight: 300; letter-spacing: -0.03em; margin: 0; overflow-wrap: anywhere; }
 .tr-title p { margin: 2px 0 0; font-size: 14px; font-weight: 500; opacity: 0.82; }
 
-.tr-tabs { align-self: center; flex: none; display: flex; gap: 2px; margin: 4px 0 calc(env(safe-area-inset-bottom) + 14px); padding: 4px; border-radius: 999px; background: var(--control); }
+.tr-tabs { position: relative; isolation: isolate; align-self: center; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 4px 0 calc(env(safe-area-inset-bottom) + 14px); padding: 4px; border-radius: 999px; background: var(--control); }
 .tr .tr-tabs button { padding: 10px 30px; border-radius: 999px; font-size: 15px; color: var(--secondary); }
-.tr .tr-tabs button[aria-current="true"] { background: var(--card); color: var(--label); font-weight: 600; box-shadow: var(--shadow); }
+.tr .tr-tabs button[aria-current="true"] { color: var(--label); font-weight: 600; }
+.tr-tabs::before { content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; right: calc(50% + 1px); border-radius: 999px; background: var(--card); box-shadow: var(--shadow); transition: left 0.26s var(--spring), right 0.46s var(--spring); }
+.tr-tabs[data-on="read"]::before { left: calc(50% + 1px); right: 4px; transition: right 0.26s var(--spring), left 0.46s var(--spring); }
 
 .tr-card { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; flex: none; }
 .tr .tr-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; text-align: left; border-bottom: 1px solid var(--separator); min-height: 56px; }
@@ -57,7 +68,15 @@
 
 /* (.tr dialog first: the chat's own dialogs are glass and of a fixed height; these are not.) */
 .tr dialog.tr-sheet { width: 100%; max-width: 640px; height: fit-content; max-height: calc(100% - var(--top, 0px) - 30px); margin: auto auto 0; padding: 10px 18px calc(env(safe-area-inset-bottom) + 18px); border: 0; border-radius: 32px 32px 0 0; background: var(--bg); color: var(--label); overflow-y: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.tr-sheet::backdrop { background: rgb(14 10 30 / 0.45); }
+.tr dialog.tr-sheet { translate: 0 100%; transition: translate 0.36s var(--spring), display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
+.tr dialog.tr-sheet[open] { translate: 0 0; }
+.tr dialog:not([open]) { pointer-events: none; }
+.tr dialog.tr-sheet::backdrop { background: rgb(14 10 30 / 0); transition: background 0.3s, display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
+.tr dialog.tr-sheet[open]::backdrop { background: rgb(14 10 30 / 0.45); }
+@starting-style {
+  .tr dialog.tr-sheet[open] { translate: 0 100%; }
+  .tr dialog.tr-sheet[open]::backdrop { background: rgb(14 10 30 / 0); }
+}
 .tr-grab { width: 38px; height: 5px; border-radius: 9px; background: var(--separator); margin: 0 auto 12px; }
 .tr-sheet-body { display: flex; flex-direction: column; gap: 12px; flex: none; }
 .tr-field { width: 100%; box-sizing: border-box; padding: 14px 18px; border: 0; border-radius: 20px; background: var(--card); color: var(--label); font: inherit; font-size: 16px; }
@@ -69,10 +88,11 @@
 .tr .tr-badge { padding: 4px; min-height: 0; align-self: center; flex: none; display: inline-flex; }
 .tr-badge img { height: 15px; width: auto; max-width: 100%; display: block; }
 
-.tr-note-first { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgb(14 10 30 / 0.5); }
+.tr-note-first { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgb(14 10 30 / 0.5); transition: opacity 0.22s; }
+.tr-note-first.leaving { opacity: 0; pointer-events: none; }
 .tr-note-first > div { margin: 10px; padding: 22px 22px calc(env(safe-area-inset-bottom) + 18px); border-radius: 32px; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
 .tr-note-first b { font-size: 19px; }
 .tr-note-first p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--secondary); }
 
-.tr.calm *, .tr.calm *::before, .tr.calm *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
-@media (prefers-reduced-motion: reduce) { .tr *, .tr *::before, .tr *::after { animation: none !important; transition: none !important; } }
+.tr.calm, .tr.calm *, .tr.calm *::before, .tr.calm *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) { .tr, .tr *, .tr *::before, .tr *::after { animation: none !important; transition: none !important; } }

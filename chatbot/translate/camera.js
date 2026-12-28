@@ -1,7 +1,7 @@
 // The camera of "Lesen": point it at a menu or a letter, take the picture, and
 // the translation stands where the words were. Google's translator on the phone
 // does the translating; the figure only explains, and says that it is her.
-import { h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
+import { enter, h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
 
@@ -189,6 +189,7 @@ export function createCamera(ctx, { onleave }) {
     if (run !== cameraRun) return next.getTracks().forEach((track) => track.stop());
     stream = next;
     video.srcObject = stream;
+    video.addEventListener('playing', () => enter(video, { y: 0, time: 460 }), { once: true });
     try { await video.play(); } catch { /* autoplay does it */ }
     if (run !== cameraRun) return;
     flash.hidden = !stream.getVideoTracks()[0]?.getCapabilities?.().torch;
@@ -297,7 +298,7 @@ export function createCamera(ctx, { onleave }) {
     used = [];
     original = false;
     marks = false;
-    layer.replaceChildren();
+    layer.replaceChildren(); drawnStage = '';
     textView.hidden = true;
     main.hidden = false;
   }
@@ -339,7 +340,7 @@ export function createCamera(ctx, { onleave }) {
       if (nothing) return setView('failed', 'Kein Text gefunden. Geh näher heran oder mach mehr Licht.');
       if (error.name === 'AbortError') return;
       marks = false;
-      layer.replaceChildren();
+      layer.replaceChildren(); drawnStage = '';
       setView('failed', error.message || 'Das hat nicht geklappt.');
     }
   }
@@ -379,12 +380,17 @@ export function createCamera(ctx, { onleave }) {
     return { sx: box.w / width, sy: box.h / height, fx: photo.width / width, fy: photo.height / height };
   }
 
+  let drawnStage = ''; // which lines came in last
+
   function drawLines() {
     if (!photo || !stage.clientWidth) return;
     const { sx, sy, fx, fy } = place();
     if (!found) return;
     const pixels = marks ? null : photo.getContext('2d').getImageData(0, 0, photo.width, photo.height);
     const done = view === 'result';
+    const stageNow = done ? `result ${original}` : marks ? 'marks' : '';
+    const fresh = stageNow !== drawnStage;
+    drawnStage = stageNow;
     layer.replaceChildren(...found.units.map((unit, i) => {
       const [x, y, w, height] = unit.box;
       const pad = Math.min(height * sy * 0.16, 6);
@@ -408,6 +414,7 @@ export function createCamera(ctx, { onleave }) {
       return line;
     }));
     for (const line of layer.children) fit(line);
+    if (fresh && stageNow) [...layer.children].forEach((line, i) => enter(line, { y: 6, delay: Math.min(i * 30, 450) }));
   }
 
   // Makes the translation fit into the box of the original.
@@ -695,6 +702,7 @@ export function createCamera(ctx, { onleave }) {
     original = false;
     main.hidden = true;
     textView.hidden = false;
+    enter(textView, { y: 48, time: 380 });
   }
 
   function closeText() {
@@ -750,7 +758,7 @@ export function createCamera(ctx, { onleave }) {
       stopCamera();
       quiet();
       closeSheets();
-      if (view === 'busy') { reading?.abort(); reading = null; photo = null; found = null; holder.replaceChildren(); layer.replaceChildren(); setView('live'); }
+      if (view === 'busy') { reading?.abort(); reading = null; photo = null; found = null; holder.replaceChildren(); layer.replaceChildren(); drawnStage = ''; setView('live'); }
     },
     /** True if it went back a step itself. */
     back() {

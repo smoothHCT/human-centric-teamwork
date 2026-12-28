@@ -1,6 +1,6 @@
 // The screens beside the two tabs: history, one conversation, packs, own words
 // and settings. They lie over the tab that opened them.
-import { badge, card, h, head, icon, iconButton, row, sheet, sky, toggle } from './ui.js';
+import { after, enter, badge, card, h, head, icon, iconButton, row, sheet, sky, toggle } from './ui.js';
 import { german, own } from './languages.js';
 import { dates, numbers } from './checks.js';
 
@@ -80,8 +80,8 @@ export function createPanels(ctx) {
     stack = [];
     shown = '';
     message = '';
-    el.replaceChildren();
     el.hidden = true;
+    after(el, () => { if (!stack.length) el.replaceChildren(); }, 320);
   }
 
   function render() {
@@ -93,6 +93,8 @@ export function createPanels(ctx) {
       return stack.length ? render() : close();
     }
     const key = `${stack.length}:${name}:${arg ?? ''}`;
+    const changed = key !== shown;
+    const from = Number(shown.split(':')[0]) || 0; // how deep it was
     const before = key === shown ? el.querySelector('.tr-scroll')?.scrollTop ?? 0 : 0;
     shown = key;
     const cross = stack.length === 1 && (name === 'history' || name === 'settings');
@@ -107,6 +109,12 @@ export function createPanels(ctx) {
       head({ left: cross ? 'x' : 'back', onleft: back }),
       scroll));
     scroll.scrollTop = before;
+    if (!changed) return;
+    // The history slides in from the left, the other lists rise; deeper comes
+    // from the right and back from the left.
+    const screen = el.firstChild;
+    if (!from) enter(screen, name === 'history' ? { x: -56, y: 0, time: 380 } : { y: 48, scale: 0.98, time: 380 });
+    else enter(screen, { x: stack.length > from ? 44 : -44, y: 0 });
   }
 
   function say(text) {

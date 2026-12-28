@@ -163,3 +163,8 @@
   .tr-face-top .tr-nosave { min-height: 30px; padding: 3px 12px; font-size: 11px; }
   .tr-face-top .tr-face-text > div { gap: 6px; }
 }
+
+/* The large sign grows out of the sentence and fades back. */
+.tr dialog.tr-sign { opacity: 0; scale: 0.94; transition: opacity 0.28s var(--spring), scale 0.34s var(--spring), display 0.34s allow-discrete, overlay 0.34s allow-discrete; }
+.tr dialog.tr-sign[open] { opacity: 1; scale: 1; }
+@starting-style { .tr dialog.tr-sign[open] { opacity: 0; scale: 0.94; } }

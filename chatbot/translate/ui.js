@@ -63,6 +63,27 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+/** True where nothing is to move: "Effekte reduzieren" or the phone's own setting. */
+export const still = (el) => Boolean(el?.closest?.('.tr.calm')) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+/**
+ * `el` comes in: it fades while it settles from `x`, `y` and `scale`. Only for
+ * something that is new on the screen; a redraw of the same view stays quiet.
+ */
+export function enter(el, { x = 0, y = 14, scale = 1, delay = 0, time = 340 } = {}) {
+  if (!el?.animate || still(el)) return;
+  el.animate([{ opacity: 0, translate: `${x}px ${y}px`, scale }, { opacity: 1, translate: '0px 0px', scale: 1 }],
+    { duration: time, delay, easing: EASE, fill: 'backwards' });
+}
+
+/** Runs `then` once `el`'s way out (a transition in the styles) is over. */
+export function after(el, then, ms = 360) {
+  if (still(el)) then();
+  else setTimeout(then, ms);
+}
+
 /** A round button with only an icon. */
 export const iconButton = (name, label, onclick, cls = 'tr-round') =>
   h('button', { type: 'button', class: cls, 'aria-label': label, title: label, onclick }, icon(name, 20));
@@ -103,7 +124,9 @@ export function sheet({ label, onclose } = {}) {
   const body = h('div', { class: 'tr-sheet-body' });
   const el = h('dialog', { class: 'tr-sheet', 'aria-label': label }, h('div', { class: 'tr-grab' }), body);
   el.addEventListener('click', (event) => { if (event.target === el) el.close(); });
-  el.addEventListener('close', () => { el.remove(); onclose?.(); });
+  el.addEventListener('close', () => { after(el, () => el.remove()); onclose?.(); });
+  // One that is still on its way out makes room at once.
+  document.querySelectorAll('dialog.tr-sheet:not([open])').forEach((old) => old.remove());
   (document.querySelector('.tr') ?? document.body).append(el);
   el.showModal();
   return { el, body, close: () => el.close() };
