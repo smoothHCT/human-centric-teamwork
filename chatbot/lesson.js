@@ -14,6 +14,9 @@ import { SCHOOL } from './school/index.js';
 
 // English by school year, beside the talks with Glimm (the learning path).
 const ENGLISH = { id: 'english', free: 'Gespräche', stations: [], years: SCHOOL.english };
+// Every subject of the switch, in its order. One without texts is left out.
+const SUBJECTS = [['english', 'Englisch'], ['math', 'Mathe'], ['physics', 'Physik'], ['chemistry', 'Chemie'],
+  ['biology', 'Biologie'], ['geography', 'Geographie'], ['history', 'Geschichte']].filter(([id]) => SCHOOL[id]);
 import { inCrisis, readReply } from './reply.js';
 import { castOf } from './figures.js';
 
@@ -35,7 +38,7 @@ export function createLesson(app) {
   let reveal = null; // shows the solution while a sentence is being repeated
 
   const lessons = () => memory.lessons();
-  const subject = () => (['physics', 'math'].includes(lessons().subject) ? lessons().subject : 'english');
+  const subject = () => (SUBJECTS.some(([id]) => id === lessons().subject) ? lessons().subject : 'english');
   // 'kid' (up to 12), 'teen' or 'adult'
   const group = () => ageGroup(app.group?.());
   const due = () => dueCards(cardsFor(lessons().cards, group()), new Date());
@@ -143,6 +146,7 @@ export function createLesson(app) {
     leave: () => leave(),
     path: () => path(),
     picker: () => bySubject.english.picker(),
+    subjects: () => SUBJECTS,
     subject,
     choose(id) {
       memory.setLessons({ subject: id });
@@ -159,6 +163,8 @@ export function createLesson(app) {
     math: createStations(app, stationHost, course, { ...MATHS, years: SCHOOL.math }),
     english: createStations(app, stationHost, course, ENGLISH),
   };
+  // The others are learned by school year alone.
+  for (const [id] of SUBJECTS) bySubject[id] ??= createStations(app, stationHost, course, { id, stations: [], years: SCHOOL[id] });
 
   // ----------------------------------------------------------------- scenes
 

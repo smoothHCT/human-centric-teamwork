@@ -171,7 +171,7 @@ assert.deepEqual(standing(undefined, 'kid', day(4)), ['Lerntage diese Woche: 0']
 
 // --------------------------------------------------------------- points, rest
 
-assert.deepEqual(POINTS, { round: 10, scene: 20, review: 10, physics: 10, math: 10, english: 10, recall: 10 });
+assert.deepEqual(POINTS, { round: 10, scene: 20, review: 10, physics: 10, math: 10, english: 10, chemistry: 10, biology: 10, geography: 10, history: 10, recall: 10 });
 let result = finishUnit(undefined, { kind: 'round', scene: 'cafe' }, day(4));
 assert.equal(result.points, 10);
 result = finishUnit(result.log, { kind: 'round', scene: 'cafe' }, day(4, 20));

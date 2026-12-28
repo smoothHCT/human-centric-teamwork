@@ -41,7 +41,24 @@ export function createStations(app, host, course, subject) {
   // ----------------------------------------------------------- school years
 
   // Year and Zweig are the pupil's, the same in every subject.
-  const schoolYear = () => (subject.years ?? []).find((each) => each.year === lessons().year) ?? null;
+  // Some subjects are learned by year only: then one is always chosen.
+  const byYear = () => !subject.stations.length && !subject.free;
+  const schoolYear = () => {
+    const years = subject.years ?? [];
+    const mine = years.find((each) => each.year === lessons().year);
+    if (mine || !byYear()) return mine ?? null;
+    return years.find((each) => each.year > (lessons().year ?? 0)) ?? years.at(-1) ?? null;
+  };
+  const chapterOf = (station) => (subject.years ?? []).flatMap((year) => year.chapters).find((chapter) => chapter.stations.includes(station));
+
+  // A chapter's picture, with where it comes from.
+  function picture(chapter) {
+    if (!chapter?.picture) return [];
+    const { src, alt, caption } = chapter.picture;
+    return [make('figure', { className: 'banner' },
+      make('img', { src, alt, loading: 'lazy', decoding: 'async' }),
+      make('figcaption', { textContent: caption }))];
+  }
   const branchOf = () => (lessons().branch === 'II/III' ? 'II/III' : 'I');
 
   // Like A1, A2, B1: the school years, beside them what is not by year, and
@@ -56,7 +73,7 @@ export function createStations(app, host, course, subject) {
       each.setAttribute('aria-pressed', String(pressed));
       return each;
     };
-    return [row('Klasse wählen', pick(subject.free ?? 'Entdecken', !year, { year: 0 }),
+    return [row('Klasse wählen', ...(byYear() ? [] : [pick(subject.free ?? 'Entdecken', !year, { year: 0 })]),
       ...years.map((each) => pick(String(each.year), each === year, { year: each.year })))];
   }
 
@@ -116,7 +133,7 @@ export function createStations(app, host, course, subject) {
     };
     if (year) {
       for (const chapter of chapters) {
-        messages.append(make('h4', { className: 'topic', textContent: chapter.title }));
+        messages.append(make('h4', { className: 'topic', textContent: chapter.title }), ...picture(chapter));
         for (const station of chapter.stations) stationCard(station, '');
       }
       if (!chapters.length) messages.append(make('p', { className: 'topic', textContent: `In Zweig ${branch} gibt es das Fach in der ${year.year}. Klasse noch nicht.` }));
@@ -249,6 +266,7 @@ export function createStations(app, host, course, subject) {
   function learn(run) {
     const { station } = run;
     sheet(run, 'explain',
+      ...picture(chapterOf(station)),
       make('h3', { textContent: station.title }),
       make('p', { className: 'small', textContent: station.intro }),
       ...station.explain.map((textContent) => make('p', { textContent })));

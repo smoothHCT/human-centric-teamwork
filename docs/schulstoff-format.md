@@ -1,6 +1,7 @@
 # Schulstoff: Format für die Jahrgangsdateien
 
-Eine Datei je Fach und Jahr: `chatbot/school/m5.js` … `m10.js` (Mathe), `p7.js` … (Physik), `e5.js` … `e10.js` (Englisch).
+Eine Datei je Fach und Jahr: `chatbot/school/m5.js` … `m10.js` (Mathe), `p7.js` … (Physik), `e5.js` … `e10.js` (Englisch),
+`b5.js` … (Biologie), `g5.js` … (Geographie), `h6.js` … (Geschichte), `c8.js` … (Chemie).
 Nur Daten, kein Code außer `export default`.
 
 ```js
@@ -37,6 +38,10 @@ gibt es je ein Kapitel mit `branch: 'I'` und `branch: 'II/III'` (mit eigenen Num
 zusätzliches nur für I. Die App zeigt je Zweig die Kapitel in der Reihenfolge der Datei – diese soll zur Reihenfolge im
 Lehrplan passen. Große Lernbereiche (über 25 Stunden) bekommen 3 Stationen, sonst 2; kleine Unterschiede brauchen
 kein eigenes Kapitel.
+
+Bilder (Biologie, Geographie, Geschichte, Chemie): Jedes Kapitel bekommt ein Feld
+`wish: 'was zu sehen sein soll; 2–3 englische Suchwörter'`. Die Bild-Agenten setzen danach
+`picture: { src: 'img/school/<kapitel-id>.jpg', alt: '…', caption: 'Urheber, „Titel“, Jahr. Quelle, Lizenz.' }`.
 
 Regeln für Aufgaben:
 - `options`: genau 3 verschiedene, die richtige zuerst (die App mischt). Genau eine ist richtig; keine zweite Schreibweise desselben Werts.
