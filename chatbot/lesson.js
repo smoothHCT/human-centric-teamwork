@@ -10,9 +10,10 @@ import { button, createCourse, make } from './course-ui.js';
 import { createStations } from './station-ui.js';
 import { PHYSICS } from './physics.js';
 import { MATHS } from './math.js';
+import { SCHOOL } from './school/index.js';
 
 // English by school year, beside the talks with Glimm (the learning path).
-const ENGLISH = { id: 'english', free: 'Gespräche', stations: [] };
+const ENGLISH = { id: 'english', free: 'Gespräche', stations: [], years: SCHOOL.english };
 import { inCrisis, readReply } from './reply.js';
 import { castOf } from './figures.js';
 
@@ -154,8 +155,8 @@ export function createLesson(app) {
     app.help(text);
   } };
   const bySubject = {
-    physics: createStations(app, stationHost, course, PHYSICS),
-    math: createStations(app, stationHost, course, MATHS),
+    physics: createStations(app, stationHost, course, { ...PHYSICS, years: SCHOOL.physics }),
+    math: createStations(app, stationHost, course, { ...MATHS, years: SCHOOL.math }),
     english: createStations(app, stationHost, course, ENGLISH),
   };
 
