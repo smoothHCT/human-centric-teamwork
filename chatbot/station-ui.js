@@ -56,12 +56,18 @@ export function createStations(app, host, course, subject) {
       each.setAttribute('aria-pressed', String(pressed));
       return each;
     };
-    const rows = [row('Klasse wählen', pick(subject.free ?? 'Entdecken', !year, { year: 0 }),
+    return [row('Klasse wählen', pick(subject.free ?? 'Entdecken', !year, { year: 0 }),
       ...years.map((each) => pick(String(each.year), each === year, { year: each.year })))];
-    if (year?.chapters.some((each) => each.branch)) {
-      rows.push(row('Zweig wählen', ...['I', 'II/III'].map((each) => pick(`Zweig ${each}`, each === branchOf(), { branch: each }))));
-    }
-    return rows;
+  }
+
+  // From the year on where the Zweige learn different things, the Zweig.
+  function branches(year) {
+    if (!year.chapters.some((each) => each.branch)) return [];
+    return [make('div', { className: 'years', role: 'group', ariaLabel: 'Zweig wählen' }, ...['I', 'II/III'].map((each) => {
+      const choice = button(`Zweig ${each}`, () => { memory.setLessons({ branch: each }); path(); });
+      choice.setAttribute('aria-pressed', String(each === branchOf()));
+      return choice;
+    }))];
   }
 
   // ------------------------------------------------------------ the stations
@@ -80,11 +86,12 @@ export function createStations(app, host, course, subject) {
     const rest = enoughToday(lessons().log, group, now);
     const due = dueCards(cards(), now);
     const lines = standing(lessons().log, group, now);
-    course.setHead(make('div', { className: 'way-head' },
-      course.titleRow(),
-      ...picker(),
+    const state = [
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
-      ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
+      ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])];
+    course.setHead(make('div', { className: 'way-head' }, course.titleRow(), ...picker(), ...(year ? [] : state)));
+    // A school year has more buttons; Zweig and standing scroll with its list.
+    if (year) messages.append(make('div', { className: 'way-head in-list' }, ...branches(year), ...state));
 
     messages.append(make('p', { className: 'chapter', textContent: year ? `${year.year}. Klasse Realschule` : `Kapitel 1: ${subject.chapter}` }));
     if (due.length) {
@@ -146,7 +153,9 @@ export function createStations(app, host, course, subject) {
 
   function show(run) {
     const screen = run.queue[run.at];
-    host.open(screen.show === look ? 'picture' : 'round');
+    // A school task with its own keys needs the room she takes otherwise.
+    const tall = screen.show === look || (!run.station.image && screen.task?.number !== undefined);
+    host.open(tall ? 'picture' : 'round');
     app.figure?.(run.station.friend); // who explores with you
     screen.show(run, screen);
     course.top();
@@ -274,7 +283,7 @@ export function createStations(app, host, course, subject) {
     });
     const erase = key('Löschen', () => { value = value.slice(0, -1); }, 'tile small');
     const ok = button('OK', () => {
-      for (const each of pad.children) each.disabled = true;
+      pad.hidden = true; // so that the question stays in view beside the answer
       check(Number(value.replace('−', '-').replace(',', '.')));
     }, school ? 'tile ok wide' : 'tile ok');
     const last = school
