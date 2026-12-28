@@ -228,7 +228,7 @@ export function daysThisWeek(log, now) {
 
 // ------------------------------------------------------------ points and rest
 
-export const POINTS = { round: 10, scene: 20, review: 10, physics: 10, math: 10, recall: 10 };
+export const POINTS = { round: 10, scene: 20, review: 10, physics: 10, math: 10, english: 10, recall: 10 };
 const REST_AFTER = { kid: 2, teen: 3, adult: 4 };
 export const ENOUGH_ENGLISH = 3; // answers that make a scene a finished unit
 

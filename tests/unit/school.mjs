@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
 
 const dir = new URL('../../chatbot/school/', import.meta.url);
 const only = process.argv.slice(2);
-const files = readdirSync(dir).filter((name) => /^[mp]\d+\.js$/.test(name)).map((name) => name.slice(0, -3))
+const files = readdirSync(dir).filter((name) => /^[mpe]\d+\.js$/.test(name)).map((name) => name.slice(0, -3))
   .filter((name) => !only.length || only.includes(name));
 const problems = [];
 const ids = new Set();

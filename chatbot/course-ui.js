@@ -282,6 +282,7 @@ export function createCourse(app, host) {
     });
     setHead(make('div', { className: 'way-head' },
       titleRow(...(levels.length > 1 ? [make('div', { className: 'jump', ariaLabel: 'Zu einem Niveau springen', role: 'group' }, ...levels.map(jump))] : [])),
+      ...(host.picker?.() ?? []),
       friendRow(),
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));

@@ -11,7 +11,7 @@ import { button, make } from './course-ui.js';
 import { inCrisis } from './reply.js';
 import { cardsOf, markStation, nextStationOf, progress, recallCard, ringOf, stateOf, stationsFor } from './subject.js';
 
-/** host: { group(), open(mode), leave(), danger(text) } */
+/** host: { group(), open(mode), path(), leave(), danger(text) } */
 export function createStations(app, host, course, subject) {
   const { memory, messages } = app;
   const lessons = () => memory.lessons();
@@ -38,6 +38,32 @@ export function createStations(app, host, course, subject) {
     return make('div', { className: 'options' }, ...tiles);
   }
 
+  // ----------------------------------------------------------- school years
+
+  // Year and Zweig are the pupil's, the same in every subject.
+  const schoolYear = () => (subject.years ?? []).find((each) => each.year === lessons().year) ?? null;
+  const branchOf = () => (lessons().branch === 'II/III' ? 'II/III' : 'I');
+
+  // Like A1, A2, B1: the school years, beside them what is not by year, and
+  // from the year on where the Zweige learn different things, the Zweig.
+  function picker() {
+    const years = subject.years ?? [];
+    if (!years.length) return [];
+    const year = schoolYear();
+    const row = (label, ...buttons) => make('div', { className: 'years', role: 'group', ariaLabel: label }, ...buttons);
+    const pick = (label, pressed, change) => {
+      const each = button(label, () => { memory.setLessons(change); host.path(); });
+      each.setAttribute('aria-pressed', String(pressed));
+      return each;
+    };
+    const rows = [row('Klasse wählen', pick(subject.free ?? 'Entdecken', !year, { year: 0 }),
+      ...years.map((each) => pick(String(each.year), each === year, { year: each.year })))];
+    if (year?.chapters.some((each) => each.branch)) {
+      rows.push(row('Zweig wählen', ...['I', 'II/III'].map((each) => pick(`Zweig ${each}`, each === branchOf(), { branch: each }))));
+    }
+    return rows;
+  }
+
   // ------------------------------------------------------------ the stations
 
   function path() {
@@ -46,33 +72,17 @@ export function createStations(app, host, course, subject) {
     const now = new Date();
     const years = subject.years ?? [];
     // Year and Zweig are the pupil's, the same in every subject.
-    const year = years.find((each) => each.year === lessons().year) ?? null;
-    const branch = lessons().branch === 'II/III' ? 'II/III' : 'I';
+    const year = schoolYear();
+    const branch = branchOf();
     const chapters = year?.chapters.filter((each) => !each.branch || each.branch === branch) ?? [];
     const stations = year ? chapters.flatMap((chapter) => chapter.stations) : stationsFor(subject, group);
     const next = stations.find((each) => !progress(lessons(), subject, each.id).done) ?? stations.at(-1);
     const rest = enoughToday(lessons().log, group, now);
     const due = dueCards(cards(), now);
     const lines = standing(lessons().log, group, now);
-    // Like A1, A2, B1 in English: the school years, and beside them „Entdecken“.
-    const pick = (label, pressed, change) => {
-      const each = button(label, () => { memory.setLessons(change); path(); });
-      each.setAttribute('aria-pressed', String(pressed));
-      return each;
-    };
-    const picker = years.length
-      ? [make('div', { className: 'years', role: 'group', ariaLabel: 'Klasse wählen' },
-        pick('Entdecken', !year, { year: 0 }),
-        ...years.map((each) => pick(String(each.year), each === year, { year: each.year })))]
-      : [];
-    // From the year on where the Zweige learn different things.
-    if (year?.chapters.some((each) => each.branch)) {
-      picker.push(make('div', { className: 'years', role: 'group', ariaLabel: 'Zweig wählen' },
-        ...['I', 'II/III'].map((each) => pick(`Zweig ${each}`, each === branch, { branch: each }))));
-    }
     course.setHead(make('div', { className: 'way-head' },
       course.titleRow(),
-      ...picker,
+      ...picker(),
       ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
 
@@ -378,5 +388,5 @@ export function createStations(app, host, course, subject) {
     course.top();
   }
 
-  return { path };
+  return { path, picker, atYear: () => Boolean(schoolYear()) };
 }

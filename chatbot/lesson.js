@@ -10,6 +10,9 @@ import { button, createCourse, make } from './course-ui.js';
 import { createStations } from './station-ui.js';
 import { PHYSICS } from './physics.js';
 import { MATHS } from './math.js';
+
+// English by school year, beside the talks with Glimm (the learning path).
+const ENGLISH = { id: 'english', free: 'Gespräche', stations: [] };
 import { inCrisis, readReply } from './reply.js';
 import { castOf } from './figures.js';
 
@@ -138,13 +141,14 @@ export function createLesson(app) {
     dueCards: due,
     leave: () => leave(),
     path: () => path(),
+    picker: () => bySubject.english.picker(),
     subject,
     choose(id) {
       memory.setLessons({ subject: id });
       path();
     },
   });
-  const stationHost = { group, open, leave: () => leave(), danger: (text) => {
+  const stationHost = { group, open, path: () => path(), leave: () => leave(), danger: (text) => {
     // „Sent nowhere“ holds here too: the fixed words of this device alone.
     leave();
     app.help(text);
@@ -152,6 +156,7 @@ export function createLesson(app) {
   const bySubject = {
     physics: createStations(app, stationHost, course, PHYSICS),
     math: createStations(app, stationHost, course, MATHS),
+    english: createStations(app, stationHost, course, ENGLISH),
   };
 
   // ----------------------------------------------------------------- scenes
@@ -159,6 +164,7 @@ export function createLesson(app) {
   // The way through the subject that was chosen last.
   function path() {
     if (subject() !== 'english') return bySubject[subject()].path();
+    if (bySubject.english.atYear()) return bySubject.english.path();
     course.path();
     backend.english?.ask();
   }

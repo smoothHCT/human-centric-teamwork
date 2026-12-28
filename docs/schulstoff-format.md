@@ -1,6 +1,6 @@
 # Schulstoff: Format für die Jahrgangsdateien
 
-Eine Datei je Fach und Jahr: `chatbot/school/m5.js` … `m10.js` (Mathe), `p7.js` … (Physik).
+Eine Datei je Fach und Jahr: `chatbot/school/m5.js` … `m10.js` (Mathe), `p7.js` … (Physik), `e5.js` … `e10.js` (Englisch).
 Nur Daten, kein Code außer `export default`.
 
 ```js
@@ -44,6 +44,8 @@ Regeln für Aufgaben:
 - Brüche, Terme, Gleichungen und Text als Antwort: `options`.
 - Die Frage muss für sich allein verständlich sein (sie kommt nach einem Fehler noch einmal), ohne Bild und ohne „oben“.
 - Kein Zeichnen, kein Messen am Bildschirm, keine Versuche zu Hause (ungetestet).
+
+Englisch: nur `options`-Aufgaben (kein Ziffernfeld). Erklärt wird auf Deutsch, geübt an englischen Sätzen.
 
 Sprache: Deutsch, Du, für das Alter des Jahrgangs, keine Wörter wie „leicht“ oder „einfach“. Dezimalkomma, Tausenderpunkt, „·“ und „:“ wie in der bayerischen Schule. Physik: Einheiten immer dazu; g = 9,81 N/kg (oder wie in der Frage gesagt).
 
