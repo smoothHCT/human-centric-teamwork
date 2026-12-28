@@ -171,10 +171,10 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const small = await open('teen', { width: 360, height: 640 });
   await maths(small);
   await small.shot('mathe-klein-pfad');
-  check('three subjects fit a narrow screen', await small.page.evaluate(() => [...document.querySelectorAll('.subjects button, .jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
+  check('the subjects slide, the screen stays narrow', await small.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
   await station(small, 2, { age: 'teen' });
   await small.tap('.subjects >> text=Englisch');
-  check('and with the levels beside them too', await small.page.evaluate(() => [...document.querySelectorAll('.subjects button, .jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
+  check('and with the levels beside them too', await small.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.jump button')].every((b) => b.getBoundingClientRect().right <= innerWidth)));
   await small.shot('mathe-klein-englisch');
   await small.context.close();
 

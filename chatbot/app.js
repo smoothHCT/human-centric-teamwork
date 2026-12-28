@@ -1522,7 +1522,7 @@ function runCommand(text) {
     return true;
   }
   if (name.toLowerCase() !== 'freund') {
-    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}/lernen und /übersetzen.`);
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}${age.group() === 'kid' ? '/lernen' : '/lernen und /übersetzen'}.`);
     return true;
   }
   if (!may().friend) {
@@ -1544,7 +1544,7 @@ function showCommandHint() {
     ...(!may().friend ? [] : [memory.friend().on
       ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
     lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch, Physik, Mathe'],
-    ['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte'],
+    ...(age.group() === 'kid' ? [] : [['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte']]),
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
   commandHint.replaceChildren(...offers.map(([command, label]) => {
