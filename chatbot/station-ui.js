@@ -108,7 +108,7 @@ export function createStations(app, host, course, subject) {
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])];
     course.setHead(make('div', { className: 'way-head' }, course.titleRow(), ...picker(), ...(year ? [] : state)));
     // A school year has more buttons; Zweig and standing scroll with its list.
-    if (year) messages.append(make('div', { className: 'way-head in-list' }, ...branches(year), ...state));
+    if (year) messages.append(make('div', { className: 'way-more' }, ...branches(year), ...state));
 
     messages.append(make('p', { className: 'chapter', textContent: year ? `${year.year}. Klasse Realschule` : `Kapitel 1: ${subject.chapter}` }));
     if (due.length) {

@@ -143,6 +143,11 @@ export function createCourse(app, host) {
     dropHead();
     head = element;
     messages.before(head);
+    // Rows that are wider than the phone are wiped; what is chosen is in sight.
+    for (const row of head.querySelectorAll('.subjects, .years')) {
+      const on = row.querySelector('[aria-pressed="true"]');
+      if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    }
   }
   // What is learned: the two subjects, and beside them what belongs to one.
   function titleRow(...beside) {
@@ -283,9 +288,10 @@ export function createCourse(app, host) {
     setHead(make('div', { className: 'way-head' },
       titleRow(...(levels.length > 1 ? [make('div', { className: 'jump', ariaLabel: 'Zu einem Niveau springen', role: 'group' }, ...levels.map(jump))] : [])),
       ...(host.picker?.() ?? []),
-      friendRow(),
-      ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
+    // The friend and the standing scroll with the way, so that the head stays small.
+    messages.append(make('div', { className: 'way-more' }, friendRow(),
+      ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : [])));
 
     let place = 0; // along the winding, over the whole way
     let current = null;

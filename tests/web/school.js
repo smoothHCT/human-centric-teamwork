@@ -12,11 +12,16 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const check = (name, ok, extra) => { ok ? passed++ : failed++; console.log(`${ok ? 'ok' : 'FAIL'} ${name}`, ok ? '' : JSON.stringify(extra ?? '')); };
   const { SCHOOL } = await import(__dirname + '/../../chatbot/school/index.js');
 
-  const open = async (age, size = { width: 390, height: 844 }, day = 13) => {
+  const open = async (age, size = { width: 390, height: 844 }, day = 13, figure = true) => {
     const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2 });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.clock.install({ time: new Date(2027, 0, day, 10, 0) });
+    // Walking hundreds of stations, drawing the figure takes nearly all the time.
+    if (!figure) await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : real.call(this, kind, ...rest); };
+    });
     await page.addInitScript(init);
     await page.addInitScript((group) => { localStorage.setItem('field', '1'); localStorage.setItem('age', group); }, age);
     const wait = (ms) => page.clock.runFor(ms);
@@ -38,7 +43,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   const lernen = async (t) => {
     await t.tap('#menu-button'); await t.tap('[data-tab=chats]'); await t.tap('#learn-start'); await t.wait(500);
   };
-  const NAMES = { english: 'Englisch', math: 'Mathe', physics: 'Physik' };
+  const NAMES = { english: 'Englisch', math: 'Mathe', physics: 'Physik', chemistry: 'Chemie', biology: 'Biologie', geography: 'Geographie', history: 'Geschichte' };
   const subject = (t, id) => t.tap(`.subjects >> text=${NAMES[id]}`);
   const choose = (t, label) => t.tap(`.years >> button:text-is("${label}")`);
   const ofBranch = (year, branch) => year.chapters.filter((c) => !c.branch || c.branch === branch).flatMap((c) => c.stations);
@@ -94,7 +99,8 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   check('the head fits a narrow screen', !(await wide(t)).length, await wide(t));
   await t.shot('schule-gespraeche');
 
-  for (const [id, years] of Object.entries(SCHOOL)) {
+  const wanted = Object.entries(SCHOOL).filter(([id]) => !process.env.ONLY || process.env.ONLY.split(',').includes(id));
+  for (const [id, years] of wanted) {
     await subject(t, id);
     for (const year of years) {
       await choose(t, String(year.year));
@@ -104,27 +110,36 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
         const expected = ofBranch(year, branch);
         const shown = await t.page.locator('.station').count();
         const out = await wide(t);
+        const broken = await t.page.evaluate(() => Promise.all([...document.querySelectorAll('#messages .banner img')]
+          .map((img) => { img.loading = 'eager'; return img.decode().then(() => null, () => img.getAttribute('src')); })).then((all) => all.filter(Boolean)));
+        if (broken.length) check(`${id} ${year.year}: its pictures load`, false, broken);
         check(`${id} ${year.year} ${branch}: its stations, inside the screen`, shown === expected.length && !out.length && (expected.length > 0 || (await t.text()).includes('noch nicht')), { shown, expected: expected.length, out });
       }
     }
   }
 
   // every station once (ALL=1), otherwise the first of each year
-  for (const [id, years] of Object.entries(SCHOOL)) {
-    await subject(t, id);
+  let walker = t;
+  if (all) {
+    walker = await open('adult', { width: 360, height: 740 }, 13, false);
+    await lernen(walker);
+  }
+  for (const [id, years] of wanted) {
+    await subject(walker, id);
     const problems = [];
     let walked = 0;
     for (const year of years) {
-      await choose(t, String(year.year));
+      await choose(walker, String(year.year));
       const zweig = year.chapters.some((c) => c.branch);
       const done = new Set();
       for (const branch of zweig ? ['I', 'II/III'] : ['I']) {
-        if (zweig) await choose(t, `Zweig ${branch}`);
+        if (zweig) await choose(walker, `Zweig ${branch}`);
         const stations = ofBranch(year, branch).filter((s) => !done.has(s.id));
         for (const station of all ? stations : stations.slice(0, done.size ? 0 : 1)) {
-          await walk(t, station, problems, walked === 0 || station.id === 'm7-6-1' ? `schule-${station.id}` : null);
+          await walk(walker, station, problems, walked === 0 || station.id === 'm7-6-1' ? `schule-${station.id}` : null);
           done.add(station.id);
           walked++;
+          if (walked % 20 === 0) console.log(`   … ${id}: ${walked}`);
         }
       }
     }
