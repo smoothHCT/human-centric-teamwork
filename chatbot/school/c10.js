@@ -6,6 +6,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Elektronenübergänge',
       branch: 'II/III',
       wish: 'ein Schmied am glühenden Eisen, oder verrostetes Eisen; rusty iron blacksmith',
+      picture: { src: 'img/school/c10-1.jpg', alt: 'Eine Schmiede: Ein Schmied hält Eisen ins Feuer, daneben werden Pferde beschlagen.', caption: 'Currier & Ives, „‚Trotting Cracks‘ at the Forge“, 1869. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-1-1',
@@ -56,6 +57,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Protonenübergänge II',
       branch: 'I',
       wish: 'ein Chemiker beim Titrieren mit Glasgeräten im Labor; chemist burette titration',
+      picture: { src: 'img/school/c10-2.jpg', alt: 'Ein Chemiker arbeitet in seinem Labor zwischen Flaschen, Kolben und Glasröhren.', caption: 'Henry Alexander, „In the Laboratory“, um 1885–87. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-2-1',
@@ -106,6 +108,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Protonenübergänge',
       branch: 'II/III',
       wish: 'Zitronen und Zitrusfrüchte auf einem Tisch; still life citrus',
+      picture: { src: 'img/school/c10-3.jpg', alt: 'Zitronen, Trauben, Birne und Äpfel auf einem hellen Tuch.', caption: 'Vincent van Gogh, „Grapes, Lemons, Pears, and Apples“, 1887. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: 'c10-3-1',
@@ -177,6 +180,7 @@ export default {
       title: 'Herkunft organischer Verbindungen: Fotosynthese',
       branch: '',
       wish: 'Sonnenlicht in grünen Blättern, ein Wald im Gegenlicht; sunlight forest leaves',
+      picture: { src: 'img/school/c10-4.jpg', alt: 'Sonnenlicht leuchtet durch die grünen Blätter eines Waldes, unten fließt ein Bach.', caption: 'Worthington Whittredge, „Evening in the Woods“, 1876. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-4-1',
@@ -227,6 +231,7 @@ export default {
       title: 'Grundlegende Reaktionen organischer Moleküle',
       branch: 'I',
       wish: 'eine Destillerie oder ein Weinkeller mit Fässern; wine cellar barrels',
+      picture: { src: 'img/school/c10-5.jpg', alt: 'Ein Böttcher baut in einem riesigen Fass ohne Boden, in der Ferne der Berg Fuji.', caption: 'Katsushika Hokusai, „Fujimigahara in Owari Province“, um 1830–32. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-5-1',
@@ -298,6 +303,7 @@ export default {
       title: 'Grundlegende Reaktionen organischer Moleküle',
       branch: 'II/III',
       wish: 'eine Obstschale mit reifen, duftenden Früchten; still life ripe fruit',
+      picture: { src: 'img/school/c10-6.jpg', alt: 'Reife Pfirsiche in einer blau-weißen Schale auf einem weißen Tischtuch.', caption: 'Auguste Renoir, „Still Life with Peaches“, 1881. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-6-1',
@@ -348,6 +354,7 @@ export default {
       title: 'Wahlteil (optional): Redoxanwendungen',
       branch: 'II/III',
       wish: 'Voltas erste Batterie oder ein frühes Elektrolabor; voltaic pile battery',
+      picture: { src: 'img/school/c10-7.jpg', alt: 'Alte Zeichnung von Batterien aus vielen Gläsern und Zellen und einer Elektrisiermaschine.', caption: 'J. Pass nach H. Lascelles, „The Galvanic Apparatus“, 1804. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c10-7-1',
@@ -377,6 +384,7 @@ export default {
       title: 'Wahlteil (optional): Aminosäuren und Proteine',
       branch: '',
       wish: 'Eier, Milch und Käse auf einem Küchentisch; still life eggs cheese',
+      picture: { src: 'img/school/c10-8.jpg', alt: 'Stillleben mit einem Käse, einer Schüssel Milch, Zwiebeln und Tomaten.', caption: 'Antoine Vollon, „Still Life with Cheese“, wohl um 1875–80. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-8-1',
@@ -406,6 +414,7 @@ export default {
       title: 'Wahlteil (optional): Kohlenhydrate',
       branch: '',
       wish: 'Getreideernte mit Brotlaiben; wheat harvest bread',
+      picture: { src: 'img/school/c10-9.jpg', alt: 'Kornernte: Menschen mähen das gelbe Feld, andere essen unter einem Baum Brot.', caption: 'Pieter Bruegel d. Ä., „The Harvesters“, 1565. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-9-1',
@@ -435,6 +444,7 @@ export default {
       title: 'Wahlteil (optional): Fette',
       branch: '',
       wish: 'Olivenernte oder Ölkrüge in einer Ölmühle; olive harvest oil press',
+      picture: { src: 'img/school/c10-10.jpg', alt: 'Frauen pflücken Oliven in einem Olivenhain, eine steht auf einer Leiter.', caption: 'Vincent van Gogh, „Women Picking Olives“, 1889. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c10-10-1',

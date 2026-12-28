@@ -27,7 +27,7 @@ for (const file of files) {
     if (!text(chapter.title, 90)) say(chapter.id, 'title');
     if (!['', 'I', 'II/III'].includes(chapter.branch)) say(chapter.id, 'branch');
     const picture = chapter.picture;
-    if (picture && !(/^img\/school\/[\w-]+\.jpg$/.test(picture.src) && existsSync(new URL(`../../${picture.src}`, dir)) && text(picture.alt, 200) && text(picture.caption, 220))) say(chapter.id, 'picture');
+    if (picture && !(/^img\/school\/[\w-]+\.jpg$/.test(picture.src) && existsSync(new URL(`../${picture.src}`, dir)) && text(picture.alt, 200) && text(picture.caption, 220))) say(chapter.id, 'picture');
     // at the end every chapter of these subjects has one
     if (process.env.PICTURES === '1' && /^[bghc]/.test(file) && !picture) say(chapter.id, 'picture missing');
     if (!(chapter.stations?.length >= 1 && chapter.stations.length <= 3)) say(chapter.id, '1 to 3 stations');

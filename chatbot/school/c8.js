@@ -6,6 +6,7 @@ export default {
       title: 'Stoffe und ihre Eigenschaften',
       branch: 'I',
       wish: 'Laborgläser und eine Destillation oder ein alchemistisches Labor mit Stoffproben; chemistry laboratory distillation',
+      picture: { src: 'img/school/c8-1.jpg', alt: 'Ein Gelehrter in seinem Labor zwischen Büchern, Flaschen, Krügen und Destillieröfen.', caption: 'Unbekannt, „An alchemist’s laboratory“, ohne Jahr. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c8-1-1',
@@ -56,6 +57,7 @@ export default {
       title: 'Aufbau der Materie',
       branch: 'I',
       wish: 'Salzkristalle oder Salzgewinnung in einer Saline; salt crystals saltworks',
+      picture: { src: 'img/school/c8-2.jpg', alt: 'Arbeiter in einer Saline sieden Salz in einer dampfenden Pfanne und schaufeln es in Fässer.', caption: 'Hans Brunner und Peter Herwegen, „Salzsiederei“, ohne Jahr. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c8-2-1',
@@ -106,6 +108,7 @@ export default {
       title: 'Chemische Reaktion',
       branch: 'I',
       wish: 'Feuer, etwa eine Schmiede oder ein brennendes Kaminfeuer; forge fire blacksmith',
+      picture: { src: 'img/school/c8-3.jpg', alt: 'Männer, eine Frau und ein Kind in einer Schmiede mit Amboss; hinten glüht das Schmiedefeuer.', caption: 'Léonard Defrance, „The Forge“, ohne Jahr. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c8-3-1',
@@ -177,6 +180,7 @@ export default {
       title: 'Atombau und Periodensystem der Elemente',
       branch: 'I',
       wish: 'leuchtende Gasentladungsröhren oder Forschende im Physiklabor um 1900; neon discharge tubes',
+      picture: { src: 'img/school/c8-4.jpg', alt: 'Zwei Glasröhren, in denen elektrische Entladungen als rosa Streifen leuchten.', caption: 'Unbekannt, „Electric discharges in vacuum tube“, um 1860. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c8-4-1',

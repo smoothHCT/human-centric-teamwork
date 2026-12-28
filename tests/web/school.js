@@ -120,7 +120,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
 
   // every station once (ALL=1), otherwise the first of each year
   let walker = t;
-  if (all) {
+  if (all || process.env.FAST) {
     walker = await open('adult', { width: 360, height: 740 }, 13, false);
     await lernen(walker);
   }

@@ -6,6 +6,7 @@ export default {
       title: 'Einführung in das Fach Geographie',
       branch: '',
       wish: 'Globus, Landkarten und Atlas auf einem Tisch; globe map atlas',
+      picture: { src: 'img/school/g5-1.jpg', alt: 'Ein Tisch mit einem Globus, einem aufgeschlagenen großen Buch, einer Geige und anderen Dingen.', caption: 'Edwaert Collier, „Vanitas Still Life“, 1662. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g5-1-1',
@@ -54,6 +55,7 @@ export default {
       title: 'Planet Erde',
       branch: '',
       wish: 'die Erde vom Weltraum aus gesehen; earth from space',
+      picture: { src: 'img/school/g5-2.jpg', alt: 'Die Erde vom Weltraum aus: eine blaue Kugel mit Wolken und dem Kontinent Nordamerika.', caption: 'NASA, „Blue Marble 2012“, 2012. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g5-2-1',
@@ -102,6 +104,7 @@ export default {
       title: 'Gestalt und Gliederung der Erde',
       branch: '',
       wish: 'Weltkarte oder Globus mit Kontinenten und Gradnetz; world map globe',
+      picture: { src: 'img/school/g5-3.jpg', alt: 'Alte Weltkarte mit zwei Erdhälften, farbigen Kontinenten und einem Gradnetz.', caption: 'Johann Baptist Homann, „Planiglobii Terrestris Mappa Universalis“, 1746. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g5-3-1',
@@ -150,6 +153,7 @@ export default {
       title: 'Veränderung der Erdoberfläche',
       branch: '',
       wish: 'ein ausbrechender Vulkan mit Lava; volcano eruption lava',
+      picture: { src: 'img/school/g5-4.jpg', alt: 'Der Vesuv bricht aus: glühende Lava und große Rauchwolken, dahinter das Meer im Abendlicht.', caption: 'Johan Christian Dahl, „An Eruption of Vesuvius“, 1824. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g5-4-1',
@@ -198,6 +202,7 @@ export default {
       title: 'Naturräume und politische Gliederung in Deutschland und Bayern',
       branch: '',
       wish: 'bayerische Alpenlandschaft mit See und Vorland; bavarian alps lake',
+      picture: { src: 'img/school/g5-5.jpg', alt: 'Der Königssee zwischen steilen, bewaldeten Bergen, die sich im Wasser spiegeln.', caption: 'Johann Heinrich Schilbach, „Wooded Shore at the King’s Lake (Königssee)“, erste Hälfte des 19. Jahrhunderts. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g5-5-1',
@@ -246,6 +251,7 @@ export default {
       title: 'Anwendung im Nahraum',
       branch: '',
       wish: 'Blick von oben auf eine bayerische Altstadt mit Umland; bavarian old town aerial',
+      picture: { src: 'img/school/g5-6.jpg', alt: 'Alter Stich von Nürnberg: die Stadt mit Türmen und Burg, davor Felder und Menschen auf einem Hügel.', caption: 'Hanns Lautensack, „View of Nuremberg, to the east, center plate“, 1552. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g5-6-1',
@@ -294,6 +300,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'jemand liest Zeitung neben Weltkarte; newspaper reading map',
+      picture: { src: 'img/school/g5-7.jpg', alt: 'Eine Frau mit Hut liest aufmerksam in einer Zeitschrift.', caption: 'Édouard Manet, „Woman Reading“, 1880–82. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: 'g5-7-1',

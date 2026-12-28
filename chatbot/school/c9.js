@@ -6,6 +6,7 @@ export default {
       title: 'Chemische Bindung',
       branch: 'I',
       wish: 'Schneekristalle oder Eis, das auf Wasser schwimmt; snowflakes ice crystals',
+      picture: { src: 'img/school/c9-1.jpg', alt: 'Ein Bach im Winter: Eis und Schnee liegen auf dem dunklen Wasser.', caption: 'John Henry Twachtman, „Icebound“, um 1889. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: 'c9-1-1',
@@ -77,6 +78,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Elektronenübergänge',
       branch: 'I',
       wish: 'ein brennendes Feuerwerk, helle Funken in der Nacht; fireworks night sparks',
+      picture: { src: 'img/school/c9-2.jpg', alt: 'Frauen auf einer Terrasse schwenken Wunderkerzen, hinter dem Fluss sprüht Feuerwerk in die Nacht.', caption: 'Unbekannt (Lucknow), „Royal Women Celebrating Diwali“, um 1760. The Cleveland Museum of Art, CC0.' },
       stations: [
         {
           id: 'c9-2-1',
@@ -127,6 +129,7 @@ export default {
       title: 'Redoxanwendungen',
       branch: 'I',
       wish: 'Volta mit seiner Säule oder eine alte elektrische Batterie; Volta voltaic pile',
+      picture: { src: 'img/school/c9-3.jpg', alt: 'Geräte für Versuche mit Elektrizität: eine Elektrisiermaschine, Kondensatorgläser und eine Blumenvase.', caption: 'Paul Lelong (oder in seiner Art), „Electricity“, 19. Jahrhundert. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c9-3-1',
@@ -177,6 +180,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Protonenübergänge I',
       branch: 'I',
       wish: 'Zitronen und Essigflasche, etwa ein Stillleben mit Zitronen; still life lemons',
+      picture: { src: 'img/school/c9-4.jpg', alt: 'Stillleben mit einer halben Zitrone, einem Krug, einem Glas und einer Blaumeise auf einem Brot.', caption: 'Georg Flegel, „Still Life“, um 1625–30. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c9-4-1',
@@ -227,6 +231,7 @@ export default {
       title: 'Stoffe und ihre Eigenschaften',
       branch: 'II/III',
       wish: 'Salzgärten am Meer, in denen Salz aus Meerwasser gewonnen wird; salt pans evaporation',
+      picture: { src: 'img/school/c9-5.jpg', alt: 'Salzfelder am Meer mit Strohhütten und arbeitenden Menschen, dahinter blaue Berge.', caption: 'Utagawa Hiroshige, „Salt Beach at Gyotoku“, um 1839/40. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: 'c9-5-1',
@@ -277,6 +282,7 @@ export default {
       title: 'Aufbau der Materie',
       branch: 'II/III',
       wish: 'eine Mineraliensammlung mit glänzenden Kristallen; minerals crystals collection',
+      picture: { src: 'img/school/c9-6.jpg', alt: 'Eine Sammlung von Gesteinen und Mineralien auf Holzbrettern.', caption: 'Pietro Fabris, „Specimens of stone and volcanic matter found on Mount Vesuvius“, 1776. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c9-6-1',
@@ -327,6 +333,7 @@ export default {
       title: 'Chemische Reaktion',
       branch: 'II/III',
       wish: 'ein Lagerfeuer oder ein Ofen mit Flammen in der Nacht; bonfire flames night',
+      picture: { src: 'img/school/c9-7.jpg', alt: 'Ein Lagerfeuer in der Nacht mit fliegenden Funken, daneben sitzt ein Junge vor einem Unterstand.', caption: 'Winslow Homer, „Camp Fire“, 1880. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c9-7-1',
@@ -377,6 +384,7 @@ export default {
       title: 'Atombau und Periodensystem der Elemente',
       branch: 'II/III',
       wish: 'ein Gelehrter am Schreibtisch vor dem Periodensystem, etwa Mendelejew; Mendeleev portrait',
+      picture: { src: 'img/school/c9-8.jpg', alt: 'Bildnis des Chemikers Dmitri Mendelejew mit langem Bart.', caption: 'G. J. Stodart nach W. Brookes, „Dimitri Ivanovich Mendeleev“, ohne Jahr. Wellcome Collection, Public Domain Mark.' },
       stations: [
         {
           id: 'c9-8-1',
@@ -427,6 +435,7 @@ export default {
       title: 'Chemische Bindung',
       branch: 'II/III',
       wish: 'eine Metallwerkstatt, in der heißes Metall geschmiedet oder gegossen wird; metal foundry casting',
+      picture: { src: 'img/school/c9-9.jpg', alt: 'Arbeiter schmieden gemeinsam ein großes, glühendes Metallstück in einer Werkhalle.', caption: 'Elizabeth Olds, „Forging Axles“, 1935–43. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'c9-9-1',

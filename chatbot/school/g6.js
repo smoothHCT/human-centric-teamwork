@@ -6,6 +6,7 @@ export default {
       title: 'Europa – Einheit und Vielfalt eines Kontinents',
       branch: '',
       wish: 'Karte von Europa; europe map',
+      picture: { src: 'img/school/g6-1.jpg', alt: 'Gestickte Karte von Europa mit Ländern und Meeren auf Stoff.', caption: 'Unbekannt, „Embroidered map sampler“, 19. Jahrhundert. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g6-1-1',
@@ -54,6 +55,7 @@ export default {
       title: 'Wetter und Klima',
       branch: '',
       wish: 'dramatischer Wolkenhimmel über weiter Landschaft; clouds sky landscape',
+      picture: { src: 'img/school/g6-2.jpg', alt: 'Hohe Wolkenberge am Abendhimmel über einem schmalen Streifen Land.', caption: 'Simon Denis, „Cloud Study (Early Evening)“, um 1786–1806. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g6-2-1',
@@ -102,6 +104,7 @@ export default {
       title: 'Landwirtschaft und Nahrungsmittel',
       branch: '',
       wish: 'Kühe und Felder auf einem Bauernhof; farm cows fields',
+      picture: { src: 'img/school/g6-3.jpg', alt: 'Kühe und Schafe auf einer Weide vor hohen Bäumen.', caption: 'Constant Troyon, „Pasture in Normandy“, 1852. Art Institute of Chicago, CC0.' },
       stations: [
         {
           id: 'g6-3-1',
@@ -150,6 +153,7 @@ export default {
       title: 'Verkehr und Industrie',
       branch: '',
       wish: 'Hafen mit Schiffen, Kränen und Güterzügen; harbour ships cranes',
+      picture: { src: 'img/school/g6-4.jpg', alt: 'Der Hafen von Brest mit Segelschiffen, Booten und vielen Menschen am Kai.', caption: 'Henri Joseph van Blarenberghe, „The Outer Harbor of Brest“, 1773. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g6-4-1',
@@ -198,6 +202,7 @@ export default {
       title: 'Energie',
       branch: '',
       wish: 'Windräder und Solarfelder in einer Landschaft; wind turbines solar panels',
+      picture: { src: 'img/school/g6-5.jpg', alt: 'Ein frühes Windrad mit zwei Flügeln auf einem Gittermast über Wald und Häusern.', caption: 'NASA, „Mod-1 Wind Turbine at Boone, North Carolina“, 1979. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g6-5-1',
@@ -246,6 +251,7 @@ export default {
       title: 'Tourismus',
       branch: '',
       wish: 'Menschen an einem Strand oder auf einem Bergweg im Urlaub; holiday beach mountains',
+      picture: { src: 'img/school/g6-6.jpg', alt: 'Eine Ausflugsgruppe rastet auf einem Berggipfel und schaut in die Weite.', caption: 'Jerome B. Thompson, „The Belated Party on Mansfield Mountain“, 1858. The Metropolitan Museum of Art, CC0.' },
       stations: [
         {
           id: 'g6-6-1',
