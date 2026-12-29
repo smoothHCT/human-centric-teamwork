@@ -20,5 +20,6 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory ../chatbot >out/server.
 server=$!
 trap 'kill $server' EXIT
 sleep 1
+# (web/net.js brings its own small page and server, on port 8782.)
 for test in web/*.js; do run "$test" node "$test"; done
 exit $failed
