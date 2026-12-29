@@ -13,8 +13,8 @@ android {
         applicationId = "com.hctresearch.chatbot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 54
-        versionName = "17.1"
+        versionCode = 55
+        versionName = "17.2"
         ndk { abiFilters += "arm64-v8a" } // phones; keeps the APK small
     }
 
