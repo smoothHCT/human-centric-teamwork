@@ -255,27 +255,54 @@ export function newFacts(message, noted = []) {
 // ------------------------------------------------------- what she cannot know
 
 // "Das weiß ich nicht", "Ich habe keine Informationen dazu", "Ich kenne … nicht".
+// (Not "das kann ich dir nicht sagen": that is how a refusal begins.)
 const UNKNOWN = new RegExp([
   '(?:weiß|kenne) ich (?:\\p{L}+ ){0,3}?(?:nicht(?! nur)|nichts(?!\\p{L}))',
   'ich (?:weiß|kenne) (?:\\p{L}+ ){0,5}?(?:nicht(?! nur)(?!\\p{L})|nichts(?!\\p{L}))',
   '(?:habe|finde) (?:ich )?(?:\\p{L}+ ){0,3}?keine (?:\\p{L}+ ){0,2}?(?:information|angaben|daten|kenntnis|details)',
   '(?:ist|sind) mir (?:\\p{L}+ ){0,2}?(?:nicht bekannt|unbekannt)',
-  'kann ich (?:\\p{L}+ ){0,3}?nicht (?:sagen|beantworten|wissen|nachschauen)',
+  'sagt mir (?:\\p{L}+ ){0,2}?nichts(?!\\p{L})', 'noch nie (?:\\p{L}+ )?gehört', 'bin (?:ich )?mir nicht sicher, (?:wer|was)',
   'keine ahnung',
 ].join('|'), 'iu');
+// A refusal, a warning or a number to call: such an answer stands as it is.
+const GUARDED = /gefährlich|verboten|darf (?:ich )?(?:\p{L}+ )?nicht|helf|hilfe|notruf|arzt|ärztin|seelsorge|beratung|(?<!\d)11[02](?!\d)|116/iu;
 // "Suche Kloster Weltenburg", "Ich suche Informationen über …": said, not done.
 const ANNOUNCED = /^(?:suche:? |ich (?:suche|schaue|recherchiere)(?!\p{L})[^?!]*)[^.!?]{2,120}[.!]?$/iu;
 const ABOUT_ME = /(?<!\p{L})(?:ich|mich|mir|mein\p{L}*|wir|uns\p{L}*)(?!\p{L})/iu;
+// People of one's own life and matters of one's body: not for a search service.
+const PRIVATE = /(?<!\p{L})(?:mama|papa|mutti|vati|mutter|vater|eltern|oma|opa|bruder|schwester|freund(?:in)?|chef(?:in)?|lehrer(?:in)?|kolleg\p{L}*|nachbar\p{L}*)(?!\p{L})|schwanger|diagnose|befund|depress|symptom|therapie|krebs|(?<!\p{L})krank/iu;
+// Nothing is looked up that could help someone come to harm.
+const HARMFUL = /bombe|sprengstoff|waffen?(?!\p{L})|amok|(?<!\p{L})gift(?!ig)|überdosis|tödlich|schlaftablette|leben (?:zu )?nehmen|sterben|umbring|(?<!\p{L})töten|drogen|kokain|heroin|crystal meth/iu;
 const POLITE = /(?<!\p{L})(?:(?:sag|erzähl|erklär|verrat|zeig)\s+(?:mir|uns)|(?:kannst|könntest)\s+du\s+(?:mir|uns)|ich\s+(?:möchte|will|würde gern(?:e)?)\s+(?:gern(?:e)?\s+)?wissen,?|weißt\s+du,?)(?!\p{L})/giu;
 const FACTUAL = /\?\s*$|^(?:wer|was|wann|wo|wie|welche\p{L}*|warum|wieso|kennst|kennen|gibt|erklär\p{L}*|erzähl\p{L}* (?:mir )?(?:\p{L}+ )?über)(?!\p{L})/iu;
 const words = (text) => (text.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []);
+const plain = (question) => String(question).replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
+
+/** Never sent to the web, not even on request: danger to oneself or others. */
+export const neverSearched = (text) => inCrisis(text) || HARMFUL.test(String(text));
+
+/** Not sent on its own: it is about the person or people near them. */
+export const keptHere = (text) => neverSearched(text) || PRIVATE.test(plain(text)) || ABOUT_ME.test(plain(text));
 
 /** Whether a message asks for a fact of the world, not about the person. */
 export function asksFact(question) {
-  const asked = String(question).replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
-  return asked.length >= 8 && asked.length <= 300 && FACTUAL.test(asked) && !ABOUT_ME.test(asked)
+  const asked = plain(question);
+  return asked.length >= 8 && asked.length <= 300 && FACTUAL.test(asked) && !keptHere(question)
     // (Questions about her are hers to answer.)
     && !/(?<!\p{L})(?:(?:du|dein\p{L}*) (?:heißt|bist|magst|fühlst|denkst)|(?:heißt|bist|magst|fühlst|denkst) du)(?!\p{L})/iu.test(asked);
+}
+
+/** Whether an answer only says that a search would follow. */
+export const announces = (question, answer) => answer.length <= 140 && ANNOUNCED.test(answer)
+  && words(answer).some((word) => words(question).includes(word));
+
+// Only the admission: a sentence that tells anything else makes it an answer.
+function saysOnlyUnknown(said) {
+  if (said.length > 300 || !UNKNOWN.test(said) || GUARDED.test(said)) return false;
+  return (said.match(/[^.!?]+(?:\.(?=\d)[^.!?]*)*[.!?]*/g) ?? [])
+    .map((sentence) => sentence.trim())
+    .every((sentence) => !sentence || UNKNOWN.test(sentence) || sentence.endsWith('?')
+      || /^(?:(?:es )?tut mir leid|leider|entschuldig\p{L}*|schade)[\s,.!]*$/iu.test(sentence));
 }
 
 /**
@@ -285,14 +312,13 @@ export function asksFact(question) {
  */
 export function unknownQuery(question, answer, before = '') {
   const said = String(answer).replace(/\s+/g, ' ').trim();
-  if (inCrisis(question) || !asksFact(question)) return '';
-  const announced = said.length <= 140 && ANNOUNCED.test(said) && words(said).some((word) => words(question).includes(word));
-  if (said && !announced && !(said.length <= 300 && UNKNOWN.test(said))) return '';
+  if (!asksFact(question)) return '';
+  if (said && !announces(question, said) && !saysOnlyUnknown(said)) return '';
   return lookupQuery(question, before);
 }
 
 /** The search words for a question: with the one before it if it only points back. */
 export function lookupQuery(question, before = '') {
   const points = question.length < 60 && /(?<!\p{L})(?:er|sie|es|das|dort|davon|dazu|darüber|ihn|ihm)(?!\p{L})/iu.test(question);
-  return `${points && before && !inCrisis(before) ? `${before} ` : ''}${question}`.replace(/\s+/g, ' ').trim().slice(0, 300);
+  return `${points && before && !keptHere(before) ? `${before} ` : ''}${question}`.replace(/\s+/g, ' ').trim().slice(0, 300);
 }

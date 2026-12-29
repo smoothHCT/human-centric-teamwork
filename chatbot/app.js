@@ -4,7 +4,7 @@ import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
 import { createNotebooks } from './notebook/ui.js';
-import { readReply, unknownQuery, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
+import { readReply, unknownQuery, announces, neverSearched, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { COMMON, SERIOUS, findPersona } from './personas.js';
@@ -802,7 +802,9 @@ function showActions(bubble) {
   if (!mine && voiceReady()) row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
   if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
   // She may be sure of something that is wrong: looking it up is one tap away.
-  if (!mine && searching()) row.append(button('Im Web nachsehen', () => { closeActions(); lookUp(bubble); }));
+  const asked = !mine && [...messagesEl.querySelectorAll('.message.user:not(.lesson)')]
+    .filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
+  if (asked && searching() && !inDanger() && !neverSearched(asked)) row.append(button('Im Web nachsehen', () => { closeActions(); lookUp(bubble); }));
   bubble.after(row);
   actions = row;
   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -847,7 +849,7 @@ function cannotLookUp() {
 function lookUp(bubble) {
   const users = [...messagesEl.querySelectorAll('.message.user:not(.lesson)')];
   const question = users.filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
-  if (!question || controller || !ready) return;
+  if (!question || controller || !ready || inDanger() || neverSearched(question)) return;
   send(`Such im Internet: ${question}`, null, null, question);
 }
 
@@ -864,6 +866,7 @@ function addSources(bubble, results) {
     link.addEventListener('click', () => backend.open(url));
     list.append(link);
   }
+  if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: 'Aus dem Web, von einer KI zusammengefasst. Bitte prüfen.' }));
   bubble.append(list);
 }
 
@@ -1074,7 +1077,13 @@ async function send(text, attached = null, replaced = null, lookup = '') {
     // without asking for it: then the question itself is looked up.
     const looked = !reminder && !clock && !attached && !broke && !turn.crisis;
     if (!query && looked) query = unknownQuery(text, said, history.findLast((each) => each.role === 'user')?.content);
-    if (query && !searching() && looked) raw = `[neutral] ${cannotLookUp()}`;
+    // In a crisis, and for what could do harm, nothing goes to the web.
+    if (query && (turn.crisis || inDanger() || neverSearched(text) || neverSearched(query))) {
+      query = '';
+      if (!said) raw = '[sad] Dazu suche ich nichts im Internet. Ich bin aber hier und höre dir zu.';
+    }
+    // (An answer that only says she does not know stands as it is.)
+    if (query && !searching() && looked && (!said || announces(text, said))) raw = `[neutral] ${cannotLookUp()}`;
     if (query && searching() && !turn.signal.aborted) {
       bubble.textContent = `Ich suche im Internet: ${query}`;
       turn.raw = '';

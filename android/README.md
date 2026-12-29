@@ -66,8 +66,14 @@ den privaten Daten der App gespeichert. Ohne Schlüssel bleibt alles wie oben.
   Schlüssels, braucht er „Text to Speech“ und „Voices“ (lesen).
 - **[Tavily](https://app.tavily.com):** Websuche. Gemma entscheidet selbst, wann
   sie sucht (Wetter, Nachrichten, Preise, Öffnungszeiten …) oder wenn du darum
-  bittest. Nur die Suchwörter gehen an Tavily. Das kleine Modell kann Treffer
-  falsch zusammenfassen oder auch einmal unnötig suchen.
+  bittest. Das kleine Modell kann Treffer falsch zusammenfassen oder auch
+  einmal unnötig suchen. Ab 18.
+  - **Unbekanntes:** Antwortet es auf eine Sachfrage nur mit „weiß ich nicht“,
+    wird die Frage selbst gesucht (auch in den Notizbüchern). Persönliches,
+    Gefährliches und Krisen bleiben auf dem Handy.
+  - **`/deepresearch Thema`:** Tavily recherchiert einige Minuten und schreibt
+    einen Bericht; er wird mit den Seiten dazu ein Notizbuch. Kostet je nach
+    Gründlichkeit 4 bis 250 Punkte.
 
 ## Selbst bauen
 

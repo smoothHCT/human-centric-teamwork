@@ -203,10 +203,13 @@ export function createGather(ctx) {
         action('Verstanden', close, 'tr-primary'));
         return;
       }
-      body.append(h('p', { class: 'nb-hint' }, 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel.'),
-        action('Deep Research: gründlich, mit Bericht', () => { close(); researchSheet(bookId); }, 'tr-primary'),
-        h('h3', {}, 'Oder schnell ein paar Seiten'),
-        topicForm(close, 'Wonach soll ich suchen?', (topic) => gatherWeb(bookId, topic)));
+      const form = topicForm(close, 'Wonach soll ich suchen?', (topic) => gatherWeb(bookId, topic));
+      form.insertBefore(action('Gründlicher: Deep Research mit Bericht', () => {
+        const typed = form.querySelector('input').value;
+        close();
+        researchSheet(bookId, typed);
+      }), form.lastChild);
+      body.append(h('p', { class: 'nb-hint' }, 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel.'), form);
     }, { keep: true });
   }
 
@@ -274,7 +277,7 @@ export function createGather(ctx) {
       }, text));
       const form = topicForm(close, 'Was soll erforscht werden?', (value) => start(bookId, value, deep),
         h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
-        h('p', { class: 'nb-hint' }, 'Tavily liest viele Seiten und schreibt einen Bericht. Dein Thema geht dafür an Tavily. Es kostet Punkte von deinem Konto: gründlich 4 bis 110, sehr gründlich 15 bis 250. Gratis sind 1.000 im Monat.'));
+        h('p', { class: 'nb-hint' }, 'Dein Thema geht an Tavily. Kosten in Punkten: gründlich 4 bis 110, sehr gründlich 15 bis 250, dazu 1 bis 2 für die Seiten. 1.000 im Monat sind gratis.'));
       form.querySelector('[type=submit]').textContent = 'Recherche starten';
       form.querySelector('input').value = topic.slice(0, 100);
       body.append(form);
@@ -286,13 +289,15 @@ export function createGather(ctx) {
     const bar = progress('Deep Research');
     bar.step('Starte die Recherche …');
     try {
-      const { job } = await ctx.app.research().start(request(topic), deep, bar.signal);
+      // (Not stopped by "Abbrechen": the task may be paid for already, so its
+      // number is kept.)
+      const { job } = await ctx.app.research().start(request(topic), deep, new AbortController().signal);
       const task = { job, topic, book: bookId, started: Date.now() };
       pending.set(task);
+      if (bar.signal.aborted) return ctx.notice('Die Recherche ist schon gestartet. In den Notizbüchern holst du sie mit „Ansehen“ ab.');
       bar.close();
       follow(task);
     } catch (error) {
-      if (bar.signal.aborted) return;
       bar.close();
       ctx.notice(error.message || 'Die Recherche ließ sich nicht starten.');
     }
@@ -311,9 +316,9 @@ export function createGather(ctx) {
     const sheet = ctx.sheet('Deep Research', (body, close) => {
       body.append(h('p', { class: 'nb-hint' }, task.topic), label,
         h('progress', { class: 'nb-progress', 'aria-label': 'Deep Research' }),
-        h('p', { class: 'nb-hint' }, 'Das dauert meist einige Minuten. Du kannst das Fenster schließen: Mit /deepresearch holst du den Bericht ab.'),
+        h('p', { class: 'nb-hint' }, 'Das dauert meist einige Minuten. Du kannst das Fenster schließen. Den Bericht holst du in den Notizbüchern mit „Ansehen“ ab.'),
         action('Im Hintergrund weiter', close, 'tr-primary'),
-        action('Verwerfen', () => { pending.clear(); close(); ctx.render(); }));
+        action('Verwerfen (Punkte sind verbraucht)', () => { pending.clear(); close(); ctx.render(); }, 'nb-link'));
     }, { onclose: () => { control.abort(); ctx.render(); }, keep: true });
     const began = Date.now();
     let failures = 0;
@@ -330,7 +335,7 @@ export function createGather(ctx) {
         failures += 1;
         if (failures >= 4) {
           sheet.close();
-          return ctx.notice(`${error.message || 'Keine Verbindung.'} Mit /deepresearch versuchst du es noch einmal.`);
+          return ctx.notice(`${error.message || 'Keine Verbindung.'} Mit „Ansehen“ versuchst du es noch einmal.`);
         }
       }
       if (control.signal.aborted) return;
@@ -342,7 +347,7 @@ export function createGather(ctx) {
       if (status.state === 'done') return finish(task, status, label, control, sheet);
       if (Date.now() - began > PATIENCE) {
         sheet.close();
-        return ctx.notice('Das dauert ungewöhnlich lange. Mit /deepresearch schaust du später nach.');
+        return ctx.notice('Das dauert ungewöhnlich lange. Mit „Ansehen“ schaust du später nach.');
       }
       await sleep(EVERY, control.signal);
     }
@@ -375,7 +380,7 @@ export function createGather(ctx) {
       // (So that a second try, if the report does not fit, reuses it.)
       pending.set({ ...task, book: bookId });
     }
-    const report = store.addSource(bookId, { title: `Bericht: ${task.topic}`, kind: 'report', text: reportSource(status.report, status.sources, MAX.text) });
+    const report = store.addSource(bookId, { title: `KI-Bericht: ${task.topic}`, kind: 'report', text: reportSource(status.report, status.sources, MAX.text) });
     if (!report.ok) {
       sheet.close();
       return ctx.notice(`${report.error} Der Bericht bleibt abrufbar.`);

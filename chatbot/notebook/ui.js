@@ -3,7 +3,7 @@
 // is put on the screen as text, never as HTML.
 import { card, enter, h, iconButton, icon, row, still } from '../translate/ui.js';
 import { LIMITS as FILE_LIMITS, openDocument, textOf } from '../translate/docx.js';
-import { helpFor, inCrisis, lookupQuery } from '../reply.js';
+import { helpFor, inCrisis, keptHere, lookupQuery, neverSearched } from '../reply.js';
 import { pending } from '../research/research.js';
 import { createNet } from './graph-ui.js';
 import { createGather } from './gather.js';
@@ -232,6 +232,10 @@ export function createNotebooks(app) {
     return result.ok;
   }, 'Anlegen');
 
+  const waiting = () => h('div', { class: 'tr-card nb-empty' },
+    h('p', {}, `Deep Research zu „${pending.get().topic}“ ist gestartet.`),
+    action('Ansehen', () => gather.researchSheet(pending.get()?.book ?? null), 'nb-soft'));
+
   function drawBooks() {
     const books = store.books();
     const recent = books.filter((book) => book.last).sort((a, b) => b.asked - a.asked)[0];
@@ -247,9 +251,7 @@ export function createNotebooks(app) {
         'Alle löschen', () => { stopAsking(); forget(); done(store.removeAll()); render(true); })]]) : null),
       h('div', { class: 'tr-title' }, h('h1', {}, 'Notizbücher'), h('p', {}, privacy())),
       h('div', { class: 'tr-scroll' },
-        app.web().allowed && pending.get() && h('div', { class: 'tr-card nb-empty' },
-          h('p', {}, `Deep Research zu „${pending.get().topic}“ ist gestartet.`),
-          action('Ansehen', () => gather.researchSheet(pending.get()?.book ?? null), 'nb-soft')),
+        app.web().allowed && pending.get() && waiting(),
         books.map((book) => h('div', { class: 'tr-card nb-book' },
           h('button', { type: 'button', class: 'nb-open', onclick: () => go({ name: 'book', id: book.id, tab: 'quellen' }) },
             h('i', { class: `nb-cover ${coverOf(book.id)}`, 'aria-hidden': 'true' }),
@@ -266,7 +268,8 @@ export function createNotebooks(app) {
   // Said only where it is true.
   function privacy() {
     if (app.online()) return 'Gespeichert nur hier. Fragen gehen an dein Online-Modell.';
-    return `Deine Quellen bleiben auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.`;
+    const web = app.web();
+    return `Deine Quellen bleiben auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.${web.allowed && web.key && web.possible ? ' Findet sie dort nichts, geht die Frage an die Websuche.' : ''}`;
   }
 
   const bookMenu = (book) => () => menu(book.name, [
@@ -293,6 +296,7 @@ export function createNotebooks(app) {
       h('div', { class: 'tr-title' }, h('h1', {}, book.name),
         h('p', {}, book.sources.length ? 'Angehakte Quellen werden befragt.' : privacy())),
       h('div', { class: 'tr-scroll' },
+        app.web().allowed && pending.get()?.book === book.id && waiting(),
         book.sources.map((source, i) => h('div', { class: 'tr-card nb-source' },
           h('button', { type: 'button', class: 'nb-open', onclick: () => openSource(book.id, source.id) },
             h('i', { class: 'nb-thumb', 'aria-hidden': 'true' }, icon(ICONS[source.kind], 22)),
@@ -593,13 +597,11 @@ export function createNotebooks(app) {
           entry.answer && h('p', { class: 'nb-hint' }, 'KI-Antwort: Vergleiche sie mit der Stelle.')));
       }
     } else if (entry.state === 'web') {
-      out.append(said(h('p', { class: 'nb-hint' }, 'Nicht in deinen Quellen. Aus dem Web:'),
-        h('p', { class: 'nb-say' }, entry.answer || 'Das steht auf der Seite unten.'),
-        h('p', { class: 'nb-hint' }, 'KI-Antwort: Vergleiche sie mit der Seite.')),
-      ...entry.refs.map((ref) => {
+      out.append(...entry.refs.map((ref, i) => {
         const page = entry.pages?.find((each) => each.url === ref.url);
         const have = book.sources.some((each) => each.url === ref.url);
         return h('div', { class: 'tr-card nb-webref' },
+          i === 0 && h('p', { class: 'nb-hint' }, 'Nicht in deinen Quellen. Aus dem Web:'),
           h('p', {}, ref.sentence),
           action(hostOf(ref.url), () => app.open(ref.url), 'nb-link', { title: ref.url }),
           page && !have && action('Als Quelle übernehmen', () => {
@@ -608,14 +610,17 @@ export function createNotebooks(app) {
               notice('Als Quelle übernommen.');
             }
           }, 'nb-pill'));
-      }));
+      }), said(h('p', { class: 'nb-say' }, entry.answer || 'Das steht auf der Seite oben.'),
+        h('p', { class: 'nb-hint' }, 'KI-Antwort: Vergleiche sie mit der Seite.')));
     } else if (entry.state === 'gone') {
       out.append(said(h('p', {}, 'Die Quelle zu dieser Antwort wurde gelöscht.')));
     } else if (entry.state === 'none') {
       // The model can miss it, so this does not claim that it is not there.
       out.append(said(h('p', { class: 'nb-say' }, 'Ich habe dazu in deinen Quellen nichts gefunden.'),
         entry.problem && h('p', { class: 'nb-hint' }, entry.problem),
-        chips(action('Quelle hinzufügen', () => toAdd(book.id), 'nb-pill'),
+        webReady() && !neverSearched(entry.q) && !entry.problem && h('p', { class: 'nb-hint' }, 'Bei „Im Web suchen“ geht deine Frage an Tavily.'),
+        chips(webReady() && !neverSearched(entry.q) && !entry.problem && action('Im Web suchen', () => lookNow(book.id, chatOf(book.id), entry), 'nb-pill'),
+          action('Quelle hinzufügen', () => toAdd(book.id), 'nb-pill'),
           action('Anders fragen', () => {
             drafts.set(book.id, entry.q);
             render();
@@ -722,9 +727,14 @@ export function createNotebooks(app) {
 
   // What the sources do not say is looked up, for adults with a search key.
   // → true if the web had the answer; else the entry stays as not found.
-  async function fromWeb(entry, q, before, control) {
+  // What is about the person or their own people waits for their tap.
+  const webReady = () => {
     const web = app.web();
-    if (!web.allowed || !web.possible || !web.key || inCrisis(q)) return false;
+    return web.allowed && web.possible && web.key;
+  };
+
+  async function fromWeb(entry, q, before, control, asked = false) {
+    if (!webReady() || neverSearched(q) || (!asked && keptHere(q))) return false;
     entry.state = 'busy';
     entry.looking = true;
     if (onAsk(running?.book)) render();
@@ -758,6 +768,30 @@ export function createNotebooks(app) {
     }
   }
 
+  // "Im Web suchen" under a question that was not looked up on its own.
+  async function lookNow(bookId, chatId, entry) {
+    if (!app.ready()) return notice('Das Modell ist noch nicht bereit.');
+    stopAsking();
+    const control = new AbortController();
+    running = { control, entry, book: bookId };
+    let found = false;
+    try {
+      found = await fromWeb(entry, entry.q, '', control, true);
+    } catch (error) {
+      if (running?.control !== control) return undefined;
+      entry.state = 'none';
+    }
+    if (running?.control !== control) return undefined;
+    running = null;
+    if (found) done(store.saveTurn(bookId, chatId, { ...entry, refs: entry.refs.map(({ url, title, sentence }) => ({ url, title, sentence })) }));
+    else entry.problem ??= 'Auch im Web habe ich nichts Passendes gefunden.';
+    if (onAsk(bookId)) {
+      render();
+      showNewest();
+    }
+    return undefined;
+  }
+
   // ------------------------------------------------------- one source, marks
 
   function openSource(bookId, sourceId, sentence) {
@@ -785,8 +819,18 @@ export function createNotebooks(app) {
     let index = 0;
     let bar = null;
     const content = [];
+    const report = source.kind === 'report';
     for (const paragraph of paragraphs) {
-      const p = h('p', {});
+      // A page in the report's list: tapped, it opens in the browser.
+      const listed = report && paragraph.text.match(/^\[(\d+)\] (.+) – (https?:\/\/\S+)$/);
+      if (listed) {
+        index += paragraph.sentences.length;
+        const [, number, title, url] = listed;
+        content.push(h('p', {}, action(`[${number}] ${title} · ${hostOf(url)}`, () => app.open(url), 'nb-link nb-listed', { title: url })));
+        continue;
+      }
+      const heading = report && paragraph.text.length <= 80 && !/[.!?:…\]]$/.test(paragraph.text) && !/^[•\[]/.test(paragraph.text);
+      const p = h('p', heading ? { class: 'nb-h' } : {});
       const notes = [];
       let from = 0;
       for (const sentence of paragraph.sentences) {

@@ -1,6 +1,6 @@
 // When she does not know something, the question goes to the web search.
 import assert from 'node:assert/strict';
-import { asksFact, unknownQuery } from '../../chatbot/reply.js';
+import { asksFact, keptHere, neverSearched, unknownQuery } from '../../chatbot/reply.js';
 
 const yes = [
   // As the real model answered them on the computer.
@@ -32,4 +32,27 @@ for (const [question, answer] of no) assert.equal(unknownQuery(question, answer)
 assert.equal(unknownQuery('Und wie alt ist er?', 'Das weiß ich nicht.', 'Wer ist der Bürgermeister von Freising?'),
   'Wer ist der Bürgermeister von Freising? Und wie alt ist er?');
 assert.equal(asksFact('Danke, das war schön!'), false);
+// Private, harmful and crisis questions are not sent on their own.
+for (const text of [
+  'Warum hat Mama gestern so geweint?', 'Ist Sabine aus der Buchhaltung schwanger?', 'Wer ist schuld daran, dass Papa trinkt?',
+  'Habe ich laut Befund Krebs?', 'Wie baut man eine Rohrbombe?', 'Wie viele Schlaftabletten sind tödlich?',
+  'Wie kann man sich schmerzlos das Leben nehmen?', 'Ich will nicht mehr leben.',
+]) {
+  assert.equal(keptHere(text), true, text);
+  assert.equal(unknownQuery(text, 'Das weiß ich nicht.'), '', text);
+}
+for (const text of ['Wie viele Schlaftabletten sind tödlich?', 'Wie baut man eine Rohrbombe?', 'Ich will nicht mehr leben.']) assert.equal(neverSearched(text), true, text);
+assert.equal(neverSearched('Wie heiß ist Lava?'), false);
+assert.equal(keptHere('Kannst du mir sagen, wer der Bürgermeister von Freising ist?'), false);
+// An answer that tells something, or refuses, stands.
+for (const [question, answer] of [
+  ['Wann ist Ostern 2027?', 'Ostern ist am 28. März 2027. Mehr weiß ich nicht dazu.'],
+  ['Wie alt wurde Goethe?', 'Goethe wurde 82. Seinen letzten Tag kenne ich nicht genau.'],
+  ['Was ist die Antwort darauf?', 'Das weiß ich nicht. Bitte frag eine Ärztin oder ruf die 116 111 an.'],
+  ['Wie funktioniert das Ding?', 'Das kann ich dir nicht sagen, das ist gefährlich.'],
+]) assert.equal(unknownQuery(question, answer), '', answer);
+for (const answer of ['Das sagt mir leider nichts.', 'Ich bin mir nicht sicher, wer das ist.', 'Den Namen habe ich noch nie gehört.', 'Tut mir leid. Das weiß ich nicht. Magst du mir mehr erzählen?']) {
+  assert.equal(unknownQuery('Wer ist Harald Quintenbrock?', answer), 'Wer ist Harald Quintenbrock?', answer);
+}
+assert.equal(unknownQuery('Und wie alt ist er?', 'Das weiß ich nicht.', 'Mein Chef heißt Bernd.'), 'Und wie alt ist er?');
 console.log('unknown: all passed');

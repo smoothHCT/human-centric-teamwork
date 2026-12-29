@@ -73,6 +73,7 @@ function phone() {
         return answerWith(m.id, n && /heiß/.test(question) ? `ANTWORT: Bis zu 1200 Grad.\nBELEG: ${n}` : 'Das steht nicht in deinen Quellen.');
       }
       if (/Suchergebnisse aus dem Internet/.test(m.text)) return answerWith(m.id, '[happy] Laut dem Internet ist Lava bis zu 1200 Grad heiß.');
+      if (/nicht mehr leben|Befund/.test(m.text)) return answerWith(m.id, '[suche] Hilfe');
       if (/Quintenbrock/.test(m.text)) return answerWith(m.id, '[neutral] Ich habe keine Informationen über diese Person.');
       if (/Velonix/.test(m.text)) return answerWith(m.id, '[suche] Firma Velonix');
       return answerWith(m.id, '[happy] Nudeln kochst du in Salzwasser.');
@@ -123,9 +124,11 @@ function phone() {
   check('the topic goes out as a German research task', start.input.includes('Vulkane') && start.input.includes('Deutsch') && start.deep === false, start);
   const shown = await page.textContent('.nb .nb-screen');
   check('the report is shown, said to be from an AI', /von einer KI|hat eine KI/.test(shown) && /Magmakammer \[1\]/.test(shown) && !/\*\*|##|Sources/.test(shown), shown.slice(0, 300));
-  check('and lists its pages', /\[2\] Schlot – https:\/\/b\.example\.org\/y/.test(shown) && !/javascript:/.test(shown));
+  check('and lists its pages', /\[2\] Schlot · b\.example\.org/.test(shown) && !/javascript:/.test(shown));
   check('markup in it stays text', !(await page.evaluate(() => window.__hacked)));
   await shot(page, 'bericht');
+  await page.locator('.nb .nb-listed', { hasText: 'Schlot' }).click(); await wait(page);
+  check('a page of the report opens', (await sent(page, 'open')).at(-1)?.url === 'https://b.example.org/y' && await page.locator('.nb .nb-text .nb-h').count() >= 2);
   let book = (await stored(page)).books[0];
   check('a notebook of that name holds report and page', book.name === 'Vulkane' && book.sources.map((s) => s.kind).join() === 'report,web', book.sources.map((s) => s.kind));
   check('questions go to the page, not to the AI report', book.sources[0].on === false && book.sources[1].on === true);
@@ -175,6 +178,13 @@ function phone() {
   await shot(page, 'chat');
   await page.context().close();
 
+  page = await open();
+  await command(page, 'Ich will nicht mehr leben.'); await wait(page, 1200);
+  check('in a crisis nothing goes to the web, also if the model asks', !(await sent(page, 'search')).length && /116|0800/.test(await last(page)), await last(page));
+  await page.locator('.message.assistant').last().click(); await wait(page);
+  check('and no button offers it', !(await page.locator('.msg-actions button', { hasText: 'Im Web' }).count()));
+  await page.context().close();
+
   page = await open({ before: { noKey: '1' } });
   await command(page, 'Kennst du die Firma Velonix aus Augsburg?'); await wait(page, 1200);
   check('without a key she says so instead of nothing', /weiß ich leider nicht/.test(await last(page)) && /Tavily/.test(await last(page)) && !(await sent(page, 'search')).length, await last(page));
@@ -210,6 +220,12 @@ function phone() {
   await page.locator('.nb button.nb-open').first().click(); await wait(page, 600);
   await page.locator('.nb .nb-tabs button', { hasText: 'Fragen' }).click(); await wait(page, 600);
   check('the web answer is still there later', /Aus dem Web/.test(await page.textContent('.nb .nb-screen')) && /1200 Grad/.test(await page.textContent('.nb .nb-screen')));
+  await page.fill('.nb .nb-input', 'Habe ich laut Befund recht?');
+  const before = (await sent(page, 'search')).length;
+  await page.click('.nb .nb-send'); await wait(page, 1500);
+  check('a private question is not looked up on its own', (await sent(page, 'search')).length === before && /geht deine Frage an Tavily/.test(await page.textContent('.nb .nb-screen')));
+  await page.locator('.nb button', { hasText: 'Im Web suchen' }).last().click(); await wait(page, 1500);
+  check('but can be with a tap', (await sent(page, 'search')).length === before + 1);
   await page.context().close();
 
   check('no errors on the pages', !errors.length, errors);

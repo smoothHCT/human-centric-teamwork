@@ -315,6 +315,9 @@ export function createStore(storage = globalThis.localStorage) {
           }
           const clean = cleanTurn(turn, new Set(book.sources.map((source) => source.id)));
           if (!clean) return gone;
+          // (A look on the web takes the place of the "not found" it began as.)
+          const last = chat.turns.at(-1);
+          if (clean.state === 'web' && last?.state === 'none' && last.q === clean.q) chat.turns.pop();
           chat.turns.push(clean);
           chat.turns = chat.turns.slice(-keep);
           chat.updated = Date.now();
