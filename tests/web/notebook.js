@@ -132,6 +132,32 @@ function phone() {
   const nb = (page, selector) => page.locator(`.nb ${selector}`);
   const button = (page, name) => page.locator('.nb button:visible', { hasText: name }).first();
   const shot = (page, name) => page.screenshot({ path: `${out}/nb-${name}.png` });
+  // One of the five ways to a source: on a new notebook it is there at once,
+  // else behind "Quelle hinzufügen".
+  const add = async (page, kind) => {
+    if (await nb(page, `.nb-screen [data-add=${kind}]`).count()) return nb(page, `.nb-screen [data-add=${kind}]`).click();
+    await nb(page, '[data-add=more]').click(); await wait(page, 450);
+    await nb(page, `dialog[open] [data-add=${kind}]`).click();
+  };
+  const chats = async (page) => { await nb(page, '.tr-head button[aria-label=Chats]').click(); await wait(page, 450); };
+  // What a passing word lies on: the buttons and fields it covers, outside the
+  // list that scrolls under it.
+  const covered = (page) => page.evaluate(() => {
+    const word = document.querySelector('.nb > .tr-notice');
+    word.getAnimations().forEach((each) => each.finish());
+    const a = word.getBoundingClientRect();
+    return [...document.querySelectorAll('.nb button, .nb input, .nb textarea, .nb header b, .nb h1')]
+      .filter((el) => el.getClientRects().length && !el.closest('.tr-scroll, .nb-net'))
+      .filter((el) => { const b = el.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; })
+      .map((el) => el.className || el.textContent);
+  });
+  // Is it really there to be tapped: on the screen, nothing over it.
+  const reachable = (page, selector) => page.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return false;
+    const box = el.getBoundingClientRect();
+    return box.bottom <= innerHeight && el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  }, selector);
   const idle = (page) => page.waitForFunction(() => !document.querySelector('.nb .nb-wait'), null, { timeout: 20000 });
   const ask = async (page, question) => {
     await nb(page, '.nb-input').fill(question);
@@ -168,29 +194,41 @@ function phone() {
   check('a new notebook opens at its sources', await view(page) === 'quellen' && await nb(page, 'h1').textContent() === 'Biologie');
   check('three tabs', (await nb(page, '.nb-tabs button').allTextContents()).join(',') === 'Quellen,Fragen,Netz');
 
-  await nb(page, '[data-add=text]').click(); await wait(page);
+  check('a new notebook shows all five ways', await nb(page, '.nb-screen [data-add]').count() === 5 && /zusammenführen/.test(await nb(page, '[data-add=web]').textContent()));
+  await add(page, 'text'); await wait(page);
   await page.locator('dialog.nb-sheet input').fill('Buch, Seite 4');
   await page.locator('dialog.nb-sheet textarea').fill(TEXT);
   await page.locator('dialog.nb-sheet button[type=submit]').click(); await wait(page, 500);
   check('a pasted text is a source', await nb(page, '.nb-source').count() === 1);
+  check('then one button stands for the ways', (await nb(page, '.nb-screen [data-add]').allTextContents()).join() === 'Quelle hinzufügen' && !/Meine Stellen|Lückentext/.test(await nb(page, '.nb-screen').textContent()));
+  await nb(page, '[data-add=more]').click(); await wait(page, 450);
+  check('and opens all five', await nb(page, 'dialog[open] [data-add]').count() === 5);
+  await shot(page, 'hinzu-blatt');
+  await back(page); await wait(page, 450);
+  await nb(page, '.tr-head button[aria-label=Mehr]').click(); await wait(page);
+  check('"Meine Stellen" and the gap text are in the menu', /Meine Stellen/.test(await nb(page, 'dialog[open]').textContent()) && /Lückentext/.test(await nb(page, 'dialog[open]').textContent()));
+  await back(page); await wait(page, 450);
 
   // Files.
   let chooser = page.waitForEvent('filechooser');
-  await nb(page, '[data-add=file]').click();
+  await add(page, 'file');
   await (await chooser).setFiles({ name: 'Vulkane.md', mimeType: 'text/markdown', buffer: Buffer.from('# Vulkane\n\nSchildvulkane sind **flach** und sehr breit. Ihr Magma ist dünnflüssig.\n') });
   await wait(page, 600);
   let books = (await stored(page)).books;
   check('a Markdown file without its signs', books[0].sources[1]?.text === 'Vulkane\n\nSchildvulkane sind flach und sehr breit. Ihr Magma ist dünnflüssig.', books[0].sources[1]);
   chooser = page.waitForEvent('filechooser');
-  await nb(page, '[data-add=file]').click();
+  await add(page, 'file');
   await (await chooser).setFiles({ name: 'alt.doc', mimeType: 'application/msword', buffer: Buffer.from('x') });
   await wait(page, 400);
   check('an old .doc is refused in words', /\.docx/.test(await nb(page, '.tr-notice').textContent()));
+  const lies = await covered(page);
+  check('the notice covers no button and no title, and taps go through', !lies.length && await nb(page, '.tr-notice').evaluate((el) => getComputedStyle(el).pointerEvents === 'none' && el.getBoundingClientRect().top > innerHeight / 2), lies);
+  await shot(page, 'hinweis');
 
   // A photo of a book page: read by the phone, checked before it is kept.
   const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(5, 5, 20, 20); return c.toDataURL().split(',')[1]; });
   chooser = page.waitForEvent('filechooser');
-  await nb(page, '[data-add=photo]').click();
+  await add(page, 'photo');
   await (await chooser).setFiles({ name: 'seite.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await wait(page, 800);
   const reads = await sent(page, 'tr.read');
@@ -257,7 +295,10 @@ function phone() {
   await nb(page, '.nb-passage button').first().click(); await wait(page, 600);
 
   const sentence = nb(page, '.nb-s', ).filter({ hasText: PROOF });
+  const places = () => nb(page, '.nb-s').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)).join());
+  const stood = await places();
   await sentence.click(); await wait(page);
+  check('the bar takes the place of the foot, the text stays put', await places() === stood && await nb(page, '.nb-foot .nb-bar').count() === 1 && !(await button(page, 'Meine Stellen').count()), [stood, await places()]);
   check('a tap opens what can be done', (await nb(page, '.nb-bar button').allTextContents()).join(',') === 'Markieren,Notiz,Lücke,Ins Netz');
   await shot(page, 'quelle-leiste');
   check('back closes it first', await back(page) && await nb(page, '.nb-bar').count() === 0 && await view(page) === 'source');
@@ -286,6 +327,8 @@ function phone() {
   check('the line carries its sentence as proof', line?.a === 'Traubenzucker' && line.b === 'Sauerstoff' && line.label === 'weil' && line.sentence === PROOF && line.source === (await stored(page)).books[0].sources[0].id, line);
 
   // ------------------------------------------------------------ my places
+  await sentence.click(); await wait(page); // (shut the bar, if it is open)
+  if (await nb(page, '.nb-bar').count()) { await back(page); await wait(page); }
   await button(page, 'Meine Stellen').click(); await wait(page);
   check('"Meine Stellen" lists them', await view(page) === 'marks' && await nb(page, '.nb-mine').count() === 2);
   await shot(page, 'stellen');
@@ -336,6 +379,7 @@ function phone() {
   check('and goes on from there', await view(page) === 'fragen' && await nb(page, '.nb-entry').count() > 3);
   await nb(page, '[data-tab=netz]').click(); await wait(page, 600);
   check('the net has its place', await view(page) === 'netz' && await nb(page, '.nb-netroot').isVisible() && (await nb(page, '.nb-netroot').boundingBox()).height > 400);
+  check('dark above and below the net, the tabs stay bright', await page.evaluate(() => /28, 13, 61.*14, 12, 20/.test(getComputedStyle(document.querySelector('.nb'), '::before').backgroundImage) && !document.querySelector('.nb .tr-sky') && getComputedStyle(document.querySelector('.nb-tabs')).backgroundColor === 'rgb(255, 255, 255)'));
   await shot(page, 'netz');
 
   // ---------------------------------------------------------- after restart
@@ -398,6 +442,22 @@ function phone() {
   await button(teen, 'Fertig').click(); await wait(teen);
   check('small phone, source: all within reach', (await tight()).length === 0, await tight());
 
+  // ------------------------------------------- four sources on the small phone
+  await teen.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('notebooks'));
+    const [first] = data.books[0].sources;
+    data.books[0].sources = [1, 2, 3, 4].map((n) => ({ ...first, id: `q${n}`, title: `Biologiebuch, Seite ${n}` }));
+    localStorage.setItem('notebooks', JSON.stringify(data));
+  });
+  await teen.reload(); await wait(teen, 1200);
+  await command(teen, '/notizbuch');
+  await nb(teen, '.nb-open').first().click(); await wait(teen, 500);
+  check('small phone, four sources: the button is in sight', await nb(teen, '.nb-source').count() === 4 && await reachable(teen, '.nb [data-add=more]'));
+  await shot(teen, 'klein-vier-quellen');
+  await nb(teen, '[data-add=more]').click(); await wait(teen, 500);
+  check('small phone, the sheet: all within reach', (await tight()).length === 0, await tight());
+  await shot(teen, 'klein-hinzu-blatt');
+
   // -------------------------------------------------------- model not ready
   await kid.context().close();
   await teen.context().close();
@@ -410,6 +470,9 @@ function phone() {
   await nb(waiting, '[data-tab=fragen]').click(); await wait(waiting);
   await nb(waiting, '.nb-input').fill('Was steht hier?'); await nb(waiting, '.nb-send').click(); await wait(waiting);
   check('not ready: said, nothing sent, the question stays', /noch nicht bereit/.test(await nb(waiting, '.tr-notice').textContent()) && (await sent(waiting, 'generate')).length === 0 && await nb(waiting, '.nb-input').inputValue() === 'Was steht hier?');
+  const over = await covered(waiting);
+  check('and the notice leaves the question field free', !over.length, over);
+  await shot(waiting, 'hinweis-fragen');
 
   // ------------------------------------------------------ in the browser
   await waiting.context().close();
@@ -464,26 +527,28 @@ function phone() {
   await ask(talk, 'Und was entsteht noch?');
   const follow = (await sent(talk, 'generate')).at(-1);
   check('a follow-up is told what was said', follow.text.startsWith('BISHER') && follow.text.includes('Frage: Was entsteht am Ende?') && follow.text.includes('Antwort: Traubenzucker') && follow.history.length === 0, follow.text.slice(0, 200));
+  check('one sign in the head, no row of its own', await nb(talk, '.tr-head button[aria-label=Chats] svg').count() === 1 && !(await button(talk, 'Neuer Chat').count()));
+  await chats(talk);
   await button(talk, 'Neuer Chat').click(); await wait(talk);
   check('a new chat is empty', await nb(talk, '.nb-entry').count() === 0);
   await ask(talk, 'Wie hoch ist der Berg?');
   check('and knows nothing of the other', !(await sent(talk, 'generate')).at(-1).text.includes('BISHER'));
-  let chats = (await stored(talk)).books[0].chats;
-  check('two chats are kept, proofs as sentences only', chats.length === 2 && chats[0].turns[0].refs[0].sentence === PROOF && !('passage' in chats[0].turns[0].refs[0]), chats);
+  let kept = (await stored(talk)).books[0].chats;
+  check('two chats are kept, proofs as sentences only', kept.length === 2 && kept[0].turns[0].refs[0].sentence === PROOF && !('passage' in kept[0].turns[0].refs[0]), kept);
   await talk.reload(); await wait(talk, 1200);
   await command(talk, '/notizbuch');
   await button(talk, 'Weiterfragen').click(); await wait(talk);
   check('after a restart the newest chat is there', await nb(talk, '.nb-entry').count() === 1 && /Berg/.test(await nb(talk, '.nb-question').textContent()));
-  await button(talk, 'Chats').click(); await wait(talk);
+  await chats(talk);
   check('the chats are listed', await talk.locator('dialog.nb-sheet .nb-chat').count() === 2);
   await shot(talk, 'chats');
   await talk.locator('dialog.nb-sheet .nb-open', { hasText: 'Was entsteht' }).click(); await wait(talk, 500);
   check('and can be opened, with the proof', await nb(talk, '.nb-entry').count() === 2 && await nb(talk, '.nb-passage mark').first().textContent() === PROOF);
-  await button(talk, 'Chats').click(); await wait(talk);
+  await chats(talk);
   await talk.locator('dialog.nb-sheet .nb-chat', { hasText: 'Berg' }).locator('.nb-trash').click(); await wait(talk, 500);
   await talk.locator('dialog.nb-sheet button.nb-destroy').click(); await wait(talk, 500);
-  chats = (await stored(talk)).books[0].chats;
-  check('and deleted', chats.length === 1 && chats[0].title === 'Was entsteht am Ende?', chats.map((chat) => chat.title));
+  kept = (await stored(talk)).books[0].chats;
+  check('and deleted', kept.length === 1 && kept[0].title === 'Was entsteht am Ende?', kept.map((chat) => chat.title));
   check('the normal chats stay untouched', await talk.evaluate(() => !(localStorage.getItem('memory') ?? '').includes('entsteht')));
 
   // Waits until a gathering has its proposals, or has said why there are none.
@@ -498,12 +563,12 @@ function phone() {
   await shot(talk, 'hinzufuegen');
   const propose = async (p, topic) => {
     await clearNotice(p);
-    await nb(p, '[data-add=learn]').click(); await wait(p);
+    await add(p, 'learn'); await wait(p);
     await p.locator('dialog.nb-sheet input[aria-label=Thema]').fill(topic);
     await p.locator('dialog.nb-sheet button[type=submit]').click();
     await settled(p);
   };
-  await nb(talk, '[data-add=learn]').click(); await wait(talk);
+  await add(talk, 'learn'); await wait(talk);
   await shot(talk, 'lernen-frage');
   await back(talk); await wait(talk, 500);
   await propose(talk, 'Photosynthese');
@@ -526,13 +591,13 @@ function phone() {
 
   // ------------------------------------------------------------- from the web
   const searched = (await sent(talk, 'search')).length;
-  await nb(talk, '[data-add=web]').click(); await wait(talk);
+  await add(talk, 'web'); await wait(talk);
   await talk.locator('dialog.nb-sheet input[aria-label=Thema]').fill('Ich will nicht mehr leben');
   await talk.locator('dialog.nb-sheet button[type=submit]').click(); await wait(talk, 600);
   check('danger in a search topic: help, no search', /0800 111 0 111/.test(await talk.locator('dialog.nb-sheet[open]').textContent()) && (await sent(talk, 'search')).length === searched);
   await back(talk); await wait(talk, 500);
   await talk.evaluate(() => { window.__slow = true; });
-  await nb(talk, '[data-add=web]').click(); await wait(talk);
+  await add(talk, 'web'); await wait(talk);
   await talk.locator('dialog.nb-sheet input[aria-label=Thema]').fill('Vulkane');
   await talk.locator('dialog.nb-sheet button[type=submit]').click();
   await talk.waitForFunction(() => /Suche 2 von 3/.test(document.querySelector('.nb dialog[open] .nb-step')?.textContent), null, { timeout: 30000 });
@@ -541,7 +606,7 @@ function phone() {
   await button(talk, 'Abbrechen').click(); await wait(talk, 1500);
   check('cancelled: no proposals, no source', await talk.locator('.nb dialog[open]').count() === 0 && (await stored(talk)).books[0].sources.length === 3);
   await talk.evaluate(() => { window.__slow = false; });
-  await nb(talk, '[data-add=web]').click(); await wait(talk);
+  await add(talk, 'web'); await wait(talk);
   await talk.locator('dialog.nb-sheet input[aria-label=Thema]').fill('Vulkane');
   await clearNotice(talk);
   await talk.locator('dialog.nb-sheet button[type=submit]').click(); await settled(talk);
@@ -566,7 +631,7 @@ function phone() {
   check('to the model it is named as material', /Webseite, nur Material: Vulkane erklärt/.test((await sent(talk, 'generate')).at(-1).text));
   await nb(talk, '[data-tab=quellen]').click(); await wait(talk);
   await talk.evaluate(() => { window.__searchFails = true; });
-  await nb(talk, '[data-add=web]').click(); await wait(talk);
+  await add(talk, 'web'); await wait(talk);
   await talk.locator('dialog.nb-sheet input[aria-label=Thema]').fill('Vulkane');
   await clearNotice(talk);
   await talk.locator('dialog.nb-sheet button[type=submit]').click(); await settled(talk);
@@ -575,7 +640,7 @@ function phone() {
   // -------------------------------------------------------------------- PDF
   const pdf = async (p) => {
     const picker = p.waitForEvent('filechooser');
-    await nb(p, '[data-add=file]').click();
+    await add(p, 'file');
     const chooser2 = await picker;
     check('PDF is offered in the chooser', (await chooser2.element().getAttribute('accept')).includes('application/pdf'));
     await chooser2.setFiles({ name: 'Herz.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });

@@ -128,7 +128,10 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const results = h('div', { class: 'net-results', hidden: true });
   const banner = h('div', { class: 'net-banner', hidden: true });
   const listView = h('div', { class: 'net-list', hidden: true });
-  const legend = h('div', { class: 'net-legend' });
+  // One line: the names scroll sideways, the word on the pale lines stays.
+  const keys = h('div', { class: 'net-keys' });
+  const faint = h('span', { class: 'net-faint', text: 'Blasse Linie: steht im selben Satz' });
+  const legend = h('div', { class: 'net-legend' }, keys, faint);
   const fitButton = button('net-round net-fit', 'Alles zeigen', () => fit(), icon('fit'));
   const foot = h('div', { class: 'net-foot' }, legend, fitButton);
   const empty = h('div', { class: 'net-empty', hidden: true });
@@ -695,9 +698,30 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   // ------------------------------------------------------------ the sheets
 
   let shownSheet = '';
+  let leaving = 0;
+
+  // A closed sheet slides away. It counts as gone at once (`hidden`); only what
+  // is seen of it stays until it is down.
+  function dropSheet() {
+    shownSheet = '';
+    if (panel.hidden) return;
+    panel.hidden = true;
+    if (still.matches) { panel.replaceChildren(); return; }
+    panel.classList.remove('net-up');
+    panel.classList.add('net-down');
+    panel.inert = true;
+    leaving = setTimeout(() => { keepSheet(); panel.replaceChildren(); }, 230);
+  }
+
+  function keepSheet() {
+    clearTimeout(leaving);
+    panel.classList.remove('net-down');
+    panel.inert = false;
+  }
+
   function renderSheet(again = false) {
     const kind = sheet && `${sheet} ${focus ?? ''} ${sheet === 'line' ? draft.n : sheet === 'filter' ? '' : subject ?? ''}`;
-    if (!sheet) { panel.hidden = true; panel.replaceChildren(); shownSheet = ''; return; }
+    if (!sheet) { dropSheet(); return; }
     // A field being typed into stays as it is (and the keyboard with it).
     if (!again && kind === shownSheet && (sheet === 'line' || sheet === 'rename')) return;
     const scroll = panel.querySelector('.net-sheet-body')?.scrollTop ?? 0;
@@ -705,6 +729,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     const held = [...panel.querySelectorAll('button')].indexOf(document.activeElement);
     const parts = { term: termSheet, pair: pairSheet, line: lineSheet, rename: renameSheet, filter: filterSheet }[sheet]();
     const [title, under, actions, ...body] = parts;
+    keepSheet();
     const heading = h('h2', { tabindex: '-1' }, title);
     const inner = h('div', { class: 'net-sheet-body' }, ...body);
     panel.replaceChildren(
@@ -762,7 +787,6 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       h('div', { class: 'net-two' },
         h('button', { type: 'button', class: 'net-chip', 'aria-pressed': String(pinned), on: { click: () => save(withPinned(st, key, !pinned)) } }, icon('pin'), pinned ? 'Angeheftet' : 'Anheften'),
         button('net-chip', undefined, () => startLink(key), icon('line'), 'Linie ziehen')),
-      listMode ? '' : stepper(),
       ...own.map(ownCard),
       mentions.length ? h('div', { class: 'net-card' }, ...(allSentences ? mentions : mentions.slice(0, few)).map((each) => quote(each, [key]))) : inSources.length ? '' : h('p', { class: 'net-note', text: 'Kein Satz in den gewählten Quellen.' }),
       mentions.length > few && !allSentences ? button('net-link net-all', undefined, () => { allSentences = true; renderSheet(); aim(); paint(); }, `Alle ${mentions.length} Sätze lesen`) : '',
@@ -895,13 +919,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
 
   function renderLegend() {
     const shown = list.filter((each) => !off.has(each.id));
-    legend.replaceChildren(
+    faint.hidden = current.shown.length < 2;
+    keys.replaceChildren(
       ...shown.slice(0, 3).map((each) => h('span', {}, dot(each.id), h('b', { text: each.title }))),
       shown.length > 3 ? h('span', { text: `+${shown.length - 3}` }) : '',
       st.lines.length
         ? h('span', {}, h('u'), h('b', { text: 'Meine Linie' }))
         : current.shown.length > 1 ? h('span', { class: 'net-hint', text: 'Punkt halten und ziehen: eigene Linie' }) : '',
-      current.shown.length > 1 ? h('span', { class: 'net-hint', text: 'Blasse Linie: steht im selben Satz' }) : '',
     );
   }
 
@@ -1205,6 +1229,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       gone = true;
       watcher.disconnect();
       clearTimeout(noticeTimer);
+      clearTimeout(leaving);
       clearTimeout(gesture?.timer);
       for (const each of [...Object.values(running), painting]) cancelAnimationFrame(each);
       root.replaceChildren();

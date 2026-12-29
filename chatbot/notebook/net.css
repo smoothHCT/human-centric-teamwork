@@ -22,8 +22,9 @@
   font: 400 15px/1.35 "Inter", system-ui, sans-serif;
   letter-spacing: -0.005em;
   text-align: left;
+  /* (The glow starts below the edge: above the net the ground is #1c0d3d.) */
   background:
-    radial-gradient(120% 45% at 50% 0, rgb(63 23 80 / 0.9), transparent 70%),
+    radial-gradient(110% 30% at 50% 30%, rgb(63 23 80 / 0.8), transparent),
     linear-gradient(#1c0d3d, #191030 34%, #120f1e 70%, #0e0c14);
 }
 .net [hidden] { display: none !important; }
@@ -77,10 +78,17 @@
 .net-foot { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 8px; padding: 0 14px calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
 .net-foot.net-gone { visibility: hidden; }
 .net-foot .net-round { pointer-events: auto; }
-.net-legend { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-end; gap: 2px 14px; min-height: 36px; font-size: 12px; font-weight: 500; color: var(--net-second); }
-.net-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.net-legend b { max-width: 17ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.net-legend { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--net-second); }
+.net-keys { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 12px; padding-right: 14px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
+.net-keys span { flex: none; display: flex; align-items: center; gap: 6px; }
+.net-faint { flex: none; }
+.net-legend b { max-width: 8ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
 .net-legend u { width: 16px; height: 3px; border-radius: 2px; background: var(--net-violet); box-shadow: 0 0 8px var(--net-violet); }
+/* A narrow phone: shorter names, so that one still ends in its „…“. */
+@media (max-width: 380px) {
+  .net-legend { font-size: 11px; gap: 8px; }
+  .net-legend b { max-width: 7ch; }
+}
 
 .net i.net-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #8d87a0; }
 .net i.net-c0 { background: #3f8fe8; }
@@ -128,7 +136,9 @@
 .net-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .net-two { display: flex; gap: 8px; }
 .net-two > * { flex: 1 1 0; min-width: 0; }
-.net-end { margin-top: 2px; }
+/* The last buttons of a long sheet stay in sight. */
+.net-sheet-body:has(.net-end) { padding-bottom: 0; }
+.net-end { position: sticky; bottom: 0; z-index: 1; margin-top: 2px; padding: 8px 0 calc(14px + env(safe-area-inset-bottom)); background: var(--net-card); }
 .net-two > .net-main { min-height: 48px; }
 
 .net button.net-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 16px; text-align: left; }
@@ -153,6 +163,9 @@
 .net-sheet::before { content: ""; flex: none; width: 38px; height: 5px; margin: 0 auto 4px; border-radius: 9px; background: rgb(255 255 255 / 0.22); }
 .net-sheet.net-up { animation: net-up 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes net-up { from { translate: 0 100%; } }
+/* On the way out it is already `hidden` to everyone but the eye. */
+.net .net-sheet.net-down[hidden] { display: flex !important; pointer-events: none; animation: net-down 0.22s cubic-bezier(0.32, 0, 0.67, 0) forwards; }
+@keyframes net-down { to { translate: 0 100%; box-shadow: none; } }
 .net-sheet-head { display: flex; align-items: center; gap: 6px; padding: 0 12px 6px 20px; }
 .net-sheet-head > div { flex: 1; min-width: 0; }
 .net-sheet-head h2 { font-size: 24px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.2; overflow-wrap: anywhere; }
@@ -186,6 +199,6 @@
 .net-sheet:not([hidden]) ~ .net-toast { bottom: auto; top: 60px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .net-sheet.net-up { animation: none; }
+  .net-sheet.net-up, .net-sheet.net-down { animation: none; }
   .net *, .net *::after { transition: none !important; }
 }

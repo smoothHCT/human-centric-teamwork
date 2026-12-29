@@ -12,9 +12,10 @@
 .nb .tr-scroll { padding: 4px 16px 16px; gap: 10px; }
 .nb h2, .nb p { margin: 0; }
 
-/* A passing word sits in the head, between its two buttons: never over
-   something that is to be tapped. */
-.nb > .tr-notice { top: calc(env(safe-area-inset-top) + 8px); bottom: auto; left: 68px; right: 68px; max-width: calc(100% - 136px); }
+/* A passing word comes in above the foot (ui.js sets how far up), never over
+   a title. Taps go through it. */
+.nb > .tr-notice { bottom: calc(env(safe-area-inset-bottom) + 8px); }
+.nb dialog .tr-notice { position: sticky; top: 0; left: auto; right: auto; bottom: auto; margin: 0 auto 10px; }
 
 /* The tab's bright pill. */
 .nb .nb-tabs[data-on="fragen"] > i { translate: 100% 0; }
@@ -25,6 +26,8 @@
 .nb-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 6px 16px calc(env(safe-area-inset-bottom) + 14px); }
 .nb .nb-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .nb .nb-pair button { min-height: 50px; padding-inline: 8px; }
+/* (The tabs below already keep clear of the edge of the screen.) */
+.nb[data-view="quellen"] .nb-foot { padding-bottom: 8px; }
 .nb .nb-soft { display: flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 46px; padding: 8px 20px; border-radius: 999px; background: var(--fill); color: var(--tint); font-weight: 600; font-size: 15px; box-shadow: none; }
 .nb .nb-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--tint); font-weight: 600; font-size: 14px; }
 .nb .nb-pill { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); font-size: 14px; font-weight: 600; }
@@ -95,7 +98,6 @@
 .nb-address p { color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 
 /* The chats of a notebook. */
-.nb-chatbar { flex: none; display: flex; justify-content: center; gap: 10px; padding: 0 16px 4px; }
 .nb .nb-chats { gap: 0; padding: 0; flex: none; }
 .nb-chat { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
 .nb-chat + .nb-chat { border-top: 1px solid var(--separator); }
@@ -145,7 +147,7 @@
 .nb-s.unclear { text-decoration: underline dotted var(--tint) 2px; text-underline-offset: 4px; }
 .nb-s.picked { background: #cfc4fb; box-shadow: 0 0 0 2px #cfc4fb; }
 .nb-s.lit { background: var(--lit); box-shadow: 0 0 0 2px var(--lit), 0 0 16px 4px rgb(141 108 245 / 0.42); }
-.nb .nb-bar { display: flex; margin: -2px 0; border-radius: 16px; background: #231e31; box-shadow: 0 10px 24px rgb(40 30 90 / 0.28); overflow: hidden; scroll-margin: 12px; }
+.nb .nb-bar { display: flex; border-radius: 16px; background: #231e31; box-shadow: 0 10px 24px rgb(40 30 90 / 0.28); overflow: hidden; }
 .nb .nb-bar button { flex: 1; min-width: 0; min-height: 50px; padding: 0 4px; border-radius: 0; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.2; }
 .nb .nb-bar button + button { border-left: 1px solid rgb(255 255 255 / 0.16); }
 .nb .nb-bar button[aria-pressed="true"] { background: var(--tint); }
@@ -173,7 +175,9 @@
 .nb-net { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .nb-netroot { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .nb[data-view="netz"] .nb-screen { flex: none; }
-.nb-net > .nb-hint { padding: 20px; }
+/* The net is a night: dark above it and below it too, the tabs stay bright. */
+.nb[data-view="netz"]::before { background: linear-gradient(#1c0d3d 50%, #0e0c14 50%); }
+.nb-net > .nb-hint { padding: 20px; color: #a9a3bb; }
 
 /* -------------------------------------------------------------- sheets */
 

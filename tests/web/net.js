@@ -141,10 +141,28 @@ const server = http.createServer((request, response) => {
     await page.click('.net-sheet .net-card:not(.net-mine) .net-quote >> nth=0');
     const opened = await page.evaluate(() => window.opened.at(-1));
     check('a sentence opens its source, exactly as written there', SOURCES.find((each) => each.id === opened[0]).text.includes(opened[1]), opened);
-    await page.click('.net-steps button >> text=2 Schritte');
-    await wait(page);
+    // How far a tap shows is set in the filter, not on every term's sheet.
+    check('the sheet of a term has no steps', !(await count(page, '.net-sheet .net-steps')));
+    const reach = async (name) => {
+      await page.click('.net-to-filter');
+      await page.click(`.net-steps button >> text=${name}`);
+      await page.click('.net-to-filter');
+      await wait(page);
+      await tap(await at(page, 'Brennpunkt'));
+    };
+    await reach('2 Schritte');
     check('two steps show more', (await page.$$eval('.net-node:not([opacity="0.11"])', (all) => all.length)) > points - faded);
-    await page.click('.net-steps button >> text=1 Schritt');
+    await reach('1 Schritt');
+
+    // A closed sheet slides away; to the rest it is gone at once.
+    const going = await page.evaluate(() => {
+      window.net.back();
+      const sheet = document.querySelector('.net-sheet');
+      return [sheet.hidden, getComputedStyle(sheet).display, sheet.getAnimations().length];
+    });
+    await wait(page, 400);
+    check('the sheet slides out', going[0] && going[1] === 'flex' && going[2] === 1 && await page.evaluate(() => { const sheet = document.querySelector('.net-sheet'); return getComputedStyle(sheet).display === 'none' && !sheet.childElementCount; }), going);
+    await tap(await at(page, 'Brennpunkt'));
 
     // Pin and rename through the menu; take out and bring back.
     await page.click('.net-sheet .net-chip >> text=Anheften');
@@ -342,13 +360,32 @@ const server = http.createServer((request, response) => {
     const small = await overlaps(page);
     check('360 × 640: names do not cover each other', !small.hit.length && small.names > 15, small);
     await page.screenshot({ path: `${out}/net-klein.png` });
+    const legend = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const tops = [...document.querySelectorAll('.net-keys > span')].map((el) => Math.round(el.getBoundingClientRect().top));
+      return { tall: box('.net-legend').height, rows: new Set(tops).size, hint: box('.net-faint'), fit: box('.net-fit').left, text: document.querySelector('.net-faint').textContent };
+    });
+    check('360 × 640: the legend is one line, the word on pale lines in sight', legend.tall <= 48 && legend.rows === 1 && legend.hint.height < 20 && legend.hint.left >= 0 && legend.hint.right <= legend.fit && /Blasse Linie: steht im selben Satz/.test(legend.text), legend);
     await page.touchscreen.tap(...await at(page, 'Linse'));
     await wait(page, 300);
     const room = await page.evaluate(() => [document.querySelector('.net-sheet').getBoundingClientRect().top, document.querySelector('.net-node[data-term="Linse"]').getBoundingClientRect().bottom]);
     check('360 × 640: the term stays above its sheet', room[1] < room[0], room);
     await page.screenshot({ path: `${out}/net-klein-fokus.png` });
+    const inSight = (selector) => page.evaluate((s) => {
+      const body = document.querySelector('.net-sheet-body').getBoundingClientRect();
+      const box = document.querySelector(s).getBoundingClientRect();
+      return { fits: box.top >= body.top - 1 && box.bottom <= body.bottom + 1, box: [box.top, box.bottom], body: [body.top, body.bottom] };
+    }, selector);
+    const proof = await inSight('.net-sheet .net-quote');
+    check('360 × 640: the first proof is whole', proof.fits, proof);
     const small2 = await page.$$eval('.net button', (all) => all.filter((b) => b.offsetParent && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => b.textContent || b.ariaLabel));
     check('buttons are at least 44 px', !small2.length, small2);
+    await page.evaluate(() => window.net.back());
+    check('less motion: the sheet is gone at once', await page.evaluate(() => getComputedStyle(document.querySelector('.net-sheet')).display === 'none'));
+    await page.click('.net-to-filter');
+    const done = await inSight('.net-sheet .net-end .net-main');
+    check('360 × 640: "Fertig" of the filter is in sight', done.fits, done);
+    await page.screenshot({ path: `${out}/net-klein-filter.png` });
     await context.close();
   }
 

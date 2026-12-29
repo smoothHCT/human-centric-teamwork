@@ -80,6 +80,7 @@ export function createNotebooks(app) {
           glyph(), h('span', {}, label))));
     root.append(screen, netBox, tabs);
     document.body.append(root);
+    new ResizeObserver(placeNotice).observe(root); // (the keyboard moves the foot)
     gather = createGather({
       app, sheet, notice, stopAsking,
       store: () => store,
@@ -96,9 +97,30 @@ export function createNotebooks(app) {
     clearTimeout(toastTimer);
     const mine = h('div', { class: 'tr-notice', role: 'status' }, text);
     toast = mine;
-    (root.querySelector('dialog[open]') ?? root).append(mine);
+    // In a sheet it takes a row of its own under the title, so it lies on nothing.
+    const open = [...root.querySelectorAll('dialog[open]')].pop();
+    if (open) open.querySelector('h2').after(mine);
+    else {
+      root.append(mine);
+      placeNotice();
+    }
     enter(mine, { y: 12 });
     toastTimer = setTimeout(() => mine.remove(), Math.min(9000, 2500 + text.length * 55));
+  }
+
+  // Elsewhere it stands just above what is at the foot: a button, the question
+  // field, the legend of the net or the tabs. (offsetTop: a part that is still
+  // coming in counts where it will stand.)
+  function placeNotice() {
+    if (toast?.parentElement !== root) return;
+    const tops = [...root.querySelectorAll('.nb-foot, .nb-composer, .net-foot:not(.net-gone), .net-sheet:not([hidden]), .nb-tabs')]
+      .filter((part) => part.getClientRects().length)
+      .map((part) => {
+        let top = 0;
+        for (let el = part; el && el !== root; el = el.offsetParent) top += el.offsetTop;
+        return top;
+      });
+    toast.style.bottom = tops.length ? `${root.clientHeight - Math.min(...tops) + 8}px` : '';
   }
 
   // Says why a change was not made; true if it was.
@@ -152,11 +174,11 @@ export function createNotebooks(app) {
     });
   }
 
-  function header(title, more = null) {
+  function header(title, more = null, extra = null) {
     return h('header', { class: 'tr-head' },
       iconButton('back', 'Zurück', () => back()),
       h('b', {}, title),
-      h('div', {}, more && iconButton('dots', 'Mehr', more)));
+      h('div', {}, extra, more && iconButton('dots', 'Mehr', more)));
   }
 
   // --------------------------------------------------------------- the views
@@ -196,6 +218,7 @@ export function createNotebooks(app) {
     const scroll = screen.querySelector('.tr-scroll');
     if (scroll) scroll.scrollTop = scrolled;
     if (fresh) screen.querySelectorAll('.tr-head ~ *:not(.tr-sky)').forEach((part) => enter(part, { y: 10, time: 260 }));
+    placeNotice();
   }
 
   // ------------------------------------------------------------- notebooks
@@ -275,17 +298,37 @@ export function createNotebooks(app) {
               const on = event.currentTarget.getAttribute('aria-checked') !== 'true';
               if (done(store.useSource(book.id, source.id, on))) event.currentTarget.setAttribute('aria-checked', String(on));
             } }, h('i', {}, icon('check', 18))))),
-        h('h4', { class: 'nb-addhead' }, 'Quelle hinzufügen'),
-        h('div', { class: 'nb-add' },
-          h('button', { type: 'button', 'data-add': 'text', onclick: () => textSheet(book.id) }, icon('menu', 22), 'Text'),
-          app.bridge.available && h('button', { type: 'button', 'data-add': 'photo', onclick: () => choose(book.id, 'photo') }, icon('cam', 22), 'Buchfoto'),
-          h('button', { type: 'button', 'data-add': 'file', onclick: () => choose(book.id, 'file') }, icon('file', 22), app.bridge.available ? 'Datei, PDF' : 'Datei')),
-        h('button', { type: 'button', class: 'nb-wide', 'data-add': 'learn', onclick: () => gather.learnSheet(book.id) }, icon('cap', 22), 'Aus /Lernen zusammenstellen'),
-        app.web().allowed && h('button', { type: 'button', class: 'nb-wide', 'data-add': 'web', onclick: () => gather.webSheet(book.id) }, icon('search', 22), 'Quellen im Web suchen'),
-        book.sources.length > 0 && h('div', { class: 'nb-pair' },
-          action('Meine Stellen', () => go({ name: 'marks', book: book.id, from: view })),
-          action('Lückentext', () => startCloze(book.id)))),
+        // A new notebook shows the ways to a source at once; a filled one keeps
+        // them behind one button, so that its sources have the room.
+        !book.sources.length && [h('h4', { class: 'nb-addhead' }, 'Quelle hinzufügen'), ...ways(book.id)]),
+      book.sources.length > 0 && h('div', { class: 'nb-foot' },
+        h('button', { type: 'button', class: 'tr-primary', 'data-add': 'more', onclick: () => addSheet(book.id) }, icon('plus', 20), 'Quelle hinzufügen')),
     ];
+  }
+
+  // The five ways to a new source; `close` shuts the sheet they may stand in.
+  function ways(bookId, close = () => {}) {
+    const way = (name, cls, glyph, label, run) => h('button', { type: 'button', class: cls, 'data-add': name, onclick: () => { close(); run(); } }, icon(glyph, 22), label);
+    return [
+      h('div', { class: 'nb-add' },
+        way('text', null, 'menu', 'Text', () => textSheet(bookId)),
+        app.bridge.available && way('photo', null, 'cam', 'Buchfoto', () => choose(bookId, 'photo')),
+        way('file', null, 'file', app.bridge.available ? 'Datei, PDF' : 'Datei', () => choose(bookId, 'file'))),
+      way('learn', 'nb-wide', 'cap', 'Aus /Lernen zusammenstellen', () => gather.learnSheet(bookId)),
+      app.web().allowed && way('web', 'nb-wide', 'search', 'Quellen im Web suchen und zusammenführen', () => gather.webSheet(bookId)),
+    ].filter(Boolean);
+  }
+
+  const addSheet = (bookId) => sheet('Quelle hinzufügen', (body, close) => {
+    body.append(...ways(bookId, close));
+    body.tabIndex = -1;
+    body.autofocus = true;
+  });
+
+  // From a question to the sources, with the ways to a new one in sight.
+  function toAdd(bookId) {
+    go({ name: 'book', id: bookId, tab: 'quellen' });
+    if (store.book(bookId).sources.length) addSheet(bookId);
   }
 
   function textSheet(bookId) {
@@ -428,7 +471,8 @@ export function createNotebooks(app) {
   function chatsSheet(bookId) {
     const chats = [...store.book(bookId).chats].sort((a, b) => b.updated - a.updated);
     sheet('Chats', (body, close) => {
-      body.append(h('div', { class: 'tr-card nb-chats' }, chats.map((chat) => h('div', { class: 'nb-chat' },
+      body.append(action('Neuer Chat', () => { close(); newChat(bookId); }, 'tr-primary'));
+      if (chats.length) body.append(h('div', { class: 'tr-card nb-chats' }, chats.map((chat) => h('div', { class: 'nb-chat' },
         h('button', { type: 'button', class: 'nb-open', 'aria-current': String(chat.id === chatOf(bookId)), onclick: () => { close(); showChat(bookId, chat.id); } },
           h('span', {}, h('b', {}, chat.title), h('small', {}, day(chat.updated)))),
         iconButton('trash', `Chat „${chat.title}“ löschen`, () => {
@@ -438,8 +482,9 @@ export function createNotebooks(app) {
             if (done(store.removeChat(bookId, chat.id))) forget(bookId);
             render(true);
           });
-        }, 'nb-trash')))),
-      action('Neuer Chat', () => { close(); newChat(bookId); }, 'tr-primary'));
+        }, 'nb-trash')))));
+      body.tabIndex = -1;
+      body.autofocus = true;
     });
   }
 
@@ -451,9 +496,6 @@ export function createNotebooks(app) {
 
   function drawAsk(book) {
     const entries = thread(book.id);
-    const bar = (book.chats.length > 0 || entries.length > 0) && h('div', { class: 'nb-chatbar' },
-      book.chats.length > 0 && action('Chats', () => chatsSheet(book.id), 'nb-pill'),
-      entries.length > 0 && action('Neuer Chat', () => newChat(book.id), 'nb-pill'));
     const input = h('input', { class: 'nb-input', 'aria-label': 'Frage an deine Quellen', placeholder: 'Frag deine Quellen …', maxlength: String(MAX.question), enterkeyhint: 'send', autocomplete: 'off' });
     input.value = drafts.get(book.id) ?? '';
     input.addEventListener('input', () => drafts.set(book.id, input.value));
@@ -468,8 +510,7 @@ export function createNotebooks(app) {
     } }, input, send);
     return [
       sky('blue', 190),
-      header(book.name, bookMenu(book)),
-      bar,
+      header(book.name, bookMenu(book), iconButton('bubble', 'Chats', () => chatsSheet(book.id))),
       h('div', { class: 'tr-scroll nb-thread', 'aria-live': 'polite' },
         entries.map((entry) => drawEntry(book, entry)),
         !entries.length && h('div', { class: 'tr-card nb-empty' },
@@ -477,7 +518,7 @@ export function createNotebooks(app) {
             ? 'Ich zeige dir zuerst die Stelle in deinen Quellen und darunter eine kurze Antwort.'
             : 'Hier ist noch keine Quelle. Gib zuerst eine dazu.'),
           app.online() && h('p', { class: 'nb-hint' }, 'Dein Online-Modell bekommt die Frage und Ausschnitte deiner Quellen.'),
-          !book.sources.length && action('Quelle hinzufügen', () => go({ name: 'book', id: book.id, tab: 'quellen' }), 'nb-soft'))),
+          !book.sources.length && action('Quelle hinzufügen', () => toAdd(book.id), 'nb-soft'))),
       form,
     ];
   }
@@ -550,7 +591,7 @@ export function createNotebooks(app) {
     } else if (entry.state === 'none') {
       // The model can miss it, so this does not claim that it is not there.
       out.append(said(h('p', { class: 'nb-say' }, 'Ich habe dazu in deinen Quellen nichts gefunden.'),
-        chips(action('Quelle hinzufügen', () => go({ name: 'book', id: book.id, tab: 'quellen' }), 'nb-pill'),
+        chips(action('Quelle hinzufügen', () => toAdd(book.id), 'nb-pill'),
           action('Anders fragen', () => {
             drafts.set(book.id, entry.q);
             render();
@@ -676,11 +717,11 @@ export function createNotebooks(app) {
     // (A net may hand over a little more or less than one sentence.)
     const lit = view.at && (all.find((each) => each === view.at) ?? all.find((each) => each.includes(view.at) || view.at.includes(each)));
     let index = 0;
+    let bar = null;
     const content = [];
     for (const paragraph of paragraphs) {
       const p = h('p', {});
       const notes = [];
-      let bar = null;
       let from = 0;
       for (const sentence of paragraph.sentences) {
         const at = paragraph.text.indexOf(sentence, from);
@@ -695,11 +736,12 @@ export function createNotebooks(app) {
         }, sentence);
         const pickIt = (event) => {
           event.preventDefault();
+          const shown = view.picked != null;
           view.picked = view.picked === i && event.type !== 'contextmenu' ? null : i;
           view.marking = false;
           render();
           const chosen = screen.querySelector(`.nb-s[data-i="${i}"]`);
-          screen.querySelector('.nb-bar')?.scrollIntoView({ block: 'nearest' });
+          if (!shown) enter(screen.querySelector('.nb-bar'), { y: 10, time: 200 });
           if (event.type === 'keydown') chosen?.focus();
         };
         span.addEventListener('click', pickIt);
@@ -713,7 +755,7 @@ export function createNotebooks(app) {
         }
       }
       p.append(paragraph.text.slice(from));
-      content.push(p, bar, ...notes);
+      content.push(p, ...notes);
     }
     return [
       sky('violet', 190),
@@ -733,9 +775,10 @@ export function createNotebooks(app) {
       ])),
       h('div', { class: 'tr-scroll' },
         source.url && h('div', { class: 'tr-card nb-address' }, h('p', {}, source.url), origin(source)),
-        h('div', { class: 'tr-card nb-text' }, content.filter(Boolean)),
+        h('div', { class: 'tr-card nb-text' }, content),
         h('p', { class: 'tr-note' }, 'Tippe auf einen Satz: markieren, Notiz, Lücke oder ins Netz.')),
-      h('div', { class: 'nb-foot nb-pair' },
+      // The bar of a picked sentence takes the foot's place: the text stays put.
+      bar ? h('div', { class: 'nb-foot' }, bar) : h('div', { class: 'nb-foot nb-pair' },
         action('Meine Stellen', () => go({ name: 'marks', book: book.id, from: view })),
         action('Lückentext', () => startCloze(book.id, { source: source.id }))),
     ];
@@ -950,7 +993,8 @@ export function createNotebooks(app) {
     netBox.replaceChildren();
   }
 
-  const drawNetHead = (book) => [sky('violet', 190), header(book.name, bookMenu(book))];
+  // (No sky: around the net the ground is as dark as the net itself.)
+  const drawNetHead = (book) => [header(book.name, bookMenu(book))];
 
   function showNet(book) {
     const data = { sources: book.sources.map(({ id, title, text }) => ({ id, title, text })), state: book.net };
