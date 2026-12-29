@@ -1,0 +1,96 @@
+# Gedächtnis: die Chat-App
+
+Stand: Version **19.0** (versionCode 60). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
+
+## Worum es geht
+
+Eine deutschsprachige KI-Freund- und Lern-App für Android. Das Sprachmodell (Gemma 4 E2B)
+läuft auf dem Handy; dazu eine Figur, die spricht, sich bewegt und gestikuliert.
+Ziel: eine App zum Veröffentlichen, die nützt statt süchtig zu machen.
+
+- Zweig: `claude/beautiful-volta-hec6p0`. Noch nicht in `main`, kein Pull Request.
+- App-Name im Launcher: „Gemma Chat“ (noch nicht endgültig). Die Figur heißt Glimm,
+  ihre Freunde (Glimmis) Pling, Moos, Pfiff und Hopp.
+- Der Rest des Repositorys (`SKILL.md`, `docs/index.html` …) ist das ältere Projekt
+  „Human-Centric Teamwork“.
+
+## Was die App kann
+
+| Befehl | Funktion |
+|---|---|
+| (einfach schreiben oder sprechen) | Chat mit Stimme, Fotos, Gesten, Gedächtnis, Liste der Chats, Wecker und Timer |
+| `/freund`, `/freund aus` | Freund-Modus mit eigenem Namen und Abendnachricht |
+| `/lernen`, `/lernen aus` | Realschule Bayern 5–10: Mathe, Physik, Englisch, Biologie, Chemie, Geographie, Geschichte; Lernpfad, Tipps, „Warum“, Schieberegler |
+| `/übersetzen` | Sprechen, Kamera (Text markieren und übersetzen), Texte, Verlauf |
+| `/notizbuch` | Eigene Quellen (Text, Datei, PDF, Buchfoto, aus /Lernen, Web), Fragen mit Belegsatz, Stellen, Lückentext, Wissensnetz |
+| `/deepresearch Thema` | Tavily recherchiert, Bericht und Seiten werden ein Notizbuch |
+
+Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
+Weiß das Modell eine Sachfrage nicht, wird sie im Web gesucht.
+
+## Altersregeln (`chatbot/age.js`)
+
+Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
+
+- **Bis 12:** nur Lernen; kein freier Chat, kein Mikrofon, keine Fotos.
+- **13–17:** Chat, Freund-Modus, Übersetzen, Notizbücher; nichts Online (keine Online-Modelle,
+  kein ElevenLabs, keine Websuche), keine Abendnachricht.
+- **Ab 18:** alles.
+
+## Online-Dienste (freiwillig, eigener Schlüssel im Menü, nur auf dem Handy gespeichert)
+
+- **Tavily** (Websuche): Suche 1 Punkt, Deep Research 4–110 („sehr gründlich“ 15–250),
+  1 000 Punkte im Monat gratis.
+- **ElevenLabs** (Stimme), **DeepSeek** oder **OpenRouter** (Online-Modell).
+- Automatisch gesucht wird nie in Krisen und bei Gefährlichem; Persönliches nur auf Antippen
+  (Stichwort-Erkennung in `chatbot/reply.js`, kann etwas übersehen).
+
+## Aufbau
+
+- `chatbot/` – die Oberfläche (HTML, CSS, ES-Module, WebGL-Figur), auch die Assets der App.
+  Wichtig: `app.js` (Ablauf), `backend.js` (Brücke zum Handy), `reply.js` (Tags, Krisen,
+  Nachschlagen), `translate/`, `notebook/`, `research/`, `school/`.
+- `android/` – Kotlin: Modell (LiteRT-LM), Stimme, Kamera, Suche, PDF. minSdk 26, targetSdk 36.
+- `docs/lernen-paedagogik.md` pädagogische Regeln, `docs/schulstoff-format.md` Format der
+  Aufgaben, `docs/bildquellen*.md` Bildnachweise.
+
+## Bauen, testen, ausliefern
+
+- Tests: `tests/run.sh` (etwa 40 Minuten, 42 Dateien; Node 22, Playwright, ffmpeg).
+  Android: `cd android && ./gradlew :app:testReleaseUnitTest`.
+- Version in `android/app/build.gradle.kts` hochzählen (Android installiert nichts Älteres),
+  dann `./gradlew :app:assembleRelease`, APK prüfen, committen, pushen, APK schicken.
+- **Signaturschlüssel:** `~/.android/debug.keystore` der Arbeitsumgebung, Zertifikat SHA-256
+  beginnt mit `0d9263b49f723513`. Er liegt absichtlich nicht im Repository. Ohne genau diesen
+  Schlüssel lässt sich eine neue APK nicht über die installierte App installieren.
+
+## Arbeitsweise
+
+- Deutsch, per Du, kurz und klar. Getestet wird am Handy; fertige Stände kommen als APK,
+  Neues gern als Bild.
+- Bei neuen Funktionen prüfen immer ein **pädagogischer** und ein **Design-Agent**.
+- Ehrlich sagen, was nur am Computer und was noch gar nicht geprüft ist.
+- Design: ruhig, erwachsen, einfach, alles flüssig (Vorbild Apple). Hintergrund nur als
+  wechselnder Farbverlauf, kein nachgebauter Raum, keine Glaskugeln. `/lernen` darf verspielter
+  sein, `/übersetzen` bleibt minimalistisch.
+- Nicht süchtig machen: keine Serien-Druckmittel, Pausenhinweis, Nutzen für das echte Leben.
+- Kein Pull Request ohne Bitte. Keine Schlüssel in den Chat, keine Konten anlegen.
+- Nichts aus privaten Projekten hierher kopieren ohne ausdrückliches Ja.
+- Ein abgelehnter Wunsch nach einem Schlüssel für die Arbeitsumgebung (ElevenLabs, Pexels)
+  wird nicht wiederholt.
+
+## Noch nicht geprüft
+
+- Auf einem echten Handy: Antworten von Gemma in den Notizbüchern, PDF lesen, Buchfoto,
+  Websuche, Deep Research (nur gegen einen nachgebauten Dienst getestet).
+- Lerninhalte, Tipps und „Warum“: von keiner Lehrkraft geprüft.
+- Vor dem Veröffentlichen: rechtlich klären (Jugendschutz, Datenschutz, Texterkennung von
+  Google bei unter 16).
+
+## Offen
+
+- Eltern-PIN für die Altersangabe? Immer sichtbarer Knopf „Ich brauche Hilfe“? (unbeantwortet)
+- Notizbücher, zweite Runde: Gruppen und Begriffe zusammenlegen, Weg zwischen zwei Begriffen,
+  Ansichten speichern, Quellen vergleichen, Wiederholplan, Fehlerheft, gemischtes Üben.
+- Endgültiger App-Name.
