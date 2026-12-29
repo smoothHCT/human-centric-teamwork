@@ -54,7 +54,7 @@ const MODELS = {
 
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
-export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, learn, group, changeAge }) {
+export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, learn, notebooks, group, changeAge }) {
   const dialog = $('menu');
   const form = $('persona-form');
   let tab = 'chats';
@@ -211,6 +211,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     if (!chat) tab = 'chats';
     $('tabs').hidden = !chat;
     $('new-chat').hidden = !chat;
+    $('notebook-start').hidden = !chat; // from 13
     $('age-now').textContent = GROUPS[group()] ?? 'noch nicht gewählt';
     for (const each of dialog.querySelectorAll('[data-tab]')) {
       each.setAttribute('aria-selected', String(each.dataset.tab === tab));
@@ -275,6 +276,10 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   $('learn-start').addEventListener('click', () => {
     dialog.close();
     learn();
+  });
+  $('notebook-start').addEventListener('click', () => {
+    dialog.close();
+    notebooks();
   });
   $('age-row').addEventListener('click', () => {
     dialog.close();

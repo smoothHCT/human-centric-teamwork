@@ -65,6 +65,15 @@ export function createBridge(native) {
         }
       }, signal);
     },
+    /** A PDF (data URL), page by page as photos. → {text, read, total, cut} */
+    pdf(data, { signal, onPage } = {}) {
+      const stop = () => post({ type: 'tr.pdfstop' });
+      signal?.addEventListener('abort', stop, { once: true });
+      return ask({ type: 'tr.pdf', data }, (answer) => {
+        if (answer.type === 'tr.page') onPage?.(answer);
+        if (answer.type === 'tr.pdftext') return { text: answer.text, read: answer.read, total: answer.total, cut: answer.cut };
+      }, signal).finally(() => signal?.removeEventListener('abort', stop));
+    },
     /** Reads aloud with the phone's voice for that language. Resolves at the end. */
     say(text, lang) {
       return ask({ type: 'tr.say', text, lang: speechTag(lang) }, (answer) => {

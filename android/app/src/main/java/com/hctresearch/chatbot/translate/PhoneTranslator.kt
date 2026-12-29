@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.webkit.PermissionRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -29,6 +30,8 @@ class PhoneTranslator(
     private val post: (JSONObject) -> Unit = { send(it.toString()) }
     private val translations = Translations(engine, ::online, post)
     private val reader = Reader(engine, translations, post)
+    private val pdf = PdfText(engine, activity.cacheDir, post)
+    private var pdfJob: Job? = null // one PDF at a time
     private val speaker = Speaker(activity.applicationContext, post)
     private val extras = PhoneExtras(activity, post)
     private val cameraAsked = mutableListOf<Int>() // ids waiting for Android's question
@@ -49,6 +52,12 @@ class PhoneTranslator(
             "tr.read" -> answer(id) {
                 reader.read(id, json.getString("image"), json.optString("from"), json.getString("to"))
             }
+            "tr.pdf" -> {
+                pdfJob?.cancel()
+                val data = json.getString("data")
+                pdfJob = answer(id) { pdf.read(id, data) }
+            }
+            "tr.pdfstop" -> pdfJob?.cancel()
             "tr.langs" -> answer(id) { translations.langs(id) }
             "tr.delete" -> answer(id) { translations.delete(id, json.getString("lang")) }
             "tr.say" -> if (away) {
@@ -68,7 +77,7 @@ class PhoneTranslator(
     }
 
     // Whatever goes wrong, the page hears of it in words.
-    private fun answer(id: Int, work: suspend () -> Unit) {
+    private fun answer(id: Int, work: suspend () -> Unit): Job =
         scope.launch {
             try {
                 work()
@@ -82,7 +91,6 @@ class PhoneTranslator(
                 problem(id, "Das hat nicht geklappt. Versuche es noch einmal.")
             }
         }
-    }
 
     private fun problem(id: Int, words: String) = post(Translations.message("tr.error", id).put("message", words))
 

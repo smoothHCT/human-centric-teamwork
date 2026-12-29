@@ -1,0 +1,217 @@
+/* The notebooks. Ground, heads, cards, tabs and sheets come from
+   translate/base.css: this is the same world as /Übersetzen. */
+.nb { --lit: #e4ddfc; }
+.nb .nb-screen { overflow: visible; }
+.nb .tr-head { flex: none; }
+/* 44 px to hit, though the round button is drawn a little smaller. */
+.nb .tr-head .tr-round { position: relative; }
+.nb .tr-head .tr-round::after { content: ""; position: absolute; inset: -4px; }
+.nb .tr-title { flex: none; padding: 4px 24px 16px; }
+.nb .tr-title h1 { line-height: 1.12; }
+.nb .tr-title p { margin-top: 4px; font-size: 15px; opacity: 1; }
+.nb .tr-scroll { padding: 4px 16px 16px; gap: 10px; }
+.nb h2, .nb p { margin: 0; }
+
+/* A passing word sits in the head, between its two buttons: never over
+   something that is to be tapped. */
+.nb > .tr-notice { top: calc(env(safe-area-inset-top) + 8px); bottom: auto; left: 68px; right: 68px; max-width: calc(100% - 136px); }
+
+/* The tab's bright pill. */
+.nb .nb-tabs[data-on="fragen"] > i { translate: 100% 0; }
+.nb .nb-tabs[data-on="netz"] > i { translate: 200% 0; }
+.nb .nb-tabs button .tr-icon { width: 24px; height: 24px; }
+
+/* The one thing to do, at the foot of a screen. */
+.nb-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 6px 16px calc(env(safe-area-inset-bottom) + 14px); }
+.nb .nb-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.nb .nb-pair button { min-height: 50px; padding-inline: 8px; }
+.nb .nb-soft { display: flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 46px; padding: 8px 20px; border-radius: 999px; background: var(--fill); color: var(--tint); font-weight: 600; font-size: 15px; box-shadow: none; }
+.nb .nb-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--tint); font-weight: 600; font-size: 14px; }
+.nb .nb-pill { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); font-size: 14px; font-weight: 600; }
+.nb .nb-destroy { background: var(--danger); color: #fff; }
+.nb-hint { color: var(--secondary); font-size: 14px; line-height: 1.45; }
+.nb-empty { gap: 12px; padding: 20px; font-size: 16px; line-height: 1.5; }
+.nb-num { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--tint); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: 0.05em; }
+
+/* ----------------------------------------------------------- notebooks */
+
+.nb .nb-open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 84px; padding: 12px 14px; text-align: left; }
+.nb-open > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nb-open b { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; overflow-wrap: anywhere; }
+.nb-open small { color: var(--secondary); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.nb-open > .tr-icon { color: var(--secondary); }
+/* A notebook's cover is one of the app's three skies. */
+.nb-cover { flex: none; width: 46px; height: 58px; border-radius: 6px 12px 12px 6px; box-shadow: inset 5px 0 0 rgb(255 255 255 / 0.28), 0 5px 12px rgb(75 60 140 / 0.2); }
+.nb-cover.blue { background: linear-gradient(#173a8c, #2268c8 34%, #59a6ea 70%, #cfe5fb); }
+.nb-cover.violet { background: linear-gradient(#3c1c7a, #86309f 36%, #dc6c9e 72%, #f8c6da); }
+.nb-cover.ember { background: linear-gradient(#962616, #d24a20 40%, #f68a52 74%, #fcceb4); }
+.nb-last { display: flex; flex-direction: column; gap: 4px; margin: 0 16px; padding: 10px 0 14px; border-top: 1px solid var(--separator); font-size: 15px; line-height: 1.4; }
+.nb-last small { color: var(--secondary); font-size: 13px; }
+.nb-last p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.nb .nb-last .nb-soft { margin-top: 6px; }
+
+/* ------------------------------------------------------------- sources */
+
+.nb .nb-source { flex-direction: row; align-items: center; }
+.nb-thumb { display: grid; place-items: center; flex: none; width: 46px; height: 58px; border-radius: 10px; background: var(--fill); color: var(--tint); font-style: normal; }
+.nb .nb-check { display: grid; place-items: center; flex: none; width: 52px; height: 52px; margin-right: 4px; padding: 0; }
+.nb-check i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8f85ad; color: transparent; font-style: normal; }
+.nb-check[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: #fff; }
+.nb-check .tr-icon { width: 17px; height: 17px; stroke-width: 2.8; }
+/* (On a small white tab: the sky behind it may be dark or light.) */
+.nb .nb-addhead { align-self: flex-start; margin: 2px 0 0 4px; padding: 4px 12px; border-radius: 999px; background: var(--card); color: var(--label); }
+.nb .nb-add { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.nb .nb-add button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 80px; padding: 8px 4px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 15px; font-weight: 600; }
+.nb-add .tr-icon { width: 24px; height: 24px; color: var(--tint); }
+
+/* A way to more sources, across the whole width. */
+.nb .nb-wide { display: flex; align-items: center; gap: 12px; flex: none; min-height: 52px; padding: 8px 18px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 15px; font-weight: 600; text-align: left; }
+.nb-wide .tr-icon { flex: none; width: 24px; height: 24px; color: var(--tint); }
+
+/* The progress of something that takes a while. */
+.nb-step { min-height: 2.8em; padding: 0 8px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.nb-progress { flex: none; width: calc(100% - 16px); height: 10px; margin: 0 8px 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--fill); color: var(--tint); -webkit-appearance: none; appearance: none; }
+.nb-progress::-webkit-progress-bar { background: var(--fill); }
+.nb-progress::-webkit-progress-value { background: var(--tint); border-radius: 99px; transition: width 0.25s var(--ease, ease); }
+.nb-progress::-moz-progress-bar { background: var(--tint); }
+.nb-progress:indeterminate { background: linear-gradient(90deg, var(--fill) 30%, var(--tint) 50%, var(--fill) 70%) 0 0 / 200% 100%; animation: nb-run 1.3s linear infinite; }
+.nb-progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes nb-run { to { background-position: -200% 0; } }
+
+/* Proposals with ticks. */
+.nb-picks { display: flex; flex-direction: column; gap: 8px; }
+.nb .nb-pick { display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 56px; padding: 10px 12px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--separator); text-align: left; }
+.nb-pick i { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8f85ad; color: transparent; font-style: normal; }
+.nb-pick[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: #fff; }
+.nb-pick .tr-icon { width: 17px; height: 17px; stroke-width: 2.8; }
+.nb-pick > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.nb-pick b { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.nb-pick small { color: var(--secondary); font-size: 13px; line-height: 1.4; }
+.nb-pick small.nb-from { color: var(--tint); }
+
+/* Where a web page came from. */
+.nb .nb-origin { align-self: flex-start; text-align: left; overflow-wrap: anywhere; }
+.nb .nb-address { gap: 0; padding: 10px 16px 2px; }
+.nb-address p { color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+
+/* The chats of a notebook. */
+.nb-chatbar { flex: none; display: flex; justify-content: center; gap: 10px; padding: 0 16px 4px; }
+.nb .nb-chats { gap: 0; padding: 0; flex: none; }
+.nb-chat { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
+.nb-chat + .nb-chat { border-top: 1px solid var(--separator); }
+.nb .nb-chat .nb-open { min-height: 60px; }
+.nb .nb-chat .nb-open b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nb-chat .nb-open[aria-current="true"] b { color: var(--tint); }
+.nb .nb-trash { display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--secondary); }
+
+/* ------------------------------------------------------------ questions */
+
+.nb .nb-thread { padding-top: 6px; }
+.nb-entry { display: flex; flex-direction: column; gap: 10px; }
+.nb-question { align-self: flex-end; max-width: 84%; padding: 9px 15px; border-radius: 18px 18px 6px 18px; background: #ebe8f5; color: #2f2a3d; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+/* The source is paper, the figure is a voice. */
+.nb .nb-passage { padding: 4px 18px 16px; border-radius: 20px; }
+.nb-passage header { position: static; display: flex; align-items: center; gap: 2px; min-height: 44px; pointer-events: auto; color: var(--secondary); font-size: 13px; font-weight: 600; }
+.nb-passage header > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nb-passage header em { font-style: normal; color: var(--tint); }
+.nb-passage p { font-size: 16px; line-height: 1.55; color: var(--secondary); overflow-wrap: anywhere; }
+.nb mark { color: var(--label); background: var(--lit); border-radius: 5px; padding: 1px 3px; margin: 0 -1px; box-shadow: 0 0 0 1px var(--lit), 0 0 14px 2px rgb(141 108 245 / 0.28); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nb-answer { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; padding: 0 4px; }
+.nb-answer > .tr-orb { width: 28px; height: 28px; margin-top: 1px; }
+.nb-answer > .tr-orb::before, .nb-answer > .tr-orb::after { top: 12px; left: 10px; }
+.nb-answer > .tr-orb::after { left: 16px; }
+.nb-answer p { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; padding-top: 3px; }
+.nb-answer .nb-say { font-size: 19px; font-weight: 450; line-height: 26px; letter-spacing: -0.02em; }
+.nb-say .nb-num { margin: 0 0 0 2px; }
+.nb-wait { color: var(--secondary); animation: nb-wait 1.4s ease-in-out infinite; }
+@keyframes nb-wait { 50% { opacity: 0.45; } }
+.nb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.nb .nb-help { gap: 10px; padding: 18px 20px; }
+.nb-help p, .nb-help-text { white-space: pre-line; font-size: 17px; line-height: 1.45; }
+.nb .nb-composer { flex: none; display: flex; align-items: center; gap: 6px; margin: 4px 14px 6px; padding: 4px 4px 4px 18px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--separator), var(--shadow); }
+.nb-composer:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 30%, transparent), var(--shadow); }
+.nb-input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--label); font: inherit; font-size: 16px; }
+.nb .nb-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--tint-fill); color: #fff; }
+
+/* -------------------------------------------------------- one source */
+
+.nb .nb-text { overflow: visible; gap: 12px; padding: 18px 18px 20px; font-size: 17px; line-height: 1.65; }
+.nb-text p { overflow-wrap: anywhere; }
+.nb-s { border-radius: 4px; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nb-s:focus-visible { outline: 2px solid var(--tint); outline-offset: 1px; }
+/* Kept: a wash of light. Unclear: a dotted line. A note: a solid one. */
+.nb-s.noted { text-decoration: underline solid var(--tint) 2px; text-underline-offset: 4px; }
+.nb-s.keep { background: var(--lit); box-shadow: 0 0 0 1px var(--lit); }
+.nb-s.unclear { text-decoration: underline dotted var(--tint) 2px; text-underline-offset: 4px; }
+.nb-s.picked { background: #cfc4fb; box-shadow: 0 0 0 2px #cfc4fb; }
+.nb-s.lit { background: var(--lit); box-shadow: 0 0 0 2px var(--lit), 0 0 16px 4px rgb(141 108 245 / 0.42); }
+.nb .nb-bar { display: flex; margin: -2px 0; border-radius: 16px; background: #231e31; box-shadow: 0 10px 24px rgb(40 30 90 / 0.28); overflow: hidden; scroll-margin: 12px; }
+.nb .nb-bar button { flex: 1; min-width: 0; min-height: 50px; padding: 0 4px; border-radius: 0; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.nb .nb-bar button + button { border-left: 1px solid rgb(255 255 255 / 0.16); }
+.nb .nb-bar button[aria-pressed="true"] { background: var(--tint); }
+.nb .nb-note { display: flex; flex-direction: column; margin-left: 12px; padding: 7px 12px; border-left: 3px solid var(--tint); border-radius: 0 10px 10px 0; background: var(--fill); text-align: left; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.nb-note small { color: var(--secondary); font-size: 12px; font-weight: 600; }
+.nb-text + .tr-note { font-size: 13px; }
+
+/* --------------------------------------------------- marks, gap texts */
+
+.nb .nb-mine { gap: 6px; padding-bottom: 6px; }
+.nb-mine p { color: var(--label); }
+.nb-mine .nb-mine-note { padding-left: 10px; border-left: 3px solid var(--tint); color: var(--secondary); font-size: 15px; }
+.nb-row { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.nb .nb-cloze { gap: 12px; padding: 20px; overflow: visible; }
+.nb-gap { font-size: 21px; font-weight: 600; line-height: 1.45; letter-spacing: -0.02em; overflow-wrap: break-word; }
+.nb-blank { display: inline-block; width: 5.5em; height: 1em; vertical-align: -0.1em; border-bottom: 3px solid var(--tint); }
+.nb-options { display: flex; flex-wrap: wrap; gap: 8px; }
+/* As wide as its word needs: long words get their own row, unbroken. */
+.nb .nb-option { flex: 1 1 auto; max-width: 100%; min-height: 50px; padding: 8px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--separator), 0 2px 0 var(--separator); background: var(--card); font-size: 16px; overflow-wrap: break-word; }
+.nb .nb-cloze .nb-link { align-self: flex-start; }
+.nb-result { font-size: 17px; font-weight: 600; }
+
+/* ----------------------------------------------------------------- net */
+
+.nb-net { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.nb-netroot { position: relative; flex: 1; min-height: 0; overflow: auto; }
+.nb[data-view="netz"] .nb-screen { flex: none; }
+.nb-net > .nb-hint { padding: 20px; }
+
+/* -------------------------------------------------------------- sheets */
+
+.nb dialog.nb-sheet h2 { margin: 0 8px 12px; font-size: 19px; }
+.nb-sheet .tr-sheet-body:focus { outline: 0; }
+.nb-form { display: flex; flex-direction: column; gap: 10px; }
+.nb-form > button { flex: none; }
+.nb dialog.nb-sheet .tr-field { box-shadow: inset 0 0 0 1px var(--separator); min-height: 50px; }
+.nb dialog.nb-sheet textarea.tr-field { flex: none; max-height: none; margin: 0; resize: none; line-height: 1.45; }
+.nb dialog.nb-sheet textarea.nb-long { height: min(38dvh, 340px); }
+.nb dialog.nb-sheet p.nb-hint { padding: 0 8px; }
+.nb-quote { display: block; max-height: 6.2em; overflow-y: auto; padding: 10px 14px; border-radius: 14px; background: var(--fill); font-size: 15px; line-height: 1.45; flex: none; }
+.nb .tr-chips button { min-height: 44px; }
+.nb .tr-chips button[aria-pressed="true"] { background: var(--tint-fill); color: #fff; }
+.nb .tr-primary:disabled { opacity: 0.4; }
+.nb .tr-row { min-height: 56px; }
+
+/* ----------------------------------------------------------- the small ones */
+
+@media (max-width: 380px), (max-height: 700px) {
+  .nb .tr-title { padding: 0 22px 10px; }
+  .nb .tr-title h1 { font-size: 29px; }
+  .nb .tr-title p { font-size: 14px; }
+  .nb .nb-add button { min-height: 68px; }
+  .nb .nb-open { min-height: 74px; }
+  .nb .nb-tabs { margin-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+  .nb :is(.tr-tabs, .tr-tabs-ghost) button { height: 54px; }
+  .nb .nb-tabs > i { height: 54px; }
+}
+/* With the keyboard up the tabs make room. */
+@media (max-height: 560px) {
+  .nb:has(.nb-input:focus) .nb-tabs { display: none; }
+}
+@media (min-width: 761px) {
+  .nb .nb-screen, .nb .nb-net { width: 100%; max-width: 640px; align-self: center; }
+  .nb .nb-screen > .tr-sky { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-wait, .nb-progress:indeterminate { animation: none; }
+  .nb-progress::-webkit-progress-value { transition: none; }
+}

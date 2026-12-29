@@ -103,7 +103,7 @@ class ChatController(
                 reportKeys()
             }
             "restrict" -> restrict(json.getBoolean("minor"))
-            "search" -> search(json.getInt("id"), json.getString("query"))
+            "search" -> search(json.getInt("id"), json.getString("query"), json.optBoolean("full"))
             "open" -> open(json.getString("url"))
             "setup" -> prepare()
             "generate" -> generate(json)
@@ -160,13 +160,13 @@ class ChatController(
         scope.launch(Dispatchers.IO) { reply.cancel() }
     }
 
-    private fun search(id: Int, query: String) {
+    private fun search(id: Int, query: String, full: Boolean) {
         scope.launch {
             val answer = JSONObject().put("type", "results").put("id", id)
             if (minor) return@launch send(answer.put("error", "Die Suche im Internet ist hier aus.").toString())
             try {
                 val key = keyFor(TAVILY)
-                answer.put("results", withContext(Dispatchers.IO) { Tavily(key).search(query) })
+                answer.put("results", withContext(Dispatchers.IO) { Tavily(key).search(query, full) })
             } catch (e: Exception) {
                 Log.w(TAG, "search failed", e)
                 answer.put("error", explain("Suche", e))

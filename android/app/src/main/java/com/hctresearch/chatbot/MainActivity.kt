@@ -122,7 +122,12 @@ class MainActivity : Activity() {
                 chosenFiles?.onReceiveValue(null)
                 chosenFiles = callback
                 // A picture for the chat or the camera, or a file to translate.
-                if (params.acceptTypes.any { it.startsWith("image/") }) choosePhoto() else pickDocument()
+                if (params.acceptTypes.any { it.startsWith("image/") }) {
+                    choosePhoto()
+                } else {
+                    // PDFs only where the page asks for them (a notebook's sources).
+                    pickDocument(pdf = params.acceptTypes.any { it.contains("pdf") })
+                }
                 return true
             }
 
@@ -290,9 +295,10 @@ class MainActivity : Activity() {
 
     // Word, text and Markdown files. Phones often don't know .md and call it
     // "octet-stream"; the page looks at the name again.
-    private fun pickDocument() {
+    private fun pickDocument(pdf: Boolean) {
+        val types = listOfNotNull(DOCX, "text/*", "application/octet-stream", "application/pdf".takeIf { pdf })
         val open = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(DOCX, "text/*", "application/octet-stream"))
+            .putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
         runCatching { startActivityForResult(open, DOCUMENT) }.onFailure {
             chosenFiles?.onReceiveValue(null)
             chosenFiles = null

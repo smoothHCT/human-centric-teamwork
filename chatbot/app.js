@@ -3,6 +3,7 @@ import { faceFor } from './face.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
+import { createNotebooks } from './notebook/ui.js';
 import { readReply, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
@@ -1377,6 +1378,7 @@ async function askForAge({ confirm = false } = {}) {
   keepPending(); // still under the old rules
   age.set(group);
   translator.close(); // it may not be offered any more
+  notebooks.close();
   // What the app held back until now was no choice of the person's: getting it
   // back must not count as having just chosen an online service.
   if (first) keysKnown = false;
@@ -1466,7 +1468,7 @@ function celebrate(sentence) {
 function askBack() {
   const friend = memory.friend();
   if (!may().friend || !friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
-    || document.querySelector('dialog[open]')) return;
+    || document.querySelector('dialog[open]') || notebooks.active()) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
   // Not a cheerful question right after someone was in danger.
@@ -1539,6 +1541,7 @@ const translator = createTranslator({
   },
   // Whatever the chat was doing stops: her answer, her voice, the microphone.
   onOpen() {
+    notebooks.close();
     stopListening();
     controller?.abort();
     hush();
@@ -1631,10 +1634,37 @@ function appear(element) {
 function translate(tab) {
   translator.open(tab);
 }
+// The notebooks lie over the chat too, and ask the same model.
+const notebooks = createNotebooks({
+  bridge: translator.bridge,
+  ready: () => ready,
+  group: () => age.group(),
+  online: () => Boolean(online()),
+  // The web search for sources, under the same rules as in the chat.
+  web: () => ({ allowed: may().online, possible: Boolean(backend.search), key: Boolean(keys.tavily) }),
+  search: (query, signal) => backend.search(query, signal, { full: true }),
+  open: (url) => backend.open(url),
+  ask(system, text, signal) {
+    controller?.abort(); // one answer at a time
+    hush();
+    const rules = may().minor ? `${system}${YOUTH_RULES}` : system;
+    return backend.stream([{ role: 'system', content: rules }, { role: 'user', content: text }], signal);
+  },
+  notice: (text) => showNotice(text),
+  onOpen() {
+    translator.close();
+    stopListening();
+    controller?.abort();
+    hush();
+    input.blur();
+    document.querySelector('main').inert = true;
+  },
+  onClose() { document.querySelector('main').inert = false; },
+});
 // Android's back button asks here first (see MainActivity).
 window.appBack = () => {
   if (document.querySelector('dialog[open]')) return false; // sheets close first
-  return translator.back() || lesson.back();
+  return translator.back() || notebooks.back() || lesson.back();
 };
 backend.tr?.post({ type: 'tr.ready' });
 
@@ -1655,13 +1685,18 @@ function runCommand(text) {
     else translator.close();
     return true;
   }
+  if (['notizbuch', 'notizbücher', 'notizbuecher', 'notebook'].includes(name.toLowerCase())) {
+    if (on) notebooks.open();
+    else notebooks.close();
+    return true;
+  }
   if (name.toLowerCase() === 'lernen') {
     if (on) startLesson();
     else lesson.leave();
     return true;
   }
   if (name.toLowerCase() !== 'freund') {
-    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}${age.group() === 'kid' ? '/lernen' : '/lernen und /übersetzen'}.`);
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}${age.group() === 'kid' ? '/lernen' : '/lernen, /übersetzen und /notizbuch'}.`);
     return true;
   }
   if (!may().friend) {
@@ -1683,7 +1718,8 @@ function showCommandHint() {
     ...(!may().friend ? [] : [memory.friend().on
       ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
     lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch, Physik, Mathe'],
-    ...(age.group() === 'kid' ? [] : [['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte']]),
+    ...(age.group() === 'kid' ? [] : [['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte'],
+      ['/notizbuch', '/Notizbuch · Quellen, Fragen, Netz']]),
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
   commandHint.replaceChildren(...offers.map(([command, label]) => {
@@ -1884,6 +1920,10 @@ const menu = createMenu({
   usePersona,
   friendChanged,
   learn: () => startLesson(),
+  notebooks: () => {
+    stopListening();
+    notebooks.open();
+  },
   group: () => age.group(),
   changeAge: () => askForAge({ confirm: true }),
 });
@@ -1950,6 +1990,7 @@ figure?.addEventListener('click', (event) => {
 // the person sends it.
 async function takeShared({ text, image }) {
   if (!may().share) return showNotice('Teilen in die App geht hier nicht.');
+  notebooks.close();
   document.querySelector('dialog[open]')?.close();
   lesson.leave(); // else it would wait out of sight
   if (text) {

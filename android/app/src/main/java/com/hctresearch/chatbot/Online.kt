@@ -74,8 +74,14 @@ private fun HttpURLConnection.check(service: String) {
 
 /** Web search: https://docs.tavily.com */
 class Tavily(private val key: String, private val base: String = "https://api.tavily.com") {
-    fun search(query: String): JSONArray {
+    private companion object {
+        const val PAGE = 16_000 // characters of one page; the notebook keeps less
+    }
+
+    /** With [full], each result also carries the page's own words, for a notebook's source. */
+    fun search(query: String, full: Boolean = false): JSONArray {
         val body = JSONObject().put("query", query).put("max_results", 4).put("search_depth", "basic")
+        if (full) body.put("include_raw_content", "text")
         val connection = connect("$base/search", mapOf("Authorization" to "Bearer $key"), body)
         try {
             connection.check("Suche")
@@ -84,10 +90,13 @@ class Tavily(private val key: String, private val base: String = "https://api.ta
             return JSONArray(
                 List(found.length()) {
                     val entry = found.getJSONObject(it)
-                    JSONObject()
+                    val result = JSONObject()
                         .put("title", entry.optString("title"))
                         .put("url", entry.optString("url"))
                         .put("content", entry.optString("content").take(400))
+                    // (A page without them says null.)
+                    if (full && !entry.isNull("raw_content")) result.put("text", entry.optString("raw_content").take(PAGE))
+                    result
                 },
             )
         } finally {

@@ -13,7 +13,8 @@
 //     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
 //     ears.watch({ mic, heard }), ears.listen(), ears.stop(): speech recognition
 //     clock.set(reminder) (see reminders.js), clock.show(timers): the phone's clock app
-//     search(query, signal) resolves to [{ title, url, content }]
+//     search(query, signal, { full }) resolves to [{ title, url, content }];
+//       with full also `text`, the page's own words (for the notebooks)
 //   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
 //   voice                    reads replies aloud:
 //     watch({ state, level, done }), load(), next(), say(text, speed), hush()
@@ -290,14 +291,14 @@ function nativeBackend(bridge) {
       watch(callback) { keyListener = callback; },
       save: (values) => post({ type: 'keys', ...values }),
     },
-    search: (query, signal) => new Promise((resolve, reject) => {
+    search: (query, signal, { full = false } = {}) => new Promise((resolve, reject) => {
       const id = ++nextId;
       searches.set(id, { resolve, reject });
       signal.addEventListener('abort', () => {
         searches.delete(id);
         reject(new DOMException('Abgebrochen', 'AbortError'));
       }, { once: true });
-      post({ type: 'search', id, query });
+      post({ type: 'search', id, query, ...(full && { full }) });
     }),
     open: (url) => post({ type: 'open', url }),
     restrict: (minor) => post({ type: 'restrict', minor }),

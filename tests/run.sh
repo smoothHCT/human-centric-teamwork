@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs every test of the chat app's page. Needs node 22+, python3, ffmpeg and
 # Playwright with Chromium (`npm i -g playwright && npx playwright install chromium`).
+# (web/notebook.js, run with the other web tests, brings its own server on port 8781.)
 cd "$(dirname "$0")" || exit 1
 mkdir -p out
 [ -f out/scene.jpg ] || ffmpeg -v error -f lavfi -i testsrc2=size=900x600 -frames:v 1 out/scene.jpg
