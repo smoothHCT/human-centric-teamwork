@@ -6,7 +6,7 @@ export default {
       title: 'Europa – Einheit und Vielfalt eines Kontinents',
       branch: '',
       wish: 'Karte von Europa; europe map',
-      picture: { src: 'img/school/g6-1.jpg', alt: 'Gestickte Karte von Europa mit Ländern und Meeren auf Stoff.', caption: 'Unbekannt, „Embroidered map sampler“, 19. Jahrhundert. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g6-1.jpg', alt: 'Europa bei Nacht vom Weltraum aus: Unzählige Lichter zeigen Städte und Küsten, dazwischen liegt dunkles Meer.', caption: 'NASA/Mike Fossum, „Earth observation …“ (ISS029-E-021987), 2011 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g6-1-1',
@@ -55,7 +55,7 @@ export default {
       title: 'Wetter und Klima',
       branch: '',
       wish: 'dramatischer Wolkenhimmel über weiter Landschaft; clouds sky landscape',
-      picture: { src: 'img/school/g6-2.jpg', alt: 'Hohe Wolkenberge am Abendhimmel über einem schmalen Streifen Land.', caption: 'Simon Denis, „Cloud Study (Early Evening)“, um 1786–1806. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g6-2.jpg', alt: 'Ein Gewitter in einer weiten Ebene in Arizona: Unter dunklen Wolken fällt an einer Stelle dichter Regen.', caption: 'Carol M. Highsmith, „Roiling clouds reach the ground during a thunderstorm … near Prescott Valley, Arizona“, 2017 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g6-2-1',
@@ -104,7 +104,7 @@ export default {
       title: 'Landwirtschaft und Nahrungsmittel',
       branch: '',
       wish: 'Kühe und Felder auf einem Bauernhof; farm cows fields',
-      picture: { src: 'img/school/g6-3.jpg', alt: 'Kühe und Schafe auf einer Weide vor hohen Bäumen.', caption: 'Constant Troyon, „Pasture in Normandy“, 1852. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/g6-3.jpg', alt: 'Dunkle Rinder grasen auf einer weiten, eingezäunten Weide in den USA, dahinter bewaldete Berge.', caption: 'Carol M. Highsmith, „Cows graze in a field outside Klamath Falls, Oregon“, 2018 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g6-3-1',
@@ -153,7 +153,7 @@ export default {
       title: 'Verkehr und Industrie',
       branch: '',
       wish: 'Hafen mit Schiffen, Kränen und Güterzügen; harbour ships cranes',
-      picture: { src: 'img/school/g6-4.jpg', alt: 'Der Hafen von Brest mit Segelschiffen, Booten und vielen Menschen am Kai.', caption: 'Henri Joseph van Blarenberghe, „The Outer Harbor of Brest“, 1773. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g6-4.jpg', alt: 'Luftbild aus Boston: Autobahnen mit großen Schleifen und Brücken, daneben Hochhäuser und ein Fluss.', caption: 'Carol M. Highsmith, „Aerial view of Boston … interstate-highway entrance-exit interchange …“, 2019 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g6-4-1',
@@ -202,7 +202,7 @@ export default {
       title: 'Energie',
       branch: '',
       wish: 'Windräder und Solarfelder in einer Landschaft; wind turbines solar panels',
-      picture: { src: 'img/school/g6-5.jpg', alt: 'Ein frühes Windrad mit zwei Flügeln auf einem Gittermast über Wald und Häusern.', caption: 'NASA, „Mod-1 Wind Turbine at Boone, North Carolina“, 1979. NASA Image and Video Library, gemeinfrei.' },
+      picture: { src: 'img/school/g6-5.jpg', alt: 'Viele weiße Windräder stehen in einer trockenen Wüstenlandschaft unter blauem Himmel.', caption: 'Carol M. Highsmith, „Wind turbines in the California desert“, 2012 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g6-5-1',
@@ -251,7 +251,7 @@ export default {
       title: 'Tourismus',
       branch: '',
       wish: 'Menschen an einem Strand oder auf einem Bergweg im Urlaub; holiday beach mountains',
-      picture: { src: 'img/school/g6-6.jpg', alt: 'Eine Ausflugsgruppe rastet auf einem Berggipfel und schaut in die Weite.', caption: 'Jerome B. Thompson, „The Belated Party on Mansfield Mountain“, 1858. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g6-6.jpg', alt: 'Luftbild von Waikiki auf Hawaii: Strand und türkisfarbenes Meer, dicht dahinter viele Hotelhochhäuser und grüne Berge.', caption: 'Carol M. Highsmith, „Waikiki Beach aerial, Oahu, Hawaii“, 2005 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g6-6-1',
@@ -300,7 +300,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'Schülerinnen und Schüler besprechen eine Landkarte; students discussing map',
-      picture: { src: 'img/school/g6-7.jpg', alt: 'Zwei Mädchen beugen sich gemeinsam über eine große Karte.', caption: 'Mary Cassatt, „The Map“, 1890. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/g6-7.jpg', alt: 'Luftbild aus den USA: ein tiefer Steinbruch mit einem Teich am Grund, gleich daneben ein Wohngebiet.', caption: 'Carol M. Highsmith, „Aerial view of the Boston … area, with a focus on the West Roxbury Crushed Stone quarry …“, 2019 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g6-7-1',

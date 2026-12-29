@@ -7,7 +7,7 @@ export default {
       title: "Fortpflanzung und Sexualität",
       branch: "",
       wish: "Nahaufnahme einer Blüte mit Biene, Staubblätter sichtbar; bee pollinating flower",
-      picture: { src: "img/school/b6-1.jpg", alt: "Blühender Zweig mit zwei Bienen, die heranfliegen.", caption: "Unbekannt (China, Qing-Dynastie), „Flowering Branch with Bees“, 18. Jahrhundert (Ausschnitt). Cleveland Museum of Art, CC0." },
+      picture: { src: "img/school/b6-1.jpg", alt: "Eine Honigbiene mit Pollen am Hinterbein sitzt in der gelben Blüte einer Wassermelone.", caption: "Stephen Ausmus, „A honey bee … pollinating a watermelon flower“ (Nr. D2368-1), ohne Jahr. USDA ARS, gemeinfrei." },
       stations: [
         {
           id: "b6-1-1",
@@ -64,7 +64,7 @@ export default {
       title: "Vielfalt von Wirbeltieren",
       branch: "",
       wish: "Heimisches Wirbeltier in der Natur, z. B. Frosch, Eidechse oder Eisvogel; native frog lizard kingfisher",
-      picture: { src: "img/school/b6-2.jpg", alt: "Ein Eisvogel mit blauem Rücken sitzt auf einem Ast.", caption: "Jacques Le Moyne de Morgues, „A Kingfisher on a Branch“, 16. Jahrhundert (Ausschnitt). The Metropolitan Museum of Art, CC0." },
+      picture: { src: "img/school/b6-2.jpg", alt: "Eine Meeresschildkröte schwimmt in einem Aquarium.", caption: "Carol M. Highsmith, „A turtle glides through the water at the Texas State Aquarium …“, 2014. Library of Congress, keine bekannten Rechtebeschränkungen." },
       stations: [
         {
           id: "b6-2-1",
@@ -121,7 +121,7 @@ export default {
       title: "Ein heimatnahes Ökosystem",
       branch: "",
       wish: "Blumenwiese oder Teich mit Insekten; wildflower meadow pond insects",
-      picture: { src: "img/school/b6-3.jpg", alt: "Blumenwiese mit Mohnblumen, Gänseblümchen und blauen Blüten an einem Ufer.", caption: "Andrew Nicholl, „Bank of wildflowers“, 1830–39 (Ausschnitt). The Metropolitan Museum of Art, CC0." },
+      picture: { src: "img/school/b6-3.jpg", alt: "Ein ruhiger Teich spiegelt den blauen Himmel und herbstlich gefärbte Bäume.", caption: "Carol M. Highsmith, „Pond in Essex, Connecticut“, 2011. Library of Congress, keine bekannten Rechtebeschränkungen." },
       stations: [
         {
           id: "b6-3-1",

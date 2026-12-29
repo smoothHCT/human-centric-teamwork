@@ -6,7 +6,7 @@ export default {
       title: 'Doppelkontinent Amerika',
       branch: '',
       wish: 'große Berge und Schlucht oder Regenwaldfluss in Amerika; andes grand canyon',
-      picture: { src: 'img/school/g8-1.jpg', alt: 'Die Anden: ein schneebedeckter Gipfel, braune Berge, grüner Wald und ein Wasserfall.', caption: 'Frederic Edwin Church, „Heart of the Andes“, 1859. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g8-1.jpg', alt: 'Vom Weltraum aus: In den Anden in Argentinien fließt ein großer Gletscher in einen türkisfarbenen See.', caption: 'NASA, „Earth Observations …“ (Perito-Moreno-Gletscher, ISS030-E-091253), 2012 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g8-1-1',
@@ -55,7 +55,7 @@ export default {
       title: 'China und Indien',
       branch: '',
       wish: 'Reisterrassen oder belebte Großstadt in Asien; rice terraces china india',
-      picture: { src: 'img/school/g8-2.jpg', alt: 'Die Hafenstadt Kanton in China um 1850: viele Boote auf dem Fluss, dahinter Handelshäuser mit Flaggen.', caption: 'Unbekannt, „Canton Waterfront (The Hongs at Canton)“, 1847–56. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g8-2.jpg', alt: 'Vom Weltraum aus: die verschneite Gebirgskette des Himalaya mit vielen Gipfeln und Tälern im Südwesten Chinas.', caption: 'NASA, „iss066e141209“ (Himalaya mit Mount Everest), 2022 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g8-2-1',
@@ -153,7 +153,7 @@ export default {
       title: 'Globale Verflechtungen im Alltag',
       branch: '',
       wish: 'Containerschiff voller Frachtcontainer; container ship port',
-      picture: { src: 'img/school/g8-4.jpg', alt: 'Ein großes Handelssegelschiff und viele kleinere Boote vor dem Hafen von New York.', caption: 'Fitz Henry Lane, „The Golden State Entering New York Harbor“, 1854. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g8-4.jpg', alt: 'Ein großes Frachtschiff, voll beladen mit bunten Containern, fährt auf einem Fluss in den USA.', caption: 'Carol M. Highsmith, „A massive container ship plies the Savannah River in Savannah, Georgia“, 2017 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g8-4-1',
@@ -202,7 +202,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'Menschen diskutieren an einem Tisch mit Karte; people discussing map table',
-      picture: { src: 'img/school/g8-5.jpg', alt: 'Alter Stich: Gelehrte stehen vor einer großen Wandkarte und besprechen sich.', caption: 'Bartolomeo Fenice, „Francesco I d’Este Invites Foreign Scholars to Court“, 1659. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g8-5.jpg', alt: 'Luftbild aus den USA: die hohe Staumauer des Hoover Dam zwischen kahlen Felsen, dahinter der Stausee.', caption: 'Carol M. Highsmith, „Aerial view of Hoover Dam, near Boulder City, Nevada“, zwischen 1980 und 2006 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g8-5-1',

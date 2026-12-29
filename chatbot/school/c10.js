@@ -6,7 +6,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Elektronenübergänge',
       branch: 'II/III',
       wish: 'ein Schmied am glühenden Eisen, oder verrostetes Eisen; rusty iron blacksmith',
-      picture: { src: 'img/school/c10-1.jpg', alt: 'Eine Schmiede: Ein Schmied hält Eisen ins Feuer, daneben werden Pferde beschlagen.', caption: 'Currier & Ives, „‚Trotting Cracks‘ at the Forge“, 1869. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-1.jpg', alt: 'Rot-weißes Feuerwerk über einer nächtlichen Stadt mit beleuchteten Denkmälern.', caption: 'Carol M. Highsmith, „July 4th fireworks, Washington, D.C.“, 2008. Library of Congress, keine bekannten Rechtebeschränkungen.' },
       stations: [
         {
           id: 'c10-1-1',
@@ -57,7 +57,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Protonenübergänge II',
       branch: 'I',
       wish: 'ein Chemiker beim Titrieren mit Glasgeräten im Labor; chemist burette titration',
-      picture: { src: 'img/school/c10-2.jpg', alt: 'Ein Chemiker arbeitet in seinem Labor zwischen Flaschen, Kolben und Glasröhren.', caption: 'Henry Alexander, „In the Laboratory“, um 1885–87. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-2.jpg', alt: 'Eine Hand im violetten Handschuh hält zwei Reagenzgläser, eines mit gelber, eines mit klarer Flüssigkeit.', caption: 'Grant Harrington, „Yellow color represents low or no triclosan …“ (Nr. D1311-2), ohne Jahr. USDA ARS, gemeinfrei.' },
       stations: [
         {
           id: 'c10-2-1',
@@ -108,7 +108,7 @@ export default {
       title: 'Donator-Akzeptor-Konzept: Protonenübergänge',
       branch: 'II/III',
       wish: 'Zitronen und Zitrusfrüchte auf einem Tisch; still life citrus',
-      picture: { src: 'img/school/c10-3.jpg', alt: 'Zitronen, Trauben, Birne und Äpfel auf einem hellen Tuch.', caption: 'Vincent van Gogh, „Grapes, Lemons, Pears, and Apples“, 1887. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/c10-3.jpg', alt: 'Ein ganzer und ein halbierter Rotkohl auf einem Holzbrett, davor junge Rotkohlpflänzchen.', caption: 'Stephen Ausmus, „Red cabbage microgreens (front) and mature red cabbage“ (Nr. D3791-2), ohne Jahr. USDA ARS, gemeinfrei.' },
       stations: [
         {
           id: 'c10-3-1',
@@ -180,7 +180,7 @@ export default {
       title: 'Herkunft organischer Verbindungen: Fotosynthese',
       branch: '',
       wish: 'Sonnenlicht in grünen Blättern, ein Wald im Gegenlicht; sunlight forest leaves',
-      picture: { src: 'img/school/c10-4.jpg', alt: 'Sonnenlicht leuchtet durch die grünen Blätter eines Waldes, unten fließt ein Bach.', caption: 'Worthington Whittredge, „Evening in the Woods“, 1876. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-4.jpg', alt: 'Sonnenlicht fällt in einen Wald mit mächtigen Stämmen, Farnen und grünen Bodenpflanzen.', caption: 'Carol M. Highsmith, „Redwood scene in Northern California“, 2013. Library of Congress, keine bekannten Rechtebeschränkungen.' },
       stations: [
         {
           id: 'c10-4-1',
@@ -231,7 +231,7 @@ export default {
       title: 'Grundlegende Reaktionen organischer Moleküle',
       branch: 'I',
       wish: 'eine Destillerie oder ein Weinkeller mit Fässern; wine cellar barrels',
-      picture: { src: 'img/school/c10-5.jpg', alt: 'Ein Böttcher baut in einem riesigen Fass ohne Boden, in der Ferne der Berg Fuji.', caption: 'Katsushika Hokusai, „Fujimigahara in Owari Province“, um 1830–32. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-5.jpg', alt: 'Eine beleuchtete Erdölraffinerie mit Türmen und Kugeltank in der Abenddämmerung.', caption: 'Carol M. Highsmith, „Dusk view of the Valero … oil refinery in Port Arthur, Texas“, 2014. Library of Congress, keine bekannten Rechtebeschränkungen.' },
       stations: [
         {
           id: 'c10-5-1',
@@ -303,7 +303,7 @@ export default {
       title: 'Grundlegende Reaktionen organischer Moleküle',
       branch: 'II/III',
       wish: 'eine Obstschale mit reifen, duftenden Früchten; still life ripe fruit',
-      picture: { src: 'img/school/c10-6.jpg', alt: 'Reife Pfirsiche in einer blau-weißen Schale auf einem weißen Tischtuch.', caption: 'Auguste Renoir, „Still Life with Peaches“, 1881. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-6.jpg', alt: 'Schalen mit Erdbeeren, Heidelbeeren und Brombeeren.', caption: 'Scott Bauer, „A bowl of berries is a treat …“ (Nr. K7229-19), ohne Jahr. USDA ARS, gemeinfrei.' },
       stations: [
         {
           id: 'c10-6-1',
@@ -354,7 +354,7 @@ export default {
       title: 'Wahlteil (optional): Redoxanwendungen',
       branch: 'II/III',
       wish: 'Voltas erste Batterie oder ein frühes Elektrolabor; voltaic pile battery',
-      picture: { src: 'img/school/c10-7.jpg', alt: 'Alte Zeichnung von Batterien aus vielen Gläsern und Zellen und einer Elektrisiermaschine.', caption: 'J. Pass nach H. Lascelles, „The Galvanic Apparatus“, 1804. Wellcome Collection, Public Domain Mark.' },
+      picture: { src: 'img/school/c10-7.jpg', alt: 'Glühende Elektroden führen in einen heißen Tiegel in einer dunklen Versuchskammer.', caption: 'NASA/Cory S. Huston, „Molten Regolith Electrolysis Testing“, 2022. NASA, gemeinfrei.' },
       stations: [
         {
           id: 'c10-7-1',
@@ -384,7 +384,7 @@ export default {
       title: 'Wahlteil (optional): Aminosäuren und Proteine',
       branch: '',
       wish: 'Eier, Milch und Käse auf einem Küchentisch; still life eggs cheese',
-      picture: { src: 'img/school/c10-8.jpg', alt: 'Stillleben mit einem Käse, einer Schüssel Milch, Zwiebeln und Tomaten.', caption: 'Antoine Vollon, „Still Life with Cheese“, wohl um 1875–80. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-8.jpg', alt: 'Viele runde helle Käselaibe in einem langen Reifebecken einer Käserei.', caption: 'Carol M. Highsmith, „Curing baby Swiss cheese rounds … Monroe, Wisconsin“, zwischen 1980 und 2006. Library of Congress, keine bekannten Rechtebeschränkungen.' },
       stations: [
         {
           id: 'c10-8-1',
@@ -414,7 +414,7 @@ export default {
       title: 'Wahlteil (optional): Kohlenhydrate',
       branch: '',
       wish: 'Getreideernte mit Brotlaiben; wheat harvest bread',
-      picture: { src: 'img/school/c10-9.jpg', alt: 'Kornernte: Menschen mähen das gelbe Feld, andere essen unter einem Baum Brot.', caption: 'Pieter Bruegel d. Ä., „The Harvesters“, 1565. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-9.jpg', alt: 'Ein reifes goldgelbes Weizenfeld vor einer Baumreihe und blauem Himmel.', caption: 'Carol M. Highsmith, „A wheat field in Atmore, Alabama“, 2010. Library of Congress, keine bekannten Rechtebeschränkungen.' },
       stations: [
         {
           id: 'c10-9-1',
@@ -444,7 +444,7 @@ export default {
       title: 'Wahlteil (optional): Fette',
       branch: '',
       wish: 'Olivenernte oder Ölkrüge in einer Ölmühle; olive harvest oil press',
-      picture: { src: 'img/school/c10-10.jpg', alt: 'Frauen pflücken Oliven in einem Olivenhain, eine steht auf einer Leiter.', caption: 'Vincent van Gogh, „Women Picking Olives“, 1889. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/c10-10.jpg', alt: 'Ein großes Feld blühender Sonnenblumen.', caption: 'Carol M. Highsmith, „Colorful field of sunflowers near Beloit, Wisconsin“, zwischen 1980 und 2006. Library of Congress, keine bekannten Rechtebeschränkungen.' },
       stations: [
         {
           id: 'c10-10-1',
@@ -474,6 +474,7 @@ export default {
       title: 'Moderne Werkstoffe: Kunststoffe und Silikone',
       branch: 'I',
       wish: 'eine Fabrikhalle, in der Kunststoff verarbeitet wird; plastics factory production',
+      picture: { src: 'img/school/c10-11.jpg', alt: 'Zwei Hände in violetten Handschuhen biegen einen gelben Streifen aus flexiblem Aerogel.', caption: 'NASA Glenn Research Center, „BAPx Flexible Aerogels“, 2018. NASA, gemeinfrei.' },
       stations: [
         {
           id: 'c10-11-1',
@@ -524,6 +525,7 @@ export default {
       title: 'Wahlteil (optional): Kunststoffe',
       branch: 'II/III',
       wish: 'bunte Alltagsgegenstände aus Kunststoff oder sortierter Plastikmüll; colorful plastic recycling',
+      picture: { src: 'img/school/c10-12.jpg', alt: 'Aus einem Fluss gesammelte Plastikteile, sortiert in fünf Glasschalen auf einem Tisch.', caption: 'Michelle A. Nott (USGS) / S. Mason, „Plastics collected from the Kinnickinnic River, WI“, 2017. USGS, Public Domain.' },
       stations: [
         {
           id: 'c10-12-1',

@@ -7,7 +7,7 @@ export default {
       title: "Biologie, die Wissenschaft von den Lebewesen",
       branch: "",
       wish: "Kind betrachtet draußen eine Pflanze oder ein Tier mit der Lupe; child magnifying glass nature",
-      picture: { src: "img/school/b5-1.jpg", alt: "Kinder stehen und hocken am Strand im flachen Wasser und schauen genau hin.", caption: "Edward Henry Potthast, „A Holiday“, um 1915 (Ausschnitt). Art Institute of Chicago, CC0." },
+      picture: { src: "img/school/b5-1.jpg", alt: "Ein grüner Laubfrosch mit weißem Seitenstreifen sitzt auf einem dicken grünen Stängel.", caption: "U.S. Geological Survey, „A Green Treefrog in Florida“, 2002. USGS, Public Domain." },
       stations: [
         {
           id: "b5-1-1",
@@ -63,7 +63,7 @@ export default {
       title: "Bau und Funktion des menschlichen Körpers",
       branch: "",
       wish: "Modell oder Darstellung eines menschlichen Skeletts; human skeleton anatomy model",
-      picture: { src: "img/school/b5-2.jpg", alt: "Gezeichnetes Menschenskelett, das auf einem Pferdeskelett reitet; daneben Beinknochen zum Vergleich.", caption: "Benjamin Waterhouse Hawkins, „Skeleton of a man, riding the skeleton of a horse“, 1860 (Ausschnitt). Wellcome Collection, Public Domain Mark." },
+      picture: { src: "img/school/b5-2.jpg", alt: "Röntgenbild eines Brustkorbs: Wirbelsäule, Rippen, Schlüsselbeine, Lunge und Herz sind zu erkennen.", caption: "Phyllis Q. Edwards (CDC), „PA chest x-ray … normal findings“, 1966. CDC Public Health Image Library Nr. 20122, gemeinfrei." },
       stations: [
         {
           id: "b5-2-1",
@@ -120,7 +120,7 @@ export default {
       title: "Tiere und Pflanzen in der Umgebung des Menschen",
       branch: "",
       wish: "Bauernhof mit Tieren auf der Weide oder ein Getreidefeld; farm animals pasture wheat field",
-      picture: { src: "img/school/b5-3.jpg", alt: "Eine Kuh und mehrere Kälber auf einer Weide in den Bergen.", caption: "Rosa Bonheur, „Weaning the Calves“, 1879 (Ausschnitt). The Metropolitan Museum of Art, CC0." },
+      picture: { src: "img/school/b5-3.jpg", alt: "Eine Ziegenherde steht auf Stroh vor einem hölzernen Futterstand.", caption: "Carol M. Highsmith, „Part of the goat herd at Prodigal Farm … North Carolina“, 2017. Library of Congress, keine bekannten Rechtebeschränkungen." },
       stations: [
         {
           id: "b5-3-1",

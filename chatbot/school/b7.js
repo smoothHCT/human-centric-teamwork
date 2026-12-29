@@ -7,7 +7,7 @@ export default {
       title: "Die Zelle – Grundbaustein aller Lebewesen",
       branch: "",
       wish: "Pflanzenzellen unter dem Mikroskop mit Zellwänden und Chloroplasten; plant cells microscope chloroplasts",
-      picture: { src: "img/school/b7-1.jpg", alt: "Zeichnung von Pflanzenzellen unter dem Mikroskop: viele eckige Kammern mit Zellwänden.", caption: "Gustave Chauveaud, „Plant cell structure (?)“, um 1910–1930 (Ausschnitt). Wellcome Collection, Public Domain Mark." },
+      picture: { src: "img/school/b7-1.jpg", alt: "Mikroskopbild einer einzelligen Grünalge: eine runde, gezackte Scheibe mit leuchtend grünem Chloroplasten.", caption: "Barry H. Rosen (USGS), „A natural marvel in a single cell“ (Micrasterias radiosa), 2017. USGS, Public Domain." },
       stations: [
         {
           id: "b7-1-1",
@@ -63,7 +63,7 @@ export default {
       title: "Stoffwechselvorgänge bei Pflanzen",
       branch: "",
       wish: "Grünes Blatt im Gegenlicht mit sichtbaren Blattadern; green leaf backlit veins",
-      picture: { src: "img/school/b7-2.jpg", alt: "Zweige mit großen grünen Blättern, auf denen man die Blattadern sieht.", caption: "Anonym (britisch), „Leaves“, 19. Jahrhundert (Ausschnitt). The Metropolitan Museum of Art, CC0." },
+      picture: { src: "img/school/b7-2.jpg", alt: "Junge Rotkohlpflänzchen mit grünen Keimblättern und violetten Stielen, ganz nah.", caption: "Peggy Greb, „… red cabbage microgreens“ (Nr. D3089-2), ohne Jahr. USDA ARS, gemeinfrei." },
       stations: [
         {
           id: "b7-2-1",
@@ -119,7 +119,7 @@ export default {
       title: "Organsysteme des Menschen",
       branch: "",
       wish: "Anatomische Darstellung oder Modell der menschlichen Organe; human anatomy organs illustration",
-      picture: { src: "img/school/b7-3.jpg", alt: "Lehrtafel: Magen und Darm, Lunge, Herz und Gehirn rund um eine Turnhalle für die Muskeln.", caption: "C. Bethmont, „Anatomie et physiologie“, um 1860 (Ausschnitt). Wellcome Collection, Public Domain Mark." },
+      picture: { src: "img/school/b7-3.jpg", alt: "Blattsalat, Möhren, ein Apfel, eine gelbe Paprika, eine Schale Pistazien und etwas Brot.", caption: "Scott Bauer, „… plant-rich diets …“ (Nr. K8234-2), ohne Jahr. USDA ARS, gemeinfrei." },
       stations: [
         {
           id: "b7-3-1",

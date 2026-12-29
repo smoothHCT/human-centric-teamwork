@@ -6,7 +6,7 @@ export default {
       title: 'Einführung in das Fach Geographie',
       branch: '',
       wish: 'Globus, Landkarten und Atlas auf einem Tisch; globe map atlas',
-      picture: { src: 'img/school/g5-1.jpg', alt: 'Ein Tisch mit einem Globus, einem aufgeschlagenen großen Buch, einer Geige und anderen Dingen.', caption: 'Edwaert Collier, „Vanitas Still Life“, 1662. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g5-1.jpg', alt: 'Eine riesige Weltkugel aus Stahl: ein Netz aus Längen- und Breitenkreisen mit den Kontinenten, umgeben von Ringen.', caption: 'Carol M. Highsmith, „1964 New York World’s Fair site in Queens, New York“, zwischen 1980 und 2006 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g5-1-1',
@@ -104,7 +104,7 @@ export default {
       title: 'Gestalt und Gliederung der Erde',
       branch: '',
       wish: 'Weltkarte oder Globus mit Kontinenten und Gradnetz; world map globe',
-      picture: { src: 'img/school/g5-3.jpg', alt: 'Alte Weltkarte mit zwei Erdhälften, farbigen Kontinenten und einem Gradnetz.', caption: 'Johann Baptist Homann, „Planiglobii Terrestris Mappa Universalis“, 1746. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g5-3.jpg', alt: 'Die Erde vom Weltraum aus mit Afrika: oben braune Wüste, weiter südlich grünere Gebiete und Wolken.', caption: 'NASA, „Blue Marble, Eastern Hemisphere March 2014“, 2014. NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g5-3-1',
@@ -153,7 +153,7 @@ export default {
       title: 'Veränderung der Erdoberfläche',
       branch: '',
       wish: 'ein ausbrechender Vulkan mit Lava; volcano eruption lava',
-      picture: { src: 'img/school/g5-4.jpg', alt: 'Der Vesuv bricht aus: glühende Lava und große Rauchwolken, dahinter das Meer im Abendlicht.', caption: 'Johan Christian Dahl, „An Eruption of Vesuvius“, 1824. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g5-4.jpg', alt: 'Ein Vulkanausbruch vom Weltraum aus: Eine graubraune Aschewolke steigt über einer Insel auf und schiebt die Wolken zur Seite.', caption: 'NASA/Mike Barratt, „Earth Observations …“ (Vulkan Sarychev, ISS020-E-009048), 2009 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g5-4-1',
@@ -202,7 +202,7 @@ export default {
       title: 'Naturräume und politische Gliederung in Deutschland und Bayern',
       branch: '',
       wish: 'bayerische Alpenlandschaft mit See und Vorland; bavarian alps lake',
-      picture: { src: 'img/school/g5-5.jpg', alt: 'Der Königssee zwischen steilen, bewaldeten Bergen, die sich im Wasser spiegeln.', caption: 'Johann Heinrich Schilbach, „Wooded Shore at the King’s Lake (Königssee)“, erste Hälfte des 19. Jahrhunderts. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g5-5.jpg', alt: 'Vom Weltraum aus: der Flughafen München mit zwei Start- und Landebahnen, ringsum Felder, Dörfer und Wälder in Bayern.', caption: 'NASA, „Earth Observations …“ (Flughafen München, ISS013-E-18319), 2006 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g5-5-1',
@@ -251,7 +251,7 @@ export default {
       title: 'Anwendung im Nahraum',
       branch: '',
       wish: 'Blick von oben auf eine bayerische Altstadt mit Umland; bavarian old town aerial',
-      picture: { src: 'img/school/g5-6.jpg', alt: 'Alter Stich von Nürnberg: die Stadt mit Türmen und Burg, davor Felder und Menschen auf einem Hügel.', caption: 'Hanns Lautensack, „View of Nuremberg, to the east, center plate“, 1552. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g5-6.jpg', alt: 'Luftbild aus den USA: eine neue Wohnsiedlung mit vielen ähnlichen Häusern, ringsum herbstlicher Wald.', caption: 'Carol M. Highsmith, „Aerial view of a suburban housing subdivision in Clermont County, Ohio …“, 2016 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g5-6-1',
@@ -300,7 +300,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung',
       branch: '',
       wish: 'jemand liest Zeitung neben Weltkarte; newspaper reading map',
-      picture: { src: 'img/school/g5-7.jpg', alt: 'Eine Frau mit Hut liest aufmerksam in einer Zeitschrift.', caption: 'Édouard Manet, „Woman Reading“, 1880–82. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/g5-7.jpg', alt: 'Ein Wirbelsturm von oben: eine dichte weiße Wolkendecke mit dem runden Auge des Hurrikans in der Mitte.', caption: 'NASA, „iss057e023121“ (Hurrikan Michael), 2018 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g5-7-1',

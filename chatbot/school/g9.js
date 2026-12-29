@@ -6,7 +6,7 @@ export default {
       title: 'Landschaft und Naturrisiken',
       branch: '',
       wish: 'Hochwasser oder Lawinenschutz in deutscher Landschaft; river flood germany',
-      picture: { src: 'img/school/g9-1.jpg', alt: 'Ein Bergtal in den Alpen im Unwetter: Schnee und Wolken stürzen die Hänge herab, unten ein wilder Bach.', caption: 'Joseph Mallord William Turner, „Valley of Aosta: Snowstorm, Avalanche, and Thunderstorm“, 1836–37. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/g9-1.jpg', alt: 'Die verschneiten Alpen vom Weltraum aus: viele Gipfel und verzweigte, dunkle Täler.', caption: 'NASA, „French Alps, Mont Blanc, French/Italian Border“, 1992 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g9-1-1',
@@ -55,7 +55,7 @@ export default {
       title: 'Klima und Klimawandel',
       branch: '',
       wish: 'schmelzender Gletscher in den Alpen; melting glacier alps',
-      picture: { src: 'img/school/g9-2.jpg', alt: 'Altes Foto vom Gletscher bei Grindelwald: mächtiges Eis mit einem Gletschertor, aus dem ein Bach fließt.', caption: 'Adolphe Braun, „Switzerland. Grindelwald, Upper Glacier, Source of the Lutschine“, 1875–77. The Cleveland Museum of Art, CC0.' },
+      picture: { src: 'img/school/g9-2.jpg', alt: 'Die verschneiten Berner Alpen vom Weltraum aus: Zwischen den Gipfeln ziehen lange Gletscher talwärts.', caption: 'NASA, „Earth Observations …“ (Berner Alpen, ISS013-E-77377), 2006 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g9-2-1',
@@ -104,7 +104,7 @@ export default {
       title: 'Landwirtschaft, Ernährung und Boden',
       branch: '',
       wish: 'Feld mit Traktor und dunklem Ackerboden; tractor field soil',
-      picture: { src: 'img/school/g9-3.jpg', alt: 'Ein Bauer pflügt mit zwei Pferden ein Feld.', caption: 'Charles Jacque, „Plowing“, 1864. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g9-3.jpg', alt: 'Ein großes, frisch gepflügtes Feld in den USA mit langen geraden Furchen, am Horizont Bäume.', caption: 'Carol M. Highsmith, „Plowed field, ready for planting in Yazoo County, Mississippi …“, 2016 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g9-3-1',
@@ -153,7 +153,7 @@ export default {
       title: 'Städtische Siedlungs- und Lebensräume',
       branch: '',
       wish: 'Stadtansicht mit alten Häusern und neuen Wohnblöcken; city district skyline',
-      picture: { src: 'img/school/g9-4.jpg', alt: 'Ein belebter Platz in Paris mit hohen Häusern, Kutschen und vielen Menschen.', caption: 'Camille Pissarro, „The Place du Havre, Paris“, 1893. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/g9-4.jpg', alt: 'Luftbild von Pittsburgh in den USA: Hochhäuser in der Innenstadt am Fluss, dahinter weite Wohngebiete.', caption: 'Carol M. Highsmith, „Aerial view of downtown Pittsburgh, Pennsylvania“, 2019 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g9-4-1',
@@ -202,7 +202,7 @@ export default {
       title: 'Bevölkerung und Bevölkerungspolitik',
       branch: '',
       wish: 'Menschen verschiedenen Alters auf einem belebten Platz; crowd people generations',
-      picture: { src: 'img/school/g9-5.jpg', alt: 'Viele Menschen jeden Alters, Kinder und Erwachsene, drängen sich vor einem riesigen Gemälde.', caption: 'Louis Léopold Boilly, „The Public Viewing David’s ‚Coronation‘ at the Louvre“, 1810. The Metropolitan Museum of Art, CC0.' },
+      picture: { src: 'img/school/g9-5.jpg', alt: 'Tokio bei Nacht vom Weltraum aus: ein riesiges Netz aus Lichtern rund um die dunkle Bucht.', caption: 'NASA, „iss064e014965“ (Tokio bei Nacht), 2020 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g9-5-1',
@@ -251,7 +251,7 @@ export default {
       title: 'Grenzen im Wandel',
       branch: '',
       wish: 'alter Grenzpfosten oder offene Grenze in Europa; border post europe',
-      picture: { src: 'img/school/g9-6.jpg', alt: 'Ein kleines Zollhaus aus Stein steht allein auf einer Klippe über dem Meer.', caption: 'Claude Monet, „The Customs House at Varengeville“, 1897. Art Institute of Chicago, CC0.' },
+      picture: { src: 'img/school/g9-6.jpg', alt: 'Nachtaufnahme aus dem Weltraum: Eine gewundene, orange leuchtende Linie zeigt die Grenze zwischen Pakistan und Indien.', caption: 'NASA, „India-Pakistan Border at Night“, 2015 (Ausschnitt). NASA Image and Video Library, gemeinfrei.' },
       stations: [
         {
           id: 'g9-6-1',
@@ -300,7 +300,7 @@ export default {
       title: 'Aktuelle geographische Fragestellung im Nahraum',
       branch: '',
       wish: 'Baustelle oder Bauplan in einer Gemeinde; construction site town',
-      picture: { src: 'img/school/g9-7.jpg', alt: 'Eine Baustelle: Arbeiter errichten eine Brücke für eine Hochbahn, davor liegen Balken.', caption: 'Paul Désiré Trouillebert, „Construction of an Elevated Railway: Bridge over the Cours de Vincennes“, 1888. The Cleveland Museum of Art, CC0.' },
+      picture: { src: 'img/school/g9-7.jpg', alt: 'Eine große Baustelle mit Baugrube und Kränen, dahinter die Hochhäuser der Stadt Austin in den USA.', caption: 'Carol M. Highsmith, „Construction of a high-rise condominum … Seaholm Power Plant in Austin, Texas“, 2014 (Ausschnitt). Library of Congress, ohne bekannte Einschränkungen.' },
       stations: [
         {
           id: 'g9-7-1',

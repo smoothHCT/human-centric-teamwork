@@ -6,7 +6,7 @@ export default {
       title: 'Pilze, Bakterien und Viren',
       branch: '',
       wish: 'Pilze auf einem Waldboden, mit Hut und Stiel; mushrooms forest still life',
-      picture: { src: 'img/school/b8-1.jpg', alt: 'Braune Pilze mit Hut und Stiel, einer davon längs durchgeschnitten.', caption: 'Georg Wilhelm Baurenfeind, „Mushrooms“, 1751 (Ausschnitt). Cleveland Museum of Art, CC0.' },
+      picture: { src: 'img/school/b8-1.jpg', alt: 'Elektronenmikroskopbild: ein Häufchen länglicher E.-coli-Bakterien, nachträglich eingefärbt.', caption: 'Eric Erbe, Farbe: Christopher Pooley, „… cluster of … E. coli bacteria“ (Nr. K11077-1), ohne Jahr. USDA ARS, gemeinfrei.' },
       stations: [
         {
           id: 'b8-1-1',
@@ -104,7 +104,7 @@ export default {
       title: 'Schutz- und Abwehrsystem beim Menschen',
       branch: '',
       wish: 'Arztbesuch mit Impfung eines Kindes; vaccination doctor child painting',
-      picture: { src: 'img/school/b8-2.jpg', alt: 'Ein Arzt impft ein kleines Kind, das auf dem Schoß seiner Mutter sitzt; die Familie schaut zu.', caption: 'Eugène-Ernest Hillemacher, „Edward Jenner vaccinating a boy“, 1884 (Ausschnitt). Wellcome Collection, Public Domain Mark.' },
+      picture: { src: 'img/school/b8-2.jpg', alt: 'Mikroskopbild von Blut: viele blasse rote Blutkörperchen und zwei violett gefärbte weiße Blutkörperchen.', caption: 'Dr. Mae Melvin (CDC), „… blood smear … two lymphocytes“, 1966. CDC Public Health Image Library Nr. 20402, gemeinfrei.' },
       stations: [
         {
           id: 'b8-2-1',
@@ -288,7 +288,7 @@ export default {
       title: 'Evolution',
       branch: '',
       wish: 'Fossil des Urvogels Archaeopteryx oder Finken der Galápagos-Inseln; Archaeopteryx fossil, Galapagos finches',
-      picture: { src: 'img/school/b8-4.jpg', alt: 'Versteinertes Skelett eines Fischsauriers in einer Steinplatte.', caption: 'Henry O’Neill, „Fossilized skeleton of ichthyosaurus chiropolyostinus“, 1834 (Ausschnitt). Wellcome Collection, Public Domain Mark.' },
+      picture: { src: 'img/school/b8-4.jpg', alt: 'Mehrere versteinerte Fische mit sichtbaren Gräten in einer hellen Steinplatte.', caption: 'Annie Scott (USGS), „Green River Formation Fish Fossils“, 2019. USGS, Public Domain.' },
       stations: [
         {
           id: 'b8-4-1',
