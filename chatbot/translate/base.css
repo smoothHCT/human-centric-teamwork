@@ -1,8 +1,9 @@
 /* /Übersetzen: the view, its colours and the pieces every screen uses. */
 .tr { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow: hidden; color: var(--label); isolation: isolate; }
 /* The ground is a layer of its own: "Fragen" fades it away over the chat. */
-.tr::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); transition: opacity 0.34s var(--spring); }
-.tr.asking::before { opacity: 0; }
+.tr::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); transition: opacity 0.09s linear; }
+/* (Only once the old screen has gone: else it and the chat are both to be read.) */
+.tr.asking::before { opacity: 0; transition: opacity 0.26s var(--spring) 0.1s; }
 .tr.asking { pointer-events: none; }
 .tr.asking > :is(.tr-tabs, .tr-panels, .tr-note-first, dialog) { pointer-events: auto; }
 .tr.asking[hidden] > * { pointer-events: none; }
@@ -122,5 +123,5 @@
 .tr-note-first b { font-size: 19px; }
 .tr-note-first p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--secondary); }
 
-.tr.calm, .tr.calm *, .tr.calm *::before, .tr.calm *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
-@media (prefers-reduced-motion: reduce) { .tr, .tr *, .tr *::before, .tr *::after { animation: none !important; transition: none !important; } }
+.tr.calm, .tr.calm::before, .tr.calm *, .tr.calm *::before, .tr.calm *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) { .tr, .tr::before, .tr *, .tr *::before, .tr *::after { animation: none !important; transition: none !important; } }

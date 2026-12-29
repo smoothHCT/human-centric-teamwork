@@ -22,7 +22,7 @@ export default {
           tasks: [
             { q: 'Welches Gebirge zieht sich an der Westseite Südamerikas entlang?', options: ['die Anden', 'die Appalachen', 'die Rocky Mountains'], how: 'Die Rocky Mountains und die Appalachen liegen in Nordamerika.' },
             { q: 'Wo entstehen Hurrikans, die die USA treffen, typischerweise?', options: ['über warmem Meerwasser', 'über den schneebedeckten Rocky Mountains', 'über der Arktis'], how: 'Warmes Wasser liefert die Energie.' },
-            { q: 'Was ist eine Favela?', options: ['ein armes, oft ungeplant gewachsenes Wohnviertel in Brasilien', 'ein Geschäftsviertel mit Banken', 'ein Nationalpark'], how: 'Viele Häuser sind dort selbst gebaut.' },
+            { q: 'Was ist eine Favela?', options: ['ein armes, oft ungeplantes Wohnviertel', 'ein Geschäftsviertel mit vielen Banken', 'ein Nationalpark mit Regenwald'], how: 'Viele Häuser sind dort selbst gebaut.' },
             { q: 'Was beschreibt das Wachsen einer Stadt durch immer neue Siedlungen ins Umland?', options: ['Suburbanisierung', 'Desertifikation', 'Subduktion'], how: 'Suburb heißt Vorort.' },
           ],
           say: 'Gebirge im Westen, weite Ebenen in der Mitte.',
@@ -41,7 +41,7 @@ export default {
           example: { q: 'Warum wandern Menschen aus Lateinamerika in die USA?', steps: ['Zu Hause drücken oft Armut, Gewalt oder fehlende Arbeit.', 'In den USA hoffen sie auf Verdienst und Sicherheit.'] },
           tasks: [
             { q: 'Welche Sprache ist Amtssprache in Brasilien?', options: ['Portugiesisch', 'Spanisch', 'Französisch'], how: 'Brasilien war eine portugiesische Kolonie.' },
-            { q: 'Was bedeutet „Corn Belt“?', options: ['ein großes Maisanbaugebiet in den USA', 'ein Gebirge in Kanada', 'eine Grenzanlage zu Mexiko'], how: 'Corn ist Mais, belt ist Gürtel.' },
+            { q: 'Was bedeutet „Corn Belt“?', options: ['ein großes Maisanbaugebiet in den USA', 'ein hohes Gebirge im Westen von Kanada', 'eine Grenzanlage zu Mexiko'], how: 'Corn ist Mais, belt ist Gürtel.' },
             { q: 'Warum wird am Amazonas Regenwald gerodet?', options: ['um Weiden und Ackerflächen zu gewinnen', 'um Gletscher freizulegen', 'um die Regenzeit abzuschaffen'], how: 'Rinder und Soja brauchen Fläche.' },
             { q: 'Ein Betrieb bewirtschaftet 600 ha, ein anderer 40 ha. Wie viele Male so groß ist der erste?', number: 15, calc: '600 / 40', how: '600 : 40 = 15' },
           ],
@@ -90,7 +90,7 @@ export default {
           example: { q: 'Was ist eine Sonderwirtschaftszone?', steps: ['Ein Gebiet mit besonderen Regeln, etwa geringeren Steuern.', 'So sollen ausländische Firmen investieren.'] },
           tasks: [
             { q: 'Welche indische Stadt ist als IT-Zentrum bekannt?', options: ['Bengaluru', 'Shenzhen', 'Shanghai'], how: 'Shenzhen und Shanghai liegen in China.' },
-            { q: 'Was war das Ziel der Ein-Kind-Politik in China?', options: ['das Bevölkerungswachstum bremsen', 'mehr Schulen schließen', 'die Städte verkleinern'], how: 'Sie galt von etwa 1980 bis 2015.' },
+            { q: 'Was war das Ziel der Ein-Kind-Politik in China?', options: ['das Bevölkerungswachstum bremsen', 'möglichst viele Schulen schließen', 'die Städte verkleinern'], how: 'Sie galt von etwa 1980 bis 2015.' },
             { q: 'Welches ist eine Folge der Ein-Kind-Politik?', options: ['eine alternde Bevölkerung', 'ein starkes Geburtenwachstum', 'fast nur noch Kinder in der Bevölkerung'], how: 'Wenige Junge stehen vielen Alten gegenüber.' },
             { q: 'Welches Recht ist in China stark eingeschränkt?', options: ['die freie Meinungsäußerung', 'das Recht, eine Schule zu besuchen', 'das Recht, Handel zu treiben'], how: 'Medien und Internet werden staatlich kontrolliert.' },
           ],
@@ -139,8 +139,8 @@ export default {
           example: { q: 'Warum ist Abhängigkeit von einem einzigen Lieferanten riskant?', steps: ['Fällt er aus, fehlt die Ware.', 'Er kann Druck ausüben. Mehrere Lieferanten senken das Risiko.'] },
           tasks: [
             { q: 'Womit wird Erdgas über Land meist weit transportiert?', options: ['mit Pipelines', 'mit Förderbändern', 'mit Binnenschiffen auf Gebirgsbächen'], how: 'Rohrleitungen führen direkt zu den Abnehmern.' },
-            { q: 'Was sind Sanktionen?', options: ['Strafmaßnahmen wie Handelsbeschränkungen', 'Geschenke zwischen Staaten', 'neue Bodenschätze'], how: 'Sie sollen Druck auf einen Staat ausüben.' },
-            { q: 'Was erschwert die Rohstoffförderung in Sibirien?', options: ['Kälte, Permafrost und weite Wege', 'tropische Hitze', 'Platzmangel'], how: 'Anlagen und Wege sind aufwendig.' },
+            { q: 'Was sind Sanktionen?', options: ['Strafmaßnahmen wie Handelsbeschränkungen', 'Geldgeschenke zwischen befreundeten Staaten', 'neue Bodenschätze'], how: 'Sie sollen Druck auf einen Staat ausüben.' },
+            { q: 'Was erschwert die Rohstoffförderung in Sibirien?', options: ['Kälte, Permafrost und weite Wege', 'tropische Hitze und dichter Regenwald', 'Platzmangel'], how: 'Anlagen und Wege sind aufwendig.' },
             { q: 'Eine Pipeline ist 1.200 km lang. Das Gas legt in ihr 30 km je Stunde zurück (angenommen). Wie viele Stunden braucht es?', number: 40, calc: '1200 / 30', unit: 'h', how: '1.200 : 30 = 40' },
           ],
           say: 'Rohstoffe schaffen Verbindungen und Abhängigkeiten.',
@@ -169,7 +169,7 @@ export default {
           tasks: [
             { q: 'Welcher Schritt steht in der Produktkette eines Handys vor dem Zusammenbau?', options: ['der Abbau der Rohstoffe', 'der Verkauf im Laden', 'die Entsorgung'], how: 'Ohne Rohstoffe keine Bauteile.' },
             { q: 'Was hat den weltweiten Warenhandel besonders verbilligt?', options: ['genormte Container', 'Pferdefuhrwerke', 'höhere Zölle'], how: 'Container lassen sich rasch umladen.' },
-            { q: 'Warum lassen Firmen oft in anderen Ländern produzieren?', options: ['weil dort die Kosten, etwa Löhne, niedriger sind', 'weil Transport dann gar nichts kostet', 'weil dort niemand einkaufen darf'], how: 'Niedrige Kosten erhöhen den Gewinn.' },
+            { q: 'Warum lassen Firmen oft in anderen Ländern produzieren?', options: ['weil dort die Kosten, etwa Löhne, niedriger sind', 'weil der Transport von dort dann gar nichts kostet', 'weil dort niemand einkaufen darf'], how: 'Niedrige Kosten erhöhen den Gewinn.' },
             { q: 'Ein Gerät kostet 400 €. Davon gehen 3 % als Lohn an die Montage (angenommen). Wie viel Euro sind das?', number: 12, calc: '400 * 3 / 100', unit: '€', how: '1 % sind 4 €, 3 % sind 12 €.' },
           ],
           say: 'Ein Produkt, viele Länder, ungleiche Anteile.',
@@ -218,7 +218,7 @@ export default {
           tasks: [
             { q: 'Welcher Punkt gehört zur Umwelt?', options: ['Ein Fluss wird verschmutzt.', 'Der Staat erhält mehr Steuern.', 'Eine Firma macht Gewinn.'], how: 'Wasser ist Teil der Umwelt.' },
             { q: 'Welche Aussage lässt sich überprüfen?', options: ['Im Werk arbeiten 300 Menschen.', 'Das Werk ist eine Schande.', 'Das Werk ist wunderbar.'], how: 'Zahlen kann man nachprüfen.' },
-            { q: 'Was ist eine Leitfrage?', options: ['die Frage, an der sich die Untersuchung ausrichtet', 'die letzte Frage einer Prüfung', 'eine Frage ohne Bezug zum Thema'], how: 'Sie lenkt die Suche nach Material.' },
+            { q: 'Was ist eine Leitfrage?', options: ['die Frage, an der sich die Untersuchung ausrichtet', 'die allerletzte Frage am Ende einer Prüfung in der Schule', 'eine Frage ohne Bezug zum Thema'], how: 'Sie lenkt die Suche nach Material.' },
             { q: 'Ein Bergwerk schafft 300 Stellen, dafür fallen 80 Stellen in der Fischerei weg. Wie viele Stellen kommen unterm Strich dazu?', number: 220, calc: '300 - 80', how: '300 − 80 = 220' },
           ],
           say: 'Wer viele Seiten prüft, urteilt besser.',

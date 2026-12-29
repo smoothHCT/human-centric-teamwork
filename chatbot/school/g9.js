@@ -21,7 +21,7 @@ export default {
           example: { q: 'Wie entstand der Oberrheingraben?', steps: ['Die Kruste wurde gedehnt und riss ein.', 'Ein langer Streifen sank ab, die Ränder wie Schwarzwald und Vogesen ragen empor.'] },
           tasks: [
             { q: 'Was hat das Norddeutsche Tiefland besonders geprägt?', options: ['Gletscher der Eiszeiten', 'tropische Wirbelstürme', 'aktive Vulkanketten'], how: 'Gletscher aus Skandinavien brachten Gesteinsschutt mit.' },
-            { q: 'Was ist eine Moräne?', options: ['von einem Gletscher abgelagerter Gesteinsschutt', 'ein Vulkankrater mit Wasser', 'ein Riss durch ein Erdbeben'], how: 'Das Eis schiebt und trägt Material.' },
+            { q: 'Was ist eine Moräne?', options: ['von einem Gletscher abgelagerter Gesteinsschutt', 'ein Vulkankrater, der sich mit Wasser gefüllt hat', 'ein Riss durch ein Erdbeben'], how: 'Das Eis schiebt und trägt Material.' },
             { q: 'In welcher Gegend findet man Maare, also wassergefüllte Vulkantrichter?', options: ['Eifel', 'Norddeutsches Wattenmeer', 'Münchner Schotterebene'], how: 'Die Eifel ist ein junges Vulkangebiet.' },
             { q: 'Welches Tal ist ein Grabenbruch?', options: ['Oberrheingraben', 'ein Gletschertal in den Alpen', 'das Wattenmeer'], how: 'Ein Graben sinkt zwischen Bruchlinien ab.' },
           ],
@@ -70,7 +70,7 @@ export default {
           example: { q: 'Warum ist Föhnluft warm und trocken?', steps: ['Sie verliert beim Aufsteigen Wasser als Regen.', 'Beim Absinken erwärmt sie sich stärker, als sie sich beim Aufsteigen abgekühlt hat.'] },
           tasks: [
             { q: 'Welches Wetter bringt ein Hochdruckgebiet im Sommer meist?', options: ['sonniges, trockenes Wetter', 'tagelangen Dauerregen', 'schwere Herbststürme'], how: 'Absinkende Luft löst Wolken auf.' },
-            { q: 'Was ist der Föhn in Bayern?', options: ['ein warmer, trockener Fallwind von den Alpen', 'ein kalter Regen vom Nordmeer', 'ein Wirbelsturm aus den Tropen'], how: 'Er weht von Süden über die Alpen.' },
+            { q: 'Was ist der Föhn in Bayern?', options: ['ein warmer, trockener Fallwind von den Alpen', 'ein kalter Dauerregen, der vom Nordmeer kommt', 'ein Wirbelsturm aus den Tropen'], how: 'Er weht von Süden über die Alpen.' },
             { q: 'Aus welcher Richtung kommt in Deutschland der Wind am häufigsten?', options: ['aus Westen', 'aus Osten', 'aus Norden'], how: 'Wir liegen in der Westwindzone.' },
             { q: 'Föhnluft erwärmt sich beim Absinken um 1 °C je 100 m. Auf 2.500 m hat sie 0 °C. Wie warm ist sie auf 500 m?', number: 20, calc: '0 + (2500 - 500) / 100 * 1', unit: '°C', how: '2.000 m Abstieg sind 20 · 1 °C = 20 °C.' },
           ],
@@ -118,7 +118,7 @@ export default {
           ],
           example: { q: 'Was ist eine Fruchtfolge?', steps: ['Auf einem Feld wachsen nacheinander verschiedene Pflanzen.', 'Das schont den Boden und bremst Schädlinge.'] },
           tasks: [
-            { q: 'Was ist im ökologischen Landbau nicht erlaubt?', options: ['gentechnisch veränderte Pflanzen', 'Mist als Dünger', 'Fruchtfolge'], how: 'Bio-Regeln schließen Gentechnik aus.' },
+            { q: 'Was ist im ökologischen Landbau nicht erlaubt?', options: ['gentechnisch veränderte Pflanzen', 'Mist als Dünger auf den Feldern', 'Fruchtfolge'], how: 'Bio-Regeln schließen Gentechnik aus.' },
             { q: 'Wofür steht die Abkürzung GAP in der EU?', options: ['Gemeinsame Agrarpolitik', 'Globale Ackerbau-Partei', 'Geprüfte Anbau-Pflanze'], how: 'Sie regelt Förderung und Auflagen.' },
             { q: 'Wozu dient eine Fruchtfolge?', options: ['Boden schonen und Schädlinge bremsen', 'jedes Jahr dieselbe Pflanze sichern', 'Felder versiegeln'], how: 'Verschiedene Pflanzen nutzen den Boden verschieden.' },
             { q: 'Ein Feld bringt konventionell 80 dt Weizen je ha, ökologisch 25 % weniger (angenommen). Wie viele dt sind das je ha?', number: 60, calc: '80 * (100 - 25) / 100', unit: 'dt', how: '25 % von 80 sind 20, also 60 dt.' },
@@ -139,7 +139,7 @@ export default {
           example: { q: 'Warum kostet Fleisch viel Ackerfläche?', steps: ['Tiere fressen Futter und verbrauchen den größten Teil der Energie selbst.', 'Aus vielen Futterkalorien werden nur wenige Fleischkalorien.'] },
           tasks: [
             { q: 'Was schützt Ackerboden am Hang vor Erosion?', options: ['quer zum Hang pflügen', 'längs den Hang hinunter pflügen', 'den Boden den Winter über kahl lassen'], how: 'Furchen quer zum Hang bremsen das Wasser.' },
-            { q: 'Was verdichtet den Boden besonders?', options: ['schwere Maschinen auf nassem Boden', 'Regenwürmer', 'tiefe Pflanzenwurzeln'], how: 'Hohlräume werden zusammengedrückt.' },
+            { q: 'Was verdichtet den Boden besonders?', options: ['schwere Maschinen auf nassem Boden', 'viele Regenwürmer in der oberen Erde', 'tiefe Pflanzenwurzeln'], how: 'Hohlräume werden zusammengedrückt.' },
             { q: 'Welche Aussage zum Welthunger stimmt?', options: ['Hunger hat oft mit Armut und Konflikten zu tun.', 'Auf der Erde wird gar keine Nahrung mehr erzeugt.', 'Hunger entsteht nur durch Kälte.'], how: 'Wer kein Geld hat, kann auch vorhandene Nahrung nicht kaufen.' },
             { q: 'Für 1 kg Fleisch braucht man in einem Beispiel 4 kg Futter. Wie viele kg Futter sind es für 25 kg Fleisch?', number: 100, calc: '25 * 4', unit: 'kg', how: '25 · 4 kg = 100 kg' },
           ],
@@ -167,7 +167,7 @@ export default {
           ],
           example: { q: 'Eine Familie zieht aus München in ein Dorf und arbeitet weiter in der Stadt. Was folgt?', steps: ['Im Dorf wird neu gebaut, Fläche wird verbraucht.', 'Es entsteht zusätzlicher Pendelverkehr.'] },
           tasks: [
-            { q: 'Was ist Suburbanisierung?', options: ['Wegzug von Menschen und Betrieben aus der Stadt ins Umland', 'Zuzug vom Land in die Innenstadt', 'Abriss aller Vororte'], how: 'Suburb heißt Vorort.' },
+            { q: 'Was ist Suburbanisierung?', options: ['Wegzug von Menschen und Betrieben aus der Stadt ins Umland', 'Zuzug von Menschen und Betrieben vom Land in die Innenstadt', 'Abriss aller Vororte'], how: 'Suburb heißt Vorort.' },
             { q: 'Welches ist eine typische Folge der Suburbanisierung?', options: ['mehr Pendelverkehr', 'weniger Flächenverbrauch', 'leere Straßen im Berufsverkehr'], how: 'Wohnort und Arbeitsplatz liegen weiter auseinander.' },
             { q: 'Welche Einrichtung findet man eher in einer Großstadt als in einem Dorf?', options: ['eine Universitätsklinik', 'einen Briefkasten', 'eine Bushaltestelle'], how: 'Sie braucht ein großes Einzugsgebiet.' },
             { q: 'Ein neues Wohngebiet ist 6 ha groß. Wie viele Quadratmeter sind das?', number: 60000, calc: '6 * 10000', unit: 'm²', how: '1 ha = 10.000 m²' },
@@ -187,7 +187,7 @@ export default {
           ],
           example: { q: 'Was bedeutet Nachverdichtung?', steps: ['In bestehenden Vierteln wird zusätzlich gebaut, etwa durch Aufstocken.', 'So wird weniger neue Fläche verbraucht.'] },
           tasks: [
-            { q: 'Was ist ein Kennzeichen von Gentrifizierung?', options: ['steigende Mieten in einem aufgewerteten Viertel', 'sinkende Mieten in verfallenden Häusern', 'der Bau eines Tagebaus'], how: 'Zahlungskräftige ziehen zu.' },
+            { q: 'Was ist ein Kennzeichen von Gentrifizierung?', options: ['steigende Mieten in einem aufgewerteten Viertel', 'sinkende Mieten in langsam verfallenden Häusern', 'der Bau eines Tagebaus'], how: 'Zahlungskräftige ziehen zu.' },
             { q: 'Welche Maßnahme spart Fläche?', options: ['ein Haus um ein Stockwerk aufstocken', 'Einfamilienhäuser auf der grünen Wiese bauen', 'einen ebenerdigen Großparkplatz anlegen'], how: 'Es wird kein neuer Boden bebaut.' },
             { q: 'Welche drei Bereiche gehören zur Nachhaltigkeit?', options: ['Umwelt, Soziales, Wirtschaft', 'Werbung, Mode, Sport', 'Norden, Süden, Westen'], how: 'Alle drei sollen zusammenpassen.' },
             { q: 'Eine Miete von 600 € steigt um 15 %. Wie hoch ist sie dann?', number: 690, calc: '600 * (100 + 15) / 100', unit: '€', how: '15 % von 600 sind 90, also 690 €.' },
@@ -216,10 +216,10 @@ export default {
           ],
           example: { q: '700 Geburten, 900 Sterbefälle, 500 Zuzüge, 100 Fortzüge. Wächst die Stadt?', steps: ['Natürlich: 700 − 900 = −200', 'Wanderung: 500 − 100 = +400, zusammen +200'] },
           tasks: [
-            { q: 'Was zeigt eine Bevölkerungspyramide?', options: ['den Aufbau nach Alter und Geschlecht', 'die Höhe der Gebäude', 'die Lage der Städte'], how: 'Unten die Jungen, oben die Alten.' },
+            { q: 'Was zeigt eine Bevölkerungspyramide?', options: ['den Aufbau nach Alter und Geschlecht', 'die Höhe aller Gebäude in einer Stadt', 'die Lage der Städte'], how: 'Unten die Jungen, oben die Alten.' },
             { q: 'Eine Pyramide hat eine sehr breite Basis. Was bedeutet das?', options: ['Es gibt viele Kinder.', 'Es gibt fast nur alte Menschen.', 'Es gibt mehr Fortzüge als Menschen.'], how: 'Die Basis steht für die jüngsten Jahrgänge.' },
             { q: 'Ein Ort hat 120 Geburten, 90 Sterbefälle, 40 Zuzüge und 85 Fortzüge in einem Jahr. Wie groß ist die Änderung der Einwohnerzahl? Schreibe eine Abnahme mit Minus.', number: -15, calc: '120 - 90 + 40 - 85', how: '+30 natürlich und −45 durch Wanderung: −15' },
-            { q: 'Was ist eine Folge einer alternden Gesellschaft?', options: ['Weniger Erwerbstätige stehen mehr Rentnern gegenüber.', 'Es werden viel mehr Grundschulen gebraucht.', 'Niemand braucht mehr Pflege.'], how: 'Das belastet Renten und Pflege.' },
+            { q: 'Was ist eine Folge einer alternden Gesellschaft?', options: ['Weniger Erwerbstätige stehen mehr Rentnern gegenüber.', 'Es werden viel mehr Grundschulen und Kindergärten gebraucht.', 'Niemand braucht mehr Pflege.'], how: 'Das belastet Renten und Pflege.' },
           ],
           say: 'Geburten, Sterbefälle und Wanderung bestimmen die Zahl.',
           recall: { q: 'Was zeigt die Bevölkerungspyramide?', a: 'Den Altersaufbau nach Geschlecht.' },
@@ -237,8 +237,8 @@ export default {
           example: { q: 'Eine Ärztin zieht wegen besserer Arbeit ins Ausland. Was bedeutet das für ihr Land?', steps: ['Dort fehlt eine Fachkraft.', 'Man spricht von Abwanderung kluger Köpfe (Brain Drain).'] },
           tasks: [
             { q: 'Welches ist ein Push-Faktor?', options: ['Krieg in der Heimat', 'gute Löhne im Zielland', 'gute Universitäten im Zielland'], how: 'Push heißt wegdrücken.' },
-            { q: 'Welches ist ein Pull-Faktor?', options: ['viele freie Arbeitsplätze im Zielland', 'Dürre in der Heimat', 'Verfolgung in der Heimat'], how: 'Pull heißt anziehen.' },
-            { q: 'Was ist Brain Drain?', options: ['die Abwanderung gut ausgebildeter Menschen', 'ein Abwasserkanal', 'die Zuwanderung von Urlaubsgästen'], how: 'Dem Herkunftsland fehlen dann Fachkräfte.' },
+            { q: 'Welches ist ein Pull-Faktor?', options: ['viele freie Arbeitsplätze im Zielland', 'eine lange Dürre in der eigenen Heimat', 'Verfolgung in der Heimat'], how: 'Pull heißt anziehen.' },
+            { q: 'Was ist Brain Drain?', options: ['die Abwanderung gut ausgebildeter Menschen', 'ein Abwasserkanal', 'die Zuwanderung von Gästen, die Urlaub machen'], how: 'Dem Herkunftsland fehlen dann Fachkräfte.' },
             { q: 'Welche Maßnahme soll Familien mit Kindern unterstützen?', options: ['mehr Plätze in der Kinderbetreuung', 'höhere Gebühren für Kitas', 'kürzere Öffnungszeiten der Schulen'], how: 'So lassen sich Beruf und Familie besser verbinden.' },
           ],
           say: 'Menschen wandern, weil etwas drückt oder etwas zieht.',
@@ -314,7 +314,7 @@ export default {
           ],
           example: { q: 'Ein Supermarkt soll am Ortsrand entstehen. Wer ist betroffen?', steps: ['Kundschaft, Anwohner, Geschäfte in der Ortsmitte, Landwirte.', 'Jede Gruppe hat eigene Gründe.'] },
           tasks: [
-            { q: 'Was regelt ein Bebauungsplan?', options: ['was in einem Gebiet wie gebaut werden darf', 'wann die Schulferien beginnen', 'wie hoch die Zölle sind'], how: 'Er legt zum Beispiel Höhe und Nutzung fest.' },
+            { q: 'Was regelt ein Bebauungsplan?', options: ['was in einem Gebiet wie gebaut werden darf', 'wann im Land die Schulferien beginnen und enden', 'wie hoch die Zölle sind'], how: 'Er legt zum Beispiel Höhe und Nutzung fest.' },
             { q: 'Wie heißt in Bayern die Abstimmung der Bürgerschaft über eine Gemeindefrage?', options: ['Bürgerentscheid', 'Bundestagswahl', 'Europawahl'], how: 'Davor steht meist ein Bürgerbegehren mit Unterschriften.' },
             { q: 'Wer könnte durch einen Supermarkt am Ortsrand Kundschaft verlieren?', options: ['Läden in der Ortsmitte', 'die Feuerwehr', 'die Grundschule'], how: 'Kaufkraft wandert an den Rand.' },
             { q: 'Was gehört zu einer guten Untersuchung eines Vorhabens?', options: ['auch Alternativen prüfen', 'nur Befürworter befragen', 'das Ergebnis vorher festlegen'], how: 'So wird das Urteil fair.' },

@@ -1,7 +1,7 @@
 // The tab "Lesen": a photo (camera.js) or a file (docx.js). Its start page, the
 // translating of a file part by part, and the list of what is done. Everything
 // stays on the phone: the list in localStorage, the files in IndexedDB.
-import { enter, still, h, icon, head, topBar, sky, row, card, toggle, badge } from './ui.js';
+import { enter, glide, still, h, icon, head, topBar, sky, row, card, toggle, badge } from './ui.js';
 import { german } from './languages.js';
 import { numbers } from './checks.js';
 import { createCamera, readingLanguages, languagePair, appear, vanish } from './camera.js';
@@ -123,6 +123,9 @@ export function createReading(ctx) {
   // lies below stays on the screen until it is covered.
   const screens = { start, camera: camera.el, doc: docView };
   let covering = 0; // the timer that clears away what is covered
+  let fades = []; // the start page and the tabs, gone before what comes over them
+  const tabsBar = () => el.parentElement?.querySelector(':scope > .tr-tabs');
+  const unfade = () => fades.splice(0).forEach((fade) => fade.cancel());
 
   function setView(next) {
     const from = view;
@@ -141,15 +144,22 @@ export function createReading(ctx) {
       if (from === 'camera') camera.stop();
       screens[from].hidden = true;
     };
+    unfade();
     if (next === 'start') {
       start.hidden = false;
-      // The last picture stays in the camera while it sinks away.
+      // The last picture stays in the camera while it sinks away. The page
+      // comes once that is gone, so that the two are not read through each other.
       if (from === 'camera') camera.stop();
-      vanish(screens[from], from === 'camera' ? { y: 70, time: 300 } : { x: 56, time: 280 }, () => { screens[from].hidden = true; });
+      enter(start, { y: 0, delay: 130, time: 240 });
+      enter(tabsBar(), { y: 20, delay: 130 });
+      vanish(screens[from], from === 'camera' ? { y: 70, time: 140 } : { x: 56, time: 140 }, () => { screens[from].hidden = true; });
       return;
     }
     // The camera rises over everything, a file comes from the right.
-    appear(screens[next], next === 'camera' ? { y: 70, time: 400 } : { x: 56, y: 0, time: 360 });
+    if (from === 'start' && !still(el) && start.animate) {
+      fades = [start, tabsBar()].filter(Boolean).map((part) => part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' }));
+    }
+    appear(screens[next], next === 'camera' ? { y: 70, time: 400, delay: 80 } : { x: 56, y: 0, time: 360, delay: 80 });
     covering = setTimeout(() => {
       if (view !== next) return;
       if (from !== 'start') gone();
@@ -374,7 +384,31 @@ export function createReading(ctx) {
     const total = current.parts.length;
     // What appears on a screen that is already there fades in.
     const live = parts.state !== '';
-    if (status.hidden && state !== 'ready' && live) { enter(bar, { y: 0 }); enter(status); }
+    const scroll = bar.parentElement;
+    // The question how to translate goes where it was; then comes the rest.
+    if (parts.state === 'ready' && state !== 'ready' && !still(docView)) {
+      const old = h('div', { class: 'tr-was', 'aria-hidden': 'true' }, [...setup.children].map((child) => child.cloneNode(true)));
+      for (const node of old.querySelectorAll('[data-do], [data-side], [aria-label]')) {
+        for (const name of ['data-do', 'data-side', 'aria-label']) node.removeAttribute(name);
+      }
+      old.inert = true;
+      old.style.cssText = `top:${setup.offsetTop}px;left:${setup.offsetLeft}px;width:${setup.offsetWidth}px`;
+      scroll.append(old);
+      old.animate([{ opacity: 1, translate: '0px 0px' }, { opacity: 0, translate: '0px -8px' }], { duration: 120, fill: 'forwards' })
+        .finished.finally(() => old.remove());
+      parts.clear = performance.now() + 100;
+    }
+    const wait = () => Math.max(0, (parts?.clear ?? 0) - performance.now());
+    // The checks come in above the translation: it makes room softly.
+    if (live) glide([pairs], () => paint(current, live, wait));
+    else paint(current, live, wait);
+  }
+
+  function paint(current, live, wait) {
+    const { bar, status, setup, checks, pairs, more, foot, actions } = parts;
+    const { state, next } = current;
+    const total = current.parts.length;
+    if (status.hidden && state !== 'ready' && live) { enter(bar, { y: 0, delay: wait() }); enter(status, { delay: wait() }); }
     bar.hidden = status.hidden = state === 'ready';
     bar.firstElementChild.style.scale = `${next / total} 1`;
     bar.setAttribute('aria-valuemax', total);
@@ -412,10 +446,10 @@ export function createReading(ctx) {
           check.has && !check.ok && h('span', { class: 'tr-numbers bad' }, icon('warn', 16),
             `Zahl weicht ab: ${check.missing.join(' ') || '–'} → ${check.extra.join(' ') || 'fehlt'}`));
         pairs.append(made);
-        if (live) enter(made, { y: 10, delay: Math.min(added++ * 40, 400) });
+        if (live) enter(made, { y: 10, delay: wait() + Math.min(added++ * 40, 400) });
       }
     }
-    if (live && pairs.hidden && pairs.childElementCount) enter(pairs, { y: 0 });
+    if (live && pairs.hidden && pairs.childElementCount) enter(pairs, { y: 0, delay: wait() });
     pairs.hidden = !pairs.childElementCount;
     more.hidden = parts.count <= SHOWN;
     more.textContent = more.hidden ? '' : `${parts.count - SHOWN} weitere Absätze stehen in der gespeicherten Datei.`;
@@ -426,7 +460,7 @@ export function createReading(ctx) {
         : state === 'done' && parts.numbers && h('span', { class: 'tr-numbers ok' }, icon('check', 16), 'Zahlen gleich'),
       current.missed.size > 0 && h('p', { class: 'tr-note' }, `Nicht angekommen: ${[...current.missed].slice(0, 5).join(', ')}`),
     ].filter(Boolean));
-    if (live && unchecked && checks.childElementCount) enter(checks, { y: 6 });
+    if (live && unchecked && checks.childElementCount) enter(checks, { y: 6, delay: wait() });
 
     if (parts.state !== state) {
       parts.state = state;
@@ -446,7 +480,7 @@ export function createReading(ctx) {
         state === 'done' && action('share', 'share', 'Teilen', () => hand(current, 'tr.sharefile')),
       ].filter(Boolean));
       actions.hidden = !actions.childElementCount;
-      if (live) { enter(foot, { y: 8 }); enter(actions, { y: 8 }); }
+      if (live) { enter(foot, { y: 8, delay: wait() }); enter(actions, { y: 8, delay: wait() }); }
     }
   }
 
@@ -503,6 +537,7 @@ export function createReading(ctx) {
     },
     hide() {
       clearTimeout(covering);
+      unfade();
       for (const [name, screen] of Object.entries(screens)) if (name !== view) screen.hidden = true;
       camera.stop();
       ctx.bridge.hush();

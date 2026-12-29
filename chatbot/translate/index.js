@@ -141,7 +141,8 @@ export function createTranslator(app) {
       // another tab, or at once when the translator closes.
       hide(closing) {
         clearTimeout(leaving);
-        if (closing || still(root)) app.chat?.show(false);
+        // (Closing, the chat is seen at once: then it changes softly.)
+        if (closing || still(root)) app.chat?.show(false, closing && !still(root));
         else leaving = setTimeout(() => app.chat?.show(false), 360);
       },
       back() {
@@ -162,13 +163,13 @@ export function createTranslator(app) {
     return { screens, speaking: screens.speak, panels, tabs, mark, current: null };
   }
 
-  // The old screen fades where it stood while the new one comes.
+  // The old screen is gone before the new one comes: never both to be read.
   function fadeAway(el, top, height) {
     if (!height || still(root)) return;
     el.classList.add('tr-leaving');
     el.style.top = `${top}px`;
     el.style.height = `${height}px`;
-    el.leaving = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' });
+    el.leaving = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: 'linear', fill: 'forwards' });
     el.leaving.onfinish = () => stay(el);
   }
 
@@ -203,9 +204,9 @@ export function createTranslator(app) {
       next.show();
       // Head and sky stay put; what is under them comes from the side its tab
       // is on. Out of the chat, the whole screen blends in.
-      if (last === parts.screens.ask) enter(next.el, { y: 0 });
+      if (last === parts.screens.ask) enter(next.el, { y: 0, delay: 100 });
       else if (last && names[to] !== 'ask') {
-        next.el.querySelectorAll('.tr-head ~ *').forEach((part) => enter(part, { x: to > from ? 36 : -36, y: 0, delay: 60 }));
+        next.el.querySelectorAll('.tr-head ~ *').forEach((part) => enter(part, { x: to > from ? 36 : -36, y: 0, delay: 100 }));
       }
       // The bright pill stretches while it travels to its tab.
       if (from >= 0 && !still(root)) {

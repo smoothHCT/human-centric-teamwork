@@ -28,6 +28,9 @@ export const button = (textContent, onClick, className = '') => {
 export function createCourse(app, host) {
   const { memory, messages, bar } = app;
   const lessons = () => memory.lessons();
+  bar.addEventListener('click', (event) => {
+    if (event.detail > 1) event.stopImmediatePropagation();
+  }, true);
 
   // The big buttons under a screen. „Fertig“ is always among them, and never
   // smaller than the one that goes on.

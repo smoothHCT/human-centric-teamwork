@@ -151,7 +151,7 @@ export default {
             ],
           },
           tasks: [
-            { q: 'Wann entsteht in einer Spule eine Induktionsspannung?', options: ['Wenn ein Magnet in die Spule hinein oder aus ihr heraus bewegt wird', 'Wenn ein Magnet ruhig in der ruhenden Spule liegt', 'Wenn die Spule ohne Magnet ruhig auf dem Tisch liegt'], how: 'Das Magnetfeld durch die Spule muss sich ändern.' },
+            { q: 'Wann entsteht in einer Spule eine Induktionsspannung?', options: ['Wenn ein Magnet in die Spule hinein oder aus ihr heraus bewegt wird', 'Wenn ein starker Magnet längere Zeit ganz ruhig in der ruhenden Spule liegt', 'Wenn die Spule ohne Magnet ruhig auf dem Tisch liegt'], how: 'Das Magnetfeld durch die Spule muss sich ändern.' },
             { q: 'Ein Magnet wird in eine Spule geschoben. Wodurch wird die Induktionsspannung größer?', options: ['Den Magneten schneller bewegen', 'Den Magneten langsamer bewegen', 'Eine Spule mit weniger Windungen nehmen'], how: 'Schnellere Änderung des Magnetfelds ergibt eine größere Spannung.' },
             { q: 'Welche Energieumwandlung leistet ein Generator?', options: ['Bewegungsenergie wird zu elektrischer Energie', 'Elektrische Energie wird zu Bewegungsenergie', 'Der Magnet wird verbraucht und zu elektrischer Energie'], how: 'Der Generator muss angetrieben werden; der Magnet wird dabei nicht verbraucht.' },
             { q: 'Ein Generator nimmt 5.000 J mechanische Energie auf und gibt 4.500 J elektrische Energie ab. Wie groß ist der Wirkungsgrad in Prozent?', number: 90, calc: '4500 / 5000 * 100', unit: '%', how: '4.500 J : 5.000 J = 0,9 = 90 %.' },
@@ -181,7 +181,7 @@ export default {
           tasks: [
             { q: 'Idealer Transformator: N1 = 600, N2 = 30, U1 = 230 V. Wie groß ist U2 in Volt?', number: 11.5, calc: '230 * 30 / 600', unit: 'V', how: 'U2 = U1 · N2 : N1 = 230 V · 30 : 600 = 11,5 V.' },
             { q: 'Idealer Transformator: U1 = 230 V, I1 = 0,2 A, U2 = 23 V. Wie groß ist I2 in Ampere?', number: 2, calc: '230 * 0.2 / 23', unit: 'A', how: 'I2 = U1 · I1 : U2 = 230 · 0,2 : 23 A = 2 A.' },
-            { q: 'Warum arbeitet ein Transformator nicht mit gleichbleibender Gleichspannung?', options: ['Das Magnetfeld ändert sich nicht, also wird nichts induziert', 'Gleichstrom erzeugt überhaupt kein Magnetfeld', 'Der Eisenkern leitet den Gleichstrom zur Erde ab'], how: 'Induktion braucht ein veränderliches Magnetfeld.' },
+            { q: 'Warum arbeitet ein Transformator nicht mit gleichbleibender Gleichspannung?', options: ['Das Magnetfeld ändert sich nicht, also wird nichts induziert', 'Gleichstrom erzeugt in einer Spule überhaupt kein eigenes Magnetfeld', 'Der Eisenkern leitet den Gleichstrom zur Erde ab'], how: 'Induktion braucht ein veränderliches Magnetfeld.' },
             { q: 'Eine Leitung hat 10 Ω. Wie viel Watt gehen in ihr bei 5 A als Wärme verloren? (P = R · I²)', number: 250, calc: '10 * 5 ** 2', unit: 'W', how: 'P = 10 Ω · (5 A)² = 250 W.' },
             { q: 'Dieselbe Leistung wird mit zehnfacher Spannung über dieselbe Leitung übertragen. Wie ändert sich der Leistungsverlust in der Leitung?', options: ['Er sinkt auf ein Hundertstel', 'Er sinkt auf ein Zehntel', 'Er wird zehnmal so groß'], how: 'Der Strom sinkt auf ein Zehntel, und der Verlust R · I² geht mit dem Quadrat.' },
           ],
@@ -218,7 +218,7 @@ export default {
             { q: 'Warum sinkt die Klemmenspannung der Autobatterie, während der Anlasser läuft?', options: ['Der große Strom bewirkt am Innenwiderstand einen großen Spannungsabfall', 'Bei großem Strom verschwindet der Innenwiderstand der Batterie', 'Der Anlasser gibt zusätzliche Spannung an die Batterie ab'], how: 'U = U0 − Ri · I: Je größer I, desto kleiner die Klemmenspannung.' },
             { q: 'Ein Strommesser mit RM = 90 Ω misst bis 10 mA. Er soll bis 100 mA messen. Welcher Parallelwiderstand in Ohm ist nötig?', number: 10, calc: '90 / (100 / 10 - 1)', unit: 'Ω', how: 'n = 10; Parallelwiderstand = RM : (n − 1) = 90 Ω : 9 = 10 Ω.' },
             { q: 'Ein Spannungsmesser mit RM = 5.000 Ω misst bis 10 V. Welchen Vorwiderstand in Ohm braucht er für den Messbereich bis 50 V?', number: 20000, calc: '(50 / 10 - 1) * 5000', unit: 'Ω', how: 'n = 5; Vorwiderstand = (5 − 1) · 5.000 Ω = 20.000 Ω.' },
-            { q: 'Wie groß ist die Klemmenspannung einer Quelle, wenn gar kein Strom fließt (Leerlauf)?', options: ['So groß wie die Leerlaufspannung U0', 'Genau null Volt', 'Halb so groß wie U0'], how: 'Ohne Strom fällt am Innenwiderstand keine Spannung ab.' },
+            { q: 'Wie groß ist die Klemmenspannung einer Quelle, wenn gar kein Strom fließt (Leerlauf)?', options: ['So groß wie U0', 'Genau null Volt', 'Halb so groß wie U0'], how: 'Ohne Strom fällt am Innenwiderstand keine Spannung ab.' },
           ],
           say: 'Unter Last bleibt ein Teil der Spannung im Inneren der Quelle.',
           recall: { q: 'Wie groß ist die Klemmenspannung, wenn der Strom I fließt?', a: 'U = U0 − Ri · I.' },
@@ -244,9 +244,9 @@ export default {
           tasks: [
             { q: 'Ein Südpol wird auf eine kurzgeschlossene Spule zubewegt. Welcher Pol entsteht an der zugewandten Seite der Spule?', options: ['Ein Südpol, der den Magneten abstößt', 'Ein Nordpol, der den Magneten anzieht', 'Keiner, weil die Spule keine Batterie hat'], how: 'Die Ursache ist das Annähern, also wirkt die Spule abstoßend.' },
             { q: 'Ein Magnet fällt auf einen geschlossenen Aluminiumring zu. Wie wirkt der Ring auf den Magneten?', options: ['Er bremst ihn', 'Er beschleunigt ihn zusätzlich', 'Gar nicht, weil Aluminium nicht magnetisch ist'], how: 'Im Ring wird ein Strom induziert, der der Annäherung entgegenwirkt.' },
-            { q: 'Warum besteht der Eisenkern eines Transformators aus vielen voneinander isolierten Blechen?', options: ['So entstehen weniger Wirbelströme und weniger Verlustwärme', 'So werden die Wirbelströme besonders groß', 'So geht kein Magnetfeld mehr durch den Kern'], how: 'Die Isolierschichten unterbrechen die Wege der Wirbelströme.' },
+            { q: 'Warum besteht der Eisenkern eines Transformators aus vielen voneinander isolierten Blechen?', options: ['So entstehen weniger Wirbelströme und weniger Verlustwärme', 'So werden die Wirbelströme besonders groß und heizen den Kern', 'So geht kein Magnetfeld mehr durch den Kern'], how: 'Die Isolierschichten unterbrechen die Wege der Wirbelströme.' },
             { q: 'Aus welchem Grundsatz folgt die Lenz’sche Regel?', options: ['Aus der Energieerhaltung', 'Aus dem Ohm’schen Gesetz', 'Aus der Erhaltung der Masse'], how: 'Würde der Induktionsstrom seine Ursache verstärken, entstünde Energie aus nichts.' },
-            { q: 'Wo werden Wirbelströme absichtlich genutzt?', options: ['In verschleißfreien Bremsen von Zügen und Lastwagen', 'In der Kunststoffhülle von Kabeln', 'Im chemischen Speicher einer Batterie'], how: 'In einer bewegten Metallscheibe oder Schiene bremsen die Wirbelströme ohne Berührung.' },
+            { q: 'Wo werden Wirbelströme absichtlich genutzt?', options: ['In verschleißfreien Bremsen von Zügen und Lastwagen', 'In der Kunststoffhülle, die elektrische Kabel außen umgibt', 'Im chemischen Speicher einer Batterie'], how: 'In einer bewegten Metallscheibe oder Schiene bremsen die Wirbelströme ohne Berührung.' },
           ],
           say: 'Induktion wehrt sich immer gegen ihre Ursache.',
           recall: { q: 'Was sagt die Lenz’sche Regel?', a: 'Der Induktionsstrom wirkt seiner Ursache entgegen.' },

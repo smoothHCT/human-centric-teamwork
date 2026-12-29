@@ -57,7 +57,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
 
   if (await page.isVisible('#reset')) await page.click('#reset'); await page.waitForTimeout(300);
   await page.click('#idea-day'); await idle(); await page.waitForTimeout(300);
-  check('a suggestion sends its words', /Wie war dein Tag/.test(await page.locator('.message.user').last().textContent()));
+  check('a suggestion sends its words', /Ich erzähl dir von meinem Tag/.test(await page.locator('.message.user').last().textContent()));
   if (await page.isVisible('#reset')) await page.click('#reset'); await page.waitForTimeout(300);
   let chooser = page.waitForEvent('filechooser', { timeout: 3000 });
   await page.click('#talk-attach');

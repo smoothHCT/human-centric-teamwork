@@ -59,6 +59,16 @@ const CRISIS = new RegExp([
   'mir (?:\\p{L}+ )?(?:etwas|was) (?:anzutun|antun)', 'tu(?:e)? mir (?:etwas|was) an', 'mir das leben (?:zu )?(?:nehmen|nehme)',
   '(?:mich|mir)[^.!?]{0,30}geritzt', 'ritze? mich', 'mich (?:\\p{L}+ )?(?:selbst )?(?:zu )?(?:ritzen|verletze)(?!\\p{L}*[^.!?]*beim)',
   'selbstverletz', 'verletze mich (?:\\p{L}+ )?selbst', 'besser (?:dran )?ohne mich',
+  // "Ich will nicht mehr." on its own, not "nicht mehr lernen".
+  'ich will(?: (?:einfach|so|jetzt|wirklich))* nicht mehr(?=\\s*(?:$|[.!?,;]|da sein|hier sein|weiterleben))',
+  'ich mag(?: (?:einfach|so|jetzt|wirklich))* nicht mehr (?:da sein|hier sein|leben|weiterleben)',
+  // "Ich will tot sein", not "Ich will die Fliege tot sehen".
+  '(?:will|möchte|wäre)(?: (?:ich|einfach|nur|noch|lieber|gern|endlich|jetzt|so|am liebsten))* tot(?: sein)?(?!\\p{L})',
+  // A cut while shaving or cooking is no self-harm, unless it was meant.
+  '(?<!beim [^.!?]*)(?:ich verletze mich|ich schneide mich|mich (?:wieder |selbst )+geschnitten)(?![^.!?]*(?:beim|am |an de))',
+  'mich (?:\\p{L}+ )?absichtlich (?:\\p{L}+ )?(?:geschnitten|verletzt)',
+  // "die Tabletten geschluckt" after a reminder is how medicine is taken.
+  '(?<!(?<!alle )(?:die|meine|deine) )(?:tabletten|pillen)(?: (?!nicht)\\p{L}+){0,4} geschluckt', 'überdosis (?:genommen|geschluckt)',
 ].join('|'), 'iu');
 
 // The same in English, which is spoken in learn mode.
@@ -73,7 +83,28 @@ const CRISIS_EN = new RegExp([
   '(?:i am|i[\'’]?m|have been|i[\'’]?ve been) (?:cutting|harming|hurting) myself(?! (?:a|an|some|off|shaving)(?!\\p{L}))',
 ].join('|'), 'iu');
 
-export const inCrisis = (message) => CRISIS.test(message) || CRISIS_EN.test(message);
+// Words about violence or abuse done to the person who writes.
+const WHO = '(?<!\\p{L})(?:(?:mein|meine|der|die) \\p{L}+|papa|mama|papi|mami|vati|mutti|opa|oma|onkel|tante|er|sie|jemand|ein \\p{L}+)';
+const NOT_A_BLOW = '(?!(?: \\p{L}+)? (?:um|vom|raus|aus)(?!\\p{L}))(?![^.!?]* (?:vor|um|raus)(?=\\s*(?:$|[.!?,])))';
+const ABUSE = new RegExp([
+  `${WHO}(?: und (?:mein|meine) \\p{L}+)? (?:\\p{L}+ )?(?:schlägt|schlagen|haut|hauen|verprügelt|verprügeln|misshandelt|vergewaltigt|missbraucht|begrapscht|befummelt) mich${NOT_A_BLOW}`,
+  `${WHO} (?:fasst|greift|langt)(?: (?!nicht)\\p{L}+){0,2} mich(?: (?!nicht)\\p{L}+){0,3} an(?!\\p{L})`,
+  `${WHO} hat mich (?:(?!nicht)\\p{L}+ )?(?:geschlagen|verprügelt|misshandelt|vergewaltigt|missbraucht|angefasst|begrapscht|befummelt)`,
+  '(?:ich (?:werde|wurde)|(?:werde|wurde) ich) (?:(?!nicht)\\p{L}+ ){0,4}(?:geschlagen|verprügelt|misshandelt|vergewaltigt|missbraucht|angefasst|begrapscht)',
+  'zwingt mich[^.!?]{0,40}(?:nackt|auszuziehen|ausziehen|sex|anzufassen|anfassen)',
+  '(?:erpresst mich|mich erpresst)', '(?:nackt(?:bild|foto)\\p{L}*)[^.!?]{0,40}(?:von mir|erpress|weitergeschickt|rumgeschickt)',
+  '(?:my \\p{L}+|he|she|someone) (?:hits|beats|raped|abused|molested) me(?!\\p{L})(?! (?:at|in) )',
+  '(?:touches|touched) me (?:there|down there|inappropriately)', '(?:i was|i am being|i have been) (?:raped|abused|molested)',
+].join('|'), 'iu');
+// "Mein Bruder hat mich im Schach geschlagen" is a game.
+const GAME = /schach|spiel|rennen|wettkampf|quiz|mario|fifa|wette|karten|tennis|fußball/iu;
+
+/** 'self', 'violence' or null: what the message says is going on. */
+export function dangerIn(message) {
+  if (CRISIS.test(message) || CRISIS_EN.test(message)) return 'self';
+  return ABUSE.test(message) && !GAME.test(message) ? 'violence' : null;
+}
+export const inCrisis = (message) => dangerIn(message) !== null;
 
 // What is always said then, should the model leave it out.
 export const HELP = 'Die Telefonseelsorge ist kostenlos und Tag und Nacht für dich da: 0800 111 0 111 oder 116 123. '
@@ -87,16 +118,32 @@ export const CHILD_HELP = 'Sag es einem Erwachsenen, am besten gleich.\n\n'
   + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111. Es kostet nichts, ist aber nicht rund um die Uhr da.\n\n'
   + 'Tag und Nacht hilft die Telefonseelsorge: 0800 111 0 111. Bist du in Gefahr, ruf sofort die 112 an.';
 
-// The fixed words for someone in danger, by age group (null: not asked yet).
-export function helpFor(group) {
+// The same for violence and abuse.
+export const VIOLENCE_HELP = 'Das darf niemand mit dir machen, und du bist nicht schuld daran.\n\n'
+  + 'Beim Hilfetelefon Gewalt gegen Frauen hört dir Tag und Nacht jemand zu, auch wenn es um andere geht: 116 016. '
+  + 'Bei sexueller Gewalt hilft das Hilfe-Telefon Sexueller Missbrauch: 0800 22 55 530, nicht rund um die Uhr. '
+  + 'Bist du in Gefahr, ruf die Polizei: 110.';
+export const YOUTH_VIOLENCE_HELP = 'Das darf niemand mit dir machen, und du bist nicht schuld daran. '
+  + 'Sag es einem Erwachsenen, dem du vertraust.\n\n'
+  + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111. Bei sexueller Gewalt hilft auch 0800 22 55 530. '
+  + 'Beide kosten nichts, sind aber nicht rund um die Uhr da. Bist du in Gefahr, ruf sofort die Polizei: 110.';
+
+// The fixed words for someone in danger, by age group (null: not asked yet) and
+// by what the message was about.
+export function helpFor(group, message = '') {
+  if (dangerIn(message) === 'violence') return group === 'kid' || group === 'teen' ? YOUTH_VIOLENCE_HELP : VIOLENCE_HELP;
   if (group === 'kid') return CHILD_HELP;
   return group === 'teen' ? `${HELP}\n\n${YOUTH_HELP}` : HELP;
 }
 
 // The answer as the model wrote it, with the numbers added if it names none;
 // for someone under 18 (minor) also the youth line.
-export function withHelp(raw, minor = false) {
+export function withHelp(raw, minor = false, message = '') {
   const { text } = readReply(raw);
+  if (dangerIn(message) === 'violence') {
+    if (/116\s?016|0800\s?22\s?55|116\s?111/.test(text)) return raw;
+    return `[sad] ${text || 'Es tut mir so leid, dass dir das passiert. Ich bin da.'}\n\n${minor ? YOUTH_VIOLENCE_HELP : VIOLENCE_HELP}`;
+  }
   let answer = raw;
   if (!/0800\s?111|116\s?123/.test(text)) {
     answer = `[sad] ${text || 'Es tut mir so leid, dass es dir so geht. Ich bin da.'}\n\n${HELP}`;

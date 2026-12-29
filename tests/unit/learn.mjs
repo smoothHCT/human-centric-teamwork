@@ -154,7 +154,7 @@ assert.ok(end.good.includes('Can I have a coffee, please?'));
 assert.equal(end.tip.id, 'cost');
 assert.deepEqual(end.cards.map((c) => c.en), ['How much does it cost?', 'Do you have cake?']);
 end = summary(cafe, ['hi', 'tea please', 'yes', 'ich weiß nicht', 'bye']);
-assert.ok(end.good.includes('4-mal'), end.good);
+assert.ok(end.good.includes('3-mal'), end.good); // ("yes" alone is only a nod)
 assert.equal(end.tip, null);
 assert.equal(end.cards.length, 2);
 assert.ok(summary(cafe, ['hello']).good.includes('Anfang'));

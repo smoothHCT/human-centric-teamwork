@@ -20,7 +20,7 @@ export default {
           ],
           example: { q: 'Du suchst auf einer Karte den Bahnhof. Wie gehst du vor?', steps: ['Lies in der Legende, welches Zeichen für einen Bahnhof steht.', 'Suche dieses Zeichen auf der Karte.'] },
           tasks: [
-            { q: 'Was erklärt die Legende einer Karte?', options: ['die Bedeutung der Zeichen und Farben', 'die Geschichte des Ortes', 'das Wetter von heute'], how: 'Die Legende ist die Zeichenerklärung.' },
+            { q: 'Was erklärt die Legende einer Karte?', options: ['die Zeichen und Farben', 'die Geschichte des Ortes', 'das Wetter von heute'], how: 'Die Legende ist die Zeichenerklärung.' },
             { q: 'Warum zeigt ein Globus die Erde genauer als eine flache Weltkarte?', options: ['Er hat wie die Erde die Form einer Kugel.', 'Er ist immer viel größer als jede Karte.', 'Auf ihm sind alle Straßen eingezeichnet.'], how: 'Eine Kugelfläche lässt sich nicht ohne Verzerrung flach ausbreiten.' },
             { q: 'Was sieht man auf einem Luftbild, aber normalerweise nicht auf einer Karte?', options: ['parkende Autos', 'Flüsse', 'Straßen'], how: 'Die Karte lässt Bewegliches und Zufälliges weg.' },
             { q: 'Ein Luftbild wurde genau von oben aufgenommen. Wie heißt es?', options: ['Senkrechtluftbild', 'Schrägluftbild', 'Profilbild'], how: 'Senkrecht von oben heißt Senkrechtluftbild, von der Seite oben Schrägluftbild.' },
@@ -139,7 +139,7 @@ export default {
           example: { q: 'Maßstab 1 : 50.000, auf der Karte sind es 4 cm. Wie weit ist das wirklich?', steps: ['1 cm sind 50.000 cm, also 500 m.', '4 · 500 m = 2.000 m = 2 km'] },
           tasks: [
             { q: 'Wie heißt der Breitenkreis mit 0 Grad?', options: ['Äquator', 'Nullmeridian', 'Polarkreis'], how: 'Der Äquator teilt die Erde in Nord- und Südhalbkugel.' },
-            { q: 'Durch welchen Ort verläuft der Nullmeridian?', options: ['Greenwich in London', 'Berlin', 'Rom'], how: 'Darauf einigte man sich 1884.' },
+            { q: 'Durch welchen Ort verläuft der Nullmeridian?', options: ['Greenwich in London', 'Potsdam bei Berlin', 'Vatikanstadt in Rom'], how: 'Darauf einigte man sich 1884.' },
             { q: 'Eine Karte hat den Maßstab 1 : 25.000. Wie viele Meter sind 6 cm auf der Karte in Wirklichkeit?', number: 1500, calc: '6 * 25000 / 100', unit: 'm', how: '6 · 25.000 cm = 150.000 cm = 1.500 m' },
             { q: 'Auf einer Karte im Maßstab 1 : 200.000 liegen zwei Orte 7 cm auseinander. Wie viele Kilometer sind es wirklich?', number: 14, calc: '7 * 200000 / 100000', unit: 'km', how: '1 cm sind 2 km, also 7 · 2 km = 14 km.' },
           ],
@@ -238,7 +238,7 @@ export default {
           tasks: [
             { q: 'Welche Großlandschaft liegt zwischen der Donau und den Alpen?', options: ['das Alpenvorland', 'das Norddeutsche Tiefland', 'der Harz'], how: 'Das Vorland liegt vor dem Gebirge.' },
             { q: 'Welches Gebirge ist ein Mittelgebirge?', options: ['Bayerischer Wald', 'Wettersteingebirge', 'Allgäuer Alpen'], how: 'Wettersteingebirge und Allgäuer Alpen gehören zu den Alpen.' },
-            { q: 'Was hat in einem Nationalpark Vorrang?', options: ['dass sich die Natur möglichst ungestört entwickelt', 'dass möglichst viel Holz geerntet wird', 'dass neue Siedlungen entstehen'], how: 'Natur soll Natur sein dürfen.' },
+            { q: 'Was hat in einem Nationalpark Vorrang?', options: ['dass sich die Natur möglichst ungestört entwickelt', 'dass möglichst viel Holz geschlagen und verkauft wird', 'dass neue Siedlungen entstehen'], how: 'Natur soll Natur sein dürfen.' },
             { q: 'Die Zugspitze ist 2.962 m hoch. Ein Ort am Fuß liegt 708 m hoch. Wie groß ist der Höhenunterschied?', number: 2254, calc: '2962 - 708', unit: 'm', how: '2.962 m − 708 m = 2.254 m' },
           ],
           say: 'Tiefland, Mittelgebirge, Alpenvorland, Alpen.',
@@ -266,7 +266,7 @@ export default {
           example: { q: 'Was bietet die Stadt dem Umland und umgekehrt?', steps: ['Die Stadt bietet zum Beispiel Arbeitsplätze, Kliniken und Theater.', 'Das Umland bietet zum Beispiel Platz zum Wohnen und Erholen.'] },
           tasks: [
             { q: 'Wie nennt man Menschen, die regelmäßig zur Arbeit in einen anderen Ort fahren?', options: ['Pendler', 'Touristen', 'Anlieger'], how: 'Sie pendeln zwischen Wohnort und Arbeitsort.' },
-            { q: 'Was findet man typischerweise in einem Stadtzentrum?', options: ['viele Geschäfte und Ämter', 'große Äcker', 'Steinbrüche'], how: 'Die Mitte ist gut erreichbar und darum begehrt.' },
+            { q: 'Was findet man typischerweise in einem Stadtzentrum?', options: ['viele Geschäfte und Ämter', 'große Äcker und Viehweiden', 'Steinbrüche'], how: 'Die Mitte ist gut erreichbar und darum begehrt.' },
             { q: 'Warum liegen neue Gewerbegebiete oft am Stadtrand?', options: ['Dort gibt es mehr Platz und gute Zufahrten.', 'Dort sind die Grundstücke am teuersten.', 'Dort dürfen keine Lastwagen fahren.'], how: 'Große Hallen brauchen Fläche und Straßenanschluss.' },
             { q: 'Ein Mann fährt an 5 Tagen in der Woche je 18 km zur Arbeit und 18 km zurück. Wie viele Kilometer sind das in der Woche?', number: 180, calc: '5 * 2 * 18', unit: 'km', how: '5 · 36 km = 180 km' },
           ],
@@ -285,7 +285,7 @@ export default {
           ],
           example: { q: 'Wie findest du heraus, ob eine Straße viel befahren ist?', steps: ['Zähle von einem sicheren Platz aus 10 Minuten lang die Fahrzeuge.', 'Wiederhole das zu einer anderen Uhrzeit und vergleiche.'] },
           tasks: [
-            { q: 'Was machst du beim Kartieren?', options: ['Beobachtungen in eine Karte eintragen', 'eine Karte auswendig lernen', 'einen Globus bauen'], how: 'Kartieren heißt, Gesehenes auf einer Karte festhalten.' },
+            { q: 'Was machst du beim Kartieren?', options: ['Beobachtungen in eine Karte eintragen', 'eine Karte Ort für Ort auswendig lernen', 'einen Globus bauen'], how: 'Kartieren heißt, Gesehenes auf einer Karte festhalten.' },
             { q: 'Was gehört an den Anfang einer Exkursion?', options: ['eine klare Fragestellung', 'das fertige Ergebnis', 'die Note'], how: 'Die Frage bestimmt, was du beobachtest.' },
             { q: 'Du zählst in 10 Minuten 45 Fahrzeuge. Wie viele wären es bei gleichem Verkehr in einer Stunde?', number: 270, calc: '45 * 6', how: 'Eine Stunde hat 6 mal 10 Minuten: 45 · 6 = 270' },
             { q: 'Wie verhältst du dich beim Zählen an einer Straße richtig?', options: ['auf dem Gehweg mit Abstand zur Fahrbahn stehen', 'mitten auf der Fahrbahn stehen', 'allein auf den Mittelstreifen klettern'], how: 'Sicherheit geht vor.' },

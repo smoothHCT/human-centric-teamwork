@@ -123,7 +123,7 @@ export default {
             },
             {
               q: 'Warum ist die Rot-Grün-Sehschwäche bei Männern häufiger?',
-              options: ['Sie haben nur ein X-Chromosom, ein zweites gleicht nichts aus', 'Das Gen dafür liegt auf dem Y-Chromosom', 'Männer haben zwei X-Chromosomen mehr als Frauen'],
+              options: ['Sie haben nur ein X-Chromosom, ein zweites gleicht nichts aus', 'Das Gen dafür liegt auf dem Y-Chromosom, das nur Männer haben', 'Männer haben zwei X-Chromosomen mehr als Frauen'],
               how: 'Bei XX kann das zweite X das veränderte Allel ausgleichen, bei XY nicht.',
             },
             {
@@ -297,7 +297,7 @@ export default {
           tasks: [
             {
               q: 'Was fördert eine sichere Bindung eines Babys?',
-              options: ['Verlässlich und liebevoll auf seine Signale reagieren', 'Es grundsätzlich lange schreien lassen', 'Die Bezugspersonen möglichst oft wechseln'],
+              options: ['Verlässlich und liebevoll auf seine Signale reagieren', 'Es grundsätzlich lange schreien lassen, damit es nicht verwöhnt wird', 'Die Bezugspersonen möglichst oft wechseln'],
               how: 'Wer erlebt, dass jemand zuverlässig da ist, kann Vertrauen aufbauen.',
             },
             {

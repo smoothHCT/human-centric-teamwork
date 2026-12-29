@@ -99,7 +99,7 @@ export function createPanels(ctx) {
     surface.removeAttribute('data-panel');
     surface.inert = true;
     const to = surface.classList.contains('tr-p-drawer') ? { translate: '-100% 0' } : { translate: '0 48px', opacity: 0 };
-    surface.animate([{ translate: '0 0', opacity: 1 }, to], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+    surface.animate([{ translate: '0 0', opacity: 1 }, to], { duration: 180, easing: 'ease-in', fill: 'forwards' })
       .finished.finally(() => surface.remove());
   }
 
@@ -184,7 +184,7 @@ export function createPanels(ctx) {
       surface.animate([{ translate: '-100% 0' }, { translate: '0 0' }], { duration: 420, easing: EASE });
       content.querySelectorAll('.tr-p-top, .tr-p-new, .tr-p-talk').forEach((node, i) => enter(node, { x: -14, y: 0, delay: 60 + Math.min(i, 8) * 28 }));
     } else if (fresh) {
-      enter(surface, { y: 48, scale: 0.98, time: 380, delay: replaced ? 90 : 0 });
+      enter(surface, { y: 48, scale: 0.98, time: 380, delay: replaced ? 150 : 0 }); // (the drawer goes first)
     } else {
       // Deeper comes from the right and back from the left, once the old one
       // is nearly gone: two lists over each other cannot be read.
@@ -626,19 +626,25 @@ export function createPanels(ctx) {
   // Few rows: what is changed rarely lies one step further.
   function settings() {
     const prefs = ctx.prefs.get();
-    const switcher = (title, key) => row({ title, end: toggle(prefs[key], title, (on) => { ctx.prefs.set({ [key]: on }); slide(title, on); }) });
+    const switcher = (title, sub, key) => row({ title, sub, end: toggle(prefs[key], title, (on) => { ctx.prefs.set({ [key]: on }); slide(title, on); }) });
+    const between = () => h('hr', { class: 'tr-p-line-between' });
     return {
       title: 'Einstellungen',
       body: [
-        card(
-          switcher('Vorlesen', 'speak'),
-          link('Darstellung', THEMES.find(([value]) => value === prefs.theme)?.[1] ?? 'Wie das Handy', '', chooseTheme),
-          switcher('Effekte reduzieren', 'reduce')),
-        h('hr', { class: 'tr-p-line-between' }),
+        section('Hören und Sprechen'),
+        card(switcher('Vorlesen', 'Übersetzung laut sprechen', 'speak')),
+        between(),
+        section('Fachwörter und Sprachen'),
         card(
           link('Pakete', `${ctx.words.activeCount()} von ${ctx.words.packs().length} an`, '', () => open('packs')),
-          link('Sprachen auf dem Handy', '', '', () => open('langs')),
-          link('Über das Übersetzen', '', '', () => open('about'))),
+          link('Sprachen auf dem Handy', 'Zum Übersetzen ohne Internet', '', () => open('langs'))),
+        between(),
+        section('Aussehen'),
+        card(
+          link('Darstellung', THEMES.find(([value]) => value === prefs.theme)?.[1] ?? 'Wie das Handy', '', chooseTheme),
+          switcher('Effekte reduzieren', 'Weniger Bewegung', 'reduce')),
+        between(),
+        card(link('Über das Übersetzen', 'Wer übersetzt, und was Google erfährt', '', () => open('about'))),
       ],
     };
   }

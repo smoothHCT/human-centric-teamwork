@@ -91,7 +91,7 @@ export default {
           tasks: [
             { q: 'Für welchen Rohstoff ist die Demokratische Republik Kongo besonders wichtig?', options: ['Kobalt', 'Bernstein', 'Meersalz'], how: 'Kobalt steckt in vielen Akkus.' },
             { q: 'Was hilft einem Land, mehr an seinen Rohstoffen zu verdienen?', options: ['sie im eigenen Land weiterverarbeiten', 'sie billiger und unverarbeitet verkaufen', 'keine Fachkräfte ausbilden'], how: 'Verarbeitung schafft Wert und Arbeitsplätze im Land.' },
-            { q: 'Was meint „Hilfe zur Selbsthilfe“?', options: ['Menschen so unterstützen, dass sie selbstständig weiterkommen', 'jedes Jahr nur Lebensmittel schicken', 'alle Entscheidungen für die Menschen treffen'], how: 'Zum Beispiel Wissen und Ausbildung, die bleiben.' },
+            { q: 'Was meint „Hilfe zur Selbsthilfe“?', options: ['Menschen so unterstützen, dass sie selbstständig weiterkommen', 'jedes Jahr nur Lebensmittel schicken, ohne etwas beizubringen', 'alle Entscheidungen für die Menschen treffen'], how: 'Zum Beispiel Wissen und Ausbildung, die bleiben.' },
             { q: 'Eine Bäuerin verkauft 40 kg Kakao für 3 € je kg. Wie viel Euro nimmt sie ein?', number: 120, calc: '40 * 3', unit: '€', how: '40 · 3 € = 120 € (angenommener Preis)' },
           ],
           say: 'Rohstoffe allein machen noch nicht reich.',
@@ -119,7 +119,7 @@ export default {
           example: { q: 'Wozu dienen enge Gassen in heißen Städten?', steps: ['Hohe Mauern werfen Schatten.', 'So bleibt es in der Gasse kühler.'] },
           tasks: [
             { q: 'Wie heißt eine Sandwüste?', options: ['Erg', 'Hamada', 'Serir'], how: 'Hamada ist Felswüste, Serir Kieswüste.' },
-            { q: 'Was ist ein Basar (Suk)?', options: ['ein Marktviertel mit vielen Läden und Werkstätten', 'ein Turm zum Wasserspeichern', 'eine Sandwüste'], how: 'Oft sind die Händler nach Waren geordnet.' },
+            { q: 'Was ist ein Basar (Suk)?', options: ['ein Marktviertel mit vielen Läden und Werkstätten', 'ein hoher Turm, in dem Wasser für die ganze Stadt gespeichert wird', 'eine Sandwüste'], how: 'Oft sind die Händler nach Waren geordnet.' },
             { q: 'Woher bekommt eine Flussoase ihr Wasser?', options: ['von einem Fluss, der aus regenreicheren Gebieten kommt', 'vom täglichen Regen in der Oase', 'aus schmelzenden Gletschern in der Oase'], how: 'Der Nil bringt Wasser aus dem Süden durch die Wüste.' },
             { q: 'Mittags sind es in der Wüste 42 °C, in der Nacht 9 °C. Wie groß ist der Temperaturunterschied?', number: 33, calc: '42 - 9', unit: '°C', how: '42 − 9 = 33' },
           ],
@@ -140,7 +140,7 @@ export default {
           tasks: [
             { q: 'Welches Land liegt am Nil flussabwärts und hängt stark von seinem Wasser ab?', options: ['Ägypten', 'Katar', 'Marokko'], how: 'Ägypten liegt am Unterlauf und am Delta des Nils.' },
             { q: 'Wie heißt das Verfahren, das aus Meerwasser Trinkwasser macht?', options: ['Entsalzung', 'Verdunkelung', 'Versiegelung'], how: 'Das Salz wird dem Wasser entzogen.' },
-            { q: 'Warum ist es riskant, wenn ein Staat fast nur vom Erdöl lebt?', options: ['Preise schwanken, und die Vorräte sind begrenzt.', 'Erdöl wächst jedes Jahr nach.', 'Niemand handelt mit Erdöl.'], how: 'Darum bauen manche Staaten Tourismus und Industrie auf.' },
+            { q: 'Warum ist es riskant, wenn ein Staat fast nur vom Erdöl lebt?', options: ['Preise schwanken, und die Vorräte sind begrenzt.', 'Erdöl wächst jedes Jahr nach und wird immer mehr.', 'Niemand handelt mit Erdöl.'], how: 'Darum bauen manche Staaten Tourismus und Industrie auf.' },
             { q: 'In welchem dieser Länder fließen Euphrat und Tigris durch weite Gebiete?', options: ['Irak', 'Ägypten', 'Oman'], how: 'Zweistromland: Der Irak liegt zwischen und an beiden Flüssen.' },
           ],
           say: 'Wer oben am Fluss liegt, hat Einfluss auf alle darunter.',

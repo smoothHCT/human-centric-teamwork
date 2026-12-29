@@ -45,8 +45,9 @@
 .tr-cam-main > .tr-head { flex: none; z-index: 2; }
 .tr-cam .tr-head .tr-round { background: none; }
 .tr .tr-cam-right { display: grid; }
-.tr-cam-right > * { grid-area: 1 / 1; transition: opacity 0.25s, visibility 0.25s; }
-.tr .tr-cam-right > .off { visibility: hidden; opacity: 0; }
+/* One symbol has gone before the other shows: they share their place. */
+.tr-cam-right > * { grid-area: 1 / 1; transition: opacity 0.18s 0.1s, visibility 0s; }
+.tr .tr-cam-right > .off { visibility: hidden; opacity: 0; transition: opacity 0.1s, visibility 0s 0.1s; }
 .tr .tr-cam .tr-head .tr-round[aria-pressed="true"] { background: #fff; color: #1a1722; }
 .tr .tr-flip { font-size: 14px; font-weight: 700; }
 
@@ -94,7 +95,8 @@
 .tr-cam-pill { margin: 0; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; line-height: 1.3; font-weight: 600; text-align: center; }
 .tr-cam-bar { width: 100%; height: 4px; border-radius: 4px; background: var(--fill); overflow: hidden; }
 .tr-cam-bar i { display: block; height: 100%; background: var(--tint); transform-origin: left center; }
-.tr-cam-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.tr-cam-actions { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.tr .tr-cam-actions > .tr-gone-button { position: absolute; margin: 0; pointer-events: none; }
 .tr-cam-actions > button:not(.tr-cam-side) { flex: 1; max-width: 220px; }
 .tr .tr-cam-actions .tr-cam-side { background: var(--fill); color: var(--tint); }
 .tr .tr-cam-actions .tr-quiet { background: var(--fill); box-shadow: none; padding: 10px 12px; white-space: nowrap; }
@@ -188,6 +190,8 @@
 
 /* ----------------------------------------------------------------- files */
 .tr-doc .tr-title h1 { font-size: 30px; line-height: 1.15; }
+.tr-doc .tr-scroll { position: relative; }
+.tr-was { position: absolute; display: flex; flex-direction: column; gap: 14px; pointer-events: none; }
 .tr-progress { height: 5px; flex: none; margin: 0 4px; border-radius: 5px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
 .tr-progress i { display: block; height: 100%; border-radius: 5px; background: #fff; transform-origin: left center; transition: scale 0.4s var(--spring); }
 .tr-status { margin: 0; padding: 0 10px; text-align: center; color: #fff; font-size: 13px; text-shadow: 0 1px 6px rgb(30 0 60 / 0.4); }

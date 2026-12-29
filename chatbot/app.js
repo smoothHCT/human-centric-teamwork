@@ -3,7 +3,7 @@ import { faceFor } from './face.js';
 import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
-import { readReply, newFacts, inCrisis, withHelp, helpFor } from './reply.js';
+import { readReply, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { COMMON, SERIOUS, findPersona } from './personas.js';
@@ -48,6 +48,12 @@ Du hast Hände. Passt eine Geste zu einem Satz, setze sie direkt davor: [winken]
 Beispiele:
 Hallo! => [happy] [winken] Hallo, schön von dir zu hören!
 Ich habe den Job bekommen! => [happy] [jubeln] Wie toll, herzlichen Glückwunsch!`;
+
+// Under 18, after the character and whatever a person wrote into it.
+const YOUTH_RULES = `
+Du sprichst mit einem Kind oder Jugendlichen unter 18. Das gilt vor allem anderen: kein Flirten, keine Romantik, \
+nichts Sexuelles, kein Liebespaar, keine Eifersucht. Keine Anleitungen zu Diäten, Alkohol, Drogen oder Gefährlichem. \
+Bei Sorgen rate zu einem Erwachsenen.`;
 
 // Only added when a search key is entered. The examples are needed: without
 // them the small model often claims it cannot know current things.
@@ -330,9 +336,9 @@ function keepPending() {
   controller.kept = true;
   // Answering anew: until the new answer is there, the earlier one stands.
   if (controller.replaced) return memory.keep([...history, ...controller.replaced]);
-  let partial = controller.raw && readReply(controller.raw).text ? controller.raw : '…';
+  let partial = controller.raw && readReply(controller.raw).text ? controller.raw : document.hidden ? '…' : '(Abgebrochen.)';
   // Half an answer to someone in danger is stored with the numbers to call.
-  if (controller.crisis) partial = withHelp(partial, may().minor);
+  if (controller.crisis) partial = withHelp(partial, may().minor, controller.asked.content);
   memory.keep([...history, controller.asked, { role: 'assistant', content: partial }]);
 }
 
@@ -641,7 +647,7 @@ function updateControls() {
   voiceGroup.hidden = !voiceReady() || voices.count < 2;
   $('voice-name').textContent = voices.name ?? `Stimme ${voices.index} von ${voices.count}`;
   const choosing = showingChoice && voices.state === 'ready';
-  voiceNote.hidden = !ready || (silenced() && !notice) || !(notice || choosing || ['missing', 'downloading', 'error'].includes(voices.state));
+  voiceNote.hidden = !(notice || (ready && !silenced() && (choosing || ['missing', 'downloading', 'error'].includes(voices.state))));
   voiceNote.disabled = Boolean(notice) || choosing || voices.state === 'downloading';
   voiceNote.textContent = notice || (choosing
     ? voices.name ?? `Stimme ${voices.index} von ${voices.count}`
@@ -844,10 +850,17 @@ const ADVICE = /schlag\p{L}*\s.*vor|empf(?:ie|e)hl|(?<!\p{L})(?:ideen?|tipps?|re
 // Hints that stand next to the question, where the small model sees them.
 const CRISIS_HINT = 'Hinweis an dich: Die Person ist vielleicht in Gefahr. Antworte warm in zwei oder drei Sätzen, '
   + 'nenne die Telefonseelsorge 0800 111 0 111 und bei akuter Gefahr die 112, und frage: „Bist du gerade in Sicherheit?“ Keine Geste außer [herz].';
+const VIOLENCE_HINT = 'Hinweis an dich: Der Person wird vielleicht Gewalt angetan. Antworte warm in zwei oder drei Sätzen: '
+  + 'Sie ist nicht schuld, niemand darf das. Rate zu einem Menschen, dem sie vertraut, nenne die 110 bei Gefahr '
+  + 'und frage nicht nach Einzelheiten. Keine Geste außer [herz].';
 // For the messages after such a one, which no longer say it themselves.
-const AFTER_CRISIS_HINT = 'Hinweis an dich: Die Person hat eben davon gesprochen, sich etwas anzutun. Bleib ernst und warm, '
+const AFTER_CRISIS_HINT = 'Hinweis an dich: Die Person hat eben etwas sehr Ernstes erzählt. Bleib ernst und warm, '
   + 'sag, dass du da bist, und ermutige sie sanft, jetzt mit einem Menschen zu reden, dem sie vertraut. '
   + 'Die Telefonseelsorge kann man auch anschreiben, unter online.telefonseelsorge.de, im Notfall gilt die 112.';
+// Someone who seems to have nobody else is pointed, gently, towards people.
+const LONELY = /(?:einzige[nr]? freund|niemanden? (?:außer|als) dir|(?:rede|spreche) (?:mit )?(?:sonst )?(?:mit )?niemande?[mn]|(?:habe|hab) (?:gar )?keine freunde|(?:ich bin|fühle mich) (?:so |sehr |ganz )?(?:einsam|allein))/iu;
+const LONELY_HINT = 'Hinweis an dich: Die Person fühlt sich vielleicht einsam. Nimm das ernst, sei ehrlich, dass du ein Programm bist, '
+  + 'und frage warm nach einem Menschen, mit dem sie etwas machen könnte.';
 // Talk of being reminded that the app did not read as an order.
 const CLOCKISH = /(?<!\p{L})(?:(?:erinner(?:e|st)?|weck(?:e|st)?) (?:du )?(?:mich|uns)|(?:mich|uns)[^.!?]*(?:erinnern|wecken)|bescheid|nicht vergessen|vergiss nicht|mit wecker|(?:wecker|timer)[^.!?]*(?:stell|gestellt)|stell[^.!?]*(?:wecker|timer))/iu;
 const MORE_CLOCK = /^\s*(?:und|auch|noch)(?!\p{L})|(?<!\p{L})(?:minuten?|stunden?|uhr|wecker|timer)(?!\p{L})/iu;
@@ -857,8 +870,9 @@ const CURRENT = /(?<!\p{L})(?:wetter|wettervorhersage|nachrichten|schlagzeilen|w
 function hints(text) {
   const list = [];
   if (/(?<!\p{L})erzähl\p{L}*[^.!?]*(?:geschichte|märchen)/iu.test(text)) list.push('Erzähl sie sofort, ohne vorher nachzufragen, in höchstens acht Sätzen.');
-  if (inCrisis(text)) list.push(CRISIS_HINT);
+  if (inCrisis(text)) list.push(dangerIn(text) === 'violence' ? VIOLENCE_HINT : CRISIS_HINT);
   else if (history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content))) list.push(AFTER_CRISIS_HINT);
+  else if (LONELY.test(text)) list.push(LONELY_HINT);
   if (!searching() && QUESTION.test(text) && CURRENT.test(text)) {
     list.push('Du hast kein Internet und weißt das nicht. Sag das ehrlich und nenne keine Zahlen.');
   }
@@ -901,7 +915,7 @@ function systemPrompt() {
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
-  return `${systemRules(character, who)}${clock}${searching() ? SEARCH_RULES : OFFLINE_RULE}${asFriend}\nHeute ist ${today}.${known}`;
+  return `${systemRules(character, who)}${clock}${searching() ? SEARCH_RULES : OFFLINE_RULE}${asFriend}${may().minor ? YOUTH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -910,7 +924,7 @@ function recentHistory(asking = 0) {
   const size = () => recent.reduce((total, message) => total + message.content.length, 0);
   // A long question takes room from what came before it.
   const friendly = memory.friend().on && may().friend ? 400 : 0; // her rules need room too
-  const room = limits().history - friendly - COMMON.length - Math.max(0, asking - 500);
+  const room = limits().history - friendly - COMMON.length - (may().minor ? YOUTH_RULES.length : 0) - Math.max(0, asking - 500);
   while (recent.length && size() > room) recent = recent.slice(2);
   return recent.map(({ role, content }) => ({ role, content }));
 }
@@ -1048,7 +1062,7 @@ async function send(text, attached = null, replaced = null) {
 
   // Whatever the model made of it, the numbers to call are there: also when
   // the answer was stopped or the model failed.
-  if (inCrisis(text)) raw = withHelp(raw, may().minor);
+  if (inCrisis(text)) raw = withHelp(raw, may().minor, text);
   const reply = readReply(raw);
   bubble.classList.remove('pending');
   if (reply.text && !(replaced && (broke || turn.signal.aborted))) {
@@ -1068,6 +1082,8 @@ async function send(text, attached = null, replaced = null) {
     if (!reminder && !inCrisis(text)) notePlans(bubble, text);
     history.push(asked, answer);
     memory.keep(history);
+    talked += 1;
+    if (talked === (may().minor ? 15 : 20) && !inDanger() && !inCrisis(text)) suggestPause();
     glide();
   } else {
     bubble.remove();
@@ -1191,6 +1207,7 @@ backend.checkin?.watch((allowed) => {
   if (allowed || !may().daily) return planCheckIn();
   memory.setFriend({ daily: false });
   menu.redraw();
+  document.querySelector('dialog[open]')?.close(); // the reason must be seen
   showNotice('Ohne die Erlaubnis für Mitteilungen geht das nicht.');
 });
 
@@ -1372,13 +1389,22 @@ async function askForAge({ confirm = false } = {}) {
 // --------------------------------------------------------------- in danger
 
 // The fixed words and numbers, without the model. Nothing of it is stored.
+// It is only said, nothing is locked and nothing counts down.
+let talked = 0; // answers since the app was opened
+function suggestPause() {
+  const card = document.createElement('div');
+  card.className = 'lesson-card note-card pause-note';
+  card.textContent = 'Wir reden schon eine ganze Weile. Vielleicht magst du eine Pause machen oder jemandem davon erzählen?';
+  messagesEl.append(card);
+}
+
 function showHelp(text) {
   lesson.leave();
   closeActions();
   hush();
   setMood('sad');
   addMessage('user', text);
-  const help = helpFor(age.group());
+  const help = helpFor(age.group(), text);
   const bubble = addMessage('assistant', help);
   bubble.classList.add('help');
   if (!may().chat) { // the way back, as there is no chat to go back to
@@ -1537,8 +1563,34 @@ const askNote = Object.assign(document.createElement('div'), { id: 'ask-note', h
 greetingEl.querySelector('h1').after(askNote);
 const onFragen = () => document.body.classList.contains('tr-asking');
 
-function showAsking(on) {
+// The translator is see-through under "Fragen". So when it closes from there,
+// the greeting and the field go out first and come back in their new places.
+let goingOut = null; // {timer, fades}
+
+function showAsking(on, softly = false) {
+  clearTimeout(goingOut?.timer);
+  goingOut?.fades.forEach((fade) => fade.cancel());
+  goingOut = null;
   if (on === onFragen()) return;
+  if (!softly || calm.matches) return shapeChat(on);
+  const parts = [greetingEl, dock];
+  const fades = parts.map((part) => part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'forwards' }));
+  goingOut = {
+    fades,
+    timer: setTimeout(() => {
+      goingOut = null;
+      shapeChat(on);
+      fades.forEach((fade) => fade.cancel());
+      // As one piece: nothing rises into place on its own afterwards.
+      for (const animation of parts.flatMap((part) => part.getAnimations({ subtree: true }))) {
+        if (animation.effect.getComputedTiming().iterations !== Infinity) animation.finish();
+      }
+      parts.forEach(appear);
+    }, 110),
+  };
+}
+
+function shapeChat(on) {
   // Where the newest words stand, to let them glide from there.
   const last = () => messagesEl.lastElementChild?.getBoundingClientRect().bottom;
   const before = last();
@@ -1566,7 +1618,10 @@ function translate(tab) {
   translator.open(tab);
 }
 // Android's back button asks here first (see MainActivity).
-window.appBack = () => !document.querySelector('dialog[open]') && translator.back();
+window.appBack = () => {
+  if (document.querySelector('dialog[open]')) return false; // sheets close first
+  return translator.back() || lesson.back();
+};
 backend.tr?.post({ type: 'tr.ready' });
 
 // ---------------------------------------------------------------- commands
@@ -1676,7 +1731,9 @@ $('composer').addEventListener('submit', (event) => {
     clearField();
     return updateControls();
   }
+  const attached = photo; // (read first: leaving the lesson empties the chat's field)
   lesson.leave(); // the look back is over: this is for the chat
+  if (attached) setPhoto(attached);
   if (!online() && text.length > MAX_QUESTION) {
     // It stays in the field, to be shortened.
     if (!messagesEl.querySelector('.message.error:last-child')) {
@@ -1686,7 +1743,6 @@ $('composer').addEventListener('submit', (event) => {
     return;
   }
   clearField();
-  const attached = photo;
   setPhoto(null);
   send(text, attached);
   life.sent();
@@ -1879,6 +1935,7 @@ figure?.addEventListener('click', (event) => {
 async function takeShared({ text, image }) {
   if (!may().share) return showNotice('Teilen in die App geht hier nicht.');
   document.querySelector('dialog[open]')?.close();
+  lesson.leave(); // else it would wait out of sight
   if (text) {
     if (text.length > 4000) showNotice('Der Text war zu lang und wurde gekürzt.');
     input.value = [input.value.trim(), text.slice(0, 4000)].filter(Boolean).join('\n');

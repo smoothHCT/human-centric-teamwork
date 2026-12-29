@@ -4,7 +4,7 @@
 // course-ui.js; the model only plays the other person. Nothing said in a scene
 // goes into the chats, the memory or friend mode's plans.
 
-import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nextScene, review, scenePrompt, summary, usedPhrases } from './learn.js';
+import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nextScene, review, scenePrompt, summary, usedPhrases, spokenEnglish } from './learn.js';
 import { ENOUGH_ENGLISH, ageGroup, cardsFor, doneSentence, levelsFor, mark } from './course.js';
 import { button, createCourse, make } from './course-ui.js';
 import { createStations } from './station-ui.js';
@@ -221,6 +221,11 @@ export function createLesson(app) {
     if (inCrisis(text)) return danger(text);
     app.hush();
     const bubble = line('user', text);
+    // Up to 12 the scene is no free chat: German gets fixed words, not the model.
+    if (group() === 'kid' && !spokenEnglish(text, scene)) {
+      line('assistant', 'Sag es auf Englisch, oder tippe „Hilf mir“. Wenn dich etwas bedrückt, sag es einem Erwachsenen.');
+      return app.update();
+    }
     turns.push(text);
     for (const { en } of usedPhrases(scene, [text])) if (!given.has(en)) own.add(en);
     const mistake = correct(text);
@@ -393,5 +398,12 @@ export function createLesson(app) {
     start: path,
     answer,
     leave,
+    // Android's back: from a unit to the path, from the path to the chat.
+    back() {
+      if (mode === null) return false;
+      if (mode === 'path') leave();
+      else path();
+      return true;
+    },
   };
 }

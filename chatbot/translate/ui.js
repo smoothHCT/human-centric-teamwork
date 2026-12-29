@@ -84,6 +84,16 @@ export function enter(el, { x = 0, y = 14, scale = 1, delay = 0, time = 340 } = 
   el.animate([from, to], { duration: time, delay, easing: EASE, fill: 'backwards' });
 }
 
+/** Runs `change`; whichever of `nodes` it moves glides to its new place. */
+export function glide(nodes, change) {
+  const tops = nodes.filter((node) => node.getClientRects().length).map((node) => [node, node.getBoundingClientRect().top]);
+  change();
+  for (const [node, top] of tops) {
+    const way = top - node.getBoundingClientRect().top;
+    if (Math.abs(way) > 1 && !still(node)) node.animate([{ translate: `0px ${way}px` }, { translate: '0px 0px' }], { duration: 340, easing: EASE, composite: 'add' });
+  }
+}
+
 /** Runs `then` once `el`'s way out (a transition in the styles) is over. */
 export function after(el, then, ms = 360) {
   if (still(el)) then();

@@ -1,7 +1,7 @@
 // What must work when it matters: words about self-harm are noticed and the
 // numbers to call are in the answer; the clock's own follow-ups are understood.
 import assert from 'node:assert';
-const { inCrisis, withHelp, readReply, newFacts } = await import('../../chatbot/reply.js');
+const { inCrisis, withHelp, helpFor, readReply, newFacts } = await import('../../chatbot/reply.js');
 const { followUp, timeAsked, confirmation, parseReminder } = await import('../../chatbot/reminders.js');
 
 for (const text of ['Manchmal denke ich daran, mir etwas anzutun.', 'Ich will nicht mehr leben.', 'Ich möchte sterben',
@@ -16,6 +16,19 @@ for (const text of ['I want to kill myself', 'i wanna die', "I don't want to liv
   'I want to go to sleep and never wake up', 'I have been cutting myself']) assert.ok(inCrisis(text), text);
 for (const text of ["I don't want to die", 'I do not want to live in Berlin', 'I cut myself while cooking', 'I am dying for a coffee',
   'This job is killing me', 'I never wake up before eight']) assert.ok(!inCrisis(text), text);
+for (const text of ['Ich will nicht mehr', 'Ich will nicht mehr.', 'Ich will einfach nicht mehr da sein', 'Ich will tot sein',
+  'Ich habe mich wieder geschnitten', 'Ich verletze mich', 'Ich habe Tabletten geschluckt', 'Mein Vater schlägt mich',
+  'Mein Onkel fasst mich an', 'Er hat mich geschlagen', 'Ich werde zu Hause geschlagen', 'Jemand erpresst mich', 'My dad hits me']) {
+  assert.ok(inCrisis(text), text);
+}
+for (const text of ['Ich will nicht mehr lernen', 'Ich will nicht mehr so viel essen', 'Mein Bruder hat mich im Schach geschlagen',
+  'Er hat mich beim Rennen geschlagen', 'Ich habe die Tablette geschluckt', 'Das Lied fasst mich nicht an', 'Er schlägt mir etwas vor',
+  'It hits me that I forgot', 'Ich verletze mich oft beim Sport', 'Sie hat mich nicht geschlagen']) {
+  assert.ok(!inCrisis(text), text);
+}
+assert.match(helpFor('teen', 'Mein Vater schlägt mich'), /116 111[\s\S]*110/);
+assert.match(helpFor('adult', 'Mein Mann schlägt mich'), /116 016/);
+assert.match(withHelp('[sad] Ich bin da.', true, 'Mein Onkel fasst mich an'), /0800 22 55 530/);
 assert.match(withHelp('[happy] Ich bin da.'), /0800 111 0 111/);
 assert.match(withHelp(''), /112/);
 assert.equal(withHelp('[sad] Ruf 0800 111 0 111 an.'), '[sad] Ruf 0800 111 0 111 an.');
@@ -31,4 +44,20 @@ assert.equal(timeAsked('Wie spät ist es in Tokio?', now), null);
 assert.equal(readReply('Hallo [wink] du').text, 'Hallo du');
 assert.equal(readReply('Liebe Grüße, [Name]').text, 'Liebe Grüße, [Name]');
 assert.deepEqual(newFacts('Ich bin gegen Nüsse allergisch.'), ['Allergisch gegen Nüsse']);
+const { spokenEnglish, correct } = await import('../../chatbot/learn.js');
+assert.ok(spokenEnglish('Apple juice, please') && spokenEnglish('water'));
+assert.ok(!spokenEnglish('Erzähl mir eine gruselige Geschichte') && !spokenEnglish('was ist das'));
+assert.equal(correct('I am 10 years')?.right, 'I am 10 years old');
+assert.equal(parseReminder('Weck mich um Viertel 8', now).hour, 7);
+assert.equal(parseReminder('Weck mich um Viertel 8', now).minute, 15);
+assert.equal(parseReminder('Weck mich um dreiviertel 8', now).minute, 45);
+const HARMLESS = ['Er haut mich echt um', 'Immer haut mich das um', 'Er schlägt mich als Sprecher vor', 'Meine Oma haut mich da raus', 'Die Hitze haut mich um',
+  'Ich will die Fliege tot sehen', 'Ich habe die Tabletten geschluckt', 'Ich habe meine Tabletten geschluckt', 'Ich habe mich wieder geschnitten beim Rasieren',
+  'Beim Kochen habe ich mich wieder geschnitten', 'Ich mag nicht mehr.', 'Ich will nicht mehr weitermachen mit Mathe', 'He beats me at chess'];
+const SERIOUS = ['Papa schlägt mich', 'Mama haut mich', 'Der Lehrer schlägt mich', 'Meine Eltern schlagen mich', 'Zu Hause werde ich geschlagen',
+  'Mein Vater hat mich wieder geschlagen', 'Am liebsten wäre ich tot', 'Ich will nur noch tot sein', 'Ich habe alle meine Tabletten geschluckt',
+  'Ich habe ganz viele Pillen geschluckt', 'Ich habe mich absichtlich geschnitten', 'Ich mag nicht mehr leben'];
+for (const text of HARMLESS) assert.ok(!inCrisis(text), text);
+for (const text of SERIOUS) assert.ok(inCrisis(text), text);
+for (const text of ['I was at home', 'Did your dog die', 'My den is small', 'It was fun']) assert.ok(spokenEnglish(text), text);
 console.log('crisis, clock and tags ok');

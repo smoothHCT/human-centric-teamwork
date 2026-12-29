@@ -194,7 +194,7 @@ const seed = () => {
     // ------------------------------------------------------------- settings
     await settings();
     const rows = await page.$$eval(`${panel} .tr-row b`, (all) => all.map((b) => b.textContent));
-    check(`${scheme} settings: few rows`, rows.join() === 'Vorlesen,Darstellung,Effekte reduzieren,Pakete,Sprachen auf dem Handy,Über das Übersetzen', rows);
+    check(`${scheme} settings: few rows`, rows.join() === 'Vorlesen,Pakete,Sprachen auf dem Handy,Darstellung,Effekte reduzieren,Über das Übersetzen', rows);
     check(`${scheme} settings: replaced the menu`, await page.$$eval('.tr-p-drawer', (d) => d.length) === 0 && await page.isVisible('.tr-p-sheet'));
     const high = (await box('.tr-p-sheet')).h;
     await layout('settings'); await shot('8-einstellungen');

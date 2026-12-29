@@ -9,6 +9,8 @@ const files = readdirSync(dir).filter((name) => /^[mpebghc]\d+\.js$/.test(name))
   .filter((name) => !only.length || only.includes(name));
 const problems = [];
 const ids = new Set();
+// the right answer must not be guessable from its length, per subject
+const guess = {};
 let stations = 0, tasks = 0;
 const text = (value, max = 400) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
@@ -45,6 +47,13 @@ for (const file of files) {
         tasks++;
         if (!text(task.q, 300) || !text(task.how, 220)) say(station.id, `question or working: ${task.q}`);
         if (task.number === undefined) {
+          if (task.options?.length === 3) {
+            const [right, a, b] = task.options.map((each) => each.length);
+            const subject = guess[file[0]] ??= { all: 0, longest: 0, shortest: 0 };
+            subject.all++;
+            if (right > a && right > b) subject.longest++;
+            if (right < a && right < b) subject.shortest++;
+          }
           if (!(task.options?.length === 3 && new Set(task.options.map((each) => each.replace(/\s/g, ''))).size === 3 && task.options.every((each) => text(each, 120)))) say(station.id, `3 different options: ${task.q}`);
           continue;
         }
@@ -59,6 +68,14 @@ for (const file of files) {
       }
       if (file.startsWith('m') && typed < 2) say(station.id, 'maths needs two typed tasks');
     }
+  }
+}
+// only over all years: a single file is too small a sample
+if (!only.length) {
+  for (const [subject, { all, longest, shortest }] of Object.entries(guess)) {
+    const percent = (count) => `${(100 * count / all).toFixed(1)} %`;
+    if (longest > 0.38 * all) problems.push(`${subject}: the right option is the longest in ${percent(longest)} (at most 38 %)`);
+    if (shortest > 0.45 * all) problems.push(`${subject}: the right option is the shortest in ${percent(shortest)} (at most 45 %)`);
   }
 }
 for (const line of problems) console.log('FAIL', line);

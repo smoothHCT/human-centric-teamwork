@@ -84,7 +84,7 @@ const PAST_THE_HOUR = re(`${START}(?:um|auf|für|gegen)\\s+${NUMBER}\\s+(nach|vo
 const SPOKEN_MINUTES = Object.keys(NUMBERS).filter((word) => NUMBERS[word] >= 5 && !/^ein(?:e|er|em|s)?$/.test(word))
   .sort((a, b) => b.length - a.length).join('|');
 const AFTER_UHR = `(?:\\s+(\\d{1,2}|(?:${SPOKEN_MINUTES})${END}))?`;
-const CLOCK = new RegExp(`${START}(um|gegen|auf|für)\\s+(?:(halb|viertel vor|viertel nach)\\s+)?${HOUR}(?:[:.](\\d{2}))?(\\s*uhr${END}${AFTER_UHR})?${NO_UNIT}`, 'giu');
+const CLOCK = new RegExp(`${START}(um|gegen|auf|für)\\s+(?:(halb|viertel vor|viertel nach|dreiviertel|viertel)\\s+)?${HOUR}(?:[:.](\\d{2}))?(\\s*uhr${END}${AFTER_UHR})?${NO_UNIT}`, 'giu');
 const BARE = re(`${START}${HOUR}(?:[:.](\\d{2}))?\\s*uhr${END}${AFTER_UHR}`);
 
 // What it is about: "an die Pizza", "daran, Mama anzurufen", "dass ich …".
@@ -124,6 +124,8 @@ function timeNamed(text) {
     if (kind === 'halb') { time.hour -= 1; time.minute = 30; }
     if (kind === 'viertel vor') { time.hour -= 1; time.minute = 45; }
     if (kind === 'viertel nach') time.minute = 15;
+    if (kind === 'viertel') { time.hour -= 1; time.minute = 15; } // "viertel 8" is 7:15
+    if (kind === 'dreiviertel') { time.hour -= 1; time.minute = 45; }
     return time;
   }
   const bare = text.match(BARE);

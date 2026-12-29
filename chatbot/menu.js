@@ -20,7 +20,8 @@ const button = (textContent, className, onClick) => {
 
 // Deleting takes a second tap.
 function deleteButton(label, onSure) {
-  const element = button('×', 'remove', () => {
+  const element = button('×', 'remove', (event) => {
+    if (event.detail > 1) return; // a double tap is not a second decision
     if (element.dataset.sure) return onSure();
     element.dataset.sure = 'yes';
     element.textContent = 'Löschen?';

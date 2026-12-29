@@ -30,7 +30,7 @@ export default {
             },
             {
               q: 'Warum gelten Viren meist nicht als Lebewesen?',
-              options: ['Sie haben keinen eigenen Stoffwechsel und brauchen zur Vermehrung eine Wirtszelle', 'Sie besitzen überhaupt kein Erbgut', 'Sie bestehen aus nur einer einzigen Zelle'],
+              options: ['Sie haben keinen eigenen Stoffwechsel', 'Sie besitzen überhaupt kein eigenes Erbgut', 'Sie bestehen aus nur einer einzigen Zelle'],
               how: 'Viren sind keine Zellen. Sie tragen Erbgut, können aber allein weder wachsen noch sich vermehren.',
             },
             {
@@ -172,7 +172,7 @@ export default {
             },
             {
               q: 'Was ist eine Allergie?',
-              options: ['Eine übertriebene Abwehr gegen eigentlich harmlose Stoffe', 'Eine Ansteckung mit besonders kleinen Viren', 'Ein völliger Ausfall des Immunsystems'],
+              options: ['Eine übertriebene Abwehr gegen eigentlich harmlose Stoffe', 'Eine Ansteckung mit besonders kleinen Viren, die durch die Luft fliegen', 'Ein völliger Ausfall des Immunsystems'],
               how: 'Das Immunsystem behandelt zum Beispiel Pollen wie eine Gefahr. Anstecken kann man sich damit nicht.',
             },
             {
@@ -318,11 +318,11 @@ export default {
             {
               q: 'Wie erklärt Darwins Theorie den langen Hals der Giraffe?',
               options: ['Tiere mit angeboren längerem Hals hatten mehr Nachkommen', 'Die Tiere streckten den Hals und vererbten die Dehnung', 'Alle Giraffen bekamen gleichzeitig dieselbe Mutation'],
-              how: 'Zuerst gibt es erbliche Unterschiede, dann wirkt die Auslese. Die zweite Antwort wäre Lamarcks Idee.',
+              how: 'Zuerst gibt es erbliche Unterschiede, dann wirkt die Auslese. Dass die Dehnung vererbt wird, war Lamarcks Idee.',
             },
             {
               q: 'Was begünstigt, dass aus einer Art zwei Arten werden?',
-              options: ['Die Trennung von Gruppen, etwa auf verschiedenen Inseln', 'Die ständige Vermischung aller Tiere', 'Völlig gleiche Erbanlagen bei allen Tieren'],
+              options: ['Die Trennung von Gruppen, etwa auf verschiedenen Inseln', 'Die ständige Vermischung aller Tiere einer Art miteinander', 'Völlig gleiche Erbanlagen bei allen Tieren'],
               how: 'Getrennte Gruppen (Isolation) entwickeln sich unabhängig weiter, wie die Finken auf Galápagos.',
             },
           ],

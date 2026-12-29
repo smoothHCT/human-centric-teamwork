@@ -70,7 +70,7 @@ export default {
           example: { q: 'Morgens 8 °C, mittags 17 °C, abends 11 °C. Wie groß ist der Durchschnitt?', steps: ['8 + 17 + 11 = 36', '36 : 3 = 12, also 12 °C'] },
           tasks: [
             { q: 'Womit misst man den Luftdruck?', options: ['mit dem Barometer', 'mit dem Thermometer', 'mit dem Regenmesser'], how: 'Baro kommt vom griechischen Wort für Gewicht.' },
-            { q: 'Welche Aussage beschreibt Klima und nicht Wetter?', options: ['In Spanien sind die Sommer meist heiß und trocken.', 'Heute Mittag hat es in Ulm gehagelt.', 'Morgen früh wird es neblig.'], how: 'Klima meint das Typische über viele Jahre.' },
+            { q: 'Welche Aussage beschreibt Klima und nicht Wetter?', options: ['In Spanien sind die Sommer meist heiß und trocken.', 'Heute Mittag hat es in Ulm heftig gehagelt und gestürmt.', 'Morgen früh wird es an der Donau wahrscheinlich neblig.'], how: 'Klima meint das Typische über viele Jahre.' },
             { q: 'An vier Tagen wurden mittags 14 °C, 18 °C, 17 °C und 15 °C gemessen. Wie groß ist der Durchschnitt?', number: 16, calc: '(14 + 18 + 17 + 15) / 4', unit: '°C', how: '64 : 4 = 16' },
             { q: 'Die Temperatur steigt von −6 °C auf 7 °C. Um wie viel Grad ist sie gestiegen?', number: 13, calc: '7 - (-6)', unit: '°C', how: '6 Grad bis null und noch 7 Grad: 13 °C' },
           ],
@@ -139,7 +139,7 @@ export default {
           example: { q: 'Was kostet es die Umwelt, wenn Spargel im Winter eingeflogen wird?', steps: ['Das Flugzeug verbraucht viel Treibstoff.', 'Saisonaler Spargel aus der Region braucht viel kürzere Wege.'] },
           tasks: [
             { q: 'Was bedeutet Überfischung?', options: ['Es wird mehr gefangen, als nachwachsen kann.', 'Es leben zu viele Fische im Meer.', 'Fische werden in Teichen gezüchtet.'], how: 'Dann schrumpfen die Bestände.' },
-            { q: 'Was ist eine Kühlkette?', options: ['durchgehende Kühlung vom Erzeuger bis zum Verkauf', 'eine Kette aus Eisbergen', 'eine Reihe von Kühlschränken zu Hause'], how: 'So verderben Lebensmittel unterwegs nicht.' },
+            { q: 'Was ist eine Kühlkette?', options: ['durchgehende Kühlung vom Erzeuger bis zum Verkauf', 'eine Kette von Eisbergen, die hintereinander im Meer treiben', 'eine Reihe von Kühlschränken zu Hause'], how: 'So verderben Lebensmittel unterwegs nicht.' },
             { q: 'Welches Verkehrsmittel verursacht je Tonne und Kilometer die meisten Treibhausgase?', options: ['Flugzeug', 'Güterzug', 'Frachtschiff'], how: 'Fliegen braucht für jede Tonne sehr viel Treibstoff.' },
             { q: 'Welches Obst oder Gemüse hat im Juni in Bayern aus dem Freiland Saison?', options: ['Erdbeeren', 'Orangen', 'Bananen'], how: 'Orangen und Bananen wachsen hier nicht im Freiland.' },
           ],
@@ -169,7 +169,7 @@ export default {
           tasks: [
             { q: 'Welche Stadt ist Deutschlands größter Seehafen?', options: ['Hamburg', 'München', 'Dresden'], how: 'Hamburg liegt an der Elbe und hat Zugang zur Nordsee.' },
             { q: 'Zwischen welchen beiden Städten verläuft der Main-Donau-Kanal?', options: ['Bamberg und Kelheim', 'München und Passau', 'Würzburg und Ulm'], how: 'Er beginnt bei Bamberg am Main und endet bei Kelheim an der Donau.' },
-            { q: 'Was passiert an einem Güterverkehrszentrum?', options: ['Waren werden zwischen Verkehrsmitteln umgeladen.', 'Autos werden verschrottet.', 'Erdöl wird gefördert.'], how: 'Dort treffen Straße, Schiene und oft Wasser zusammen.' },
+            { q: 'Was passiert an einem Güterverkehrszentrum?', options: ['Waren werden zwischen Verkehrsmitteln umgeladen.', 'Alte Autos werden dort zerlegt und verschrottet.', 'Erdöl wird aus großer Tiefe nach oben gefördert.'], how: 'Dort treffen Straße, Schiene und oft Wasser zusammen.' },
             { q: 'Ein Güterzug fährt mit durchschnittlich 80 km/h. Wie viele Stunden braucht er für 360 km?', number: 4.5, calc: '360 / 80', unit: 'h', how: '360 : 80 = 4,5' },
           ],
           say: 'Wo sich Wege kreuzen, entsteht ein Knotenpunkt.',
@@ -188,7 +188,7 @@ export default {
           example: { q: 'Ein Autowerk soll gebaut werden. Was ist wichtig?', steps: ['Eine große ebene Fläche mit Autobahn- und Bahnanschluss.', 'Genug Fachkräfte und Zulieferer in der Nähe.'] },
           tasks: [
             { q: 'Welches ist ein weicher Standortfaktor?', options: ['gutes Freizeitangebot', 'Autobahnanschluss', 'Stromversorgung'], how: 'Weiche Faktoren betreffen vor allem die Lebensqualität.' },
-            { q: 'Was bedeutet „just in time“?', options: ['Teile werden genau dann geliefert, wenn sie gebraucht werden.', 'Teile werden ein Jahr lang im Voraus gelagert.', 'Jedes Werk stellt alle Teile selbst her.'], how: 'Das spart Lager, braucht aber verlässlichen Verkehr.' },
+            { q: 'Was bedeutet „just in time“?', options: ['Teile kommen genau dann an, wenn man sie braucht.', 'Teile werden ein ganzes Jahr im Voraus gelagert.', 'Jedes Werk stellt alle Teile selbst her.'], how: 'Das spart Lager, braucht aber verlässlichen Verkehr.' },
             { q: 'Wie heißt eine Firma, die Teile an ein Autowerk liefert?', options: ['Zulieferer', 'Verbraucher', 'Händler für Gebrauchtwagen'], how: 'Sie liefert dem Werk zu.' },
             { q: 'Ein Werk baut in einer Schicht 420 Autos. Es arbeitet an einem Tag 3 Schichten mit gleich vielen Autos. Wie viele Autos sind das?', number: 1260, calc: '3 * 420', how: '3 · 420 = 1.260' },
           ],
@@ -236,7 +236,7 @@ export default {
           ],
           example: { q: 'Warum braucht Deutschland lange Stromleitungen von Nord nach Süd?', steps: ['Im Norden und auf dem Meer weht viel Wind.', 'Im Süden wird viel Strom gebraucht. Die Leitungen bringen ihn dorthin.'] },
           tasks: [
-            { q: 'Wie speichert ein Pumpspeicherkraftwerk Energie?', options: ['Es pumpt Wasser in ein höher gelegenes Becken.', 'Es füllt Strom in Fässer.', 'Es erhitzt den Fluss.'], how: 'Fließt das Wasser wieder hinab, treibt es Turbinen an.' },
+            { q: 'Wie speichert ein Pumpspeicherkraftwerk Energie?', options: ['Es pumpt Wasser in ein höher gelegenes Becken.', 'Es füllt den Strom in große Fässer und verschließt sie.', 'Es erhitzt den Fluss und speichert den Dampf in Tanks.'], how: 'Fließt das Wasser wieder hinab, treibt es Turbinen an.' },
             { q: 'Was bedeutet Offshore-Windpark?', options: ['Windräder im Meer', 'Windräder auf Hausdächern', 'Windräder in Städten'], how: 'Offshore heißt vor der Küste.' },
             { q: 'Was ist eine häufige Folge eines großen Staudamms?', options: ['Täler werden überflutet.', 'Der Fluss fließt danach bergauf.', 'Es entsteht viel Braunkohle.'], how: 'Hinter dem Damm staut sich ein See.' },
             { q: 'Eine Familie verbraucht 3.000 kWh Strom im Jahr und spart davon ein Zehntel. Wie viele kWh spart sie?', number: 300, calc: '3000 / 10', unit: 'kWh', how: '3.000 : 10 = 300' },
@@ -267,7 +267,7 @@ export default {
           tasks: [
             { q: 'Welches Ziel passt zu einer Städtereise?', options: ['Prag', 'die Sahara', 'das Wattenmeer'], how: 'Prag ist eine Großstadt mit vielen Sehenswürdigkeiten.' },
             { q: 'Wo liegt Mallorca?', options: ['im Mittelmeer', 'in der Ostsee', 'in der Nordsee'], how: 'Mallorca gehört zu den Balearen und damit zu Spanien.' },
-            { q: 'Was ist am Wattenmeer der Nordsee besonders?', options: ['Bei Ebbe liegt der Meeresboden großflächig frei.', 'Es gefriert jedes Jahr vollständig.', 'Es hat keine Gezeiten.'], how: 'Ebbe und Flut wechseln etwa zweimal am Tag.' },
+            { q: 'Was ist am Wattenmeer der Nordsee besonders?', options: ['Bei Ebbe liegt der Meeresboden großflächig frei.', 'Es gefriert jedes Jahr vollständig bis zum Grund.', 'Es hat keine Gezeiten.'], how: 'Ebbe und Flut wechseln etwa zweimal am Tag.' },
             { q: 'Was braucht man für klassischen Badetourismus vor allem?', options: ['warme Sommer und zugängliche Ufer', 'viel Schnee und steile Hänge', 'große Kohlevorkommen'], how: 'Zum Baden zählen Wärme und Strand.' },
           ],
           say: 'Natur und Angebot machen ein Reiseziel.',
@@ -334,10 +334,10 @@ export default {
           ],
           example: { q: 'Umgehungsstraße: Nenne ein Für und ein Wider.', steps: ['Dafür: weniger Lärm in der Ortsmitte.', 'Dagegen: Wiesen und Äcker werden überbaut.'] },
           tasks: [
-            { q: 'Welches ist ein begründetes Argument?', options: ['Die Straße entlastet den Ort, weil Lastwagen außen herum fahren.', 'Die Straße ist toll und damit basta.', 'Straßen sind halt Straßen.'], how: 'Ein Argument nennt einen Grund.' },
+            { q: 'Welches ist ein begründetes Argument?', options: ['Die Straße entlastet den Ort, weil Lastwagen außen herum fahren.', 'Die neue Straße ist die allerbeste Idee aller Zeiten und damit basta.', 'Straßen sind halt Straßen.'], how: 'Ein Argument nennt einen Grund.' },
             { q: 'Wer sorgt sich bei der Umgehungsstraße vermutlich besonders um seine Felder?', options: ['eine Landwirtin, deren Acker auf der Strecke liegt', 'ein Urlauber aus einem anderen Land', 'ein Anwohner ohne Grundstück an der alten Hauptstraße'], how: 'Ihr Acker würde überbaut.' },
             { q: 'Was gehört zu einer fairen Diskussion?', options: ['andere ausreden lassen', 'am lautesten rufen', 'nur die eigene Gruppe anhören'], how: 'Nur so lernt man alle Argumente kennen.' },
-            { q: 'Was tust du zuletzt, wenn du alle Argumente gesammelt hast?', options: ['abwägen und die eigene Meinung begründen', 'alle Gegenargumente streichen', 'eine Münze werfen'], how: 'Ein Urteil braucht Gründe.' },
+            { q: 'Was tust du zuletzt, wenn du alle Argumente gesammelt hast?', options: ['abwägen und die eigene Meinung begründen', 'alle Gegenargumente aus der Liste streichen', 'eine Münze werfen'], how: 'Ein Urteil braucht Gründe.' },
           ],
           say: 'Erst alle hören, dann begründet urteilen.',
           recall: { q: 'Was ist ein Argument?', a: 'Eine begründete Aussage.' },

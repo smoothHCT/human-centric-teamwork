@@ -47,7 +47,8 @@ assert.ok(evening.text && !/(?<!\p{L})(ich|mir|mich|mein|erzähl|Glimm)(?!\p{L})
 // What counts as an English answer.
 const cafe = SCENES.find(({ id }) => id === 'cafe');
 assert.equal(englishReplies(['x', 'ja', 'Kaffee', 'asdf', 'Kuchen bitte', '123'], cafe), 0);
-assert.equal(englishReplies(['yes', 'coffee', 'Cake, please!', 'I like it'], cafe), 4);
+assert.equal(englishReplies(['yes', 'coffee', 'Cake, please!', 'I like it'], cafe), 3); // "yes" alone is only a nod
+assert.equal(englishReplies(['yes', 'ok', 'No.', 'sure'], cafe), 0);
 assert.ok(summary(cafe, ['x', 'ja']).good.includes('angesehen'));
 
 // A sentence asked for with „Hilf mir“ is not one's own.

@@ -494,11 +494,11 @@ export function createSpeaking(ctx) {
   const field = h('textarea', { class: 'tr-field', rows: '1', maxlength: '2000', 'aria-label': 'Text zum Übersetzen', placeholder: 'Text eingeben', dir: 'auto' });
   const send = h('button', { type: 'submit', class: 'tr-send', 'aria-label': 'Mit Google übersetzen', title: 'Mit Google übersetzen' }, icon('send', 22));
   send.disabled = true;
-  const grow = () => {
+  const fitField = () => {
     field.style.height = 'auto';
     field.style.height = `${Math.min(130, field.scrollHeight)}px`;
   };
-  field.addEventListener('input', () => { send.disabled = !field.value.trim(); grow(); });
+  field.addEventListener('input', () => { send.disabled = !field.value.trim(); flip(fitField); });
   const ways = ['me', 'other'].map((side) => h('button', {
     type: 'button', 'data-who': side,
     onclick: () => { writer = side; paintWays(); field.focus(); },
@@ -515,7 +515,7 @@ export function createSpeaking(ctx) {
       if (!text) return;
       field.value = '';
       send.disabled = true;
-      grow();
+      flip(fitField);
       field.blur(); // the keyboard goes, the answer is to be seen
       hush();
       submit(writer, text);
@@ -659,6 +659,8 @@ export function createSpeaking(ctx) {
   let consent = null; // the note about saving, and what it showed
   let interpreterNote = null;
 
+  let leftover = []; // [card, its buttons as they were], laid over it once the list has scrolled
+
   // A card is only filled anew when what it shows has changed.
   function turnOf(item) {
     let entry = turnCache.get(item);
@@ -670,6 +672,10 @@ export function createSpeaking(ctx) {
       voice?.key === item.key, Boolean(item.simpler), item.open && busyModel()]);
     if (entry.sig !== sig) {
       const opened = item.open && !entry.node.querySelector('.tr-actions');
+      const arrived = entry.was === 'busy' && item.state !== 'busy';
+      // The buttons that close again fade where they were.
+      const closing = !item.open && !still(el) && entry.node.querySelector('.tr-actions');
+      const closed = closing && { row: closing.cloneNode(true), top: closing.offsetTop, left: closing.offsetLeft, width: closing.offsetWidth };
       entry.node.className = `tr-turn${item.who === 'other' ? ' tr-theirs' : ''}`;
       entry.node.dataset.state = item.state;
       entry.node.toggleAttribute('aria-busy', item.state === 'busy');
@@ -677,7 +683,18 @@ export function createSpeaking(ctx) {
       const focused = entry.node.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
       entry.node.replaceChildren(...turnParts(item, entry).flat().filter(Boolean));
       if (focused) entry.node.querySelector(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-      if (opened) enter(entry.node.querySelector('.tr-actions'), { y: -6 });
+      // What is new in a card comes once the card has made room for it.
+      if (opened) enter(entry.node.querySelector('.tr-actions'), { y: -6, delay: 90, time: 260 });
+      if (arrived) entry.node.querySelectorAll(':scope > :not(.tr-meta, .tr-out)').forEach((part) => enter(part, { y: 0, delay: 100, time: 240 }));
+      if (closed) {
+        closed.row.className = 'tr-tags tr-closed';
+        closed.row.inert = true;
+        closed.row.setAttribute('aria-hidden', 'true');
+        // (Only their likeness: nothing that could be taken for a button.)
+        for (const button of closed.row.querySelectorAll('button')) button.replaceWith(h('span', {}, ...button.childNodes));
+        closed.row.style.cssText = `top:${closed.top}px;left:${closed.left}px;width:${closed.width}px`;
+        leftover.push([entry.node, closed.row]);
+      }
       entry.sig = sig;
       entry.was = item.state;
     }
@@ -703,7 +720,7 @@ export function createSpeaking(ctx) {
       else if (consent.state !== state) {
         // It stays where it is; only its words are new.
         consent.node.replaceChildren(...savingCard().childNodes);
-        for (const child of consent.node.children) enter(child, { y: 6 });
+        for (const child of consent.node.children) enter(child, { y: 0, delay: 90 });
         consent.state = state;
       }
       nodes.push(consent.node);
@@ -721,6 +738,7 @@ export function createSpeaking(ctx) {
   function leave(node, box, base) {
     const ghost = node.cloneNode(true);
     ghost.removeAttribute('data-state');
+    ghost.removeAttribute('data-growing');
     ghost.removeAttribute('aria-live');
     for (const labelled of ghost.querySelectorAll('[aria-label]')) labelled.removeAttribute('aria-label');
     if (ghost.classList.replace('tr-live', 'tr-was-live')) ghost.querySelector('.tr-live-text').className = 'tr-pending';
@@ -733,15 +751,38 @@ export function createSpeaking(ctx) {
     setTimeout(() => ghost.remove(), 170);
   }
 
+  // A card that gets taller or lower does so from the height it had: its paper
+  // is drawn by a layer of its own meanwhile (sprechen.css, [data-growing]), so
+  // only that moves, and the corners and the shadow stay as they are.
+  const growing = new WeakMap(); // card → {paper: its animation, to: the height}
+
+  const heightNow = (node) => (growing.has(node) ? parseFloat(getComputedStyle(node, '::before').height) : node.offsetHeight);
+
+  function grow(node, from) {
+    const to = node.offsetHeight;
+    const running = growing.get(node);
+    if (running ? running.to === to : Math.abs(to - from) <= 1) return; // on its way there already
+    running?.paper.cancel();
+    node.dataset.growing = '';
+    const rest = node.matches('.tr-consent') ? -1 : 0; // over its border
+    const paper = node.animate([{ bottom: `${rest + to - from}px` }, { bottom: `${rest}px` }], { duration: 340, easing: EASE, pseudoElement: '::before' });
+    growing.set(node, { paper, to });
+    paper.onfinish = () => {
+      growing.delete(node);
+      delete node.dataset.growing;
+    };
+  }
+
   // Whatever `change` moves in the list glides to its new place.
   function flip(change) {
     if (still(el) || !shown || view === 'face') return change();
-    const tops = new Map([...inner.children].map((node) => [node, node.getBoundingClientRect().top]));
+    const was = new Map([...inner.children].map((node) => [node, { top: node.getBoundingClientRect().top, height: heightNow(node) }]));
     change();
-    for (const [node, top] of tops) {
+    for (const [node, { top, height }] of was) {
       if (node.parentNode !== inner) continue;
       const moved = top - node.getBoundingClientRect().top;
       if (Math.abs(moved) > 1) node.animate([{ translate: `0px ${moved}px` }, { translate: '0px 0px' }], { duration: 340, easing: EASE, composite: 'add' });
+      if (node.matches('.tr-turn, .tr-consent')) grow(node, height);
     }
   }
 
@@ -760,8 +801,9 @@ export function createSpeaking(ctx) {
 
   function paintFlow() {
     const atEnd = flow.scrollHeight - flow.scrollTop - flow.clientHeight < 48;
-    const nodes = flowNodes();
+    // (The cards are filled inside: their old heights are measured first.)
     flip(() => {
+      const nodes = flowNodes();
       const kept = new Set(nodes);
       const gone = [...inner.children].filter((node) => !kept.has(node));
       const fresh = nodes.filter((node) => node.parentNode !== inner);
@@ -776,6 +818,12 @@ export function createSpeaking(ctx) {
       const row = reveal && turnCache.get(reveal)?.node.querySelector('.tr-actions');
       if (row) flow.scrollTop += Math.max(0, row.getBoundingClientRect().bottom + 10 - flow.getBoundingClientRect().bottom);
       reveal = null;
+      // (Only now: before, they would have counted into how far the list scrolls.)
+      for (const [card, row] of leftover) {
+        card.append(row);
+        row.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished.finally(() => row.remove());
+      }
+      leftover = [];
       // One new sentence comes from its speaker's side; a whole conversation at once.
       const sentences = fresh.filter((node) => node.matches('.tr-turn'));
       if (sentences.length > 1) enter(inner, { y: 14 });

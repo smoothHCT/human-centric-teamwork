@@ -205,7 +205,7 @@ const DURATION = `(?:${SEVERAL}|(?:a|one) (?:year|month|week|day|hour)|some ${UN
 const WEEKDAY = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
 const MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december)';
 const POINT = `(?:last (?:year|month|week|summer|winter|${WEEKDAY})|yesterday|${WEEKDAY}|${MONTH}|(?:19|20)\\d\\d)`;
-const AGE = '(?:1[89]|[2-9]\\d|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)';
+const AGE = '(?:[3-9]|[1-9]\\d|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)';
 const JOBS = '(?:teacher|nurse|engineer|doctor|student|waiter|waitress|electrician|programmer|architect|hairdresser|cashier|mechanic)';
 
 const isDuration = (time) => new RegExp(`^${DURATION}$`, 'iu').test(time);
@@ -467,7 +467,12 @@ function knownEnglish(turn, played) {
 export const usedPhrases = (played, turns) => played.phrases.filter(({ en }) => turns.some((turn) => uses(turn, en)));
 
 // How many of the messages were in English.
-export const englishReplies = (turns, played) => turns.filter((turn) => inEnglish(turn) && knownEnglish(turn, played)).length;
+export const englishReplies = (turns, played) => turns.filter((turn) => inEnglish(turn) && knownEnglish(turn, played)
+  && !/^(yes|yeah|yep|no|nope|ok|okay|sure|good|fine)$/.test(bare(turn).join(' '))).length; // a nod is not yet speaking
+
+/** Would this pass as English said in the scene? (Up to 12 nothing else goes to the model.) */
+export const spokenEnglish = (turn, played) => inEnglish(turn)
+  && !/(?<!\p{L})(mein|mich|du|der|mit|von|ist|erzähl\p{L}*|geschichte)(?!\p{L})/iu.test(turn);
 
 /**
  * What to say when a scene is over: { good, tip, cards }. turns are the

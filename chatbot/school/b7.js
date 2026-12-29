@@ -48,7 +48,7 @@ export default {
             steps: ["Am kleinsten ist die Zelle.", "Viele gleiche Zellen bilden das Gewebe.", "Gewebe bilden das Organ Herz, das zum Organismus Mensch gehört."],
           },
           tasks: [
-            { q: "Was ist ein Gewebe?", options: ["ein Verband gleichartiger Zellen mit gemeinsamer Aufgabe", "ein einzelner Bestandteil im Zellkern", "eine Gruppe von verschiedenen Lebewesen"], how: "Beispiele sind Muskelgewebe und Nervengewebe." },
+            { q: "Was ist ein Gewebe?", options: ["ein Verband gleichartiger Zellen mit gemeinsamer Aufgabe", "ein einzelner kleiner Bestandteil im Inneren eines Zellkerns", "eine Gruppe von verschiedenen Lebewesen"], how: "Beispiele sind Muskelgewebe und Nervengewebe." },
             { q: "Welche Reihenfolge führt vom Kleinen zum Großen?", options: ["Zelle, Gewebe, Organ, Organismus", "Gewebe, Zelle, Organ, Organismus", "Zelle, Organ, Gewebe, Organismus"], how: "Zellen bilden Gewebe, Gewebe bilden Organe, Organe den Organismus." },
             { q: "Was davon ist ein Organ?", options: ["das Blatt einer Pflanze", "ein Chloroplast", "eine einzelne Hautzelle"], how: "Ein Blatt besteht aus mehreren Geweben mit gemeinsamer Aufgabe." },
             { q: "Wie entstehen neue Körperzellen?", options: ["durch Teilung vorhandener Zellen", "aus der eingeatmeten Luft ohne andere Zellen", "durch Zusammenkleben von Nährstoffen"], how: "Jede Zelle stammt von einer Zelle ab." },
@@ -82,7 +82,7 @@ export default {
           tasks: [
             { q: "Wozu dienen die vielen Wurzelhaare?", options: ["Sie vergrößern die Oberfläche zur Wasseraufnahme.", "Sie fangen Sonnenlicht ein.", "Sie locken Insekten zur Bestäubung an."], how: "Je größer die Oberfläche, desto mehr Wasser kann aufgenommen werden." },
             { q: "Wodurch gelangt Wasserdampf aus dem Blatt in die Luft?", options: ["durch die Spaltöffnungen", "durch die Siebröhren", "durch die Wurzelhaare"], how: "Die Pflanze kann die Spaltöffnungen öffnen und schließen." },
-            { q: "Was wird in den Siebröhren vor allem transportiert?", options: ["gelöster Zucker aus den Blättern", "Pollen zur Narbe", "Luft zu den Wurzeln"], how: "Die Gefäße leiten Wasser, die Siebröhren die gebildeten Stoffe." },
+            { q: "Was wird in den Siebröhren vor allem transportiert?", options: ["gelöster Zucker aus den Blättern", "Pollen von den Staubblättern zur Narbe", "Luft zu den Wurzeln"], how: "Die Gefäße leiten Wasser, die Siebröhren die gebildeten Stoffe." },
             { q: "Was zieht das Wasser in einem Baum hauptsächlich nach oben?", options: ["der Sog durch die Verdunstung an den Blättern", "ein Muskel im Stamm", "der Wind, der in die Wurzel bläst"], how: "Verdunstet oben Wasser, wird von unten neues nachgezogen." },
           ],
           say: "Die Wurzel holt Wasser, die Sprossachse leitet es, das Blatt verdunstet es.",

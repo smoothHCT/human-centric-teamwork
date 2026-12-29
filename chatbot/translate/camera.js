@@ -82,13 +82,16 @@ export function appear(el, from) {
   enter(el, from);
 }
 
-/** `el` fades away towards `x`, `y`, and only then is gone. `then` afterwards. */
+/**
+ * `el` fades away towards `x`, `y`, and only then is gone. `then` afterwards.
+ * (It starts gently: with EASE it would look gone at the first moment.)
+ */
 export function vanish(el, { x = 0, y = 0, scale = 1, time = 240 } = {}, then = () => { el.hidden = true; }) {
   if (leaving.has(el)) return;
   if (el.hidden || !el.animate || still(el)) return then();
   el.style.pointerEvents = 'none';
   const way = el.animate([{ opacity: getComputedStyle(el).opacity, translate: '0px 0px', scale: 1 }, { opacity: 0, translate: `${x}px ${y}px`, scale }],
-    { duration: time, easing: EASE, fill: 'forwards' });
+    { duration: time, easing: 'ease-in-out', fill: 'forwards' });
   leaving.set(el, way);
   way.addEventListener('finish', () => {
     if (leaving.get(el) !== way) return;
@@ -123,6 +126,7 @@ export function createCamera(ctx, { onleave }) {
   let speaking = false;
   let torchOn = false;
   let textOpen = false; // the text view lies over the photo
+  let mainFade = null; // the photo's screen, gone before the text view comes
   let focusing = 0; // the timer back to the camera's own focus
   let settings = {}; // what the running camera was asked to do
 
@@ -189,18 +193,27 @@ export function createCamera(ctx, { onleave }) {
     el.dataset.view = next;
     const sheetOn = next === 'busy' || next === 'result' || next === 'failed';
     const changed = before !== next;
-    if (next === 'live') appear(controls, { y: 14 });
-    else vanish(controls, { y: 14, time: 180 });
-    if (sheetOn) appear(sheetCard, { y: 110, time: 420 });
-    else vanish(sheetCard, { y: 80 });
+    // The card and the shutter share their place: one goes before the other comes.
+    if (next === 'live') appear(controls, { y: 14, delay: 150 });
+    else vanish(controls, { y: 14, time: 130 });
+    if (sheetOn) appear(sheetCard, { y: 110, time: 420, delay: 100 });
+    else vanish(sheetCard, { y: 80, time: 200 });
     if (next === 'nocam') appear(fallback);
     else vanish(fallback);
     // What the card offers. While it leaves, it stays as it was.
     if (sheetOn) {
-      for (const [button, on] of [[sound, next === 'result'], [asText, next === 'result'], [cancel, next === 'busy'], [newPhoto, next === 'result' || next === 'failed']]) {
-        if (on && button.hidden && changed) enter(button, { y: 8 });
+      const buttons = [[sound, next === 'result'], [asText, next === 'result'], [cancel, next === 'busy'], [newPhoto, next === 'result' || next === 'failed']];
+      // On a card that is there already, what goes fades where it was.
+      const standing = before === 'busy' || before === 'result' || before === 'failed';
+      const gone = standing && changed && !still(el)
+        ? buttons.filter(([button, on]) => !on && !button.hidden && button.offsetWidth)
+          .map(([button]) => [button, `top:${button.offsetTop}px;left:${button.offsetLeft}px;width:${button.offsetWidth}px;height:${button.offsetHeight}px`])
+        : [];
+      for (const [button, on] of buttons) {
+        if (on && button.hidden && changed) enter(button, { y: 8, delay: gone.length ? 100 : 0 });
         button.hidden = !on;
       }
+      for (const [button, place] of gone) fadeOld(button, place);
       badgeSlot.replaceChildren(...(next === 'result' ? [badge(night(), ctx.open)] : []));
       if (next === 'result' && changed) enter(badgeSlot, { y: 0 });
     }
@@ -209,6 +222,18 @@ export function createCamera(ctx, { onleave }) {
     if (next === 'busy') working(0.55, 7);
     say(message || (next === 'live' ? HINT : ''));
     header();
+  }
+
+  // The likeness of a button that has gone, for a moment.
+  function fadeOld(button, place) {
+    const old = button.cloneNode(true);
+    for (const name of ['data-do', 'aria-label', 'title']) old.removeAttribute(name);
+    old.classList.add('tr-gone-button');
+    old.setAttribute('aria-hidden', 'true');
+    old.inert = true;
+    old.style.cssText = place;
+    actions.append(old);
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished.finally(() => old.remove());
   }
 
   // The bar creeps towards `to` within `seconds`: it shows that work goes on.
@@ -1006,7 +1031,9 @@ export function createCamera(ctx, { onleave }) {
     original = false;
     textOpen = true;
     el.dataset.text = '';
-    appear(textView, { y: 48, time: 380 });
+    mainFade?.cancel();
+    mainFade = still(el) ? null : main.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' });
+    appear(textView, { y: 48, time: 380, delay: 80 });
     // Once it covers the photo, nothing below is to be reached.
     after(el, () => { if (textOpen) main.style.visibility = 'hidden'; }, 390);
   }
@@ -1018,8 +1045,13 @@ export function createCamera(ctx, { onleave }) {
     asking?.abort();
     quiet();
     main.style.visibility = '';
+    mainFade?.cancel();
+    mainFade = null;
     if (atOnce) textView.hidden = true;
-    else vanish(textView, { y: 48 });
+    else {
+      enter(main, { y: 0, delay: 100, time: 240 });
+      vanish(textView, { y: 48, time: 160 });
+    }
     header();
     drawLines();
   }
