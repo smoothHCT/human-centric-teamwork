@@ -7,6 +7,7 @@
 // what moves can move on. Face to face lies over it.
 import { after, EASE, enter, still, h, icon, iconButton, topBar, sky, badge } from './ui.js';
 import { own, german } from './languages.js';
+import { createWave } from './band.js';
 import { numbers, dates } from './checks.js';
 
 const SAVED = 'Das Gespräch wird auf diesem Handy gespeichert.';
@@ -30,136 +31,6 @@ function fit(node) {
   node.style.overflowWrap = 'normal';
   for (let px = parseFloat(getComputedStyle(node).fontSize); node.scrollWidth > node.clientWidth && px > 22; px -= 2) node.style.fontSize = `${px - 2}px`;
   node.style.overflowWrap = '';
-}
-
-// The light in the big button: soft bands that breathe, and grow with the voice
-// while it listens. One small canvas that only runs while somebody can see it.
-const BANDS = [ // [by day, by night, up or down, thickness, speed, start]
-  ['#f0559d', '#ff7fc0', -0.15, 0.17, 0.62, 0],
-  ['#8a55ee', '#a78bff', -0.07, 0.19, 0.55, 1.3],
-  ['#4b46d6', '#6b73ff', 0.02, 0.17, 0.71, 2.6],
-  ['#1f7fe8', '#3f9bff', 0.09, 0.18, 0.58, 3.7],
-  ['#12afc8', '#5ed8e6', 0.16, 0.14, 0.66, 4.9],
-];
-const STEPS = 36;
-
-function createWave(canvas, halo, night) {
-  const brush = canvas.getContext('2d');
-  let frame = 0;
-  let before = 0;
-  let painted = 0;
-  let phase = 1.7;
-  let level = 0;
-  let loud = 0; // what the microphone says
-  let hot = 0; // 0 resting … 1 listening
-  let listening = false;
-  let fills = null; // the gradients for this size and light
-  let made = '';
-
-  function prepare() {
-    const ratio = Math.min(2.5, window.devicePixelRatio || 1);
-    const width = Math.round(canvas.clientWidth * ratio);
-    const height = Math.round(canvas.clientHeight * ratio);
-    if (!width || !height) return false;
-    const dark = night();
-    const want = `${width} ${height} ${dark}`;
-    if (made === want) return true;
-    made = want;
-    canvas.width = width;
-    canvas.height = height;
-    const fill = (colour) => {
-      const across = brush.createLinearGradient(width * 0.07, 0, width * 0.93, 0);
-      across.addColorStop(0, `${colour}00`);
-      across.addColorStop(0.3, colour);
-      across.addColorStop(0.7, colour);
-      across.addColorStop(1, `${colour}00`);
-      return across;
-    };
-    fills = { dark, bands: BANDS.map(([day, dusk]) => fill(dark ? dusk : day)), core: fill('#ffffff') };
-    return true;
-  }
-
-  // One lens: thin at both ends, its middle swinging slowly.
-  function lens(fill, alpha, up, thick, at, strength) {
-    const { width, height } = canvas;
-    const top = [];
-    const low = [];
-    for (let i = 0; i <= STEPS; i++) {
-      const u = i / STEPS;
-      const ends = Math.sin(Math.PI * u) ** 1.7;
-      const middle = height / 2 + ends * height * (up * (0.4 + 0.8 * strength) + Math.sin(u * 5.8 + at) * (0.05 + 0.13 * strength));
-      const half = ends * height * thick * (0.3 + 0.85 * strength) * (0.7 + 0.3 * Math.sin(u * 8.1 - at * 0.8));
-      const x = width * (0.07 + 0.86 * u);
-      top.push([x, middle - half]);
-      low.push([x, middle + half * 0.8]);
-    }
-    brush.globalAlpha = alpha;
-    brush.fillStyle = fill;
-    brush.beginPath();
-    top.forEach(([x, y], i) => (i ? brush.lineTo(x, y) : brush.moveTo(x, y)));
-    for (let i = STEPS; i >= 0; i--) brush.lineTo(low[i][0], low[i][1]);
-    brush.fill();
-  }
-
-  function paint() {
-    if (!prepare()) return;
-    const strength = 0.38 + 0.62 * hot * (0.35 + 0.65 * level);
-    brush.globalCompositeOperation = 'source-over';
-    brush.clearRect(0, 0, canvas.width, canvas.height);
-    brush.globalCompositeOperation = fills.dark ? 'lighter' : 'multiply';
-    BANDS.forEach(([, , up, thick, speed, start], i) => {
-      const at = phase * speed * 2 + start;
-      lens(fills.bands[i], fills.dark ? 0.15 : 0.12, up, thick * 1.75, at, strength); // the soft edge
-      lens(fills.bands[i], fills.dark ? 0.55 : 0.48, up, thick, at, strength);
-    });
-    brush.globalCompositeOperation = 'source-over';
-    lens(fills.core, fills.dark ? 0.62 : 0.75, 0.01, 0.055, phase * 1.4 + 0.8, strength);
-    brush.globalAlpha = 1;
-  }
-
-  function glow() {
-    halo.style.opacity = (hot * (0.5 + 0.5 * level)).toFixed(3);
-    halo.style.scale = (1 + hot * level * 0.1).toFixed(3);
-  }
-
-  function step(now) {
-    frame = requestAnimationFrame(step);
-    const passed = before ? Math.min(0.1, (now - before) / 1000) : 0.016;
-    before = now;
-    // Quickly up, slowly down: the voice is followed without flicker.
-    const want = listening ? loud : 0;
-    level += (want - level) * (1 - Math.exp(-passed / (want > level ? 0.06 : 0.26)));
-    hot += ((listening ? 1 : 0) - hot) * (1 - Math.exp(-passed / 0.28));
-    phase += passed * (0.55 + 1.2 * hot + 1.4 * level);
-    glow();
-    if (hot < 0.02 && now - painted < 30) return; // at rest half as often
-    painted = now;
-    paint();
-  }
-
-  return {
-    listen(on) {
-      listening = on;
-      if (!on) loud = 0;
-    },
-    level(value) { loud = Math.max(0, Math.min(1, value)); },
-    /** `moving` false: nothing runs. */
-    run(moving) {
-      if (moving) {
-        if (!frame) { before = 0; frame = requestAnimationFrame(step); }
-        return;
-      }
-      cancelAnimationFrame(frame);
-      frame = 0;
-    },
-    /** One picture, where nothing is to move. */
-    still() {
-      hot = listening ? 1 : 0;
-      level = 0;
-      glow();
-      paint();
-    },
-  };
 }
 
 export function createSpeaking(ctx) {
@@ -503,7 +374,7 @@ export function createSpeaking(ctx) {
       },
       oncontextmenu: (event) => event.preventDefault(),
     }, halo, h('span', { class: 'tr-shell' }), h('span', { class: 'tr-lit' }), canvas);
-    return { el: button, wave: createWave(canvas, halo, () => Boolean(el.closest('.tr.night'))) };
+    return { el: button, wave: createWave(canvas, halo) };
   }
 
   function paintPill(pill) {
