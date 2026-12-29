@@ -80,6 +80,15 @@ const MAX_QUESTION = 8000; // characters; more does not fit into the model on th
 const PHOTO_SIZE = 1024; // longest side in pixels
 
 const $ = (id) => document.getElementById(id);
+
+// With the storage full a choice holds until the app is closed.
+function keepSetting(key, value) {
+  try {
+    localStorage?.setItem(key, value);
+  } catch (error) {
+    console.error(error);
+  }
+}
 const messagesEl = $('messages');
 const input = $('input');
 const sendButton = $('send');
@@ -208,7 +217,7 @@ function showHeard() {
 
 // From 13 to 17 it is said once, before the microphone is first used.
 function tellAboutSpeech() {
-  localStorage?.setItem('speech-told', '1');
+  keepSetting('speech-told', '1');
   const card = document.createElement('div');
   card.className = 'lesson-card note-card speech-note';
   const text = document.createElement('p');
@@ -319,7 +328,7 @@ micButton.addEventListener('click', toggleMic);
 handsfreeSwitch.checked = handsfree;
 handsfreeSwitch.addEventListener('change', () => {
   handsfree = handsfreeSwitch.checked;
-  localStorage?.setItem('handsfree', handsfree ? '1' : '0');
+  keepSetting('handsfree', handsfree ? '1' : '0');
 });
 $('talk-group').hidden = !backend.ears;
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopListening(); });
@@ -457,7 +466,7 @@ function showVoice(status) {
 // Switches to the next voice and lets it introduce itself.
 function nextVoice() {
   muted = false;
-  localStorage?.setItem('muted', '0');
+  keepSetting('muted', '0');
   hush();
   backend.voice.next();
   notice = '';
@@ -1520,7 +1529,7 @@ const translator = createTranslator({
   mayListen() {
     if (!may().mic) return 'Das Mikrofon gibt es hier nicht.';
     if (age.group() !== 'teen' || localStorage?.getItem('speech-told')) return '';
-    localStorage?.setItem('speech-told', '1');
+    keepSetting('speech-told', '1');
     return 'Beim Sprechen geht dein Ton vielleicht an die Spracherkennung deines Handys, meist Google. Tippe noch einmal, wenn du sprechen magst.';
   },
   // Whatever the chat was doing stops: her answer, her voice, the microphone.
@@ -1775,14 +1784,14 @@ input.addEventListener('blur', () => setTimeout(() => {
 sendButton.addEventListener('pointerdown', (event) => event.preventDefault());
 const lipShift = $('lip-shift');
 lipShift.value = localStorage?.getItem('lipShift') ?? '0';
-lipShift.addEventListener('input', () => localStorage?.setItem('lipShift', lipShift.value));
+lipShift.addEventListener('input', () => keepSetting('lipShift', lipShift.value));
 $('lip-test').addEventListener('click', () => {
   $('menu').close();
   if (voices.state !== 'ready') return showNotice('Lade zuerst ihre Stimme, dann geht der Probesatz.');
   readOut('Mama, Papa, bitte mehr Apfelsaft! Und wie war dein Tag?');
 });
 fieldSwitch.addEventListener('change', () => {
-  localStorage?.setItem('field', fieldSwitch.checked ? '1' : '0');
+  keepSetting('field', fieldSwitch.checked ? '1' : '0');
   updateControls();
 });
 
@@ -1834,7 +1843,7 @@ const glassSwitch = $('glass-effect');
 glassSwitch.checked = localStorage?.getItem('glass') !== '0';
 glass.set(glassSwitch.checked);
 glassSwitch.addEventListener('change', () => {
-  localStorage?.setItem('glass', glassSwitch.checked ? '1' : '0');
+  keepSetting('glass', glassSwitch.checked ? '1' : '0');
   glass.set(glassSwitch.checked);
 });
 
@@ -1961,7 +1970,7 @@ voiceNote.addEventListener('click', () => backend.voice.load());
 nextVoiceButton.addEventListener('click', nextVoice);
 function setMuted(value) {
   muted = value;
-  localStorage?.setItem('muted', muted ? '1' : '0');
+  keepSetting('muted', muted ? '1' : '0');
   if (muted) hush();
   updateControls();
 }

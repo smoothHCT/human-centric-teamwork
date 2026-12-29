@@ -20,6 +20,15 @@
 //     state gets { state, index, count, name?, progress?, detail? }, with state
 //     'unavailable' | 'missing' | 'downloading' | 'ready' | 'error'
 
+// With the storage full a choice holds until the app is closed.
+function keepSetting(key, value) {
+  try {
+    localStorage?.setItem(key, value);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 const OLLAMA = 'http://127.0.0.1:11434';
 const MODEL = 'gemma4:e2b';
 
@@ -69,7 +78,7 @@ function browserVoice() {
     next() {
       if (!voices.length) return;
       chosen = (chosen + 1) % voices.length;
-      localStorage?.setItem('voice', voices[chosen].name);
+      keepSetting('voice', voices[chosen].name);
       report();
     },
     say(text, speed) {
