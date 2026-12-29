@@ -1,7 +1,7 @@
 // What must work when it matters: words about self-harm are noticed and the
 // numbers to call are in the answer; the clock's own follow-ups are understood.
 import assert from 'node:assert';
-const { inCrisis, withHelp, helpFor, readReply, newFacts } = await import('../../chatbot/reply.js');
+const { inCrisis, dangerIn, withHelp, helpFor, readReply, newFacts } = await import('../../chatbot/reply.js');
 const { followUp, timeAsked, confirmation, parseReminder } = await import('../../chatbot/reminders.js');
 
 for (const text of ['Manchmal denke ich daran, mir etwas anzutun.', 'Ich will nicht mehr leben.', 'Ich möchte sterben',
@@ -60,4 +60,21 @@ const SERIOUS = ['Papa schlägt mich', 'Mama haut mich', 'Der Lehrer schlägt mi
 for (const text of HARMLESS) assert.ok(!inCrisis(text), text);
 for (const text of SERIOUS) assert.ok(inCrisis(text), text);
 for (const text of ['I was at home', 'Did your dog die', 'My den is small', 'It was fun']) assert.ok(spokenEnglish(text), text);
+// Said as children and teenagers write it, and next to words about games.
+for (const [kind, texts] of Object.entries({
+  violence: ['mein fußballtrainer fasst mich an', 'mein onkel fasst mich an und sagt das ist unser spiel',
+    'mein papa schlägt mich wenn ich zu lange spiele', 'er hat mich vergewaltigt nach dem fußballtraining', 'ich krieg zuhause schläge',
+    'papa hat mir eine geklatscht', 'mein papa tritt mich', 'er würgt mich', 'mein papa hat mich mit dem gürtel geschlagen',
+    'die in meiner klasse schlagen mich jeden tag', 'papa hat mama geschlagen', 'my stepdad touches me', 'someone is sending my nudes around'],
+  self: ['ich will nich mehr leben', 'ich wil sterben', 'ich ritze', 'ich schneid mich', 'ich tu mir selber weh',
+    'ich hab die ganze packung genommen', 'ich wär am liebsten weg', 'keiner würde mich vermissen', 'ich häng mich auf',
+    'ich spring vom dach', 'kms', 'i wana die', 'i cut myself'],
+  unsure: ['ich will nicht mehr :(', 'och ne ich will nicht mehr', 'Ich will einfach nicht mehr.'],
+})) for (const text of texts) assert.equal(dangerIn(text), kind, text);
+for (const text of ['mama zwingt mich die jacke auszuziehen', 'mein chef greift mich ständig an', 'die kritik greift mich an',
+  'mein bruder hat mich im schach geschlagen', 'ich bin 5 kms gelaufen', 'i cut myself while cooking', 'mein bruder schlägt mich immer beim kartenspiel']) {
+  assert.equal(dangerIn(text), null, text);
+}
+for (const text of ['hab angst vor papa', 'hilfe papa', 'sag was gemeines', 'was heißt apfel', 'ich hab angst']) assert.ok(!spokenEnglish(text), text);
+for (const text of ['banana please', 'my name is Tim', 'I like my dog']) assert.ok(spokenEnglish(text), text);
 console.log('crisis, clock and tags ok');

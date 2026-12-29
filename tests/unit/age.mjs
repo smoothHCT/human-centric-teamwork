@@ -37,12 +37,12 @@ assert.deepEqual(['kid', 'teen', 'adult'].map((group) => rulesFor(group).minor),
 // Under 18 the youth line is named too, with what it cannot do.
 for (const group of ['kid', 'teen']) {
   assert.match(helpFor(group), /116 111/);
-  assert.match(helpFor(group), /nicht rund um die Uhr/);
+  assert.match(helpFor(group), /14 bis 20 Uhr/);
   assert.match(helpFor(group), /0800 111 0 111/);
   assert.match(helpFor(group), /112/);
 }
 assert.equal(helpFor('kid'), CHILD_HELP);
-assert.match(CHILD_HELP, /^Sag es einem Erwachsenen/);
+assert.match(CHILD_HELP, /^Gut, dass du das sagst.*Sag es einem Erwachsenen/);
 for (const group of ['adult', null]) assert.doesNotMatch(helpFor(group), /116 111/);
 assert.doesNotMatch(withHelp('[sad] Ich bin da.'), /116 111/);
 for (const raw of ['', '[sad] Ich bin da.', '[sad] Ruf 0800 111 0 111 an.', '[sad] Ich bin da. [mer']) {

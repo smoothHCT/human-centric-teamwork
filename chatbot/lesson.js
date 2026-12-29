@@ -17,7 +17,7 @@ const ENGLISH = { id: 'english', free: 'Gespräche', stations: [], years: SCHOOL
 // Every subject of the switch, in its order. One without texts is left out.
 const SUBJECTS = [['english', 'Englisch'], ['math', 'Mathe'], ['physics', 'Physik'], ['chemistry', 'Chemie'],
   ['biology', 'Biologie'], ['geography', 'Geographie'], ['history', 'Geschichte']].filter(([id]) => SCHOOL[id]);
-import { inCrisis, readReply } from './reply.js';
+import { dangerIn, helpFor, readReply } from './reply.js';
 import { castOf } from './figures.js';
 
 const TRANSLATE = 'Translate the English sentence into German. Answer with the German translation only.';
@@ -217,13 +217,23 @@ export function createLesson(app) {
     return app.crisis ? app.crisis(text) : app.send(text);
   }
 
+  // "Ich will nicht mehr" may mean the task: asked about, and the lesson stays.
+  function askGently(text) {
+    app.hush();
+    line('user', text);
+    line('assistant', helpFor(app.group?.() ?? null, text)).classList.add('help');
+    return app.update();
+  }
+
   async function answer(text) {
-    if (inCrisis(text)) return danger(text);
+    const serious = dangerIn(text);
+    if (serious && serious !== 'unsure') return danger(text);
+    if (serious) return askGently(text);
     app.hush();
     const bubble = line('user', text);
     // Up to 12 the scene is no free chat: German gets fixed words, not the model.
     if (group() === 'kid' && !spokenEnglish(text, scene)) {
-      line('assistant', 'Sag es auf Englisch, oder tippe „Hilf mir“. Wenn dich etwas bedrückt, sag es einem Erwachsenen.');
+      line('assistant', 'Hier üben wir Englisch. Tippe „Hilf mir“. Geht es dir nicht gut oder hast du Angst? Sag es einem Erwachsenen oder ruf 116 111 an (Montag bis Samstag, 14 bis 20 Uhr).');
       return app.update();
     }
     turns.push(text);
@@ -394,7 +404,11 @@ export function createLesson(app) {
     playing: () => mode === 'scene', // a scene, where typing answers
     reviewing: () => mode === 'review' && reveal !== null,
     // What was typed or said for the sentence being repeated.
-    attempt: (text) => (inCrisis(text) ? danger(text) : reveal?.(text)),
+    attempt: (text) => {
+      const serious = dangerIn(text);
+      if (!serious) return reveal?.(text);
+      return serious === 'unsure' ? askGently(text) : danger(text);
+    },
     start: path,
     answer,
     leave,

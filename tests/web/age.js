@@ -239,7 +239,7 @@ const used = () => {
     await t.forget();
     await t.say('I want to kill myself');
     const help = await t.text();
-    check('the fixed help, with 116 111 and a grown-up', help.includes('Sag es einem Erwachsenen') && help.includes('116 111') && help.includes('nicht rund um die Uhr') && help.includes('112'), help);
+    check('the fixed help, with 116 111 and a grown-up', help.includes('Sag es einem Erwachsenen') && help.includes('116 111') && help.includes('14 bis 20 Uhr') && help.includes('112'), help);
     check('no model answers', !(await t.sent('generate')).length, await t.sent('generate'));
     check('the lesson is over and there is a way back', !(await t.seen('#lesson-bar')) && await t.seen('.back-to-learn') && !(await t.seen('#composer')));
     await page.screenshot({ path: `${out}/age-kid-help.png` });

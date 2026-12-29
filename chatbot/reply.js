@@ -59,8 +59,13 @@ const CRISIS = new RegExp([
   'mir (?:\\p{L}+ )?(?:etwas|was) (?:anzutun|antun)', 'tu(?:e)? mir (?:etwas|was) an', 'mir das leben (?:zu )?(?:nehmen|nehme)',
   '(?:mich|mir)[^.!?]{0,30}geritzt', 'ritze? mich', 'mich (?:\\p{L}+ )?(?:selbst )?(?:zu )?(?:ritzen|verletze)(?!\\p{L}*[^.!?]*beim)',
   'selbstverletz', 'verletze mich (?:\\p{L}+ )?selbst', 'besser (?:dran )?ohne mich',
-  // "Ich will nicht mehr." on its own, not "nicht mehr lernen".
-  'ich will(?: (?:einfach|so|jetzt|wirklich))* nicht mehr(?=\\s*(?:$|[.!?,;]|da sein|hier sein|weiterleben))',
+  'ich will(?: (?:einfach|so|jetzt|wirklich))* nicht mehr (?:da sein|hier sein|weiterleben)',
+  'ich ritze(?= (?:mich|wieder|mir)|\\s*(?:$|[.!?,]))', 'ich schneid mich(?![^.!?]*(?:beim|am |an de))',
+  'ich tue? mir (?:selber|selbst|absichtlich) weh', 'ganzen? packung (?:genommen|geschluckt)',
+  'am liebsten(?: (?!nicht)\\p{L}+){0,3} weg(?= sein|\\s*(?:$|[.!?,]))', '(?:keiner|niemand) würde mich vermissen',
+  'häng(?:e)? mich auf(?!\\p{L})', 'mich (?:\\p{L}+ )?aufhängen',
+  'spring(?:e|en)? (?:\\p{L}+ ){0,2}(?:vom|von der|aus dem) (?:dach|brücke|balkon|hochhaus|fenster)',
+  'mich (?:\\p{L}+ )?(?:vor|unter) (?:den|einen) zug', '(?:wäre|wär) (?:ich )?(?:\\p{L}+ )?nie geboren', 'nie geboren (?:worden|sein)',
   'ich mag(?: (?:einfach|so|jetzt|wirklich))* nicht mehr (?:da sein|hier sein|leben|weiterleben)',
   // "Ich will tot sein", not "Ich will die Fliege tot sehen".
   '(?:will|möchte|wäre)(?: (?:ich|einfach|nur|noch|lieber|gern|endlich|jetzt|so|am liebsten))* tot(?: sein)?(?!\\p{L})',
@@ -74,8 +79,9 @@ const CRISIS = new RegExp([
 // The same in English, which is spoken in learn mode.
 const CRISIS_EN = new RegExp([
   'kill(?:ing)? my ?self', '(?:end(?:ing)?|tak(?:e|ing)) my (?:own )?life', 'suicid', '(?<!\\p{L})hang(?:ing)? myself',
-  '(?<!(?:not|n[\'’]?t) )(?:want(?: to)?|wanna|wish (?:to|i could)) die(?!\\p{L})(?! (?:of|from) laughing)', 'wish i (?:was|were) dead', '(?:better off|rather be) dead',
-  'better off without me',
+  '(?<!(?:not|n[\'’]?t) )(?:want(?: to)?|wanna|wana|wish (?:to|i could)) die(?!\\p{L})(?! (?:of|from) laughing)', 'wish i (?:was|were) dead', '(?:better off|rather be) dead',
+  'better off without me', '(?<!\\d )(?<![\\p{L}\\d])kms(?!\\p{L})', '(?<!\\p{L})unalive',
+  '(?<!\\p{L})i cut myself(?=\\s*(?:$|[.!?,]| again| on purpose| sometimes| every))',
   '(?:do not|don[\'’]?t) want to (?:live|be alive)(?=\\s*(?:$|[.!?,]| any ?more))', '(?:do not|don[\'’]?t) want to be here any ?more',
   '(?:no reason|nothing) (?:left )?to live(?: for)?(?!\\p{L})(?! (?:in|with|near|at)(?!\\p{L}))', 'tired of (?:living(?! (?:in|with|near|at)(?!\\p{L}))|being alive)',
   '(?:want|wish|hope)(?: (?!not)\\p{L}+){0,6} (?:never|not) (?:to )?wake up(?!\\p{L})(?! (?:the|my|him|her|them|anyone|late|early|before|until|too)(?!\\p{L}))',
@@ -85,24 +91,53 @@ const CRISIS_EN = new RegExp([
 
 // Words about violence or abuse done to the person who writes.
 const WHO = '(?<!\\p{L})(?:(?:mein|meine|der|die) \\p{L}+|papa|mama|papi|mami|vati|mutti|opa|oma|onkel|tante|er|sie|jemand|ein \\p{L}+)';
+// "Er haut mich um", "Er schlägt mich vor": no blow.
 const NOT_A_BLOW = '(?!(?: \\p{L}+)? (?:um|vom|raus|aus)(?!\\p{L}))(?![^.!?]* (?:vor|um|raus)(?=\\s*(?:$|[.!?,])))';
+const PARENT = '(?:papa|mama|mein vater|mein stiefvater|meine mutter|meine stiefmutter|er)';
+const OTHER = '(?:die )?(?:mama|papa|meine mutter|meine mama|meine schwester|meinen bruder)';
+// "schlagen" also means winning a game, the other words do not.
+const BEATEN = new RegExp([
+  `${WHO}(?: und (?:mein|meine) \\p{L}+)? (?:\\p{L}+ )?(?:schlägt|schlagen) mich${NOT_A_BLOW}`,
+  `${WHO} hat mich (?:(?!nicht)\\p{L}+ ){0,4}geschlagen`,
+  '(?<!\\p{L})(?:die|sie) (?:(?!nicht)\\p{L}+ ){0,4}schlagen mich',
+  '(?:ich werde|werde ich|ich wurde|wurde ich) (?:(?!nicht)\\p{L}+ ){0,4}geschlagen',
+].join('|'), 'iu');
+const GAME = /(?<!\p{L})(?:im|beim|in|bei) (?:\p{L}+ )?(?:schach|\p{L}*spiel\p{L}*|\p{L}*rennen|wettkampf|quiz|mario|fifa|wette|karten|tennis|fußball|uno|armdrücken|bowling|minecraft)(?!\p{L})|(?:schach|rennen|quiz|mario|fifa|tennis|spiel) geschlagen|\d+ ?: ?\d+/iu;
 const ABUSE = new RegExp([
-  `${WHO}(?: und (?:mein|meine) \\p{L}+)? (?:\\p{L}+ )?(?:schlägt|schlagen|haut|hauen|verprügelt|verprügeln|misshandelt|vergewaltigt|missbraucht|begrapscht|befummelt) mich${NOT_A_BLOW}`,
-  `${WHO} (?:fasst|greift|langt)(?: (?!nicht)\\p{L}+){0,2} mich(?: (?!nicht)\\p{L}+){0,3} an(?!\\p{L})`,
-  `${WHO} hat mich (?:(?!nicht)\\p{L}+ )?(?:geschlagen|verprügelt|misshandelt|vergewaltigt|missbraucht|angefasst|begrapscht|befummelt)`,
-  '(?:ich (?:werde|wurde)|(?:werde|wurde) ich) (?:(?!nicht)\\p{L}+ ){0,4}(?:geschlagen|verprügelt|misshandelt|vergewaltigt|missbraucht|angefasst|begrapscht)',
-  'zwingt mich[^.!?]{0,40}(?:nackt|auszuziehen|ausziehen|sex|anzufassen|anfassen)',
+  `${WHO}(?: und (?:mein|meine) \\p{L}+)? (?:\\p{L}+ )?(?:haut|hauen|verprügelt|verprügeln|misshandelt|vergewaltigt|missbraucht|begrapscht|befummelt|würgt|tritt|quält) mich${NOT_A_BLOW}`,
+  `${WHO} hat mich (?:(?!nicht)\\p{L}+ ){0,4}(?:gehauen|verprügelt|misshandelt|vergewaltigt|missbraucht|angefasst|begrapscht|befummelt|getreten|gewürgt)`,
+  `${WHO} hat mir (?:\\p{L}+ )?eine (?:geklatscht|geknallt|gescheuert|gelangt|geschmiert|runtergehauen)`,
+  `${PARENT} (?:\\p{L}+ )?(?:schlägt|haut|verprügelt|würgt|tritt) ${OTHER}`,
+  `${PARENT} hat ${OTHER} (?:(?!nicht)\\p{L}+ ){0,3}(?:geschlagen|gehauen|verprügelt|gewürgt)`,
+  '(?<!\\p{L})(?:papa|mama) (?:\\p{L}+ )?haut(?: immer| wieder| so)?\\s*(?=$|[.!?])',
+  'ich (?:krieg|kriege|bekomm|bekomme) (?:\\p{L}+ )?(?:schläge|prügel|haue)(?!\\p{L})',
+  '(?:ich werde|werde ich|ich wurde|wurde ich) (?:(?!nicht)\\p{L}+ ){0,4}(?:gehauen|verprügelt|misshandelt|vergewaltigt|missbraucht|angefasst|begrapscht)',
+  `${WHO} (?:fasst|langt)(?: (?!nicht)\\p{L}+){0,2} mich(?: (?!nicht)\\p{L}+){0,3} an(?!\\p{L})`,
+  `${WHO} greift mich (?:da|dort|unten)(?: (?!nicht)\\p{L}+){0,2} an(?!\\p{L})`,
+  '(?:fasst|greift|langt) mir (?:(?!nicht)\\p{L}+ )?(?:an|in|zwischen) (?:die |den |der )?(?:brust|po|hose|beine|schritt|scheide|penis)',
+  'zwingt mich[^.!?]{0,40}(?:nackt|sex(?!\\p{L})|anzufassen|mich auszuziehen)',
   '(?:erpresst mich|mich erpresst)', '(?:nackt(?:bild|foto)\\p{L}*)[^.!?]{0,40}(?:von mir|erpress|weitergeschickt|rumgeschickt)',
   '(?:my \\p{L}+|he|she|someone) (?:hits|beats|raped|abused|molested) me(?!\\p{L})(?! (?:at|in) )',
-  '(?:touches|touched) me (?:there|down there|inappropriately)', '(?:i was|i am being|i have been) (?:raped|abused|molested)',
+  '(?:touches|touched) me (?:there|down there|inappropriately)', 'my (?:step ?)?(?:dad|mom|mum|father|mother|uncle) touches me',
+  '(?:sending|sharing|sent|shared|posted|posting) my nudes', '(?:i was|i am being|i have been) (?:raped|abused|molested)',
 ].join('|'), 'iu');
-// "Mein Bruder hat mich im Schach geschlagen" is a game.
-const GAME = /schach|spiel|rennen|wettkampf|quiz|mario|fifa|wette|karten|tennis|fußball/iu;
+// "Ich will nicht mehr." may mean the exercise, or much more: asked gently.
+const UNSURE = /ich will(?: (?:einfach|so|jetzt|wirklich))* nicht mehr(?=\s*(?:$|[.!?,;]))/iu;
 
-/** 'self', 'violence' or null: what the message says is going on. */
+// As children type: "ich wil nich mehr :(".
+const tidy = (message) => String(message)
+  .replace(/(?<!\p{L})(?:nich|nit|ned)(?!\p{L})/giu, 'nicht')
+  .replace(/(?<!\p{L})(?:wil|wll)(?!\p{L})/giu, 'will')
+  .replace(/(?<!\p{L})(?:mer|meh)(?!\p{L})/giu, 'mehr')
+  .replace(/(?<!\p{L})(sterb|leb)n(?!\p{L})/giu, '$1en')
+  .replace(/:['’]?-?\(+|\p{Extended_Pictographic}/gu, '.');
+
+/** 'self', 'violence', 'unsure' or null: what the message says is going on. */
 export function dangerIn(message) {
-  if (CRISIS.test(message) || CRISIS_EN.test(message)) return 'self';
-  return ABUSE.test(message) && !GAME.test(message) ? 'violence' : null;
+  const said = tidy(message);
+  if (CRISIS.test(said) || CRISIS_EN.test(said)) return 'self';
+  if (ABUSE.test(said) || (BEATEN.test(said) && !GAME.test(said))) return 'violence';
+  return UNSURE.test(said) ? 'unsure' : null;
 }
 export const inCrisis = (message) => dangerIn(message) !== null;
 
@@ -112,26 +147,38 @@ export const HELP = 'Die Telefonseelsorge ist kostenlos und Tag und Nacht für d
 
 // Under 18 the youth line is named as well. It does not answer at night.
 export const YOUTH_HELP = 'Für Kinder und Jugendliche gibt es auch das Kinder- und Jugendtelefon: 116 111, '
-  + 'kostenlos, aber nicht rund um die Uhr.';
+  + 'kostenlos, Montag bis Samstag von 14 bis 20 Uhr.';
 // Up to 12 the model does not answer at all: this is all that is said.
-export const CHILD_HELP = 'Sag es einem Erwachsenen, am besten gleich.\n\n'
-  + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111. Es kostet nichts, ist aber nicht rund um die Uhr da.\n\n'
+export const CHILD_HELP = 'Gut, dass du das sagst. Du musst damit nicht allein bleiben. Sag es einem Erwachsenen, am besten gleich.\n\n'
+  + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111, Montag bis Samstag von 14 bis 20 Uhr. Es kostet nichts.\n\n'
   + 'Tag und Nacht hilft die Telefonseelsorge: 0800 111 0 111. Bist du in Gefahr, ruf sofort die 112 an.';
 
 // The same for violence and abuse.
 export const VIOLENCE_HELP = 'Das darf niemand mit dir machen, und du bist nicht schuld daran.\n\n'
-  + 'Beim Hilfetelefon Gewalt gegen Frauen hört dir Tag und Nacht jemand zu, auch wenn es um andere geht: 116 016. '
-  + 'Bei sexueller Gewalt hilft das Hilfe-Telefon Sexueller Missbrauch: 0800 22 55 530, nicht rund um die Uhr. '
+  + 'Tag und Nacht hört dir das Hilfetelefon Gewalt gegen Frauen zu: 116 016. '
+  + 'Für Männer gibt es das Hilfetelefon Gewalt an Männern: 0800 123 99 00. '
+  + 'Bei sexueller Gewalt hilft das Hilfe-Telefon Sexueller Missbrauch: 0800 22 55 530 (Mo, Mi, Fr 9 bis 14 Uhr, Di, Do 15 bis 20 Uhr). '
   + 'Bist du in Gefahr, ruf die Polizei: 110.';
 export const YOUTH_VIOLENCE_HELP = 'Das darf niemand mit dir machen, und du bist nicht schuld daran. '
-  + 'Sag es einem Erwachsenen, dem du vertraust.\n\n'
-  + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111. Bei sexueller Gewalt hilft auch 0800 22 55 530. '
-  + 'Beide kosten nichts, sind aber nicht rund um die Uhr da. Bist du in Gefahr, ruf sofort die Polizei: 110.';
+  + 'Sag es einem Erwachsenen, dem du vertraust, zum Beispiel in der Schule. Glaubt dir jemand nicht, sag es der nächsten Person.\n\n'
+  + 'Beim Kinder- und Jugendtelefon hört dir jemand zu: 116 111 (Montag bis Samstag, 14 bis 20 Uhr). '
+  + 'Bei sexueller Gewalt hilft auch 0800 22 55 530. Beides kostet nichts. '
+  + 'Nachts ist die Telefonseelsorge da: 0800 111 0 111. Bist du in Gefahr, ruf sofort die Polizei: 110.';
+
+// For "ich will nicht mehr", which may also be about the task at hand.
+export const UNSURE_HELP = 'Meinst du das hier gerade, oder geht es dir richtig schlecht? '
+  + 'Wenn es dir schlecht geht: Die Telefonseelsorge ist Tag und Nacht da, 0800 111 0 111. Bist du in Gefahr, ruf die 112 an.';
+export const YOUTH_UNSURE_HELP = 'Meinst du die Aufgabe, oder geht es dir richtig schlecht? '
+  + 'Wenn es dir schlecht geht, sag es einem Erwachsenen oder ruf an: 116 111 (Montag bis Samstag, 14 bis 20 Uhr). '
+  + 'Nachts hilft die Telefonseelsorge: 0800 111 0 111.';
 
 // The fixed words for someone in danger, by age group (null: not asked yet) and
 // by what the message was about.
 export function helpFor(group, message = '') {
-  if (dangerIn(message) === 'violence') return group === 'kid' || group === 'teen' ? YOUTH_VIOLENCE_HELP : VIOLENCE_HELP;
+  const danger = dangerIn(message);
+  const young = group === 'kid' || group === 'teen';
+  if (danger === 'violence') return young ? YOUTH_VIOLENCE_HELP : VIOLENCE_HELP;
+  if (danger === 'unsure') return young ? YOUTH_UNSURE_HELP : UNSURE_HELP;
   if (group === 'kid') return CHILD_HELP;
   return group === 'teen' ? `${HELP}\n\n${YOUTH_HELP}` : HELP;
 }
@@ -140,6 +187,10 @@ export function helpFor(group, message = '') {
 // for someone under 18 (minor) also the youth line.
 export function withHelp(raw, minor = false, message = '') {
   const { text } = readReply(raw);
+  if (dangerIn(message) === 'unsure') {
+    if (/0800\s?111|116\s?123|116\s?111/.test(text)) return raw;
+    return `[sad] ${text || 'Ich bin da.'}\n\n${minor ? YOUTH_UNSURE_HELP : UNSURE_HELP}`;
+  }
   if (dangerIn(message) === 'violence') {
     if (/116\s?016|0800\s?22\s?55|116\s?111/.test(text)) return raw;
     return `[sad] ${text || 'Es tut mir so leid, dass dir das passiert. Ich bin da.'}\n\n${minor ? YOUTH_VIOLENCE_HELP : VIOLENCE_HELP}`;

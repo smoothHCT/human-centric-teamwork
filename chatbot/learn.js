@@ -470,9 +470,30 @@ export const usedPhrases = (played, turns) => played.phrases.filter(({ en }) => 
 export const englishReplies = (turns, played) => turns.filter((turn) => inEnglish(turn) && knownEnglish(turn, played)
   && !/^(yes|yeah|yep|no|nope|ok|okay|sure|good|fine)$/.test(bare(turn).join(' '))).length; // a nod is not yet speaking
 
-/** Would this pass as English said in the scene? (Up to 12 nothing else goes to the model.) */
-export const spokenEnglish = (turn, played) => inEnglish(turn)
-  && !/(?<!\p{L})(mein|mich|du|der|mit|von|ist|erzähl\p{L}*|geschichte)(?!\p{L})/iu.test(turn);
+// Words a beginner is likely to use. Up to 12 only a message made mostly of
+// such words, or of the scene's own, goes to the model.
+const BEGINNER = new Set(('a am an and are at be big bit but by can cat come dad day did do dog down drink eat eight fine five '
+  + 'for four from fun get go good got green had has have he hello help her here hi him his home how i i\'m in is it its '
+  + 'juice know like little look love make me mum my name new nine no not now of on one or our out play please red run '
+  + 'say see seven she six small so some sorry ten thank thanks that the their them then there they this three time to '
+  + 'too two up us very want was we well what when where which who why will with yes you your yeah ok okay bye goodbye '
+  + 'apple banana orange water milk tea coffee cake bread cheese egg fish meat rice soup salad pizza ice cream sandwich '
+  + 'chocolate fruit vegetable food hungry thirsty book pen pencil school teacher friend family mother father sister '
+  + 'brother baby boy girl man woman house room bed table chair door window garden park zoo shop street car bus train '
+  + 'bike ball game toy bird horse cow pig sheep lion tiger elephant monkey rabbit mouse blue yellow black white pink '
+  + 'brown happy sad tired cold hot nice great cool old young long short fast slow swim read write sing dance jump walk '
+  + 'sleep buy pay cost much many more money euro pound ticket left right straight next near far monday tuesday '
+  + 'wednesday thursday friday saturday sunday today tomorrow yesterday morning evening night summer winter favourite '
+  + 'favorite colour color animal pet hobby football music hat shirt shoes dress jacket jeans size try take give show '
+  + 'find open close stop wait sit stand would could should am are was were been').split(' '));
+
+/** Would this pass as English said in the scene? */
+export function spokenEnglish(turn, played) {
+  const own = new Set(played ? [played.opening, ...played.phrases.map(({ en }) => en)].flatMap(bare) : []);
+  const words = bare(turn);
+  const known = words.filter((word) => BEGINNER.has(word) || own.has(word)).length;
+  return known > 0 && known * 2 >= words.length;
+}
 
 /**
  * What to say when a scene is over: { good, tip, cards }. turns are the

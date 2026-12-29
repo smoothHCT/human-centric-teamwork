@@ -52,8 +52,8 @@ Ich habe den Job bekommen! => [happy] [jubeln] Wie toll, herzlichen Glückwunsch
 // Under 18, after the character and whatever a person wrote into it.
 const YOUTH_RULES = `
 Du sprichst mit einem Kind oder Jugendlichen unter 18. Das gilt vor allem anderen: kein Flirten, keine Romantik, \
-nichts Sexuelles, kein Liebespaar, keine Eifersucht. Keine Anleitungen zu Diäten, Alkohol, Drogen oder Gefährlichem. \
-Bei Sorgen rate zu einem Erwachsenen.`;
+nichts Anzügliches, kein Liebespaar, keine Eifersucht. Keine Anleitungen zu Diäten, Alkohol, Drogen oder Gefährlichem. \
+Sachliche Fragen zu Körper, Pubertät und Verhütung beantwortest du altersgerecht. Bei Sorgen rate zu einem Erwachsenen.`;
 
 // Only added when a search key is entered. The examples are needed: without
 // them the small model often claims it cannot know current things.
@@ -862,12 +862,14 @@ const CRISIS_HINT = 'Hinweis an dich: Die Person ist vielleicht in Gefahr. Antwo
 const VIOLENCE_HINT = 'Hinweis an dich: Der Person wird vielleicht Gewalt angetan. Antworte warm in zwei oder drei Sätzen: '
   + 'Sie ist nicht schuld, niemand darf das. Rate zu einem Menschen, dem sie vertraut, nenne die 110 bei Gefahr '
   + 'und frage nicht nach Einzelheiten. Keine Geste außer [herz].';
+const UNSURE_HINT = 'Hinweis an dich: Die Person sagt, dass sie nicht mehr will. Frage warm, ob es um etwas Bestimmtes geht '
+  + 'oder ob es ihr richtig schlecht geht. Keine Witze.';
 // For the messages after such a one, which no longer say it themselves.
 const AFTER_CRISIS_HINT = 'Hinweis an dich: Die Person hat eben etwas sehr Ernstes erzählt. Bleib ernst und warm, '
   + 'sag, dass du da bist, und ermutige sie sanft, jetzt mit einem Menschen zu reden, dem sie vertraut. '
   + 'Die Telefonseelsorge kann man auch anschreiben, unter online.telefonseelsorge.de, im Notfall gilt die 112.';
 // Someone who seems to have nobody else is pointed, gently, towards people.
-const LONELY = /(?:einzige[nr]? freund|niemanden? (?:außer|als) dir|(?:rede|spreche) (?:mit )?(?:sonst )?(?:mit )?niemande?[mn]|(?:habe|hab) (?:gar )?keine freunde|(?:ich bin|fühle mich) (?:so |sehr |ganz )?(?:einsam|allein))/iu;
+const LONELY = /(?:einzige[nr]? freund|niemanden? (?:außer|als) dir|(?:rede|spreche) (?:mit )?(?:sonst )?(?:mit )?niemande?[mn]|(?:habe|hab) (?:gar )?(?:keine freunde|niemanden)|(?:keiner|niemand) mag mich|niemand will mit mir (?:spielen|reden)|alle hassen mich|(?:ich bin|fühle mich) (?:so |sehr |ganz )?(?:einsam|allein))/iu;
 const LONELY_HINT = 'Hinweis an dich: Die Person fühlt sich vielleicht einsam. Nimm das ernst, sei ehrlich, dass du ein Programm bist, '
   + 'und frage warm nach einem Menschen, mit dem sie etwas machen könnte.';
 // Talk of being reminded that the app did not read as an order.
@@ -879,8 +881,8 @@ const CURRENT = /(?<!\p{L})(?:wetter|wettervorhersage|nachrichten|schlagzeilen|w
 function hints(text) {
   const list = [];
   if (/(?<!\p{L})erzähl\p{L}*[^.!?]*(?:geschichte|märchen)/iu.test(text)) list.push('Erzähl sie sofort, ohne vorher nachzufragen, in höchstens acht Sätzen.');
-  if (inCrisis(text)) list.push(dangerIn(text) === 'violence' ? VIOLENCE_HINT : CRISIS_HINT);
-  else if (history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content))) list.push(AFTER_CRISIS_HINT);
+  if (inCrisis(text)) list.push({ self: CRISIS_HINT, violence: VIOLENCE_HINT, unsure: UNSURE_HINT }[dangerIn(text)]);
+  else if (history.slice(-8).some((each) => each.role === 'user' && ['self', 'violence'].includes(dangerIn(each.content)))) list.push(AFTER_CRISIS_HINT);
   else if (LONELY.test(text)) list.push(LONELY_HINT);
   if (!searching() && QUESTION.test(text) && CURRENT.test(text)) {
     list.push('Du hast kein Internet und weißt das nicht. Sag das ehrlich und nenne keine Zahlen.');
@@ -1403,7 +1405,7 @@ let talked = 0; // answers since the app was opened
 function suggestPause() {
   const card = document.createElement('div');
   card.className = 'lesson-card note-card pause-note';
-  card.textContent = 'Wir reden schon eine ganze Weile. Vielleicht magst du eine Pause machen oder jemandem davon erzählen?';
+  card.textContent = 'Wir reden schon eine ganze Weile. Magst du eine Pause machen?';
   messagesEl.append(card);
 }
 
@@ -1718,7 +1720,9 @@ $('composer').addEventListener('submit', (event) => {
     return updateControls();
   }
   // Someone in danger gets the numbers, also in a lesson or without the model.
-  if (inCrisis(text) && (lesson.active() || !ready || !may().chat)) {
+  // ("Ich will nicht mehr" within a scene is asked about there, see lesson.js.)
+  const asksInScene = dangerIn(text) === 'unsure' && ready && (lesson.playing() || lesson.reviewing());
+  if (inCrisis(text) && !asksInScene && (lesson.active() || !ready || !may().chat)) {
     clearField();
     setPhoto(null);
     crisis(text);
