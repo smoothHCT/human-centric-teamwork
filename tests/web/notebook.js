@@ -222,7 +222,7 @@ function phone() {
   await shot(page, 'fragen');
 
   await ask(page, 'Wie hoch ist der Berg?');
-  check('not in the sources is said', /Das steht nicht in deinen Quellen\./.test(await nb(page, '.nb-entry').last().textContent()));
+  check('not in the sources is said', /Ich habe dazu in deinen Quellen nichts gefunden\./.test(await nb(page, '.nb-entry').last().textContent()));
   await ask(page, 'Welche Nummer gibt es nicht?');
   const bad = await nb(page, '.nb-entry').last().textContent();
   check('a number that does not exist counts as not found', /steht nicht/.test(bad) && !/sicher so/.test(bad), bad);

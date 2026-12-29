@@ -514,13 +514,19 @@ export function createNotebooks(app) {
   }
 
   // A web page names its address and the day it was read.
-  const origin = (source) => action(`${hostOf(source.url)} · abgerufen am ${day(source.fetched)}`, () => app.open(source.url), 'nb-link nb-origin', { title: source.url });
+  // Under 18 it is text only: links lead out of the app, as in the chat.
+  const origin = (source) => {
+    const label = `${hostOf(source.url)} · abgerufen am ${day(source.fetched)}`;
+    return app.group() === 'adult' ? action(label, () => app.open(source.url), 'nb-link nb-origin', { title: source.url })
+      : h('p', { class: 'nb-hint nb-origin' }, label);
+  };
 
   const said = (...children) => h('div', { class: 'nb-answer' }, orb(), h('div', {}, children));
   const chips = (...children) => h('div', { class: 'nb-chips' }, children);
 
   function drawEntry(book, entry) {
     const out = h('section', { class: 'nb-entry' }, h('p', { class: 'nb-question' }, entry.q));
+    if (entry.help && entry.state !== 'help') out.append(h('div', { class: 'tr-card nb-help' }, h('p', {}, entry.help)));
     if (entry.state === 'help') {
       out.append(h('div', { class: 'tr-card nb-help' }, h('p', {}, entry.help),
         action('Im Chat weiterreden', () => close(), 'nb-soft'),
@@ -536,12 +542,14 @@ export function createNotebooks(app) {
       if (!cards.length) out.append(said(h('p', {}, 'Die Stelle dazu gibt es nicht mehr.')));
       else {
         const numbers = [...new Set(entry.refs.map((ref) => book.sources.findIndex((each) => each.id === ref.source) + 1).filter(Boolean))];
-        out.append(...cards, said(h('p', { class: 'nb-say' }, entry.answer || 'Das steht in der Stelle oben.', ' ', numbers.map(badge))));
+        out.append(...cards, said(h('p', { class: 'nb-say' }, entry.answer || 'Das steht in der Stelle oben.', ' ', numbers.map(badge)),
+          entry.answer && h('p', { class: 'nb-hint' }, 'KI-Antwort: Vergleiche sie mit der Stelle.')));
       }
     } else if (entry.state === 'gone') {
       out.append(said(h('p', {}, 'Die Quelle zu dieser Antwort wurde gelöscht.')));
     } else if (entry.state === 'none') {
-      out.append(said(h('p', { class: 'nb-say' }, NOT_IN),
+      // The model can miss it, so this does not claim that it is not there.
+      out.append(said(h('p', { class: 'nb-say' }, 'Ich habe dazu in deinen Quellen nichts gefunden.'),
         chips(action('Quelle hinzufügen', () => go({ name: 'book', id: book.id, tab: 'quellen' }), 'nb-pill'),
           action('Anders fragen', () => {
             drafts.set(book.id, entry.q);
@@ -602,6 +610,7 @@ export function createNotebooks(app) {
     // What was said just before: a follow-up is understood from it.
     const before = list.filter((each) => each.state === 'done' || each.state === 'none').slice(-2);
     const entry = { q, state: 'busy', anyway };
+    if (anyway && inCrisis(q)) entry.help = helpFor(app.group(), q); // the numbers stay
     list.push(entry);
     list.splice(0, list.length - MAX.turns);
     const control = new AbortController();
@@ -808,7 +817,8 @@ export function createNotebooks(app) {
           view.picked = null;
           close();
           render();
-          notice('Ist jetzt im Netz.');
+          if (inCrisis(label.value)) helpSheet(helpFor(app.group(), label.value));
+          else notice('Ist jetzt im Netz.');
         } },
         words.length > 0 && h('div', { class: 'tr-chips' }, offered),
         a, b, label,
@@ -953,7 +963,12 @@ export function createNotebooks(app) {
         book: book.id,
         handle: createNet(box, {
           ...data,
-          onState: (state) => done(store.setNet(book.id, state)),
+          onState: (state) => {
+            const before = new Set(store.book(book.id).net.lines.map((each) => each.label));
+            const alarm = state.lines.find((each) => !before.has(each.label) && inCrisis(each.label));
+            if (alarm) helpSheet(helpFor(app.group(), alarm.label));
+            return done(store.setNet(book.id, state));
+          },
           openSource: (sourceId, sentence) => openSource(book.id, sourceId, sentence),
         }),
       };

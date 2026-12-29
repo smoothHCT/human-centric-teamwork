@@ -170,7 +170,7 @@ export function createGather(ctx) {
       bar.close();
       propose({
         title: 'Vorschlag aus /Lernen',
-        note: numbers.length ? 'Die KI hat mitgewählt. Du entscheidest.' : 'Nur nach Wörtern gesucht – die KI hat nicht mitgewählt. Schau genau hin.',
+        note: `${numbers.length ? 'Die KI hat mitgewählt. Du entscheidest.' : 'Nur nach Wörtern gesucht – die KI hat nicht mitgewählt. Schau genau hin.'} Die Texte hat noch keine Lehrkraft geprüft.`,
         items: found.map(({ station }) => ({
           title: station.title,
           sub: station.chapter,

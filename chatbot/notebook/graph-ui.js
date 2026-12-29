@@ -901,6 +901,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       st.lines.length
         ? h('span', {}, h('u'), h('b', { text: 'Meine Linie' }))
         : current.shown.length > 1 ? h('span', { class: 'net-hint', text: 'Punkt halten und ziehen: eigene Linie' }) : '',
+      current.shown.length > 1 ? h('span', { class: 'net-hint', text: 'Blasse Linie: steht im selben Satz' }) : '',
     );
   }
 
