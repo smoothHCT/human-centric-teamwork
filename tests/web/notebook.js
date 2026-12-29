@@ -225,7 +225,7 @@ function phone() {
   check('not in the sources is said', /Ich habe dazu in deinen Quellen nichts gefunden\./.test(await nb(page, '.nb-entry').last().textContent()));
   await ask(page, 'Welche Nummer gibt es nicht?');
   const bad = await nb(page, '.nb-entry').last().textContent();
-  check('a number that does not exist counts as not found', /steht nicht/.test(bad) && !/sicher so/.test(bad), bad);
+  check('a number that does not exist counts as not found', /nichts gefunden/.test(bad) && !/sicher so/.test(bad), bad);
   await ask(page, 'Was ist erfunden?');
   const made = await nb(page, '.nb-entry').last().textContent();
   check('a made-up quotation is not shown', !/Musik/.test(made) && /Das steht in der Stelle oben/.test(made), made);

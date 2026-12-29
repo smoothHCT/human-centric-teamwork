@@ -10,7 +10,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
 
 const TIPS = ['Was ist hier das Ganze, also 100 %?', 'Rechne zuerst 1 % aus.'];
 const WHY = [
-  { text: 'Die 68 € sind 80 % vom alten Preis.', note: 'Genau. Die 20 % gehen vom alten Preis ab.' },
+  { text: 'Die 68 € sind 80 % vom alten Preis.', note: 'Die 20 % gehen vom alten Preis ab.' },
   { text: 'Man rechnet 20 % von 68 € wieder dazu.', note: 'Die 20 % waren vom alten Preis gerechnet, nicht vom neuen.' },
   { text: '20 % Rabatt sind bei jeder Jacke 17 €.', note: '20 % sind je nach Preis verschieden viel.' },
 ];
@@ -222,6 +222,19 @@ const YEAR = {
     check('why also after the second try of a number', (await t.card()).includes('Warum ist das so?') && !(await t.seen('.keys')) && (await t.feedback()) === 'Richtig: 7 €', await t.card());
     await t.bar('Weiter'); await t.bar('Weiter');
     check('and „Weiter“ goes on without a tap on a reason', (await t.question()) === 'Die letzte?');
+    await t.context.close();
+  }
+
+  {
+    // Skipping everything is allowed, but nothing is claimed to be learned.
+    const t = await open();
+    await pick(t, 'Mathe', 7);
+    await toPractice(t, 'm7-8-1');
+    await t.tap('text=Gleich zu den Aufgaben');
+    while (await t.page.locator('.physics-ask').count()) await t.bar('Überspringen');
+    await t.bar('Vergleichen'); await t.bar('Weiter');
+    const end = await t.text();
+    check('all skipped: seen, not done, and no points', end.includes('Angesehen') && !end.includes('Geschafft') && !end.includes('Punkte'), await t.card());
     await t.context.close();
   }
 

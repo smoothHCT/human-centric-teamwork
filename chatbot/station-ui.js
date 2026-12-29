@@ -169,7 +169,7 @@ export function createStations(app, host, course, subject) {
       { show: inOwnWords },
     ];
     // What happened so far: the guess, whether it was tried, what was seen.
-    const run = { station, queue, planned: queue.length, at: 0, guess: null, tried: false, seen: [] };
+    const run = { station, queue, planned: queue.length, at: 0, guess: null, tried: false, seen: [], answered: new Set() };
     show(run);
   }
 
@@ -396,7 +396,8 @@ export function createStations(app, host, course, subject) {
     // the way to it is shown.
     function why() {
       run.askedWhy = true;
-      for (const each of [title, repeated, list, keys?.shown.parentElement, keys?.pad]) each?.remove();
+      // The question stays: the reasons are about it.
+      for (const each of [repeated, list, keys?.shown.parentElement, keys?.pad]) each?.remove();
       result.textContent = `Richtig: ${said}`;
       result.classList.add('solved');
       result.after(...reasons(task.why, reveal));
@@ -428,6 +429,7 @@ export function createStations(app, host, course, subject) {
 
     function answered(good) {
       let atTop = false;
+      run.answered.add(task);
       // A typed number can be tried once more while there is still a tip.
       if (!good && typed && help && !missed && help.more()) {
         missed = true;
@@ -472,6 +474,18 @@ export function createStations(app, host, course, subject) {
 
   function finish(run) {
     const { station } = run;
+    // Skipping is always allowed, but then nothing claims it was learned:
+    // at least half of the tasks have to be answered, right or wrong.
+    if (run.answered.size * 2 < station.tasks.length) {
+      host.open('after');
+      app.figure?.(station.friend);
+      course.sheet(
+        make('h3', { textContent: 'Angesehen' }),
+        make('p', { textContent: 'Beantworte mindestens die Hälfte der Aufgaben, dann zählt die Station als geschafft.' }));
+      course.ending(false);
+      course.top();
+      return;
+    }
     mark(station, { done: true });
     keep({ cards: addCards(cards(), [recallCard(station)], new Date()) });
     const result = course.reward({ kind: subject.id, scene: station.id }, `Du hast die Station „${station.name ?? station.title}“ geschafft.`);

@@ -56,7 +56,9 @@ export function reasons(why, moved) {
   const list = shuffled(why).flatMap((each) => {
     const note = make('p', { className: 'because', role: 'status' });
     const tile = button(each.text, () => {
-      note.textContent = each.note;
+      // The app says which it is, in the same words every time.
+      const words = each.note.replace(/^(?:stimmt|richtig|genau|(?:der )?haken)\s*[:.!]\s*/i, '');
+      note.textContent = `${each === why[0] ? 'Stimmt' : 'Haken'}: ${words}`;
       tile.setAttribute('aria-expanded', 'true');
       if (each === why[0]) tile.classList.add('matched');
       moved(note);
