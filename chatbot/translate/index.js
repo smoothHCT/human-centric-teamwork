@@ -274,6 +274,8 @@ export function createTranslator(app) {
     if (root.hidden) return;
     parts?.panels.close();
     parts?.current?.hide(true);
+    // (A tab left a moment ago may still be on its way out.)
+    if (parts && parts.current !== parts.screens.ask) parts.screens.ask.hide(true);
     bridge.hush();
     root.hidden = true;
     document.body.classList.remove('translating');

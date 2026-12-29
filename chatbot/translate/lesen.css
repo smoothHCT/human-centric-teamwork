@@ -210,3 +210,8 @@
 .tr-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tr-actions { flex: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px calc(env(safe-area-inset-bottom) + 14px); }
 .tr .tr-actions button { min-height: 48px; padding: 0 16px; white-space: nowrap; font-size: 14px; }
+
+/* Narrow phones: both languages stay readable. */
+@media (max-width: 350px) {
+  .tr .tr-pair button { padding: 0 4px; font-size: 13px; }
+}

@@ -1347,7 +1347,10 @@ const lesson = createLesson({
 function startLesson() {
   if (!age.group()) return askForAge(); // nothing starts without an answer
   if (!ready) return showNotice('Sobald das Modell bereit ist, geht es los.');
-  if (onFragen()) translator.close(); // learning has the screen to itself
+  if (onFragen()) { // learning has the screen to itself, at once
+    translator.close();
+    showAsking(false);
+  }
   keepPending();
   stopListening();
   setPhoto(null);

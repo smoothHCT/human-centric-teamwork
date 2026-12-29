@@ -411,6 +411,7 @@ export function createSpeaking(ctx) {
 
   async function choose(who) {
     dropHearing();
+    settle();
     const code = await ctx.pickLanguage({ current: langOf(who), title: who === 'me' ? 'Deine Sprache' : 'Gegenüber' });
     if (!code) return settle();
     const theirs = langOf(opposite(who));
@@ -495,8 +496,11 @@ export function createSpeaking(ctx) {
   const send = h('button', { type: 'submit', class: 'tr-send', 'aria-label': 'Mit Google übersetzen', title: 'Mit Google übersetzen' }, icon('send', 22));
   send.disabled = true;
   const fitField = () => {
+    // Measuring shrinks the field for a moment: a list that stood at its end stays there.
+    const atEnd = flow.scrollHeight - flow.scrollTop - flow.clientHeight < 48;
     field.style.height = 'auto';
     field.style.height = `${Math.min(130, field.scrollHeight)}px`;
+    if (atEnd) flow.scrollTop = flow.scrollHeight;
   };
   field.addEventListener('input', () => { send.disabled = !field.value.trim(); flip(fitField); });
   const ways = ['me', 'other'].map((side) => h('button', {
