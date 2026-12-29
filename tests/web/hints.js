@@ -234,7 +234,7 @@ const YEAR = {
     while (await t.page.locator('.physics-ask').count()) await t.bar('Überspringen');
     await t.bar('Vergleichen'); await t.bar('Weiter');
     const end = await t.text();
-    check('all skipped: seen, not done, and no points', end.includes('Angesehen') && !end.includes('Geschafft') && !end.includes('Punkte'), await t.card());
+    check('all skipped: seen, not done, and no points', end.includes('Angesehen') && !end.includes('Geschafft') && !end.includes('Punkte'), end.slice(-300));
     await t.context.close();
   }
 
