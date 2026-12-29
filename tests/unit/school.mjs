@@ -13,6 +13,11 @@ const ids = new Set();
 const guess = {};
 let stations = 0, tasks = 0;
 const text = (value, max = 400) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+const numbersIn = (value) => (value.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g) ?? [])
+  .map((each) => Number(each.replace(/\./g, '').replace(',', '.')));
+// A tip may repeat a number of the question, but never gives the result away.
+const gives = (tip, task) => numbersIn(tip).some((each) => Math.abs(each - Math.abs(task.number)) < 1e-9
+  && !numbersIn(task.q).includes(each));
 
 for (const file of files) {
   const { default: year } = await import(new URL(`${file}.js`, dir));
@@ -43,9 +48,26 @@ for (const file of files) {
       if (!(text(station.recall?.q, 200) && text(station.recall?.a, 120))) say(station.id, 'recall');
       if (!(station.tasks?.length >= 4 && station.tasks.length <= 5)) say(station.id, '4 or 5 tasks');
       let typed = 0;
+      let whys = 0;
       for (const task of station.tasks ?? []) {
         tasks++;
         if (!text(task.q, 300) || !text(task.how, 220)) say(station.id, `question or working: ${task.q}`);
+        if (task.tips !== undefined) {
+          if (!(Array.isArray(task.tips) && task.tips.length === 2 && task.tips.every((each) => text(each, 160)))) say(station.id, `2 tips: ${task.q}`);
+          else if (task.number !== undefined && task.tips.some((each) => gives(each, task))) say(station.id, `a tip names the result: ${task.q}`);
+        } else if (process.env.TIPS === '1' && /^[mp]/.test(file) && task.number !== undefined) say(station.id, `tips missing: ${task.q}`);
+        if (task.why !== undefined) {
+          whys++;
+          if (!(Array.isArray(task.why) && task.why.length === 3 && task.why.every((each) => text(each?.text, 120) && text(each?.note, 200))
+            && new Set(task.why.map((each) => each.text)).size === 3)) say(station.id, `3 reasons with a note each: ${task.q}`);
+          else {
+            const [right, a, b] = task.why.map((each) => each.text.length);
+            const subject = guess[`${file[0]} why`] ??= { all: 0, longest: 0, shortest: 0 };
+            subject.all++;
+            if (right > a && right > b) subject.longest++;
+            if (right < a && right < b) subject.shortest++;
+          }
+        }
         if (task.number === undefined) {
           if (task.options?.length === 3) {
             const [right, a, b] = task.options.map((each) => each.length);
@@ -67,6 +89,8 @@ for (const file of files) {
         }
       }
       if (file.startsWith('m') && typed < 2) say(station.id, 'maths needs two typed tasks');
+      if (whys > 1) say(station.id, 'one „why“ per station');
+      if (process.env.WHY === '1' && /^[mp]/.test(file) && !whys) say(station.id, 'why missing');
     }
   }
 }

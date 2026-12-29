@@ -50,6 +50,14 @@ Regeln für Aufgaben:
 - Die Frage muss für sich allein verständlich sein (sie kommt nach einem Fehler noch einmal), ohne Bild und ohne „oben“.
 - Kein Zeichnen, kein Messen am Bildschirm, keine Versuche zu Hause (ungetestet).
 
+Tipps und „Warum“ (Mathe und Physik):
+- `tips: ['Ansatz', 'Erster Schritt']` an Zahlenaufgaben: genau 2, je höchstens 160 Zeichen. Der erste lenkt den Blick
+  (meist eine Frage), der zweite nennt den ersten Rechenschritt. Keiner nennt das Ergebnis (der Test prüft es).
+- `why: [{ text, note }, { text, note }, { text, note }]` an höchstens einer Aufgabe je Station: drei Gründe, der
+  richtige zuerst (die App mischt), die anderen zwei sind typische Denkfehler. `text` höchstens 120 Zeichen, etwa gleich
+  lang. `note` (höchstens 200) sagt beim richtigen, warum er stimmt, bei den anderen, wo der Haken ist.
+- `TIPS=1 WHY=1 node tests/unit/school.mjs m7` verlangt beides für die Datei.
+
 Englisch: nur `options`-Aufgaben (kein Ziffernfeld). Erklärt wird auf Deutsch, geübt an englischen Sätzen.
 
 Sprache: Deutsch, Du, für das Alter des Jahrgangs, keine Wörter wie „leicht“ oder „einfach“. Dezimalkomma, Tausenderpunkt, „·“ und „:“ wie in der bayerischen Schule. Physik: Einheiten immer dazu; g = 9,81 N/kg (oder wie in der Frage gesagt).
