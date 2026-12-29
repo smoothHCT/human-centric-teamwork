@@ -13,7 +13,7 @@ export const MAX = {
   marks: 300, note: 500, lines: 200, label: 80, term: 60, terms: 300, sentence: 1500, question: 500,
   chats: 20, turns: 30, answer: 400,
 };
-const KINDS = ['text', 'file', 'photo', 'pdf', 'learn', 'web'];
+const KINDS = ['text', 'file', 'photo', 'pdf', 'learn', 'web', 'report'];
 export const FULL = 'Für Notizbücher ist der Platz voll. Lösche eine Quelle oder ein Notizbuch, die du nicht mehr brauchst.';
 export const NO_ROOM = 'Der Speicher ist fast voll. Lösche alte Chats oder Notizbücher, dann geht es wieder.';
 
@@ -104,9 +104,16 @@ function cleanSource(value) {
 // One question and what was answered. Of the proof only the sentences are
 // kept; the paragraph around them is read from the source again.
 function cleanTurn(value, known) {
-  if (!object(value) || !['done', 'none', 'gone'].includes(value.state)) return null;
+  if (!object(value) || !['done', 'none', 'gone', 'web'].includes(value.state)) return null;
   const q = line(value.q, MAX.question);
   if (!q) return null;
+  // An answer from the web, with the pages' own sentences as its proof.
+  if (value.state === 'web') {
+    const refs = list(value.refs)
+      .filter((each) => object(each) && webAddress(each.url) && typeof each.sentence === 'string' && each.sentence)
+      .slice(0, 3).map((each) => ({ url: webAddress(each.url), title: line(each.title, MAX.title), sentence: each.sentence.slice(0, MAX.sentence) }));
+    return refs.length ? { q, state: 'web', refs, answer: text(value.answer, MAX.answer) } : null;
+  }
   const refs = value.state !== 'done' ? [] : list(value.refs)
     .filter((each) => object(each) && known.has(each.source) && typeof each.sentence === 'string' && each.sentence)
     .slice(0, 3).map((each) => ({ source: each.source, sentence: each.sentence.slice(0, MAX.sentence) }));
@@ -271,7 +278,7 @@ export function createStore(storage = globalThis.localStorage) {
       book.marks = book.marks.filter((each) => each.source !== id);
       // Its sentences go out of the chats too.
       for (const turn of book.chats.flatMap((chat) => chat.turns)) {
-        if (!turn.refs.some((ref) => ref.source === id)) continue;
+        if (turn.state === 'web' || !turn.refs.some((ref) => ref.source === id)) continue;
         turn.refs = turn.refs.filter((ref) => ref.source !== id);
         if (!turn.refs.length) Object.assign(turn, { state: 'gone', answer: '' });
       }

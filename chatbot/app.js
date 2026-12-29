@@ -4,7 +4,7 @@ import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
 import { createNotebooks } from './notebook/ui.js';
-import { readReply, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
+import { readReply, unknownQuery, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { COMMON, SERIOUS, findPersona } from './personas.js';
@@ -61,12 +61,15 @@ Sachliche Fragen zu Körper, Pubertät und Verhütung beantwortest du altersgere
 const SEARCH_RULES = `
 Du hast eine Internetsuche. Du benutzt sie NUR für Dinge, die sich ändern: Wetter, Nachrichten, Sportergebnisse, \
 Preise und Kurse, Öffnungszeiten, Termine, Orte in der Nähe, oder wenn die Person dich ausdrücklich bittet zu suchen. \
+Auch wenn du etwas nicht kennst oder dir nicht sicher bist, zum Beispiel eine Person, Firma, ein Produkt oder Fachwort, \
+rate nicht, sondern suche. \
 Dann besteht deine ganze Antwort nur aus [suche] und Suchwörtern.
 Alles andere beantwortest du selbst, ohne [suche]: Gespräche, Gefühle, Allgemeinwissen, Rechnen, Rezepte, Witze, Geschichten.
 Beispiele:
 Frage: Was kostet Gold gerade? Antwort: [suche] Goldpreis aktuell
 Frage: Such mir ein Kino in Köln. Antwort: [suche] Kino Köln
 Frage: Wann hat Lidl am Sonntag offen? Antwort: [suche] Lidl Öffnungszeiten Sonntag
+Frage: Wer ist Jonas Feldkamp? Antwort: [suche] Jonas Feldkamp
 Frage: Wie koche ich Reis? Antwort: [happy] Ganz einfach: Reis waschen, mit der doppelten Menge Salzwasser aufkochen und zugedeckt quellen lassen.
 Frage: Wie heißt die Hauptstadt von Spanien? Antwort: [neutral] Das ist Madrid.
 Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.`;
@@ -798,6 +801,8 @@ function showActions(bubble) {
   if (backend.share) row.append(button('Teilen', () => { closeActions(); backend.share(text); }));
   if (!mine && voiceReady()) row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
   if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
+  // She may be sure of something that is wrong: looking it up is one tap away.
+  if (!mine && searching()) row.append(button('Im Web nachsehen', () => { closeActions(); lookUp(bubble); }));
   bubble.after(row);
   actions = row;
   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -829,6 +834,21 @@ function addNote(bubble, fact, forget = () => memory.forget(fact)) {
   });
   note.append(Object.assign(document.createElement('span'), { textContent: `Gemerkt: ${fact}` }), undo);
   bubble.append(note);
+}
+
+// Said instead of nothing, where she cannot look something up.
+function cannotLookUp() {
+  if (may().minor) return 'Das weiß ich leider nicht. Frag am besten jemanden, der sich damit auskennt, oder schau in einem Lexikon nach.';
+  if (!backend.search) return 'Das weiß ich leider nicht.';
+  return 'Das weiß ich leider nicht. Mit deinem Tavily-Schlüssel (Menü, „Stimme und Suche im Internet“) kann ich im Internet nachsehen.';
+}
+
+// Looks the question before an answer up on the web, on request.
+function lookUp(bubble) {
+  const users = [...messagesEl.querySelectorAll('.message.user:not(.lesson)')];
+  const question = users.filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
+  if (!question || controller || !ready) return;
+  send(`Such im Internet: ${question}`, null, null, question);
 }
 
 function addSources(bubble, results) {
@@ -997,7 +1017,7 @@ async function generate(messages, bubble, turn, silent = false) {
 }
 
 // replaced: the exchange this one answers anew, put back if that fails.
-async function send(text, attached = null, replaced = null) {
+async function send(text, attached = null, replaced = null, lookup = '') {
   // Up to 12 there is no free chat, whoever asks for one.
   if (!may().chat) return inCrisis(text) ? showHelp(text) : undefined;
   if (listening) stopListening();
@@ -1044,10 +1064,17 @@ async function send(text, attached = null, replaced = null) {
       }
       if (reminder.kind === 'cancel') timer = reminder.timers;
       raw = confirmation(reminder);
+    } else if (lookup) {
+      raw = `[suche] ${lookup}`;
     } else {
       raw = await generate(messages, bubble, turn);
     }
-    const { query } = readReply(raw);
+    let { query, text: said } = readReply(raw);
+    // Small models often just say they do not know, or announce a search
+    // without asking for it: then the question itself is looked up.
+    const looked = !reminder && !clock && !attached && !broke && !turn.crisis;
+    if (!query && looked) query = unknownQuery(text, said, history.findLast((each) => each.role === 'user')?.content);
+    if (query && !searching() && looked) raw = `[neutral] ${cannotLookUp()}`;
     if (query && searching() && !turn.signal.aborted) {
       bubble.textContent = `Ich suche im Internet: ${query}`;
       turn.raw = '';
@@ -1643,6 +1670,7 @@ const notebooks = createNotebooks({
   // The web search for sources, under the same rules as in the chat.
   web: () => ({ allowed: may().online, possible: Boolean(backend.search), key: Boolean(keys.tavily) }),
   search: (query, signal) => backend.search(query, signal, { full: true }),
+  research: () => backend.research,
   open: (url) => backend.open(url),
   ask(system, text, signal) {
     controller?.abort(); // one answer at a time
@@ -1676,7 +1704,16 @@ backend.tr?.post({ type: 'tr.ready' });
 const COMMAND = /^\/(\p{L}+)(?:\s+(an|aus))?$/iu;
 const commandHint = $('command-hint');
 
+// "/deepresearch", with a topic after it if one likes.
+const RESEARCH = /^\/deep[\s-]?research(?:\s+(.{1,100}))?$/iu;
+
 function runCommand(text) {
+  const research = text.match(RESEARCH);
+  if (research) {
+    if (!may().online) showNotice(age.group() === 'kid' ? 'Das gibt es hier nicht.' : 'Deep Research gibt es erst ab 18.');
+    else notebooks.research(research[1]?.trim() ?? '');
+    return true;
+  }
   const [, name, how] = text.match(COMMAND) ?? [];
   if (!name) return false;
   const on = how?.toLowerCase() !== 'aus';
@@ -1720,6 +1757,7 @@ function showCommandHint() {
     lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch, Physik, Mathe'],
     ...(age.group() === 'kid' ? [] : [['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte'],
       ['/notizbuch', '/Notizbuch · Quellen, Fragen, Netz']]),
+    ...(may().online ? [['/deepresearch', '/DeepResearch · Tiefenrecherche mit Bericht']] : []),
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
   commandHint.replaceChildren(...offers.map(([command, label]) => {

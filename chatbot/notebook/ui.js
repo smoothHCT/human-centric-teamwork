@@ -3,10 +3,11 @@
 // is put on the screen as text, never as HTML.
 import { card, enter, h, iconButton, icon, row, still } from '../translate/ui.js';
 import { LIMITS as FILE_LIMITS, openDocument, textOf } from '../translate/docx.js';
-import { helpFor, inCrisis } from '../reply.js';
+import { helpFor, inCrisis, lookupQuery } from '../reply.js';
+import { pending } from '../research/research.js';
 import { createNet } from './graph-ui.js';
 import { createGather } from './gather.js';
-import { hostOf } from './web.js';
+import { hostOf, proposal } from './web.js';
 import { sentences } from './text.js';
 import { createStore, MAX, newId, tidyText } from './store.js';
 import { pick } from './search.js';
@@ -15,8 +16,8 @@ import { check, choices, cloze, kindOf, pool, terms } from './quiz.js';
 
 const COVERS = ['blue', 'violet', 'ember'];
 const PHOTO_SIDE = 2560; // px, the longest side that is read (as the camera of "Lesen")
-const KINDS = { text: 'Text', file: 'Datei', photo: 'Buchfoto', pdf: 'PDF', learn: 'Aus /Lernen', web: 'Web' };
-const ICONS = { text: 'menu', file: 'file', photo: 'cam', pdf: 'file', learn: 'cap', web: 'search' };
+const KINDS = { text: 'Text', file: 'Datei', photo: 'Buchfoto', pdf: 'PDF', learn: 'Aus /Lernen', web: 'Web', report: 'KI-Bericht' };
+const ICONS = { text: 'menu', file: 'file', photo: 'cam', pdf: 'file', learn: 'cap', web: 'search', report: 'file' };
 const day = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 const MARKS = { keep: 'Gemerkt', unclear: 'Unklar', '': 'Notiz' };
 
@@ -87,6 +88,8 @@ export function createNotebooks(app) {
       render: () => render(),
       help: (text) => helpSheet(helpFor(app.group(), text)),
       review: (bookId, found) => reviewSheet(bookId, found),
+      openSource: (bookId, sourceId) => openSource(bookId, sourceId),
+      go: (next) => go(next),
     });
   }
 
@@ -244,6 +247,9 @@ export function createNotebooks(app) {
         'Alle löschen', () => { stopAsking(); forget(); done(store.removeAll()); render(true); })]]) : null),
       h('div', { class: 'tr-title' }, h('h1', {}, 'Notizbücher'), h('p', {}, privacy())),
       h('div', { class: 'tr-scroll' },
+        app.web().allowed && pending.get() && h('div', { class: 'tr-card nb-empty' },
+          h('p', {}, `Deep Research zu „${pending.get().topic}“ ist gestartet.`),
+          action('Ansehen', () => gather.researchSheet(pending.get()?.book ?? null), 'nb-soft')),
         books.map((book) => h('div', { class: 'tr-card nb-book' },
           h('button', { type: 'button', class: 'nb-open', onclick: () => go({ name: 'book', id: book.id, tab: 'quellen' }) },
             h('i', { class: `nb-cover ${coverOf(book.id)}`, 'aria-hidden': 'true' }),
@@ -576,7 +582,7 @@ export function createNotebooks(app) {
           ask(book.id, entry.q, true);
         }, 'nb-link')));
     } else if (entry.state === 'busy') {
-      out.append(said(h('p', { class: 'nb-wait' }, 'Ich suche in deinen Quellen …'),
+      out.append(said(h('p', { class: 'nb-wait' }, entry.looking ? 'Das steht nicht in deinen Quellen. Ich suche im Web …' : 'Ich suche in deinen Quellen …'),
         chips(action('Abbrechen', stopAsking, 'nb-pill'))));
     } else if (entry.state === 'done') {
       const cards = passageCards(book, entry.refs);
@@ -586,11 +592,29 @@ export function createNotebooks(app) {
         out.append(...cards, said(h('p', { class: 'nb-say' }, entry.answer || 'Das steht in der Stelle oben.', ' ', numbers.map(badge)),
           entry.answer && h('p', { class: 'nb-hint' }, 'KI-Antwort: Vergleiche sie mit der Stelle.')));
       }
+    } else if (entry.state === 'web') {
+      out.append(said(h('p', { class: 'nb-hint' }, 'Nicht in deinen Quellen. Aus dem Web:'),
+        h('p', { class: 'nb-say' }, entry.answer || 'Das steht auf der Seite unten.'),
+        h('p', { class: 'nb-hint' }, 'KI-Antwort: Vergleiche sie mit der Seite.')),
+      ...entry.refs.map((ref) => {
+        const page = entry.pages?.find((each) => each.url === ref.url);
+        const have = book.sources.some((each) => each.url === ref.url);
+        return h('div', { class: 'tr-card nb-webref' },
+          h('p', {}, ref.sentence),
+          action(hostOf(ref.url), () => app.open(ref.url), 'nb-link', { title: ref.url }),
+          page && !have && action('Als Quelle übernehmen', () => {
+            if (done(store.addSource(book.id, { title: page.title, kind: 'web', text: page.text, url: page.url, fetched: Date.now() }))) {
+              render();
+              notice('Als Quelle übernommen.');
+            }
+          }, 'nb-pill'));
+      }));
     } else if (entry.state === 'gone') {
       out.append(said(h('p', {}, 'Die Quelle zu dieser Antwort wurde gelöscht.')));
     } else if (entry.state === 'none') {
       // The model can miss it, so this does not claim that it is not there.
       out.append(said(h('p', { class: 'nb-say' }, 'Ich habe dazu in deinen Quellen nichts gefunden.'),
+        entry.problem && h('p', { class: 'nb-hint' }, entry.problem),
         chips(action('Quelle hinzufügen', () => toAdd(book.id), 'nb-pill'),
           action('Anders fragen', () => {
             drafts.set(book.id, entry.q);
@@ -668,15 +692,19 @@ export function createNotebooks(app) {
       }
       if (running?.control !== control) return;
       const read = readAnswer(raw, refs.length);
-      if (!read.found) entry.state = 'none';
-      else {
+      if (!read.found) {
+        entry.state = 'none';
+        if (!anyway && await fromWeb(entry, q, before.at(-1)?.q, control)) show();
+        if (running?.control !== control) return;
+      } else {
         entry.state = 'done';
         entry.refs = read.numbers.map((n) => refs[n - 1]);
         entry.answer = quotesAreReal(read.answer, [q, ...used.map((source) => source.text)]) ? read.answer : '';
       }
       // (Nothing of a message that sounded like danger is kept.)
       if (!anyway) {
-        const saved = store.saveTurn(bookId, chatId, { ...entry, refs: (entry.refs ?? []).map(({ source, sentence }) => ({ source, sentence })) });
+        const kept = (entry.refs ?? []).map(({ source, url, title, sentence }) => (entry.state === 'web' ? { url, title, sentence } : { source, sentence }));
+        const saved = store.saveTurn(bookId, chatId, { ...entry, refs: kept });
         if (!saved.ok) notice(`Die Antwort ist nicht gespeichert. ${saved.error}`);
         else store.asked(bookId, q);
       }
@@ -689,6 +717,44 @@ export function createNotebooks(app) {
     if (onAsk(bookId)) {
       render();
       showNewest();
+    }
+  }
+
+  // What the sources do not say is looked up, for adults with a search key.
+  // → true if the web had the answer; else the entry stays as not found.
+  async function fromWeb(entry, q, before, control) {
+    const web = app.web();
+    if (!web.allowed || !web.possible || !web.key || inCrisis(q)) return false;
+    entry.state = 'busy';
+    entry.looking = true;
+    if (onAsk(running?.book)) render();
+    try {
+      const results = await app.search(lookupQuery(q, before), control.signal);
+      const pages = results.map((result) => proposal(result)).filter(Boolean);
+      if (!pages.length) return false;
+      const sources = pages.map((page) => ({ id: page.url, title: page.title, kind: 'web', text: page.text, on: true }));
+      const { text, refs } = buildPrompt(q, pick(q, sources).map((piece) => ({ ...piece, web: true })));
+      let raw = '';
+      for await (const piece of app.ask(SYSTEM, text, control.signal)) {
+        if (control.signal.aborted) return false;
+        raw += piece;
+        if (raw.length > 1500) break;
+      }
+      const read = readAnswer(raw, refs.length);
+      if (!read.found) return false;
+      entry.state = 'web';
+      entry.refs = read.numbers.map((n) => ({ url: refs[n - 1].source, title: refs[n - 1].title, sentence: refs[n - 1].sentence }));
+      entry.answer = quotesAreReal(read.answer, [q, ...pages.map((page) => page.text)]) ? read.answer : '';
+      entry.pages = pages; // (for taking a page over as a source; not stored)
+      return true;
+    } catch (error) {
+      if (control.signal.aborted) throw error;
+      console.error(error);
+      entry.problem = error.message;
+      return false;
+    } finally {
+      entry.looking = false;
+      if (entry.state === 'busy') entry.state = 'none';
     }
   }
 
@@ -1065,5 +1131,11 @@ export function createNotebooks(app) {
     return true;
   }
 
-  return { open, close, back, active: () => Boolean(root) && !root.hidden };
+  // "/deepresearch": the notebooks open with the research on top.
+  function research(topic = '') {
+    open();
+    if (root && !root.hidden) gather.researchSheet(null, topic);
+  }
+
+  return { open, close, back, research, active: () => Boolean(root) && !root.hidden };
 }

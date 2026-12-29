@@ -104,6 +104,7 @@ class ChatController(
             }
             "restrict" -> restrict(json.getBoolean("minor"))
             "search" -> search(json.getInt("id"), json.getString("query"), json.optBoolean("full"))
+            "research" -> research(json)
             "open" -> open(json.getString("url"))
             "setup" -> prepare()
             "generate" -> generate(json)
@@ -170,6 +171,31 @@ class ChatController(
             } catch (e: Exception) {
                 Log.w(TAG, "search failed", e)
                 answer.put("error", explain("Suche", e))
+            }
+            send(answer.toString())
+        }
+    }
+
+    // Deep research: start one, ask how far it is, or read the pages it used.
+    // The answer goes back the way a search's does.
+    private fun research(json: JSONObject) {
+        val id = json.getInt("id")
+        scope.launch {
+            val answer = JSONObject().put("type", "results").put("id", id)
+            if (minor) return@launch send(answer.put("error", "Die Suche im Internet ist hier aus.").toString())
+            try {
+                val tavily = Tavily(keyFor(TAVILY))
+                val result: Any = withContext(Dispatchers.IO) {
+                    when (json.getString("step")) {
+                        "start" -> JSONObject().put("job", tavily.startResearch(json.getString("input"), json.optBoolean("deep")))
+                        "pages" -> json.getJSONArray("urls").let { urls -> tavily.pages(List(urls.length()) { urls.getString(it) }) }
+                        else -> tavily.research(json.getString("job"))
+                    }
+                }
+                answer.put("results", result)
+            } catch (e: Exception) {
+                Log.w(TAG, "research failed", e)
+                answer.put("error", explain("Recherche", e))
             }
             send(answer.toString())
         }

@@ -51,9 +51,9 @@ private fun connect(address: String, headers: Map<String, String>, body: JSONObj
     return connection
 }
 
-private fun HttpURLConnection.check(service: String) {
+private fun HttpURLConnection.check(service: String, vararg alsoFine: Int) {
     val code = responseCode
-    if (code == 200) return
+    if (code == 200 || code in alsoFine) return
     val text = errorStream?.use { it.readBytes().decodeToString() }.orEmpty()
     // {"detail": {"message": "…"}}, {"detail": {"error": "…"}} or {"detail": "…"}
     val reason = runCatching {
@@ -76,6 +76,7 @@ private fun HttpURLConnection.check(service: String) {
 class Tavily(private val key: String, private val base: String = "https://api.tavily.com") {
     private companion object {
         const val PAGE = 16_000 // characters of one page; the notebook keeps less
+        const val REPORT = 40_000 // characters of a research report
     }
 
     /** With [full], each result also carries the page's own words, for a notebook's source. */
@@ -102,6 +103,53 @@ class Tavily(private val key: String, private val base: String = "https://api.ta
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun ask(path: String, body: JSONObject?, vararg alsoFine: Int): JSONObject {
+        val connection = connect("$base$path", mapOf("Authorization" to "Bearer $key"), body)
+        try {
+            connection.check("Recherche", *alsoFine)
+            return JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Starts a research task and returns its number; the service works on it for a while. */
+    fun startResearch(input: String, deep: Boolean): String = ask(
+        "/research",
+        JSONObject().put("input", input).put("model", if (deep) "pro" else "mini").put("stream", false),
+        201,
+    ).getString("request_id")
+
+    /** {status}, and once it is "completed" the report and the pages it used. */
+    fun research(job: String): JSONObject {
+        require(job.matches(Regex("[A-Za-z0-9-]{8,80}"))) { "Unbekannte Recherche" }
+        val answer = ask("/research/$job", null, 202)
+        val result = JSONObject().put("status", answer.optString("status"))
+        if (answer.optString("status") != "completed") return result
+        val found = answer.optJSONArray("sources") ?: JSONArray()
+        return result.put("report", answer.optString("content").take(REPORT)).put(
+            "sources",
+            JSONArray(
+                List(found.length()) {
+                    val entry = found.getJSONObject(it)
+                    JSONObject().put("title", entry.optString("title")).put("url", entry.optString("url"))
+                },
+            ),
+        )
+    }
+
+    /** The words of up to six pages: [{url, text}]. A page that cannot be read is left out. */
+    fun pages(urls: List<String>): JSONArray {
+        val answer = ask("/extract", JSONObject().put("urls", JSONArray(urls.take(6))).put("format", "text"))
+        val found = answer.getJSONArray("results")
+        return JSONArray(
+            List(found.length()) {
+                val entry = found.getJSONObject(it)
+                JSONObject().put("url", entry.optString("url")).put("text", entry.optString("raw_content").take(PAGE))
+            },
+        )
     }
 }
 

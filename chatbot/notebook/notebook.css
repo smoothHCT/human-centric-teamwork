@@ -219,3 +219,4 @@
   .nb-wait, .nb-progress:indeterminate { animation: none; }
   .nb-progress::-webkit-progress-value { transition: none; }
 }
+.nb .nb-webref { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; font-size: 15px; line-height: 1.5; }

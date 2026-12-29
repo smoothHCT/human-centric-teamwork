@@ -4,11 +4,14 @@
 import { h, icon } from '../translate/ui.js';
 import { inCrisis } from '../reply.js';
 import { byWords, candidates, choosePrompt, CHOOSE, files, readChoice, stationsOf, SUBJECTS } from './learn.js';
-import { hostOf, proposal, QUERIES, readQueries } from './web.js';
+import { cleanPage, hostOf, PAGE, proposal, QUERIES, readQueries } from './web.js';
+import { choosePages, pending, readStatus, reportSource, request } from '../research/research.js';
 import { MAX, tidyText } from './store.js';
 
 export const PDF_BYTES = 10 * 1024 * 1024; // as the phone's side takes it
 const RESULTS = 8;
+const EVERY = 5000; // ms between two looks at a research
+const PATIENCE = 15 * 60 * 1000;
 
 const action = (label, onclick, cls = 'tr-quiet', more = {}) => h('button', { type: 'button', class: cls, onclick, ...more }, label);
 // Lets the bar be drawn before the next step.
@@ -200,7 +203,9 @@ export function createGather(ctx) {
         action('Verstanden', close, 'tr-primary'));
         return;
       }
-      body.append(h('p', { class: 'nb-hint' }, 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel. Was Quelle wird, entscheidest du danach.'),
+      body.append(h('p', { class: 'nb-hint' }, 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel.'),
+        action('Deep Research: gründlich, mit Bericht', () => { close(); researchSheet(bookId); }, 'tr-primary'),
+        h('h3', {}, 'Oder schnell ein paar Seiten'),
         topicForm(close, 'Wonach soll ich suchen?', (topic) => gatherWeb(bookId, topic)));
     }, { keep: true });
   }
@@ -243,6 +248,154 @@ export function createGather(ctx) {
     });
   }
 
+  // --------------------------------------------------------- deep research
+
+  // bookId null: the report gets a notebook of its own.
+  function researchSheet(bookId, topic = '') {
+    const web = ctx.app.web();
+    if (!web.allowed) return ctx.notice('Deep Research gibt es erst ab 18.');
+    const running = pending.get();
+    if (running) return follow(running);
+    ctx.sheet('Deep Research', (body, close) => {
+      if (!web.possible || !web.key || !ctx.app.research()) {
+        body.append(h('p', { class: 'nb-hint' }, !web.possible
+          ? 'Deep Research gibt es nur in der App auf dem Handy.'
+          : 'Dafür braucht die App deinen eigenen Schlüssel der Websuche Tavily. Trag ihn im Menü ein, unter „Stimme und Suche im Internet“.'),
+        action('Verstanden', close, 'tr-primary'));
+        return;
+      }
+      let deep = false;
+      const depth = [[false, 'Gründlich'], [true, 'Sehr gründlich']].map(([value, text]) => h('button', {
+        type: 'button', 'aria-pressed': String(value === deep),
+        onclick: (event) => {
+          deep = value;
+          depth.forEach((button) => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
+        },
+      }, text));
+      const form = topicForm(close, 'Was soll erforscht werden?', (value) => start(bookId, value, deep),
+        h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
+        h('p', { class: 'nb-hint' }, 'Tavily liest viele Seiten und schreibt einen Bericht. Dein Thema geht dafür an Tavily. Es kostet Punkte von deinem Konto: gründlich 4 bis 110, sehr gründlich 15 bis 250. Gratis sind 1.000 im Monat.'));
+      form.querySelector('[type=submit]').textContent = 'Recherche starten';
+      form.querySelector('input').value = topic.slice(0, 100);
+      body.append(form);
+    }, { keep: true });
+    return undefined;
+  }
+
+  async function start(bookId, topic, deep) {
+    const bar = progress('Deep Research');
+    bar.step('Starte die Recherche …');
+    try {
+      const { job } = await ctx.app.research().start(request(topic), deep, bar.signal);
+      const task = { job, topic, book: bookId, started: Date.now() };
+      pending.set(task);
+      bar.close();
+      follow(task);
+    } catch (error) {
+      if (bar.signal.aborted) return;
+      bar.close();
+      ctx.notice(error.message || 'Die Recherche ließ sich nicht starten.');
+    }
+  }
+
+  const sleep = (ms, signal) => new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+
+  // Waits for a started research. The sheet may be closed: the task runs on at
+  // the service and is fetched the next time.
+  async function follow(task) {
+    const control = new AbortController();
+    const label = h('p', { class: 'nb-step', role: 'status' });
+    const sheet = ctx.sheet('Deep Research', (body, close) => {
+      body.append(h('p', { class: 'nb-hint' }, task.topic), label,
+        h('progress', { class: 'nb-progress', 'aria-label': 'Deep Research' }),
+        h('p', { class: 'nb-hint' }, 'Das dauert meist einige Minuten. Du kannst das Fenster schließen: Mit /deepresearch holst du den Bericht ab.'),
+        action('Im Hintergrund weiter', close, 'tr-primary'),
+        action('Verwerfen', () => { pending.clear(); close(); ctx.render(); }));
+    }, { onclose: () => { control.abort(); ctx.render(); }, keep: true });
+    const began = Date.now();
+    let failures = 0;
+    while (!control.signal.aborted) {
+      const seconds = Math.round((Date.now() - task.started) / 1000);
+      label.textContent = `Tavily liest und schreibt … ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      let status = { state: 'running' };
+      try {
+        status = readStatus(await ctx.app.research().status(task.job, control.signal));
+        failures = 0;
+      } catch (error) {
+        if (control.signal.aborted) return;
+        console.error(error);
+        failures += 1;
+        if (failures >= 4) {
+          sheet.close();
+          return ctx.notice(`${error.message || 'Keine Verbindung.'} Mit /deepresearch versuchst du es noch einmal.`);
+        }
+      }
+      if (control.signal.aborted) return;
+      if (status.state === 'failed') {
+        pending.clear();
+        sheet.close();
+        return ctx.notice('Die Recherche hat nicht geklappt. Versuch es mit einem genaueren Thema.');
+      }
+      if (status.state === 'done') return finish(task, status, label, control, sheet);
+      if (Date.now() - began > PATIENCE) {
+        sheet.close();
+        return ctx.notice('Das dauert ungewöhnlich lange. Mit /deepresearch schaust du später nach.');
+      }
+      await sleep(EVERY, control.signal);
+    }
+    return undefined;
+  }
+
+  // The report and the pages it used become sources of a notebook.
+  async function finish(task, status, label, control, sheet) {
+    let pages = [];
+    const chosen = choosePages(status.sources);
+    if (chosen.length) {
+      label.textContent = `Lese ${chosen.length === 1 ? 'eine Seite' : `${chosen.length} Seiten`} aus dem Bericht …`;
+      try {
+        pages = await ctx.app.research().pages(chosen.map((each) => each.url), control.signal);
+      } catch (error) {
+        if (control.signal.aborted) return;
+        console.error(error); // the report is there all the same
+      }
+    }
+    if (control.signal.aborted) return;
+    const store = ctx.store();
+    let bookId = task.book && store.book(task.book) ? task.book : null;
+    if (!bookId) {
+      const made = store.addBook(task.topic);
+      if (!made.ok) {
+        sheet.close();
+        return ctx.notice(`${made.error} Der Bericht bleibt abrufbar.`);
+      }
+      bookId = made.id;
+      // (So that a second try, if the report does not fit, reuses it.)
+      pending.set({ ...task, book: bookId });
+    }
+    const report = store.addSource(bookId, { title: `Bericht: ${task.topic}`, kind: 'report', text: reportSource(status.report, status.sources, MAX.text) });
+    if (!report.ok) {
+      sheet.close();
+      return ctx.notice(`${report.error} Der Bericht bleibt abrufbar.`);
+    }
+    pending.clear();
+    let read = 0;
+    for (const each of chosen) {
+      const text = cleanPage(pages.find((page) => page.url === each.url)?.text).slice(0, PAGE);
+      if (text.length < 200) continue;
+      if (store.addSource(bookId, { title: each.title, kind: 'web', text, url: each.url, fetched: Date.now() }).ok) read += 1;
+    }
+    // Questions are answered from the pages themselves, not from the AI's report.
+    if (read) store.useSource(bookId, report.id, false);
+    sheet.close();
+    ctx.go({ name: 'book', id: bookId, tab: 'quellen' });
+    ctx.openSource(bookId, report.id);
+    ctx.notice(read ? `Der Bericht ist da, dazu ${read === 1 ? 'eine Seite' : `${read} Seiten`} als Quellen.` : 'Der Bericht ist da.');
+    return undefined;
+  }
+
   // ------------------------------------------------------------------- PDF
 
   const base64 = (file) => new Promise((resolve, reject) => {
@@ -279,5 +432,5 @@ export function createGather(ctx) {
     }
   }
 
-  return { learnSheet, webSheet, readPdf };
+  return { learnSheet, webSheet, researchSheet, readPdf };
 }

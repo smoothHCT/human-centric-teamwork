@@ -251,3 +251,48 @@ export function newFacts(message, noted = []) {
   }
   return facts;
 }
+
+// ------------------------------------------------------- what she cannot know
+
+// "Das weiß ich nicht", "Ich habe keine Informationen dazu", "Ich kenne … nicht".
+const UNKNOWN = new RegExp([
+  '(?:weiß|kenne) ich (?:\\p{L}+ ){0,3}?(?:nicht(?! nur)|nichts(?!\\p{L}))',
+  'ich (?:weiß|kenne) (?:\\p{L}+ ){0,5}?(?:nicht(?! nur)(?!\\p{L})|nichts(?!\\p{L}))',
+  '(?:habe|finde) (?:ich )?(?:\\p{L}+ ){0,3}?keine (?:\\p{L}+ ){0,2}?(?:information|angaben|daten|kenntnis|details)',
+  '(?:ist|sind) mir (?:\\p{L}+ ){0,2}?(?:nicht bekannt|unbekannt)',
+  'kann ich (?:\\p{L}+ ){0,3}?nicht (?:sagen|beantworten|wissen|nachschauen)',
+  'keine ahnung',
+].join('|'), 'iu');
+// "Suche Kloster Weltenburg", "Ich suche Informationen über …": said, not done.
+const ANNOUNCED = /^(?:suche:? |ich (?:suche|schaue|recherchiere)(?!\p{L})[^?!]*)[^.!?]{2,120}[.!]?$/iu;
+const ABOUT_ME = /(?<!\p{L})(?:ich|mich|mir|mein\p{L}*|wir|uns\p{L}*)(?!\p{L})/iu;
+const POLITE = /(?<!\p{L})(?:(?:sag|erzähl|erklär|verrat|zeig)\s+(?:mir|uns)|(?:kannst|könntest)\s+du\s+(?:mir|uns)|ich\s+(?:möchte|will|würde gern(?:e)?)\s+(?:gern(?:e)?\s+)?wissen,?|weißt\s+du,?)(?!\p{L})/giu;
+const FACTUAL = /\?\s*$|^(?:wer|was|wann|wo|wie|welche\p{L}*|warum|wieso|kennst|kennen|gibt|erklär\p{L}*|erzähl\p{L}* (?:mir )?(?:\p{L}+ )?über)(?!\p{L})/iu;
+const words = (text) => (text.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []);
+
+/** Whether a message asks for a fact of the world, not about the person. */
+export function asksFact(question) {
+  const asked = String(question).replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
+  return asked.length >= 8 && asked.length <= 300 && FACTUAL.test(asked) && !ABOUT_ME.test(asked)
+    // (Questions about her are hers to answer.)
+    && !/(?<!\p{L})(?:(?:du|dein\p{L}*) (?:heißt|bist|magst|fühlst|denkst)|(?:heißt|bist|magst|fühlst|denkst) du)(?!\p{L})/iu.test(asked);
+}
+
+/**
+ * What to look up when an answer asked for no search but does not answer: the
+ * question itself, with the one before it if it only points back. '' if the
+ * answer stands.
+ */
+export function unknownQuery(question, answer, before = '') {
+  const said = String(answer).replace(/\s+/g, ' ').trim();
+  if (inCrisis(question) || !asksFact(question)) return '';
+  const announced = said.length <= 140 && ANNOUNCED.test(said) && words(said).some((word) => words(question).includes(word));
+  if (said && !announced && !(said.length <= 300 && UNKNOWN.test(said))) return '';
+  return lookupQuery(question, before);
+}
+
+/** The search words for a question: with the one before it if it only points back. */
+export function lookupQuery(question, before = '') {
+  const points = question.length < 60 && /(?<!\p{L})(?:er|sie|es|das|dort|davon|dazu|darüber|ihn|ihm)(?!\p{L})/iu.test(question);
+  return `${points && before && !inCrisis(before) ? `${before} ` : ''}${question}`.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
