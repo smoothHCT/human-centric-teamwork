@@ -202,7 +202,8 @@ export function createSpeaking(ctx) {
 
   async function translate(item, mine) {
     const abort = new AbortController();
-    Object.assign(item, { state: 'busy', error: '', download: null, abort });
+    item.check?.abort.abort();
+    Object.assign(item, { state: 'busy', error: '', download: null, abort, check: null });
     draw();
     try {
       const result = await ctx.words.translate([item.source], item.from, item.to,
@@ -295,6 +296,45 @@ export function createSpeaking(ctx) {
       !talk.noSave && h('button', { type: 'button', class: 'tr-chip tr-nosave', onclick: stopSaving },
         theirs && h('span', { dir: 'auto', lang: card.lang }, button), h('span', {}, NO_SAVING)),
       theirs && mark());
+  }
+
+  // ---------------------------------------------------------------- does it arrive?
+
+  // The translation goes back into the speaker's language: what comes out
+  // differently there may have gone wrong on the way.
+  async function backCheck(item) {
+    const abort = new AbortController();
+    item.check = { abort, text: '', error: '' };
+    item.open = false;
+    reveal = item;
+    draw();
+    try {
+      const result = await ctx.bridge.translate([item.target], item.to, item.from, { signal: abort.signal });
+      if (abort.signal.aborted) return;
+      item.check.text = result.texts[0] ?? '';
+      if (!item.check.text) throw new Error('Es kam kein Text zurück.');
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      item.check.error = `Die Probe hat nicht geklappt. ${error.message}`;
+    }
+    draw();
+  }
+
+  function closeCheck(item) {
+    item.check?.abort.abort();
+    item.check = null;
+    draw();
+  }
+
+  function checkBlock(item) {
+    const { text, error } = item.check;
+    return h('div', { class: 'tr-simpler tr-check' },
+      h('small', {}, 'Zur Probe zurückübersetzt'),
+      h('p', { class: 'tr-simpler-text', dir: 'auto', lang: item.from }, error || text || 'Google übersetzt zurück …'),
+      text && h('small', {}, 'Nur eine Probe, kein Beweis. Klingt es anders, sag es einfacher.'),
+      h('div', { class: 'tr-tags' },
+        text && chip('Einfacher sagen', () => { closeCheck(item); simplify(item); }, null, { disabled: busyModel() }),
+        chip('Schließen', () => closeCheck(item))));
   }
 
   // ---------------------------------------------------------------- saying it more simply
@@ -585,6 +625,7 @@ export function createSpeaking(ctx) {
     const mine = item.who === 'me';
     return h('div', { class: 'tr-tags tr-actions' },
       chip('Kopieren', () => { ctx.copy(item.target); toast('Kopiert.'); }, 'copy'),
+      mine && chip('Kommt das an?', () => backCheck(item)),
       mine && chip('Einfacher sagen', () => simplify(item), null, { disabled: busyModel() }),
       mine && chip('Selbst sagen', () => sign(item, true)));
   }
@@ -654,7 +695,7 @@ export function createSpeaking(ctx) {
           h('small', {}, 'Die Figur formuliert einfacher …'),
           h('p', { class: 'tr-simpler-text', dir: 'auto' }, tidy(item.simpler.text)),
           h('div', { class: 'tr-tags' }, chip('Abbrechen', () => stopSimpler(item))))
-        : item.open && actions(item)];
+        : item.check && !item.open ? checkBlock(item) : item.open && actions(item)];
   }
 
   const turnCache = new WeakMap(); // item → {node, mark, sig, was}
@@ -673,7 +714,8 @@ export function createSpeaking(ctx) {
       turnCache.set(item, entry);
     }
     const sig = JSON.stringify([item.state, item.error, item.download, item.target, Boolean(item.open),
-      voice?.key === item.key, Boolean(item.simpler), item.open && busyModel()]);
+      voice?.key === item.key, Boolean(item.simpler), item.open && busyModel(),
+      item.check && [item.check.text, item.check.error, busyModel()]]);
     if (entry.sig !== sig) {
       const opened = item.open && !entry.node.querySelector('.tr-actions');
       const arrived = entry.was === 'busy' && item.state !== 'busy';

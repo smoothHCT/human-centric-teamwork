@@ -305,6 +305,20 @@ function phone() {
   standinCheck('badge next to every translation', await count('.tr-turn .tr-mark') === await count('.tr-turn .tr-out'));
   await shot('talk-light');
 
+  // ---- does it arrive?
+  await clear();
+  await act('Kommt das an?');
+  await wait(300);
+  const [back] = await log('tr.translate');
+  check('"Kommt das an?" sends the translation back', back?.from === 'es' && back?.to === 'de' && back?.texts[0] === '¿Dónde firmo?', back);
+  check('and shows what comes out, as a trial only', await count('.tr-check') === 1 && /de: ¿Dónde firmo\?/.test(await text('.tr-check .tr-simpler-text')) && /kein Beweis/.test(await text('.tr-check')));
+  await shot('back-check');
+  await page.locator('.tr-check .tr-chip', { hasText: 'Schließen' }).click();
+  await wait();
+  check('and closes', await count('.tr-check') === 0);
+  await page.locator('[aria-label="Mehr zu diesem Satz"] >> nth=0').click();
+  await clear();
+
   // ---- saying it more simply
   await set({ think: 500 });
   await act('Einfacher sagen');
