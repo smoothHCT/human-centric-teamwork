@@ -72,6 +72,12 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
     await look('example');
     if (shots) await t.shot(`${shots}-beispiel`);
     await t.bar('Jetzt du');
+    // Some stations have sliders first; they are tried in hints.js.
+    if (await page.locator('.physics-slide').count()) {
+      await look('sliders');
+      await t.tap('text=Gleich zu den Aufgaben');
+    }
+    let reasons = false; // „Warum“ is asked once a station
     for (const [at, task] of station.tasks.entries()) {
       if ((await page.textContent('.physics-ask h3')) !== task.q) problems.push(`${station.id}#${at}: other question shown`);
       if (task.number === undefined) await press(t, task.options[0]);
@@ -84,6 +90,11 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
       await look(`task ${at}`);
       if (shots && at === 0) await t.shot(`${shots}-aufgabe`);
       await t.bar('Weiter');
+      // After the reasons comes the working, then the next task.
+      if (task.why && !reasons) {
+        reasons = true;
+        await t.bar('Weiter');
+      }
     }
     await t.bar('Vergleichen');
     await look('own words');

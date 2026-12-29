@@ -8,6 +8,8 @@ import { faceOf } from './faces.js';
 import { FIGURES } from './figures.js';
 import { enoughToday, shuffled, standing } from './course.js';
 import { button, make } from './course-ui.js';
+import { graphicFor, guessView, trialView } from './sliders.js';
+import { helpFor, reasons } from './help.js';
 import { inCrisis } from './reply.js';
 import { cardsOf, markStation, nextStationOf, progress, recallCard, ringOf, stateOf, stationsFor } from './subject.js';
 
@@ -158,8 +160,11 @@ export function createStations(app, host, course, subject) {
   function open(station) {
     // A picture station explores; a school station explains, then practises.
     const before = station.image ? [look, guess, tryIt, observe, explain] : [learn, example];
+    // A few school stations have something to try out before the tasks.
+    const graphic = station.image ? null : graphicFor(station.id);
     const queue = [
       ...before.map((screen) => ({ show: screen })),
+      ...(graphic ? [{ show: slide, graphic }] : []),
       ...station.tasks.map((task) => ({ show: ask, task })),
       { show: inOwnWords },
     ];
@@ -171,7 +176,9 @@ export function createStations(app, host, course, subject) {
   function show(run) {
     const screen = run.queue[run.at];
     // A school task with its own keys needs the room she takes otherwise.
-    const tall = screen.show === look || (!run.station.image && screen.task?.number !== undefined);
+    const tall = screen.show === look || (!run.station.image && screen.task?.number !== undefined)
+      // Sliders and a picture need the room of the figure.
+      || (screen.show === slide && screen.trying);
     host.open(tall ? 'picture' : 'round');
     app.figure?.(run.station.friend); // who explores with you
     screen.show(run, screen);
@@ -310,43 +317,138 @@ export function createStations(app, host, course, subject) {
       : [erase, digit(0), ok];
     const pad = make('div', { className: 'keys' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit), ...last);
     draw();
-    return [shown, pad];
+    const again = () => { value = ''; pad.hidden = false; draw(); };
+    return { shown, pad, again };
   }
 
+  // First a guess, then the sliders; both can be left out.
+  function slide(run, screen) {
+    const { graphic } = screen;
+    if (!screen.trying) {
+      const view = guessView(graphic);
+      const trying = (guess) => {
+        Object.assign(screen, { trying: true, guess });
+        show(run);
+      };
+      sheet(run, 'slide', ...view.nodes,
+        make('div', { className: 'slide-links' },
+          button('Ohne Schätzen ansehen', () => trying(null), 'link'),
+          button('Gleich zu den Aufgaben', () => onward(run), 'link')));
+      under('Ausprobieren', () => trying(view.value()));
+      return;
+    }
+    sheet(run, 'slide', ...trialView(graphic, screen.guess));
+    under('Weiter', () => onward(run));
+  }
+
+  // Scrolls just far enough that something new is in view, not to the end.
+  function reveal(element) {
+    const box = element.getBoundingClientRect();
+    const view = messages.getBoundingClientRect();
+    const below = box.bottom - (view.bottom - 14);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (below > 0) messages.scrollBy({ top: Math.min(below, box.top - view.top - 22), behavior: calm ? 'auto' : 'smooth' });
+  }
+
+  // One task. Tips only when asked for; a typed number that missed may be tried
+  // once more as long as not every tip was seen; then comes the way to it.
   function ask(run, { task, retry }) {
     const typed = task.number !== undefined;
     const right = typed ? task.number : task.options[0]; // written first, shown in any order
     const options = typed ? [] : shuffled(task.options);
+    const said = typed ? `${right.toLocaleString('de-DE')}${task.unit ? ` ${task.unit}` : ''}` : right;
     const result = make('p', { className: 'feedback', role: 'status' });
     const how = make('p', { className: 'how' });
     how.hidden = true;
-    const next = under('Weiter', () => onward(run), false);
-    const answered = (good) => {
-      const said = typed ? `${right.toLocaleString('de-DE')}${task.unit ? ` ${task.unit}` : ''}` : right;
-      result.textContent = good ? 'Richtig.' : `Noch nicht ganz. Richtig ist: ${said}`;
-      if (task.how) {
-        how.textContent = `So rechnet man: ${task.how}`;
-        how.hidden = false;
-      }
-      // A task that went wrong comes back once, at the end of the tasks.
-      if (!good && !retry) run.queue.splice(run.queue.length - 1, 0, { show: ask, task, retry: true });
-      next.disabled = false;
-      app.answered?.(good);
+    let missed = false; // once already, on this screen
+    let queued = false;
+    let go = () => onward(run);
+    // One button under the task: first to skip it, then to go on.
+    const main = course.step('Überspringen', () => go());
+    course.steps(main, course.done());
+    const onwardButton = (then) => {
+      main.textContent = 'Weiter';
+      main.classList.add('primary');
+      go = then;
+    };
+    // A task that went wrong comes back once, at the end of the tasks.
+    const comeBack = () => {
+      if (retry || queued) return;
+      queued = true;
+      run.queue.splice(run.queue.length - 1, 0, { show: ask, task, retry: true });
+    };
+    const solve = () => {
+      if (!task.how) return false;
+      how.textContent = `So rechnet man: ${task.how}`;
+      how.hidden = false;
+      return true;
+    };
+
+    const keys = typed ? keypad((value) => answered(Math.abs(value - right) < 1e-9), { school: !run.station.image, unit: task.unit }) : null;
+    const list = typed ? null : choices(options, (at) => answered(options[at] === right));
+    const solution = () => {
+      settle(false, `Die Lösung ist: ${said}`);
       app.glide();
     };
-    const list = typed ? null : choices(options, (at) => {
-      const good = options[at] === right;
-      for (const [i, each] of [...list.children].entries()) {
+    const help = task.tips?.length ? helpFor(task.tips, solution, reveal) : null;
+
+    // Why is asked at most once a station, after a right answer, and before
+    // the way to it is shown.
+    function why() {
+      run.askedWhy = true;
+      for (const each of [title, repeated, list, keys?.shown.parentElement, keys?.pad]) each?.remove();
+      result.textContent = `Richtig: ${said}`;
+      result.classList.add('solved');
+      result.after(...reasons(task.why, reveal));
+      onwardButton(() => {
+        if (!solve()) return onward(run);
+        go = () => onward(run);
+        reveal(how);
+      });
+      course.top(); // a new screen, read from its top
+    }
+
+    function settle(good, words) {
+      for (const [i, each] of [...(list?.children ?? [])].entries()) {
         each.disabled = true;
         if (options[i] === right) each.classList.add(good ? 'matched' : 'hint');
       }
-      answered(good);
-    });
-    sheet(run, 'ask',
-      ...(retry ? [make('p', { className: 'small', textContent: 'Noch einmal' })] : []),
-      make('h3', { textContent: task.q }),
-      ...(typed ? keypad((value) => answered(Math.abs(value - right) < 1e-9), { school: !run.station.image, unit: task.unit }) : [list]),
-      result, how);
+      if (keys) keys.pad.hidden = true; // so that the question stays in view beside the answer
+      help?.close();
+      result.textContent = words;
+      if (!good) comeBack();
+      if (good && task.why && !run.askedWhy) {
+        why();
+        return true; // it stands at its top; nothing scrolls on
+      }
+      solve();
+      onwardButton(() => onward(run));
+      return false;
+    }
+
+    function answered(good) {
+      let atTop = false;
+      // A typed number can be tried once more while there is still a tip.
+      if (!good && typed && help && !missed && help.more()) {
+        missed = true;
+        comeBack();
+        keys.again();
+        result.textContent = 'Noch nicht ganz. Versuch es noch einmal, gern mit einem Tipp.';
+        help.offer();
+      } else {
+        atTop = settle(good, good ? 'Richtig.' : `Noch nicht ganz. Richtig ist: ${said}`);
+      }
+      app.answered?.(good);
+      if (!atTop) app.glide();
+    }
+
+    const title = make('h3', { textContent: task.q });
+    const repeated = retry ? make('p', { className: 'small', textContent: 'Noch einmal' }) : null;
+    // With keys, the tips stand above the number, so that both stay in sight.
+    const inputs = typed
+      ? [...(help ? [help.thread] : []), make('div', { className: 'number-row' }, keys.shown, ...(help ? [help.button] : [])), keys.pad]
+      : [list, ...(help ? [help.button, help.thread] : [])];
+    sheet(run, 'ask', ...(repeated ? [repeated] : []), title, ...inputs, result, how);
   }
 
   function inOwnWords(run) {

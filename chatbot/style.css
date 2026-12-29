@@ -850,6 +850,35 @@ body[data-age="teen"] .under-18 { display: block; }
 .station img[data-station="weizen"], .strip[data-station="weizen"] { object-position: 50% 75%; }
 .station img[data-station="raten"], .strip[data-station="raten"] { object-position: 50% 55%; }
 .station img[data-station="teich"], .strip[data-station="teich"] { object-position: 50% 75%; }
+/* Tips in steps: a thread one goes along as far as one likes. */
+.number-row { display: flex; align-items: stretch; gap: 8px; }
+.number-row .number { flex: 1; min-width: 0; }
+.lesson-card .number-row button.tip { align-self: center; flex: none; }
+.lesson-card button.tip { min-width: 44px; padding: 6px 4px; }
+.lesson-card button.tip.offer { padding: 6px 16px; border-radius: 999px; background: var(--fill); }
+.hints { display: flex; flex-direction: column; padding-top: 10px; border-top: 1px solid var(--separator); }
+.hints[hidden] { display: none; }
+.hint-step { position: relative; padding: 0 0 10px 24px; animation: fade-up 0.25s var(--spring) backwards; }
+.hint-step::before { content: ""; position: absolute; left: 2px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--tint); }
+.hint-step::after { content: ""; position: absolute; left: 6px; top: 18px; bottom: 0; width: 2px; background: #cfc6f5; }
+.hint-step b { display: block; font-size: 13px; font-weight: 600; color: var(--secondary); }
+.hint-step p { font-size: 15px; }
+.hint-step.closed { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding-bottom: 0; }
+.hint-step.closed::before { top: 17px; background: var(--card); box-shadow: inset 0 0 0 2px #8f85ad; }
+.hint-step.closed::after { display: none; }
+.hint-step.closed button { min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--fill); color: var(--tint); font-weight: 600; }
+
+/* Why is that so: three reasons, each says where it stands once tapped. */
+.lesson-card .feedback.solved { display: flex; align-items: center; gap: 10px; color: var(--label); }
+.feedback.solved::before { content: "✓"; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); color: #fff; font-size: 16px; }
+.options .tile.why { padding: 10px 14px; line-height: 1.35; }
+.tile.why[aria-expanded="true"] { background: var(--fill); }
+.options .tile.why.matched { box-shadow: inset 0 0 0 2px var(--tint); background: color-mix(in srgb, var(--tint) 14%, var(--card)); }
+.tile.why.matched::after { content: " ✓"; color: var(--tint); font-weight: 700; }
+.lesson-card .because { padding: 0 4px 2px; animation: fade-up 0.25s var(--spring); }
+.because:empty { display: none; }
+.lesson-card .fine { font-size: 12px; line-height: 1.4; color: var(--secondary); }
+
 /* While the painting is looked at, it has nearly the whole screen. */
 @media (max-width: 760px) {
   main:has(.dock.in-picture) .stage { height: 76px; }

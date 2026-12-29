@@ -1,0 +1,59 @@
+/* The pictures to try out before the tasks of a few stations (sliders.js). */
+
+.task.physics-slide { gap: 10px; }
+.physics-slide h3 { line-height: 1.3; }
+
+.slide-control { display: flex; flex-direction: column; gap: 2px; }
+.slide-name, .lane-name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--secondary); }
+.slide-name output, .lane-name b { flex: none; color: var(--label); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slide-row { display: flex; align-items: center; gap: 10px; }
+.slide-row .nudge { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--fill); color: var(--tint); font-size: 22px; font-weight: 600; line-height: 1; }
+/* A finger that goes down or up still scrolls the card. */
+.slide-row input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--tint); touch-action: pan-y; }
+
+.lane { position: relative; height: 16px; margin-top: 2px; border-radius: 4px; background: var(--fill); }
+.lane i { position: absolute; inset: 0; border-radius: 4px; background: var(--tint); transform-origin: left; transition: transform 0.25s var(--spring); }
+.lane i.soft { background: #9180dd; }
+.lane span { position: absolute; inset: 0; pointer-events: none; }
+.lane u { position: absolute; left: 0; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--label); }
+.scale { display: flex; justify-content: space-between; margin-top: -6px; font-size: 11px; color: var(--secondary); }
+.lane-name.sum { padding-top: 8px; border-top: 1px solid var(--separator); }
+
+/* Percent: one bar is the whole, its two parts lie over it from both ends. */
+.lesson-card .whole { font-weight: 600; }
+.split { position: relative; height: 28px; border-radius: 6px; background: var(--fill); overflow: hidden; }
+.split i { position: absolute; inset: 0; background: var(--tint); transform-origin: left; transition: transform 0.25s var(--spring); }
+.split i.soft { background: #cfc6f5; transform-origin: right; }
+.legend { display: flex; justify-content: space-between; gap: 12px; margin-top: -4px; }
+.legend div { display: flex; flex-direction: column; font-size: 14px; }
+.legend div.soft { align-items: flex-end; }
+/* The same colour as its part of the bar, beside the words. */
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--tint); }
+.legend .soft span::before { background: #cfc6f5; }
+.legend b { font-size: 17px; font-variant-numeric: tabular-nums; }
+
+.lesson-card .formula { font-size: 20px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.plane { display: block; flex: none; width: 100%; height: 232px; }
+.plane .grid { stroke: var(--separator); stroke-width: 1; fill: none; }
+.plane .axis { stroke: #8a849c; stroke-width: 1.5; fill: none; }
+/* (The icons of the page have a stroke; here only the lines do.) */
+.plane text { font-size: 11px; fill: var(--secondary); stroke: none; }
+.plane .along { text-anchor: middle; }
+.plane .up { text-anchor: end; }
+.plane .name { font-weight: 700; text-anchor: middle; }
+.plane .curve { fill: none; stroke: var(--tint); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.plane .guess { fill: none; stroke: var(--label); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.plane .dot { fill: var(--tint); stroke: none; }
+.plane .goal-dot { fill: none; stroke: var(--label); stroke-width: 2; }
+
+.goal-box { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 14px; box-shadow: inset 0 0 0 2px var(--tint); }
+.lesson-card .goal-box p { font-weight: 600; }
+.goal-box span { min-height: 21px; }
+.lesson-card .goal-box span { color: var(--tint); font-weight: 700; }
+.lesson-card .take { padding: 10px 14px; border-radius: 14px; background: var(--fill); }
+.slide-links { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+
+@media (max-height: 700px) {
+  .task.physics-slide { gap: 8px; }
+  .plane { height: 200px; }
+}
