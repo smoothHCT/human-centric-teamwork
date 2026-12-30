@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **19.0** (versionCode 60). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **20.0** (versionCode 61). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -28,7 +28,8 @@ Ziel: eine App zum Veröffentlichen, die nützt statt süchtig zu machen.
 | `/deepresearch Thema` | Tavily recherchiert, Bericht und Seiten werden ein Notizbuch |
 
 Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
-Weiß das Modell eine Sachfrage nicht, wird sie im Web gesucht.
+Weiß das Modell eine Sachfrage nicht, schlägt es nach: mit Tavily-Schlüssel im Web, sonst (oder wenn
+das Guthaben leer ist) in Wikipedia. Nur ab 18; im Menü abschaltbar.
 
 ## Eigener Suchdienst (`such-dienst/`)
 
@@ -92,6 +93,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 - Auf einem echten Handy: Antworten von Gemma in den Notizbüchern, PDF lesen, Buchfoto,
   Websuche, Deep Research (nur gegen einen nachgebauten Dienst getestet).
 - Lerninhalte, Tipps und „Warum“: von keiner Lehrkraft geprüft.
+- Wikipedia: nur gegen einen nachgebauten Dienst getestet (Wikimedia hat die Arbeitsumgebung
+  abgewiesen). Wikimedia wünscht eine Kontaktangabe im `User-Agent` (`Wikipedia.AGENT`).
 - Vor dem Veröffentlichen: rechtlich klären (Jugendschutz, Datenschutz, Texterkennung von
   Google bei unter 16).
 
@@ -100,4 +103,5 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 - Eltern-PIN für die Altersangabe? Immer sichtbarer Knopf „Ich brauche Hilfe“? (unbeantwortet)
 - Notizbücher, zweite Runde: Gruppen und Begriffe zusammenlegen, Weg zwischen zwei Begriffen,
   Ansichten speichern, Quellen vergleichen, Wiederholplan, Fehlerheft, gemischtes Üben.
+- Wikipedia auch für 13–17? (Prüfer: sinnvoll, erst nach rechtlicher Klärung.)
 - Endgültiger App-Name.

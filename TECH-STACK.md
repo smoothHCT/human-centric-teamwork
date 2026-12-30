@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **19.0** (versionCode 60). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **20.0** (versionCode 61). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 
@@ -20,7 +20,7 @@ sind freiwillig und laufen mit dem eigenen Schlüssel.
 └────────────────────────────────────────────────────────────┘
         │ nur auf Wunsch, ab 18
         ▼
-  Tavily · ElevenLabs · DeepSeek · OpenRouter
+  Wikipedia · Tavily · ElevenLabs · DeepSeek · OpenRouter
 ```
 
 ## Sprachen und Umfang
@@ -96,6 +96,7 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 
 | Dienst | Wofür | Modell / Endpunkt |
 |---|---|---|
+| Wikipedia (ohne Schlüssel) | Nachschlagen ohne Tavily | `de.wikipedia.org/w/api.php` |
 | Tavily | Websuche, Deep Research | `/search`, `/research` (`mini`, `pro`), `/extract` |
 | ElevenLabs | natürlichere Stimme | `eleven_v4_turbo`, sonst `eleven_multilingual_v2` |
 | DeepSeek | Online-Modell | `deepseek-flash` |
