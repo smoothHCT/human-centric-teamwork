@@ -111,3 +111,12 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   Ansichten speichern, Quellen vergleichen, Wiederholplan, Fehlerheft, gemischtes Üben.
 - Wikipedia auch für 13–17? (Prüfer: sinnvoll, erst nach rechtlicher Klärung.)
 - Endgültiger App-Name.
+
+## Redesign (in Planung, noch nichts gebaut)
+
+- **Idee 1 „Stimmschrift“** liegt in `docs/design/idee-1-stimmschrift/` (Bild, Film, Tafel der
+  fünf Design-Agenten). Die App ist die Schrift, das Schriftgewicht ihre Stimme.
+- Entschieden: Die Figur und die Glimmis kommen aus der ganzen App heraus (mit dem Redesign).
+- Verworfen: Brutalismus, „Zimmer“, „Drehrad“, „Ein Faden“, dunkle Ive-Richtung mit Figur.
+- Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
+  durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.
