@@ -293,5 +293,11 @@ export function createTranslator(app) {
   bridge.on('tr.open', () => open()); // from the phone's quick tile or app shortcut
 
   // (The notebooks read photos over the same bridge: the phone has one listener.)
-  return { open, close, back, active: () => !root.hidden, bridge };
+  /** A photo from outside, read and translated at once. */
+  function photo(file) {
+    open('read');
+    if (!root.hidden) parts.screens.read.openFile(file);
+  }
+
+  return { open, close, back, photo, active: () => !root.hidden, bridge };
 }

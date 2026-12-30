@@ -34,7 +34,7 @@ function deleteButton(label, onSure) {
   return element;
 }
 
-const SERVICES = ['deepseek', 'openrouter', 'elevenlabs', 'tavily'];
+const SERVICES = ['deepseek', 'openrouter', 'elevenlabs'];
 
 // Who can answer: name, what to say about it, and what its key is called.
 const PROVIDERS = {
@@ -59,7 +59,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   const form = $('persona-form');
   let tab = 'chats';
   let editing = ''; // id of the own character in the form
-  let keys = { tavily: false, wikipedia: false, elevenlabs: false, provider: 'gemma' };
+  let keys = { wikipedia: false, elevenlabs: false, provider: 'gemma' };
   let wanted = ''; // the service tapped before there was a key for it
 
   const item = (main, ...extras) => make('li', {}, main, ...extras);

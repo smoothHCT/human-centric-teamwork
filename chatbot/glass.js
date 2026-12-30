@@ -74,7 +74,9 @@ export function createGlass(elements) {
       filter.replaceChildren(image, bend);
       filters.set(element, { filter, size });
     }
-    element.style.backdropFilter = `url(#${id}) blur(6px) saturate(1.8)`;
+    // (Over the strong colour at the top the glass stays quiet, else it glares.)
+    const tone = element.classList.contains('round') ? 'blur(5px) saturate(1.15) brightness(1.14)' : 'blur(3px) saturate(2.1) brightness(1.03)';
+    element.style.backdropFilter = `url(#${id}) ${tone}`;
   }
 
   const shapes = new Map(elements.map((element, i) => [element, () => shape(element, `lens-${i}`)]));

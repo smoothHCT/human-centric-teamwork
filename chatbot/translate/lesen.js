@@ -526,6 +526,7 @@ export function createReading(ctx) {
 
   return {
     el,
+    openFile, // (a photo scanned in the chat comes over)
     show() {
       if (!watching && el.parentElement) {
         watching = true;

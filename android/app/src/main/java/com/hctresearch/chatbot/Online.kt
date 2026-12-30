@@ -21,10 +21,7 @@ import org.json.JSONObject
 // of Android classes so they can be tested on a desktop JVM.
 
 /** A failure already put into words for the person. */
-class OnlineError(message: String, val code: Int = 0) : IOException(message) {
-    /** The key is no good or used up: asking again would not help. */
-    val spent get() = code == 401 || code == 402 || code == 432 || code == 433
-}
+class OnlineError(message: String) : IOException(message)
 
 // A pasted key may carry invisible characters. They would make the request fail
 // with an error that repeats the whole key.
@@ -73,88 +70,7 @@ private fun HttpURLConnection.check(service: String, vararg alsoFine: Int) {
         code in 500..599 -> "Der Dienst ist gerade überlastet."
         else -> reason.ifEmpty { "Fehler" }
     }
-    throw OnlineError("$service: $said (HTTP $code)", code)
-}
-
-/** Web search: https://docs.tavily.com */
-class Tavily(private val key: String, private val base: String = "https://api.tavily.com") {
-    private companion object {
-        const val PAGE = 16_000 // characters of one page; the notebook keeps less
-        const val REPORT = 40_000 // characters of a research report
-    }
-
-    /** With [full], each result also carries the page's own words, for a notebook's source. */
-    fun search(query: String, full: Boolean = false): JSONArray {
-        val body = JSONObject().put("query", query).put("max_results", 4).put("search_depth", "basic")
-        if (full) body.put("include_raw_content", "text")
-        val connection = connect("$base/search", mapOf("Authorization" to "Bearer $key"), body)
-        try {
-            connection.check("Suche")
-            val answer = JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
-            val found = answer.getJSONArray("results")
-            return JSONArray(
-                List(found.length()) {
-                    val entry = found.getJSONObject(it)
-                    val result = JSONObject()
-                        .put("title", entry.optString("title"))
-                        .put("url", entry.optString("url"))
-                        .put("content", entry.optString("content").take(400))
-                    // (A page without them says null.)
-                    if (full && !entry.isNull("raw_content")) result.put("text", entry.optString("raw_content").take(PAGE))
-                    result
-                },
-            )
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun ask(path: String, body: JSONObject?, vararg alsoFine: Int): JSONObject {
-        val connection = connect("$base$path", mapOf("Authorization" to "Bearer $key"), body)
-        try {
-            connection.check("Recherche", *alsoFine)
-            return JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /** Starts a research task and returns its number; the service works on it for a while. */
-    fun startResearch(input: String, deep: Boolean): String = ask(
-        "/research",
-        JSONObject().put("input", input).put("model", if (deep) "pro" else "mini").put("stream", false),
-        201,
-    ).getString("request_id")
-
-    /** {status}, and once it is "completed" the report and the pages it used. */
-    fun research(job: String): JSONObject {
-        require(job.matches(Regex("[A-Za-z0-9-]{8,80}"))) { "Unbekannte Recherche" }
-        val answer = ask("/research/$job", null, 202)
-        val result = JSONObject().put("status", answer.optString("status"))
-        if (answer.optString("status") != "completed") return result
-        val found = answer.optJSONArray("sources") ?: JSONArray()
-        return result.put("report", answer.optString("content").take(REPORT)).put(
-            "sources",
-            JSONArray(
-                List(found.length()) {
-                    val entry = found.getJSONObject(it)
-                    JSONObject().put("title", entry.optString("title")).put("url", entry.optString("url"))
-                },
-            ),
-        )
-    }
-
-    /** The words of up to six pages: [{url, text}]. A page that cannot be read is left out. */
-    fun pages(urls: List<String>): JSONArray {
-        val answer = ask("/extract", JSONObject().put("urls", JSONArray(urls.take(6))).put("format", "text"))
-        val found = answer.getJSONArray("results")
-        return JSONArray(
-            List(found.length()) {
-                val entry = found.getJSONObject(it)
-                JSONObject().put("url", entry.optString("url")).put("text", entry.optString("raw_content").take(PAGE))
-            },
-        )
-    }
+    throw OnlineError("$service: $said (HTTP $code)")
 }
 
 /**
@@ -165,7 +81,7 @@ class Tavily(private val key: String, private val base: String = "https://api.ta
  */
 class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php") {
     companion object {
-        const val AGENT = "GemmaChat/20 (Android app; looks up what its user asks)"
+        const val AGENT = "GemmaChat/21 (Android app; looks up what its user asks)"
         private const val INTRO = 600 // characters of an article's opening, for the chat
         private const val PAGE = 16_000 // characters of one article; the notebook keeps less
 
@@ -189,7 +105,7 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
             .take(250)
     }
 
-    /** Like [Tavily.search]: [{title, url, content}], with [full] also the article's [text]. */
+    /** [{title, url, content}], with [full] also the article's [text]. */
     fun search(query: String, full: Boolean = false): JSONArray {
         val words = terms(query)
         val count = if (full) 2 else 3

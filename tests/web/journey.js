@@ -11,22 +11,23 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.addInitScript(() => {
     const log = window.__log = [];
     const emit = m => window.GemmaNative.onmessage({ data: JSON.stringify(m) });
-    const have = { tavily: false, elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: 'google/gemma-4-31b-it:free' };
+    const have = { wikipedia: false, elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: 'google/gemma-4-31b-it:free' };
     window.__emit = emit;
     window.GemmaNative = { postMessage(raw) {
       const m = JSON.parse(raw); log.push(m);
       const later = (msg, ms = 20) => setTimeout(() => emit(msg), ms);
       if (m.type === 'status') { later({ type: 'status', state: 'ready', engine: have.provider }); later({ type: 'voice', state: 'ready', index: 1, count: 2, name: 'Anna' }); later({ type: 'keys', ...have }); }
-      if (m.type === 'keys') { for (const k of ['tavily', 'elevenlabs', 'deepseek', 'openrouter']) if (k in m) have[k] = m[k] !== ''; if (m.provider) have.provider = m.provider; if (m.openrouterModel) have.openrouterModel = m.openrouterModel; if (have.provider !== 'gemma' && !have[have.provider]) have.provider = 'gemma'; later({ type: 'keys', ...have }); later({ type: 'status', state: 'ready', engine: have.provider }); }
+      if (m.type === 'keys') { for (const k of ['elevenlabs', 'deepseek', 'openrouter']) if (k in m) have[k] = m[k] !== ''; if ('wikipedia' in m) have.wikipedia = m.wikipedia; if (m.provider) have.provider = m.provider; if (m.openrouterModel) have.openrouterModel = m.openrouterModel; if (have.provider !== 'gemma' && !have[have.provider]) have.provider = 'gemma'; later({ type: 'keys', ...have }); later({ type: 'status', state: 'ready', engine: have.provider }); }
+      if (m.type === 'tr.scan') later({ type: 'tr.scanned', id: m.id, width: 100, height: 100, lines: [] });
       if (m.type === 'say') { clearTimeout(window.__t); window.__t = setTimeout(() => emit({ type: 'spoken' }), 200); }
       if (m.type === 'search') later(/kaputt/.test(m.query)
         ? { type: 'results', id: m.id, error: 'Suche: Invalid API key (HTTP 401)' }
-        : { type: 'results', id: m.id, results: [{ title: 'Wetter Berlin', url: 'https://www.wetter.de/berlin', content: 'Morgen 3 Grad und Regen.' }, { title: 'x', url: 'javascript:alert(1)', content: 'y' }] }, 300);
+        : { type: 'results', id: m.id, results: [{ title: 'Karl Testmann', url: 'https://de.wikipedia.org/wiki/Karl_Testmann', content: 'Karl Testmann baute 1900 den ersten Testturm.' }, { title: 'x', url: 'javascript:alert(1)', content: 'y' }] }, 300);
       if (m.type === 'listen') later({ type: 'mic', state: 'listening', onDevice: true });
       if (m.type === 'alarm') later({ type: 'alarmed', id: m.id, error: m.label === 'Kaputt' ? 'Auf diesem Handy habe ich keine Uhr-App gefunden, die das kann.' : '' });
       if (m.type === 'generate') {
-        const answer = m.text.startsWith('Suchergebnisse') ? '[neutral] Morgen wird es in Berlin regnerisch bei 3 Grad.'
-          : /Wetter/.test(m.text) ? '[neutral] [suche] Wetter Berlin morgen'
+        const answer = m.text.startsWith('Auszüge aus Wikipedia') ? '[neutral] Karl Testmann hat 1900 den ersten Testturm gebaut.'
+          : /Testmann/.test(m.text) ? '[neutral] [suche] Karl Testmann'
           : /Fehlersuche/.test(m.text) ? '[suche] kaputt'
           : /Nudeln/.test(m.text) ? '[happy] Ganz einfach: in Salzwasser kochen. [suche] Nudeln kochen'
           : /Ich heiße/.test(m.text) ? '[happy] Schön, Karla! [merke: Heißt Karla]'
@@ -51,26 +52,25 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(1500);
   check('menu button shown', await page.isVisible('#menu-button'));
   const openKeys = async () => { await page.click('#menu-button'); await page.click('[data-tab=keys]'); };
-  await clear(); await ask('Wie wird das Wetter?');
-  check('without a key there are no search rules', !(await sent('generate'))[0].system.includes('Internetsuche'));
-  check('without a key nothing is searched', (await sent('search')).length === 0);
+  await clear(); await ask('Wer ist Karl Testmann?');
+  check('with Wikipedia off there are no search rules', !(await sent('generate'))[0].system.includes('in Wikipedia nachschlagen'));
+  check('with Wikipedia off nothing is searched', (await sent('search')).length === 0);
 
   await page.click('#reset'); await openKeys(); await page.screenshot({ path: `${out}/w-settings.png` });
-  await page.fill('#key-tavily', ' tvly-123 '); await clear(); await page.press('#key-tavily', 'Enter'); await page.waitForTimeout(200);
-  check('enter saves the key, nothing is removed', JSON.stringify((await sent('keys')).map(m => [m.tavily, m.elevenlabs])) === '[["tvly-123",null]]', await sent('keys'));
-  await page.waitForTimeout(500); // the sheet takes a moment to leave
-  check('dialog closes, field emptied', !(await page.isVisible('#menu')) && (await page.inputValue('#key-tavily')) === '');
+  await clear(); await page.click('#wikipedia'); await page.waitForTimeout(200);
+  check('the switch turns looking up on', (await sent('keys'))[0]?.wikipedia === true && await page.isChecked('#wikipedia'), await sent('keys'));
+  await page.click('#menu-close'); await page.waitForTimeout(500);
 
-  await clear(); await ask('Wie wird das Wetter?');
+  await clear(); await ask('Wer ist Karl Testmann?');
   const g = await sent('generate');
-  check('searches what the model asked for', (await sent('search'))[0]?.query === 'Wetter Berlin morgen', await sent('search'));
-  check('second round has the results', g.length === 2 && g[1].text.includes('Morgen 3 Grad') && g[1].history.at(-1).content.includes('[suche]'), g);
-  check('rules and date are in the prompt', g[0].system.includes('Internetsuche') && /Heute ist \w+, \d+\. \w+ \d{4}\./.test(g[0].system), g[0].system.slice(-80));
-  check('answer shown, tag hidden', (await lastReply()).startsWith('Morgen wird es in Berlin') && !(await lastReply()).includes('suche'), await lastReply());
-  check('only real web links offered', JSON.stringify(await page.locator('.sources button').allInnerTexts()) === '["wetter.de"]', await page.locator('.sources button').allInnerTexts());
+  check('searches what the model asked for', (await sent('search'))[0]?.query === 'Karl Testmann', await sent('search'));
+  check('second round has the results', g.length === 2 && g[1].text.includes('ersten Testturm') && g[1].history.at(-1).content.includes('[suche]'), g);
+  check('rules and date are in the prompt', g[0].system.includes('in Wikipedia nachschlagen') && /Heute ist \w+, \d+\. \w+ \d{4}\./.test(g[0].system), g[0].system.slice(-80));
+  check('answer shown, tag hidden', (await lastReply()).startsWith('Karl Testmann hat 1900') && !(await lastReply()).includes('suche'), await lastReply());
+  check('only real web links offered', JSON.stringify(await page.locator('.sources button').allInnerTexts()) === '["Wikipedia: Karl Testmann"]', await page.locator('.sources button').allInnerTexts());
   check('the search tag is never read out', (await sent('say')).every(m => !/suche/i.test(m.text)), await sent('say'));
   await page.locator('.sources button').click();
-  check('link opens outside', (await sent('open'))[0]?.url === 'https://www.wetter.de/berlin');
+  check('link opens outside', (await sent('open'))[0]?.url === 'https://de.wikipedia.org/wiki/Karl_Testmann');
   await page.screenshot({ path: `${out}/w-search.png` });
   await clear(); await ask('Danke');
   check('history keeps question and answer only', (await sent('generate'))[0].history.map(h => h.role).join() === 'user,assistant' , (await sent('generate'))[0].history);
@@ -82,6 +82,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
 
   await page.click('#reset');
   await page.setInputFiles('#file', __dirname + '/../out/scene.jpg'); await page.waitForTimeout(500);
+  check('the writing on a photo is looked for at once', (await sent('tr.scan')).length === 1);
+  await page.evaluate(() => window.appBack()); await page.waitForTimeout(700);
   check('photo preview, send enabled without text', await page.isVisible('#photo img') && await page.isEnabled('#send'));
   await page.screenshot({ path: `${out}/w-chosen.png` });
   await clear(); await page.click('#send'); await idle();
@@ -94,8 +96,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
 
   await page.evaluate(() => window.__emit({ type: 'notice', text: 'ElevenLabs: quota exceeded (HTTP 401)' })); await page.waitForTimeout(200);
   check('voice problems are shown', (await page.textContent('#voice-note')).includes('quota exceeded'));
-  await openKeys(); await clear(); await page.click('#set-tavily'); await page.waitForTimeout(200);
-  check('remove sends an empty key', (await sent('keys'))[0]?.tavily === '' && !(await page.isVisible('#set-tavily')), await sent('keys'));
+  await openKeys(); await clear(); await page.click('#wikipedia'); await page.waitForTimeout(200);
+  check('and off again', (await sent('keys'))[0]?.wikipedia === false, await sent('keys'));
   await page.click('#menu-close'); await page.waitForTimeout(500);
   // ---------------------------------------------- memory and chats
   const openTab = async (tab) => { await page.click('#menu-button'); await page.click(`[data-tab=${tab}]`); };

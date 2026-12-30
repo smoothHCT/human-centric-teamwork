@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="translate/panels.css">
   <link rel="stylesheet" href="notebook/notebook.css">
   <link rel="stylesheet" href="notebook/net.css">
+  <link rel="stylesheet" href="peek.css">
+  <link rel="stylesheet" href="sidebar.css">
+  <link rel="stylesheet" href="scan.css">
 </head>
 <body data-mood="neutral">
   <main>
@@ -28,6 +31,9 @@
         <span id="status" data-kind="off" role="status">Verbinde …</span>
       </button>
       <div class="tools">
+        <button id="side-button" class="round" type="button" aria-label="Seitenleiste" title="Seitenleiste" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 4.500h9a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4zM9.500 4.500v15"/></svg>
+        </button>
         <button id="speaker" class="round" type="button" aria-label="Stimme ausschalten" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/>
@@ -35,13 +41,15 @@
             <path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/>
           </svg>
         </button>
+      </div>
+      <div class="tools end">
         <button id="reset" class="round" type="button" aria-label="Neuer Chat" title="Neuer Chat" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-4M17.500 4.500a1.800 1.800 0 0 1 2.500 2.500L12.500 14.500 9 15.500l1-3.500z"/></svg>
         </button>
+        <button id="menu-button" class="round" type="button" aria-label="Menü" title="Menü">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="dots" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        </button>
       </div>
-      <button id="menu-button" class="round" type="button" aria-label="Menü" title="Menü">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="dots" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
-      </button>
     </header>
 
     <section class="stage">
@@ -76,6 +84,10 @@
         <div id="photo" hidden>
           <img alt="Ausgewähltes Foto">
           <button type="button" aria-label="Foto entfernen">×</button>
+        </div>
+        <div id="photo-text" hidden>
+          <span></span>
+          <button type="button" aria-label="Text vom Foto weglassen">×</button>
         </div>
 
         <div id="command-hint" hidden></div>
@@ -233,7 +245,7 @@
           <h3>Stimme</h3>
           <button type="button" class="row-button" id="next-voice">Wechseln <span id="voice-name"></span></button>
         </div>
-        <h3 class="online">Stimme und Suche im Internet</h3>
+        <h3 class="online">Stimme und Nachschlagen</h3>
         <div class="online">
           <label for="key-elevenlabs">ElevenLabs-Schlüssel (menschliche Stimme)</label>
           <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false">
@@ -244,18 +256,10 @@
         </div>
         <div class="online">
           <label class="switch-row">In Wikipedia nachschlagen <input id="wikipedia" type="checkbox" role="switch"></label>
-          <p class="note">Kostenlos und ohne Schlüssel. Weiß sie etwas nicht, gehen die Suchwörter an Wikipedia, mit Tavily-Schlüssel erst, wenn dessen Guthaben leer ist.</p>
-        </div>
-        <div class="online">
-          <label for="key-tavily">Tavily-Schlüssel (Suche im ganzen Web)</label>
-          <input id="key-tavily" type="password" autocomplete="off" spellcheck="false">
-          <p class="row">
-            <button type="button" class="link" data-url="https://app.tavily.com">Schlüssel holen</button>
-            <button type="button" class="link" id="set-tavily" hidden>Entfernen</button>
-          </p>
+          <p class="note">Kostenlos und ohne Schlüssel. Weiß sie etwas nicht, gehen die Suchwörter an Wikipedia. Du siehst dabei live, was sie sucht und liest. Deep Research braucht diesen Schalter.</p>
         </div>
         <p class="note under-18">Chat und Fotos bleiben auf dem Handy. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
-        <p class="note online">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. Setzt du dort einen früheren Chat fort, geht sein Verlauf mit. ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen. Weiß sie eine Sachfrage nicht, schlägt sie nach: mit Tavily-Schlüssel dort (1 Punkt), sonst bei Wikipedia, die dabei die Suchwörter und wie jede Website deine IP-Adresse sieht; Persönliches nicht. Ist das Tavily-Guthaben aufgebraucht, nimmt sie Wikipedia. Anbieter kostenloser OpenRouter-Modelle dürfen Nachrichten speichern und nutzen. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
+        <p class="note online">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. Setzt du dort einen früheren Chat fort, geht sein Verlauf mit. ElevenLabs bekommt die Antworten zum Vorlesen. Weiß sie eine Sachfrage nicht, schlägt sie bei Wikipedia nach, die dabei die Suchwörter und wie jede Website deine IP-Adresse sieht; Persönliches nur, wenn du selbst auf „Nachsehen“ tippst. Bei Deep Research gehen Thema und gelesene Texte an das gewählte Modell, also auch an DeepSeek oder OpenRouter. Anbieter kostenloser OpenRouter-Modelle dürfen Nachrichten speichern und nutzen. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
         <div class="actions online"><button type="submit" class="primary">Speichern</button></div>
       </form>
     </section>

@@ -75,6 +75,34 @@ class Reader(
         translations.translate(id, pieces.map { if (source == to) it.text else calm(it.text) }, source, to)
     }
 
+    /** Only reading, for a photo in the chat: tr.scanned with each line and its four corners. */
+    suspend fun scan(id: Int, image: String) {
+        val picture = withContext(work) { decode(image) }
+        val found = try {
+            withTimeoutOrNull(LIMIT) { finder.find(picture.bitmap) } ?: throw Problem(FAILED)
+        } catch (e: Problem) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw Problem(FAILED)
+        } finally {
+            picture.bitmap.recycle()
+        }
+        val lines = JSONArray()
+        for (line in found.flatten()) {
+            if (line.text.isBlank() || line.corners.size != 4) continue
+            val quad = line.corners.map { JSONArray(listOf((it.x * picture.scale).roundToInt(), (it.y * picture.scale).roundToInt())) }
+            lines.put(JSONObject().put("text", line.text.trim()).put("quad", JSONArray(quad)))
+        }
+        send(
+            Translations.message("tr.scanned", id)
+                .put("width", picture.width)
+                .put("height", picture.height)
+                .put("lines", lines),
+        )
+    }
+
     companion object {
         private const val LIMIT = 30_000L
         const val MAX_SIDE = 2560

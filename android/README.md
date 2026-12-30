@@ -43,6 +43,19 @@ gestellt.
 Der Kamera-Knopf im Eingabefeld öffnet Galerie oder Kamera. Gemma sieht sich
 das Foto auf dem Handy an; es wird nirgendwohin geschickt.
 
+Jedes gewählte Foto wird sofort nach Schrift durchsucht (ML Kit, auf dem Handy,
+nur lateinische Schrift). Gefundene Zeilen leuchten auf; darunter gibt es „Frag
+dazu“, „Kopieren“ und „Übersetzen“. „Frag dazu“ legt den Text als Etikett neben das
+Foto; das Feld bleibt für die eigene Frage frei. Was auf einem Foto steht, gilt
+nicht als Aussage der Person: Es wird nicht gemerkt und nicht von selbst
+nachgeschlagen.
+
+## Seitenleiste
+
+Oben links: Freund-Modus, Lernen, Übersetzen und Notizbücher, je nach Alter.
+Getippt (`/lernen` usw.) gehen die Befehle weiterhin; beim Tippen von „/“ wird
+nur noch `/DeepResearch` vorgeschlagen.
+
 ## Übersetzen
 
 `/Übersetzen` nutzt Googles [ML Kit](https://developers.google.com/ml-kit) auf dem
@@ -58,8 +71,18 @@ Drücken auf das App-Symbol.
 Weiß Gemma eine Sachfrage nicht, schlägt sie in der deutschen Wikipedia nach, kostenlos und ohne
 Schlüssel. Dabei gehen die Suchwörter an Wikipedia; Persönliches, Gefährliches und Krisen bleiben
 auf dem Handy. Die Antwort nennt Artikel und Lizenz (CC BY-SA 4.0). Wetter, Nachrichten, Preise
-und Öffnungszeiten stehen dort nicht. Im Menü unter „Stimme und Suche im Internet“ lässt es
+und Öffnungszeiten stehen dort nicht. Im Menü unter „Stimme und Nachschlagen“ lässt es
 sich ausschalten. Wikimedia begrenzt, wie oft in kurzer Zeit gefragt werden darf.
+Während des Nachschlagens zeigt eine Vorschau, wonach gesucht und was gelesen
+wird.
+
+- **Unbekanntes:** Antwortet das Modell auf eine Sachfrage nur mit „weiß ich
+  nicht“, wird nachgeschlagen (auch in den Notizbüchern).
+- **`/deepresearch Thema`:** Das gewählte Modell plant Suchbegriffe, liest
+  nacheinander bis zu 4 (sehr gründlich 7) Artikel, macht sich Notizen und
+  schreibt einen Bericht. Bericht und Artikel werden ein Notizbuch. Kostenlos;
+  mit dem kleinen Modell auf dem Handy dauert es Minuten, und der Bericht kann
+  Fehler enthalten.
 
 ## Online-Dienste (freiwillig)
 
@@ -72,17 +95,6 @@ den privaten Daten der App gespeichert. Ohne Schlüssel bleibt alles wie oben.
   der Dienst nicht erreichbar oder das Guthaben leer, spricht die Stimme auf
   dem Handy weiter, falls sie geladen ist. Beschränkst du die Rechte des
   Schlüssels, braucht er „Text to Speech“ und „Voices“ (lesen).
-- **[Tavily](https://app.tavily.com):** Websuche. Gemma entscheidet selbst, wann
-  sie sucht (Wetter, Nachrichten, Preise, Öffnungszeiten …) oder wenn du darum
-  bittest. Das kleine Modell kann Treffer falsch zusammenfassen oder auch
-  einmal unnötig suchen. Ab 18. Ist das Guthaben aufgebraucht oder der Schlüssel ungültig,
-  nimmt die App Wikipedia.
-  - **Unbekanntes:** Antwortet es auf eine Sachfrage nur mit „weiß ich nicht“,
-    wird die Frage selbst gesucht (auch in den Notizbüchern). Persönliches,
-    Gefährliches und Krisen bleiben auf dem Handy.
-  - **`/deepresearch Thema`:** Tavily recherchiert einige Minuten und schreibt
-    einen Bericht; er wird mit den Seiten dazu ein Notizbuch. Kostet je nach
-    Gründlichkeit 4 bis 250 Punkte.
 
 ## Selbst bauen
 

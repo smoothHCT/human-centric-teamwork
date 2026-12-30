@@ -35,7 +35,7 @@ function phone() {
     later({ type: 'token', id, text: answer });
     later({ type: 'done', id }, 40);
   };
-  const keys = () => later({ type: 'keys', tavily: false, wikipedia: localStorage.getItem('wiki') !== 'off', elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' });
+  const keys = () => later({ type: 'keys', wikipedia: localStorage.getItem('wiki') !== 'off', elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' });
   window.GemmaNative = { postMessage(raw) {
     const m = JSON.parse(raw);
     window.__sent.push(m);
@@ -141,7 +141,7 @@ function phone() {
   await page.fill('.nb dialog[open] input', 'Vulkane'); await page.press('.nb dialog[open] input', 'Enter'); await wait(page);
   await page.locator('.nb button', { hasText: 'Quellen in Wikipedia suchen' }).first().click(); await wait(page);
   const sheet = await page.textContent('.nb dialog[open]');
-  check('sources can be searched without a key, and it says where', /Gesucht wird in Wikipedia/.test(sheet) && !/Deep Research mit Bericht/.test(sheet), sheet);
+  check('sources can be searched without a key, and it says where', /Gesucht wird in Wikipedia/.test(sheet) && /Deep Research mit Bericht/.test(sheet) && !/Tavily|Schlüssel/.test(sheet), sheet);
   await shot(page, 'sources');
   await page.context().close();
 

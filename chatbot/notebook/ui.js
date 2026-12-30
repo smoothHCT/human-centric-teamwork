@@ -4,7 +4,6 @@
 import { card, enter, h, iconButton, icon, row, still } from '../translate/ui.js';
 import { LIMITS as FILE_LIMITS, openDocument, textOf } from '../translate/docx.js';
 import { helpFor, inCrisis, keptHere, lookupQuery, neverSearched } from '../reply.js';
-import { pending } from '../research/research.js';
 import { createNet } from './graph-ui.js';
 import { createGather } from './gather.js';
 import { fromWikipedia, hostOf, proposal } from './web.js';
@@ -232,10 +231,6 @@ export function createNotebooks(app) {
     return result.ok;
   }, 'Anlegen');
 
-  const waiting = () => h('div', { class: 'tr-card nb-empty' },
-    h('p', {}, `Deep Research zu „${pending.get().topic}“ ist gestartet.`),
-    action('Ansehen', () => gather.researchSheet(pending.get()?.book ?? null), 'nb-soft'));
-
   function drawBooks() {
     const books = store.books();
     const recent = books.filter((book) => book.last).sort((a, b) => b.asked - a.asked)[0];
@@ -251,7 +246,6 @@ export function createNotebooks(app) {
         'Alle löschen', () => { stopAsking(); forget(); done(store.removeAll()); render(true); })]]) : null),
       h('div', { class: 'tr-title' }, h('h1', {}, 'Notizbücher'), h('p', {}, privacy())),
       h('div', { class: 'tr-scroll' },
-        app.web().allowed && pending.get() && waiting(),
         books.map((book) => h('div', { class: 'tr-card nb-book' },
           h('button', { type: 'button', class: 'nb-open', onclick: () => go({ name: 'book', id: book.id, tab: 'quellen' }) },
             h('i', { class: `nb-cover ${coverOf(book.id)}`, 'aria-hidden': 'true' }),
@@ -267,9 +261,9 @@ export function createNotebooks(app) {
 
   // Said only where it is true.
   function privacy() {
-    if (app.online()) return 'Gespeichert nur hier. Fragen gehen an dein Online-Modell.';
+    if (app.online()) return 'Gespeichert nur hier. Fragen und Ausschnitte gehen an dein Online-Modell.';
     const web = app.web();
-    return `Deine Quellen bleiben auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.${web.allowed && web.possible && (web.key || web.wiki) ? ` Findet sie dort nichts, geht die Frage an ${web.key ? 'die Websuche' : 'Wikipedia'}.` : ''}`;
+    return `Deine Quellen bleiben auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.${web.allowed && web.possible && web.wiki ? ' Findet sie dort nichts, geht die Frage an Wikipedia.' : ''}`;
   }
 
   const bookMenu = (book) => () => menu(book.name, [
@@ -296,7 +290,6 @@ export function createNotebooks(app) {
       h('div', { class: 'tr-title' }, h('h1', {}, book.name),
         h('p', {}, book.sources.length ? 'Angehakte Quellen werden befragt.' : privacy())),
       h('div', { class: 'tr-scroll' },
-        app.web().allowed && pending.get()?.book === book.id && waiting(),
         book.sources.map((source, i) => h('div', { class: 'tr-card nb-source' },
           h('button', { type: 'button', class: 'nb-open', onclick: () => openSource(book.id, source.id) },
             h('i', { class: 'nb-thumb', 'aria-hidden': 'true' }, icon(ICONS[source.kind], 22)),
@@ -325,7 +318,7 @@ export function createNotebooks(app) {
         app.bridge.available && way('photo', null, 'cam', 'Buchfoto', () => choose(bookId, 'photo')),
         way('file', null, 'file', app.bridge.available ? 'Datei, PDF' : 'Datei', () => choose(bookId, 'file'))),
       way('learn', 'nb-wide', 'cap', 'Aus /Lernen zusammenstellen', () => gather.learnSheet(bookId)),
-      app.web().allowed && way('web', 'nb-wide', 'search', `Quellen ${wikiAlone() ? 'in Wikipedia' : 'im Web'} suchen und zusammenführen`, () => gather.webSheet(bookId)),
+      app.web().allowed && way('web', 'nb-wide', 'search', `Quellen in Wikipedia suchen und zusammenführen`, () => gather.webSheet(bookId)),
     ].filter(Boolean);
   }
 
@@ -586,7 +579,7 @@ export function createNotebooks(app) {
           ask(book.id, entry.q, true);
         }, 'nb-link')));
     } else if (entry.state === 'busy') {
-      out.append(said(h('p', { class: 'nb-wait' }, entry.looking ? `Das steht nicht in deinen Quellen. ${wikiAlone() ? 'Ich schaue in Wikipedia nach' : 'Ich suche im Web'} …` : 'Ich suche in deinen Quellen …'),
+      out.append(said(h('p', { class: 'nb-wait' }, entry.looking ? `Das steht nicht in deinen Quellen. Ich schaue in Wikipedia nach …` : 'Ich suche in deinen Quellen …'),
         chips(action('Abbrechen', stopAsking, 'nb-pill'))));
     } else if (entry.state === 'done') {
       const cards = passageCards(book, entry.refs);
@@ -618,8 +611,8 @@ export function createNotebooks(app) {
       // The model can miss it, so this does not claim that it is not there.
       out.append(said(h('p', { class: 'nb-say' }, 'Ich habe dazu in deinen Quellen nichts gefunden.'),
         entry.problem && h('p', { class: 'nb-hint' }, entry.problem),
-        webReady() && !neverSearched(entry.q) && !entry.problem && h('p', { class: 'nb-hint' }, `Bei „${searchLabel()}“ geht deine Frage an ${app.web().key ? 'Tavily' : 'Wikipedia'}.`),
-        chips(webReady() && !neverSearched(entry.q) && !entry.problem && action(searchLabel(), () => lookNow(book.id, chatOf(book.id), entry), 'nb-pill'),
+        webReady() && !neverSearched(entry.q) && !entry.problem && h('p', { class: 'nb-hint' }, `Bei „${searchLabel}“ geht deine Frage an Wikipedia.`),
+        chips(webReady() && !neverSearched(entry.q) && !entry.problem && action(searchLabel, () => lookNow(book.id, chatOf(book.id), entry), 'nb-pill'),
           action('Quelle hinzufügen', () => toAdd(book.id), 'nb-pill'),
           action('Anders fragen', () => {
             drafts.set(book.id, entry.q);
@@ -725,16 +718,14 @@ export function createNotebooks(app) {
     }
   }
 
-  // What the sources do not say is looked up, for adults with a search key.
+  // What the sources do not say is looked up in Wikipedia, for adults.
   // → true if the web had the answer; else the entry stays as not found.
   // What is about the person or their own people waits for their tap.
   const webReady = () => {
     const web = app.web();
-    return web.allowed && web.possible && (web.key || web.wiki);
+    return web.allowed && web.possible && web.wiki;
   };
-  // Without a key it is Wikipedia alone, and is called that.
-  const wikiAlone = () => !app.web().key && app.web().wiki;
-  const searchLabel = () => (wikiAlone() ? 'In Wikipedia suchen' : 'Im Web suchen');
+  const searchLabel = 'In Wikipedia suchen';
 
   async function fromWeb(entry, q, before, control, asked = false) {
     if (!webReady() || neverSearched(q) || (!asked && keptHere(q))) return false;
@@ -787,7 +778,7 @@ export function createNotebooks(app) {
     if (running?.control !== control) return undefined;
     running = null;
     if (found) done(store.saveTurn(bookId, chatId, { ...entry, refs: entry.refs.map(({ url, title, sentence }) => ({ url, title, sentence })) }));
-    else entry.problem ??= `Auch ${wikiAlone() ? 'in Wikipedia' : 'im Web'} habe ich nichts Passendes gefunden.`;
+    else entry.problem ??= 'Auch in Wikipedia habe ich nichts Passendes gefunden.';
     if (onAsk(bookId)) {
       render();
       showNewest();

@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **20.0** (versionCode 61). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **21.0** (versionCode 62). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 
@@ -20,7 +20,7 @@ sind freiwillig und laufen mit dem eigenen Schlüssel.
 └────────────────────────────────────────────────────────────┘
         │ nur auf Wunsch, ab 18
         ▼
-  Wikipedia · Tavily · ElevenLabs · DeepSeek · OpenRouter
+  Wikipedia · ElevenLabs · DeepSeek · OpenRouter
 ```
 
 ## Sprachen und Umfang
@@ -75,7 +75,7 @@ Start nach Neustart.
 | `ChatSession`, `ModelStore` | Modell benutzen, laden und prüfen |
 | `Voice`, `VoiceStore`, `PocketTts`, `SentencePiece`, `Mouth`, `Pacer` | Stimme und Mundbewegung |
 | `Ears` | Spracherkennung |
-| `Online` | Tavily, ElevenLabs, DeepSeek, OpenRouter |
+| `Online` | Wikipedia, ElevenLabs, DeepSeek, OpenRouter |
 | `Guard`, `Minor` | Krisen-Hilfe und Altersregeln |
 | `CheckIn`, `PhoneClock`, `Incoming`, `ShareActivity` | Erinnerungen, Wecker, Teilen |
 | `translate/` | Übersetzer, Texterkennung, Kamera-Layout, PDF-Text, Kachel |
@@ -96,8 +96,7 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 
 | Dienst | Wofür | Modell / Endpunkt |
 |---|---|---|
-| Wikipedia (ohne Schlüssel) | Nachschlagen ohne Tavily | `de.wikipedia.org/w/api.php` |
-| Tavily | Websuche, Deep Research | `/search`, `/research` (`mini`, `pro`), `/extract` |
+| Wikipedia (ohne Schlüssel) | Nachschlagen, Deep Research | `de.wikipedia.org/w/api.php` |
 | ElevenLabs | natürlichere Stimme | `eleven_v4_turbo`, sonst `eleven_multilingual_v2` |
 | DeepSeek | Online-Modell | `deepseek-flash` |
 | OpenRouter | Online-Modell nach Wahl | `openrouter.ai/api/v1` |
@@ -106,6 +105,8 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 
 - **Figur:** eigene WebGL2-Grafik (`avatar.js`, `face.js`, `lips.js`, `hands.js`, `life.js`);
   Handmodell `hand.glb` aus `@webxr-input-profiles/assets` (MIT).
+- **Module für 21.0:** `scan.js` (Foto-Scan), `sidebar.js` (Seitenleiste), `peek.js`
+  (Live-Vorschau), `research/research.js` (Deep Research), `glass.js` (Glasrand).
 - **Schrift:** Inter, mitgeliefert (Lizenz in `chatbot/fonts/`).
 - **Speicher:** `localStorage` (Chats, Gemerktes, Notizbücher, Lernstand). Schlüssel liegen
   getrennt in den privaten Einstellungen der App.
@@ -122,7 +123,7 @@ Dieselbe Oberfläche läuft im Browser mit [Ollama](https://ollama.com) (`gemma4
 
 | | |
 |---|---|
-| Web-Tests | Node 22, Playwright mit Chromium, python3, ffmpeg; `tests/run.sh` (42 Dateien) |
+| Web-Tests | Node 22, Playwright mit Chromium, python3, ffmpeg; `tests/run.sh` (46 Dateien) |
 | Android-Tests | JUnit 4.13.2, Robolectric 4.16, kotlinx-coroutines-test 1.10.2 |
 | Versionsverwaltung | Git, GitHub |
 | Auslieferung | APK direkt zum Installieren; kein Store, keine CI |

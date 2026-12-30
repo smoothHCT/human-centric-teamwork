@@ -54,6 +54,12 @@ export function createBridge(native) {
         if (answer.type === 'tr.translated') return { from: answer.from, texts: answer.texts };
       }, signal);
     },
+    /** Only the writing on a photo (data URL). → {width, height, lines: [{text, quad}]} */
+    scan(image, { signal } = {}) {
+      return ask({ type: 'tr.scan', image }, (answer) => {
+        if (answer.type === 'tr.scanned') return { width: answer.width, height: answer.height, lines: answer.lines };
+      }, signal);
+    },
     /** A photo (data URL). → {from, width, height, units, texts} */
     read(image, from, to, { signal, onFound, onDownload } = {}) {
       let found = null;

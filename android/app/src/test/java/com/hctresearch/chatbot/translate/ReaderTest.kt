@@ -59,6 +59,23 @@ class ReaderTest {
     }
 
     @Test
+    fun scansForTheChatWithoutTranslating() = runTest {
+        lines = listOf(line("SOPA DEL DIA", 190.0))
+        reader.scan(-3, jpeg(4000, 3000))
+        val answer = sent.single()
+        assertEquals("tr.scanned", answer.getString("type"))
+        assertEquals(-3, answer.getInt("id"))
+        val found = answer.getJSONArray("lines").getJSONObject(0)
+        assertEquals("SOPA DEL DIA", found.getString("text"))
+        assertEquals("[[20,40],[400,40],[400,80],[20,80]]", found.getJSONArray("quad").toString())
+
+        sent.clear()
+        lines = emptyList()
+        reader.scan(-4, jpeg(100, 100))
+        assertEquals(0, sent.single().getJSONArray("lines").length())
+    }
+
+    @Test
     fun saysWhenThereIsNothingToRead() = runTest {
         val message = runCatching { reader.read(1, jpeg(100, 100), "es", "de") }.exceptionOrNull()
         assertTrue(message is Problem && message.message!!.contains("keinen Text"))

@@ -11,7 +11,7 @@ Ein kleiner eigener Such- und Recherchedienst, der im selben Format wie
 | `GET /health` | läuft der Dienst? | – |
 
 Jeder Aufruf außer `/health` braucht `Authorization: Bearer <Schlüssel>`.
-Es ist nur der Teil von Tavilys Format nachgebaut, den die Chat-App benutzt, nicht alles.
+Es ist nur der Teil von Tavilys Format nachgebaut, den die Chat-App bis Version 20 benutzt hat, nicht alles.
 
 ## Starten
 
@@ -84,4 +84,4 @@ Die Tests laufen gegen nachgebaute Seiten und eine nachgebaute Suche.
   Eine Suchmaschine verlangte ein CAPTCHA und fiel aus.
 - **Noch nicht geprüft:** `Dockerfile` und `docker-compose.yml`, die Brave-Suche, ein echtes
   Sprachmodell, Dauerbetrieb auf einem Server.
-- Die Chat-App nutzt diesen Dienst noch nicht; sie spricht fest mit Tavily.
+- Die Chat-App nutzt diesen Dienst nicht; seit Version 21.0 schlägt sie nur in Wikipedia nach.

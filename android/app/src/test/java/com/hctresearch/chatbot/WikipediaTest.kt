@@ -94,6 +94,5 @@ class WikipediaTest {
         answers += 429 to "You are making too many requests."
         val error = assertThrows(OnlineError::class.java) { wikipedia.search("Lava") }
         assertTrue(error.message, "Zu viele Anfragen" in error.message.orEmpty())
-        assertFalse(error.spent)
     }
 }

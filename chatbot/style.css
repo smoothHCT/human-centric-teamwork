@@ -24,12 +24,12 @@
   --glass: rgb(255 255 255 / 0.86);
   --shadow: 0 12px 30px rgb(75 60 140 / 0.13), 0 1px 3px rgb(75 60 140 / 0.08);
   /* Liquid Glass: how much it tints, and the light caught on its rim. */
-  --pane: rgb(255 255 255 / 0.62);
-  --pane-sheet: rgb(243 241 248 / 0.84);
-  --sheen: rgb(255 255 255 / 0.55);
-  --rim: rgb(255 255 255 / 0.95);
-  --rim-low: rgb(255 255 255 / 0.6);
-  --lift: 0 0 0 0.5px rgb(60 50 100 / 0.07), 0 10px 26px rgb(75 60 140 / 0.14);
+  --pane: rgb(255 255 255 / 0.22);
+  --pane-sheet: linear-gradient(rgb(248 246 252 / 0.76), rgb(248 246 252 / 0.56));
+  --sheen: rgb(255 255 255 / 0.6);
+  --rim: rgb(255 255 255 / 1);
+  --rim-low: rgb(255 255 255 / 0.7);
+  --lift: 0 0 0 0.5px rgb(60 50 100 / 0.1), 0 10px 30px rgb(75 60 140 / 0.18);
   --spring: cubic-bezier(0.32, 0.72, 0, 1);
   --veil: 248 246 251;           /* --bg, to be made see-through */
   --u: min(52vw, 74vh);          /* the measure of the light around her */
@@ -174,7 +174,7 @@ header button { pointer-events: auto; }
 
 /* Up here only the menu and her name: nothing that competes with her. */
 .round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: rgb(255 255 255 / 0.9); filter: drop-shadow(0 1px 3px rgb(0 0 30 / 0.3)); }
-#menu-button { margin-left: auto; }
+.tools.end { margin-left: auto; }
 #menu-button .dots { stroke-width: 3; }
 
 .contact {
@@ -359,7 +359,12 @@ textarea::placeholder, input::placeholder { color: var(--secondary); }
 
 /* ------------------------------------------------------ photos, sources */
 
+#learn-start, #notebook-start { margin-top: 8px; }
 #photo { position: relative; align-self: flex-start; margin: 0 20px 8px 64px; }
+/* The writing read off the photo waits here, not in the field. */
+#photo-text { align-self: flex-start; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 84px); margin: 0 20px 8px 64px; padding: 3px 4px 3px 12px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; animation: fade-up 0.26s var(--spring) backwards; }
+#photo-text[hidden] { display: none; }
+#photo-text button { width: 30px; height: 30px; flex: none; padding: 0; border-radius: 50%; background: none; color: var(--secondary); font-size: 18px; line-height: 1; }
 #photo img { display: block; max-height: 96px; max-width: 180px; border-radius: 16px; box-shadow: var(--shadow); }
 #photo button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: #3a3a3c; color: #fff; line-height: 1; }
 .message img { display: block; max-width: 100%; max-height: 220px; margin-bottom: 6px; border-radius: 14px; }
@@ -416,7 +421,7 @@ dialog[open]::backdrop { background: rgb(0 0 0 / 0.28); }
 .tabs button[aria-selected="true"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 4px rgb(0 0 0 / 0.14); }
 
 dialog section { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; }
-dialog h3 { margin: 18px 16px 6px; color: var(--secondary); font-size: 13px; font-weight: 600; }
+dialog h3 { margin: 18px 16px 6px; color: color-mix(in srgb, var(--secondary) 60%, var(--label)); font-size: 13px; font-weight: 600; }
 dialog h3:first-child { margin-top: 6px; }
 
 /* Inset grouped lists. */
@@ -482,7 +487,7 @@ dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(
 @media (max-width: 380px) {
   .round { width: 40px; height: 40px; }
   .tools { gap: 6px; }
-  .contact { max-width: calc(100% - 184px); padding-inline: 8px; }
+  .contact { max-width: calc(100% - 184px); min-width: 0; padding-inline: 4px; }
 }
 
 /* Shorter phones: the greeting and its suggestions move closer together. */
@@ -516,22 +521,49 @@ dialog input[type="range"] { display: block; margin: 8px 0 0; accent-color: var(
 
 /* -------------------------------------------------------- liquid glass */
 
+/* Colour that wells up from the floor: without something behind it, clear
+   glass would only look white. (It stands still: moving it would repaint under
+   every pane of glass, sixty times a second.) */
+body.glass .chat::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 190px; pointer-events: none; background:
+    radial-gradient(46% 70% at 12% 100%, rgb(143 110 255 / 0.5), transparent 72%),
+    radial-gradient(40% 62% at 50% 108%, rgb(255 128 178 / 0.42), transparent 72%),
+    radial-gradient(46% 72% at 88% 100%, rgb(84 174 255 / 0.48), transparent 72%),
+    radial-gradient(30% 46% at 70% 94%, rgb(255 190 110 / 0.34), transparent 70%);
+  }
+
 /* Only what floats above the content is glass, and never glass on glass: the
    buttons inside the field and everything inside the sheet keep plain fills. */
-body.glass :is(.field, #attach, #voice-note) {
-  background: linear-gradient(135deg, var(--sheen), transparent 38%, transparent 68%, color-mix(in srgb, var(--sheen) 55%, transparent)), var(--pane);
-  -webkit-backdrop-filter: blur(9px) saturate(1.8);
-  backdrop-filter: blur(9px) saturate(1.8);
-  box-shadow: inset 1px 1px 0.5px var(--rim), inset -1px -1px 0.5px var(--rim-low), inset 0 0 9px var(--rim-low), var(--lift);
+body.glass :is(.field, #attach, #voice-note, #command-hint button, #lesson-bar button) {
+  background: linear-gradient(135deg, var(--sheen), rgb(255 255 255 / 0.04) 32%, transparent 66%, rgb(255 255 255 / 0.3)), var(--pane);
+  -webkit-backdrop-filter: blur(5px) saturate(2.2) brightness(1.04);
+  backdrop-filter: blur(5px) saturate(2.2) brightness(1.04);
+  box-shadow: inset 1.5px 1.5px 0.5px -0.5px var(--rim), inset -1.5px -1.5px 0.5px -0.5px var(--rim-low), inset 0 0 12px rgb(255 255 255 / 0.4), var(--lift);
 }
-body.glass .field:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 28%, transparent), inset 1px 1px 0.5px var(--rim), var(--lift); }
+/* (The field is where one reads one's own words: a little less clear.) */
+body.glass .field {
+  background: linear-gradient(135deg, var(--sheen), rgb(255 255 255 / 0.04) 32%, transparent 66%, rgb(255 255 255 / 0.3)), rgb(255 255 255 / 0.55);
+  -webkit-backdrop-filter: blur(14px) saturate(2.2) brightness(1.04);
+  backdrop-filter: blur(14px) saturate(2.2) brightness(1.04);
+}
+body.glass .field:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 28%, transparent), inset 1.5px 1.5px 0.5px -0.5px var(--rim), var(--lift); }
+/* The buttons over the colour: drops of clear glass. */
+body.glass header .round {
+  filter: none;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.04) 45%, rgb(255 255 255 / 0.18)), rgb(255 255 255 / 0.08);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15) brightness(1.14);
+  backdrop-filter: blur(8px) saturate(1.15) brightness(1.14);
+  box-shadow: inset 1px 1px 0.5px rgb(255 255 255 / 0.65), inset -1px -1px 0.5px rgb(255 255 255 / 0.3), 0 4px 14px rgb(0 0 40 / 0.18);
+}
+body.glass header .round svg { filter: drop-shadow(0 1px 2px rgb(0 0 30 / 0.35)); }
 /* Under the finger the glass swells and springs back. */
-body.glass #attach:active:not(:disabled) { transform: scale(1.12); opacity: 1; }
-body.glass dialog {
+body.glass :is(#attach, header .round):active:not(:disabled) { transform: scale(1.12); opacity: 1; }
+/* (Not the translator's sheets: at night their cards are dark.) */
+body.glass dialog:not(.tr-sheet, .tr-sign) { --card: rgb(255 255 255 / 0.62); }
+body.glass dialog:not(.tr-sheet, .tr-sign) {
   background: var(--pane-sheet);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
-  box-shadow: inset 0 1px 0.5px var(--rim), 0 -8px 40px rgb(0 0 0 / 0.2);
+  -webkit-backdrop-filter: blur(26px) saturate(2.2) brightness(1.12);
+  backdrop-filter: blur(26px) saturate(2.2) brightness(1.12);
+  box-shadow: inset 0 1.5px 0.5px -0.5px var(--rim), inset 0 0 22px rgb(255 255 255 / 0.3), 0 -8px 40px rgb(0 0 0 / 0.2);
 }
 body.glass dialog[open]::backdrop { background: rgb(0 0 0 / 0.16); }
 @starting-style { body.glass dialog[open]::backdrop { background: rgb(0 0 0 / 0); } }
@@ -547,13 +579,16 @@ body.glass dialog[open]::backdrop { background: rgb(0 0 0 / 0.16); }
 main { animation: fade-in 0.5s ease backwards; }
 #composer, #voice-note { animation: rise-in 0.32s var(--spring) backwards; }
 #talk, #setup { animation: fade-up 0.34s var(--spring) backwards; }
-#photo, #heard, .msg-actions, .sources, .learned, dialog section, #reset, #speaker { animation: fade-up 0.26s var(--spring) backwards; }
+#photo, #heard, .msg-actions, .sources, .learned, dialog section { animation: fade-up 0.26s var(--spring) backwards; }
+#reset, #speaker { animation: rise-in 0.26s var(--spring) backwards; }
 #talk-mic svg, #mic svg, #send svg { animation: pop 0.24s var(--spring) backwards; }
 #talk button, #mic, #send { transition: transform 0.18s var(--spring), opacity 0.18s, background-color 0.25s, color 0.25s; }
 
 @media (prefers-reduced-transparency: reduce) {
   .field { background: var(--card); }
-  body.glass :is(.field, #attach, #voice-note, dialog) { background: var(--card); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body.glass :is(.field, #attach, #voice-note, #command-hint button, #lesson-bar button, dialog) { --card: #fff; background: var(--card); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body.glass header .round { background: rgb(20 10 60 / 0.45); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.glass .chat::after { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -564,8 +599,7 @@ main { animation: fade-in 0.5s ease backwards; }
 
 /* ------------------------------------------------------ small and crowded */
 
-.contact { max-width: calc(100% - 112px); }
-header:has(#speaker:not([hidden])) .contact { max-width: calc(100% - 208px); }
+.contact { max-width: calc(100% - 208px); }
 /* Words scrolled away must not run through the microphone. */
 .chat:has(#talk:not([hidden])) #messages {
   padding-bottom: calc(var(--dock, 100px) + 14px); scroll-padding-bottom: calc(var(--dock, 100px) + 14px);
@@ -638,9 +672,9 @@ body[data-age="teen"] .under-18 { display: block; }
 #lesson-bar.steps button:only-child { flex: 0 1 240px; }
 /* Tapping only: the field would end the round, and the task needs the room.
    On the path the big button to speak would take half of it. */
-.dock.in-path > :is(#composer, #talk, #command-hint, #photo, #voice-note) { display: none !important; }
+.dock.in-path > :is(#composer, #talk, #command-hint, #photo, #photo-text, #voice-note) { display: none !important; }
 .dock.in-path #lesson-bar { margin-bottom: 14px; }
-.dock.in-round > :is(#composer, #talk, #command-hint, #photo, #voice-note) { display: none !important; }
+.dock.in-round > :is(#composer, #talk, #command-hint, #photo, #photo-text, #voice-note) { display: none !important; }
 .dock.in-round #lesson-bar { margin-bottom: 14px; }
 /* Nothing runs on underneath the big buttons, where it would look covered. */
 .chat:has(#lesson-bar.steps) #messages { margin-bottom: var(--dock, 68px); padding-bottom: 14px; scroll-padding-bottom: 14px; -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); }

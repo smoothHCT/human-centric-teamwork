@@ -2,16 +2,15 @@
 // /Lernen, from the web, and from a PDF. Each shows where it really is, can be
 // stopped, and adds only what the learner has seen and said yes to.
 import { h, icon } from '../translate/ui.js';
-import { inCrisis } from '../reply.js';
+import { inCrisis, neverSearched } from '../reply.js';
 import { byWords, candidates, choosePrompt, CHOOSE, files, readChoice, stationsOf, SUBJECTS } from './learn.js';
 import { cleanPage, hostOf, PAGE, proposal, QUERIES, readQueries } from './web.js';
-import { choosePages, pending, readStatus, reportSource, request } from '../research/research.js';
+import { Nothing, reportSource, research } from '../research/research.js';
+import { createPeek } from '../peek.js';
 import { MAX, tidyText } from './store.js';
 
 export const PDF_BYTES = 10 * 1024 * 1024; // as the phone's side takes it
 const RESULTS = 8;
-const EVERY = 5000; // ms between two looks at a research
-const PATIENCE = 15 * 60 * 1000;
 
 const action = (label, onclick, cls = 'tr-quiet', more = {}) => h('button', { type: 'button', class: cls, onclick, ...more }, label);
 // Lets the bar be drawn before the next step.
@@ -44,8 +43,8 @@ export function createGather(ctx) {
     };
   }
 
-  // The model's short answer, or null if it cannot give one.
-  async function model(system, text, signal) {
+  // The model's answer, or null if it cannot give one. Short unless asked for more.
+  async function model(system, text, signal, { max = 300, onText } = {}) {
     if (!ctx.app.ready()) return null;
     ctx.stopAsking();
     const own = new AbortController();
@@ -55,7 +54,8 @@ export function createGather(ctx) {
     try {
       for await (const piece of ctx.app.ask(system, text, own.signal)) {
         raw += piece;
-        if (raw.length > 300) { own.abort(); break; }
+        onText?.(raw);
+        if (raw.length > max) { own.abort(); break; }
       }
     } catch (error) {
       console.error(error);
@@ -195,57 +195,65 @@ export function createGather(ctx) {
   function webSheet(bookId) {
     const web = ctx.app.web();
     if (!web.allowed) return;
-    ctx.sheet(web.key || !web.wiki ? 'Quellen im Web suchen' : 'Quellen in Wikipedia suchen', (body, close) => {
-      if (!web.possible || (!web.key && !web.wiki)) {
+    ctx.sheet('Quellen in Wikipedia suchen', (body, close) => {
+      if (!web.possible || !web.wiki) {
         body.append(h('p', { class: 'nb-hint' }, !web.possible
-          ? 'Die Websuche gibt es nur in der App auf dem Handy.'
-          : 'Schalte im Menü unter „Stimme und Suche im Internet“ Wikipedia ein, oder trag deinen Schlüssel der Websuche Tavily ein.'),
+          ? 'Die Suche gibt es nur in der App auf dem Handy.'
+          : 'Schalte im Menü unter „Stimme und Nachschlagen“ Wikipedia ein.'),
         action('Verstanden', close, 'tr-primary'));
         return;
       }
-      const form = topicForm(close, 'Wonach soll ich suchen?', (topic) => gatherWeb(bookId, topic));
-      if (web.key) {
-        form.insertBefore(action('Gründlicher: Deep Research mit Bericht', () => {
-          const typed = form.querySelector('input').value;
-          close();
-          researchSheet(bookId, typed);
-        }), form.lastChild);
-      }
-      body.append(h('p', { class: 'nb-hint' }, web.key
-        ? 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel.'
-        : 'Gesucht wird in Wikipedia (Texte unter CC BY-SA 4.0). Dein Thema geht dorthin. Für das ganze Web und Deep Research brauchst du einen Tavily-Schlüssel.'), form);
+      const form = topicForm(close, 'Wonach soll ich suchen?', (topic) => (neverSearched(topic)
+        ? ctx.notice('Dazu schlage ich nichts nach: nicht zu Waffen, Drogen, Gewalt, Tod oder Selbstverletzung.') : gatherWeb(bookId, topic)));
+      form.insertBefore(action('Gründlicher: Deep Research mit Bericht', () => {
+        const typed = form.querySelector('input').value;
+        close();
+        researchSheet(bookId, typed);
+      }), form.lastChild);
+      body.append(h('p', { class: 'nb-hint' }, 'Gesucht wird in Wikipedia (Texte unter CC BY-SA 4.0). Dein Thema geht dorthin.'), form);
     }, { keep: true });
   }
 
+  // A search or a research with the live preview of what is being read.
+  function watching(title, note) {
+    const control = new AbortController();
+    const peek = createPeek();
+    const el = ctx.sheet(title, (body, close) => {
+      body.append(peek.el, note && h('p', { class: 'nb-hint' }, note), action('Abbrechen', close));
+      body.tabIndex = -1;
+      body.autofocus = true;
+    }, { onclose: () => control.abort(), keep: true });
+    return { signal: control.signal, peek, close: () => el.close() };
+  }
+
   async function gatherWeb(bookId, topic) {
-    const wikiAlone = !ctx.app.web().key;
-    const bar = progress(wikiAlone ? 'In Wikipedia suchen' : 'Im Web suchen');
-    bar.step('Überlege Suchanfragen …');
-    await paint();
-    const raw = await model(QUERIES, `Thema: ${topic}`, bar.signal);
-    if (bar.signal.aborted || !ctx.app.web().allowed) return;
-    const queries = readQueries(raw, topic);
+    const view = watching('In Wikipedia suchen');
+    view.peek.searching(topic);
+    const raw = await model(QUERIES, `Thema: ${topic}`, view.signal);
+    if (view.signal.aborted || !ctx.app.web().allowed) return;
+    const queries = readQueries(raw, topic).filter((each) => !neverSearched(each));
     const found = new Map(); // address → proposal
     let problem = '';
     for (const [i, query] of queries.entries()) {
-      bar.step(`Suche ${i + 1} von ${queries.length}: „${query}“`, i, queries.length);
+      view.peek.searching(query, `${i + 1} von ${queries.length}`);
       try {
-        for (const result of await ctx.app.search(query, bar.signal)) {
-          const each = proposal(result);
-          if (each && !found.has(each.url)) found.set(each.url, each);
-        }
+        const results = (await ctx.app.search(query, view.signal)).map((each) => proposal(each)).filter(Boolean);
+        for (const each of results) if (!found.has(each.url)) found.set(each.url, each);
+        if (view.signal.aborted) return;
+        view.peek.found(results.map((each) => each.title));
+        await rest(600, view.signal); // long enough to be seen
       } catch (error) {
-        if (bar.signal.aborted) return;
+        if (view.signal.aborted) return;
         console.error(error);
         problem = error.message;
       }
-      if (bar.signal.aborted) return;
+      if (view.signal.aborted) return;
     }
-    bar.close();
+    view.close();
     if (!found.size) return ctx.notice(problem || `Zu „${topic}“ habe ich nichts gefunden.`);
     propose({
-      title: wikiAlone ? 'Gefunden in Wikipedia' : 'Gefunden im Web',
-      note: `Hake an, was eine Quelle werden soll. Nicht alles im Netz stimmt: Schau, von wem es kommt.${problem ? ' Eine Suche hat nicht geklappt.' : ''}`,
+      title: 'Gefunden in Wikipedia',
+      note: `Hake an, was eine Quelle werden soll. Auch in Wikipedia kann etwas falsch sein.${problem ? ' Eine Suche hat nicht geklappt.' : ''}`,
       items: [...found.values()].slice(0, RESULTS).map((each) => ({
         title: each.title,
         sub: each.url,
@@ -256,19 +264,22 @@ export function createGather(ctx) {
     });
   }
 
+  const rest = (ms, signal) => new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+
   // --------------------------------------------------------- deep research
 
   // bookId null: the report gets a notebook of its own.
   function researchSheet(bookId, topic = '') {
     const web = ctx.app.web();
     if (!web.allowed) return ctx.notice('Deep Research gibt es erst ab 18.');
-    const running = pending.get();
-    if (running) return follow(running);
     ctx.sheet('Deep Research', (body, close) => {
-      if (!web.possible || !web.key || !ctx.app.research()) {
+      if (!web.possible || !web.wiki) {
         body.append(h('p', { class: 'nb-hint' }, !web.possible
           ? 'Deep Research gibt es nur in der App auf dem Handy.'
-          : 'Dafür braucht die App deinen eigenen Schlüssel der Websuche Tavily. Trag ihn im Menü ein, unter „Stimme und Suche im Internet“.'),
+          : 'Dafür liest die KI in Wikipedia. Schalte Wikipedia im Menü unter „Stimme und Nachschlagen“ ein.'),
         action('Verstanden', close, 'tr-primary'));
         return;
       }
@@ -280,9 +291,12 @@ export function createGather(ctx) {
           depth.forEach((button) => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
         },
       }, text));
-      const form = topicForm(close, 'Was soll erforscht werden?', (value) => start(bookId, value, deep),
-        h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
-        h('p', { class: 'nb-hint' }, 'Dein Thema geht an Tavily. Kosten in Punkten: gründlich 4 bis 110, sehr gründlich 15 bis 250, dazu 1 bis 2 für die Seiten. 1.000 im Monat sind gratis.'));
+      const form = topicForm(close, 'Was soll erforscht werden?', (value) => {
+        if (neverSearched(value)) return ctx.notice('Dazu schlage ich nichts nach: nicht zu Waffen, Drogen, Gewalt, Tod oder Selbstverletzung.');
+        return runResearch(bookId, value, deep);
+      },
+      h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
+      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia, liest nacheinander den Anfang jedes Artikels und schreibt einen Bericht. Gründlich sind es bis zu 4 Artikel, sehr gründlich bis zu 7. Das kann einige Minuten dauern, lass die App dabei offen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
       form.querySelector('[type=submit]').textContent = 'Recherche starten';
       form.querySelector('input').value = topic.slice(0, 100);
       body.append(form);
@@ -290,119 +304,70 @@ export function createGather(ctx) {
     return undefined;
   }
 
-  async function start(bookId, topic, deep) {
-    const bar = progress('Deep Research');
-    bar.step('Starte die Recherche …');
+  async function runResearch(bookId, topic, deep) {
+    if (!ctx.app.ready()) return ctx.notice('Das Modell ist noch nicht bereit.');
+    const view = watching('Deep Research', 'Wenn du abbrichst, ist die Recherche weg.');
+    const { peek, signal } = view;
+    let reading = '';
+    const show = (event) => {
+      if (event.step === 'plan') peek.writing('', 'Überlege, wonach ich suche …');
+      if (event.step === 'search') peek.searching(event.query, `Suche ${event.i + 1} von ${event.n}`);
+      if (event.step === 'found') peek.found(event.titles);
+      if (event.step === 'read') {
+        reading = `Artikel ${event.i + 1} von ${event.n}`;
+        peek.reading(event.title, event.text, reading);
+      }
+      if (event.step === 'write' || event.step === 'writing') peek.writing(event.text ?? '', topic);
+      if (event.step !== 'note') return undefined;
+      peek.note(event.title, event.note);
+      return rest(1100, signal);
+    };
     try {
-      // (Not stopped by "Abbrechen": the task may be paid for already, so its
-      // number is kept.)
-      const { job } = await ctx.app.research().start(request(topic), deep, new AbortController().signal);
-      const task = { job, topic, book: bookId, started: Date.now() };
-      pending.set(task);
-      if (bar.signal.aborted) return ctx.notice('Die Recherche ist schon gestartet. In den Notizbüchern holst du sie mit „Ansehen“ ab.');
-      bar.close();
-      follow(task);
+      const result = await research({
+        topic,
+        deep,
+        signal,
+        on: show,
+        search: (query, stop) => ctx.app.search(query, stop),
+        ask: async (system, text, options) => {
+          const answer = await model(system, text, options.signal, options);
+          options.signal.throwIfAborted();
+          if (answer === null) throw new Error('Das Modell antwortet gerade nicht. Versuch es noch einmal.');
+          return answer;
+        },
+      });
+      view.close();
+      return keep(bookId, topic, result);
     } catch (error) {
-      bar.close();
-      ctx.notice(error.message || 'Die Recherche ließ sich nicht starten.');
+      if (signal.aborted) return undefined;
+      if (!(error instanceof Nothing)) console.error(error);
+      view.close();
+      return ctx.notice(error.message || 'Die Recherche hat nicht geklappt.');
     }
   }
 
-  const sleep = (ms, signal) => new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
-  });
-
-  // Waits for a started research. The sheet may be closed: the task runs on at
-  // the service and is fetched the next time.
-  async function follow(task) {
-    const control = new AbortController();
-    const label = h('p', { class: 'nb-step', role: 'status' });
-    const sheet = ctx.sheet('Deep Research', (body, close) => {
-      body.append(h('p', { class: 'nb-hint' }, task.topic), label,
-        h('progress', { class: 'nb-progress', 'aria-label': 'Deep Research' }),
-        h('p', { class: 'nb-hint' }, 'Das dauert meist einige Minuten. Du kannst das Fenster schließen. Den Bericht holst du in den Notizbüchern mit „Ansehen“ ab.'),
-        action('Im Hintergrund weiter', close, 'tr-primary'),
-        action('Verwerfen (Punkte sind verbraucht)', () => { pending.clear(); close(); ctx.render(); }, 'nb-link'));
-    }, { onclose: () => { control.abort(); ctx.render(); }, keep: true });
-    const began = Date.now();
-    let failures = 0;
-    while (!control.signal.aborted) {
-      const seconds = Math.round((Date.now() - task.started) / 1000);
-      label.textContent = `Tavily liest und schreibt … ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      let status = { state: 'running' };
-      try {
-        status = readStatus(await ctx.app.research().status(task.job, control.signal));
-        failures = 0;
-      } catch (error) {
-        if (control.signal.aborted) return;
-        console.error(error);
-        failures += 1;
-        if (failures >= 4) {
-          sheet.close();
-          return ctx.notice(`${error.message || 'Keine Verbindung.'} Mit „Ansehen“ versuchst du es noch einmal.`);
-        }
-      }
-      if (control.signal.aborted) return;
-      if (status.state === 'failed') {
-        pending.clear();
-        sheet.close();
-        return ctx.notice('Die Recherche hat nicht geklappt. Versuch es mit einem genaueren Thema.');
-      }
-      if (status.state === 'done') return finish(task, status, label, control, sheet);
-      if (Date.now() - began > PATIENCE) {
-        sheet.close();
-        return ctx.notice('Das dauert ungewöhnlich lange. Mit „Ansehen“ schaust du später nach.');
-      }
-      await sleep(EVERY, control.signal);
-    }
-    return undefined;
-  }
-
-  // The report and the pages it used become sources of a notebook.
-  async function finish(task, status, label, control, sheet) {
-    let pages = [];
-    const chosen = choosePages(status.sources);
-    if (chosen.length) {
-      label.textContent = `Lese ${chosen.length === 1 ? 'eine Seite' : `${chosen.length} Seiten`} aus dem Bericht …`;
-      try {
-        pages = await ctx.app.research().pages(chosen.map((each) => each.url), control.signal);
-      } catch (error) {
-        if (control.signal.aborted) return;
-        console.error(error); // the report is there all the same
-      }
-    }
-    if (control.signal.aborted) return;
+  // The report and the articles it was written from become sources.
+  function keep(given, topic, { report, articles }) {
     const store = ctx.store();
-    let bookId = task.book && store.book(task.book) ? task.book : null;
+    let bookId = given && store.book(given) ? given : null;
     if (!bookId) {
-      const made = store.addBook(task.topic);
-      if (!made.ok) {
-        sheet.close();
-        return ctx.notice(`${made.error} Der Bericht bleibt abrufbar.`);
-      }
+      const made = store.addBook(topic.slice(0, MAX.name));
+      if (!made.ok) return ctx.notice(made.error);
       bookId = made.id;
-      // (So that a second try, if the report does not fit, reuses it.)
-      pending.set({ ...task, book: bookId });
     }
-    const report = store.addSource(bookId, { title: `KI-Bericht: ${task.topic}`, kind: 'report', text: reportSource(status.report, status.sources, MAX.text) });
-    if (!report.ok) {
-      sheet.close();
-      return ctx.notice(`${report.error} Der Bericht bleibt abrufbar.`);
-    }
-    pending.clear();
+    const written = store.addSource(bookId, { title: `KI-Bericht: ${topic}`, kind: 'report', text: reportSource(report, articles, MAX.text) });
+    if (!written.ok) return ctx.notice(written.error);
     let read = 0;
-    for (const each of chosen) {
-      const text = cleanPage(pages.find((page) => page.url === each.url)?.text).slice(0, PAGE);
+    for (const each of articles) {
+      const text = cleanPage(each.text).slice(0, PAGE);
       if (text.length < 200) continue;
       if (store.addSource(bookId, { title: each.title, kind: 'web', text, url: each.url, fetched: Date.now() }).ok) read += 1;
     }
-    // Questions are answered from the pages themselves, not from the AI's report.
-    if (read) store.useSource(bookId, report.id, false);
-    sheet.close();
+    // Questions are answered from the articles themselves, not from the AI's report.
+    if (read) store.useSource(bookId, written.id, false);
     ctx.go({ name: 'book', id: bookId, tab: 'quellen' });
-    ctx.openSource(bookId, report.id);
-    ctx.notice(read ? `Der Bericht ist da, dazu ${read === 1 ? 'eine Seite' : `${read} Seiten`} als Quellen.` : 'Der Bericht ist da.');
+    ctx.openSource(bookId, written.id);
+    ctx.notice(read ? `Der Bericht ist da, dazu ${read === 1 ? 'ein Artikel' : `${read} Artikel`} als Quellen.` : 'Der Bericht ist da.');
     return undefined;
   }
 

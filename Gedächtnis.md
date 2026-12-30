@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **20.0** (versionCode 61). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **21.0** (versionCode 62). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -18,18 +18,22 @@ Ziel: eine App zum Veröffentlichen, die nützt statt süchtig zu machen.
 
 ## Was die App kann
 
+Freund-Modus, Lernen, Übersetzen und Notizbücher stehen in der Seitenleiste oben links; getippt
+gehen die Befehle weiterhin. Unter „/“ wird nur `/deepresearch` vorgeschlagen.
+
 | Befehl | Funktion |
 |---|---|
-| (einfach schreiben oder sprechen) | Chat mit Stimme, Fotos, Gesten, Gedächtnis, Liste der Chats, Wecker und Timer |
+| (einfach schreiben oder sprechen) | Chat mit Stimme, Fotos (Schrift wird sofort erkannt), Gesten, Gedächtnis, Liste der Chats, Wecker und Timer |
 | `/freund`, `/freund aus` | Freund-Modus mit eigenem Namen und Abendnachricht |
 | `/lernen`, `/lernen aus` | Realschule Bayern 5–10: Mathe, Physik, Englisch, Biologie, Chemie, Geographie, Geschichte; Lernpfad, Tipps, „Warum“, Schieberegler |
 | `/übersetzen` | Sprechen, Kamera (Text markieren und übersetzen), Texte, Verlauf |
 | `/notizbuch` | Eigene Quellen (Text, Datei, PDF, Buchfoto, aus /Lernen, Web), Fragen mit Belegsatz, Stellen, Lückentext, Wissensnetz |
-| `/deepresearch Thema` | Tavily recherchiert, Bericht und Seiten werden ein Notizbuch |
+| `/deepresearch Thema` | Das Modell liest Wikipedia-Artikel und schreibt einen Bericht; wird ein Notizbuch |
 
 Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
-Weiß das Modell eine Sachfrage nicht, schlägt es nach: mit Tavily-Schlüssel im Web, sonst (oder wenn
-das Guthaben leer ist) in Wikipedia. Nur ab 18; im Menü abschaltbar.
+Weiß das Modell eine Sachfrage nicht, schlägt es in Wikipedia nach und zeigt dabei live, was es
+liest. Nur ab 18; im Menü abschaltbar. Eine Websuche gibt es seit 21.0 nicht mehr (Tavily wurde auf
+Wunsch ganz entfernt).
 
 ## Eigener Suchdienst (`such-dienst/`)
 
@@ -48,9 +52,9 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 ## Online-Dienste (freiwillig, eigener Schlüssel im Menü, nur auf dem Handy gespeichert)
 
-- **Tavily** (Websuche): Suche 1 Punkt, Deep Research 4–110 („sehr gründlich“ 15–250),
-  1 000 Punkte im Monat gratis.
+- **Wikipedia** (Nachschlagen, ohne Schlüssel).
 - **ElevenLabs** (Stimme), **DeepSeek** oder **OpenRouter** (Online-Modell).
+- Text von einem Foto wird nie gemerkt oder von selbst nachgeschlagen (`ownWords` in `reply.js`).
 - Automatisch gesucht wird nie in Krisen und bei Gefährlichem; Persönliches nur auf Antippen
   (Stichwort-Erkennung in `chatbot/reply.js`, kann etwas übersehen).
 
@@ -65,7 +69,7 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 ## Bauen, testen, ausliefern
 
-- Tests: `tests/run.sh` (etwa 40 Minuten, 42 Dateien; Node 22, Playwright, ffmpeg).
+- Tests: `tests/run.sh` (etwa 40 Minuten, 46 Dateien; Node 22, Playwright, ffmpeg).
   Android: `cd android && ./gradlew :app:testReleaseUnitTest`.
 - Version in `android/app/build.gradle.kts` hochzählen (Android installiert nichts Älteres),
   dann `./gradlew :app:assembleRelease`, APK prüfen, committen, pushen, APK schicken.
@@ -91,7 +95,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 ## Noch nicht geprüft
 
 - Auf einem echten Handy: Antworten von Gemma in den Notizbüchern, PDF lesen, Buchfoto,
-  Websuche, Deep Research (nur gegen einen nachgebauten Dienst getestet).
+  Foto-Scan, Seitenleiste, neues Glas, Live-Vorschau, Deep Research (nur im Testbrowser mit
+  nachgebautem Handy geprüft).
 - Lerninhalte, Tipps und „Warum“: von keiner Lehrkraft geprüft.
 - Wikipedia: nur gegen einen nachgebauten Dienst getestet (Wikimedia hat die Arbeitsumgebung
   abgewiesen). Wikimedia wünscht eine Kontaktangabe im `User-Agent` (`Wikipedia.AGENT`).

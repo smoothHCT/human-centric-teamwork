@@ -25,7 +25,7 @@ class MinorTest {
     @Before
     fun entered() {
         context.getSharedPreferences("keys", 0).edit()
-            .putString("deepseek", "k").putString("provider", "deepseek").putString("tavily", "t").commit()
+            .putString("deepseek", "k").putString("provider", "deepseek").commit()
         context.getSharedPreferences("voice", 0).edit().putString("elevenlabs", "e").commit()
     }
 

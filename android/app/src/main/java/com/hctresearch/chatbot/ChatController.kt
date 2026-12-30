@@ -65,6 +65,7 @@ class ChatController(
     private val openRouterModel get() = keys.getString(MODEL_CHOICE, "").orEmpty().ifEmpty { DEFAULT_MODEL }
 
     init {
+        keys.edit().remove("tavily").apply() // an older version had a search service
         runCatching {
             if (!online && (store.isComplete || store.isDownloading)) prepare()
         }.onFailure { show(status("error", detail = it.message.orEmpty())) }
@@ -89,7 +90,6 @@ class ChatController(
             "hush" -> voice.hush()
             "keys" -> {
                 // A missing entry stays as it is; an empty one is removed.
-                if (json.has("tavily")) keys.edit().putString(TAVILY, cleanKey(json.getString("tavily"))).apply()
                 if (json.has(WIKIPEDIA)) keys.edit().putBoolean(WIKIPEDIA, json.getBoolean(WIKIPEDIA)).apply()
                 if (json.has("elevenlabs")) voice.connect(json.getString("elevenlabs"))
                 val answering = listOf(DEEPSEEK, OPENROUTER, PROVIDER, MODEL_CHOICE).filter(json::has)
@@ -106,7 +106,6 @@ class ChatController(
             }
             "restrict" -> restrict(json.getBoolean("minor"))
             "search" -> search(json.getInt("id"), json.getString("query"), json.optBoolean("full"))
-            "research" -> research(json)
             "open" -> open(json.getString("url"))
             "setup" -> prepare()
             "generate" -> generate(json)
@@ -122,7 +121,6 @@ class ChatController(
     private fun reportKeys() = send(
         JSONObject()
             .put("type", "keys")
-            .put("tavily", !keys.getString(TAVILY, "").isNullOrEmpty())
             .put(WIKIPEDIA, wikipedia)
             .put("elevenlabs", voice.hasKey)
             .put(DEEPSEEK, keyFor(DEEPSEEK).isNotEmpty())
@@ -172,7 +170,7 @@ class ChatController(
                 answer.put("results", withContext(Dispatchers.IO) { lookUp(query, full) })
             } catch (e: Exception) {
                 Log.w(TAG, "search failed", e)
-                answer.put("error", explain("Suche", e))
+                answer.put("error", explain("Wikipedia", e))
             }
             send(answer.toString())
         }
@@ -180,48 +178,10 @@ class ChatController(
 
     private val wikipedia get() = keys.getBoolean(WIKIPEDIA, true)
 
-    // The whole web with a Tavily key; without one, or once it is used up,
-    // Wikipedia, unless that is switched off.
+    // Only Wikipedia is asked, unless that is switched off.
     private fun lookUp(query: String, full: Boolean): JSONArray {
-        val key = keyFor(TAVILY)
-        if (key.isEmpty()) {
-            if (!wikipedia) throw OnlineError("Das Nachschlagen ist ausgeschaltet.")
-            return Wikipedia().search(query, full)
-        }
-        return try {
-            Tavily(key).search(query, full)
-        } catch (e: OnlineError) {
-            if (!e.spent || !wikipedia) throw e
-            // (Marked, so the page can say that it was not the whole web.)
-            val found = Wikipedia().search(query, full)
-            for (i in 0 until found.length()) found.getJSONObject(i).put("fallback", true)
-            found
-        }
-    }
-
-    // Deep research: start one, ask how far it is, or read the pages it used.
-    // The answer goes back the way a search's does.
-    private fun research(json: JSONObject) {
-        val id = json.getInt("id")
-        scope.launch {
-            val answer = JSONObject().put("type", "results").put("id", id)
-            if (minor) return@launch send(answer.put("error", "Die Suche im Internet ist hier aus.").toString())
-            try {
-                val tavily = Tavily(keyFor(TAVILY))
-                val result: Any = withContext(Dispatchers.IO) {
-                    when (json.getString("step")) {
-                        "start" -> JSONObject().put("job", tavily.startResearch(json.getString("input"), json.optBoolean("deep")))
-                        "pages" -> json.getJSONArray("urls").let { urls -> tavily.pages(List(urls.length()) { urls.getString(it) }) }
-                        else -> tavily.research(json.getString("job"))
-                    }
-                }
-                answer.put("results", result)
-            } catch (e: Exception) {
-                Log.w(TAG, "research failed", e)
-                answer.put("error", explain("Recherche", e))
-            }
-            send(answer.toString())
-        }
+        if (!wikipedia) throw OnlineError("Das Nachschlagen ist ausgeschaltet.")
+        return Wikipedia().search(query, full)
     }
 
     // Sources found on the web open in the browser.
@@ -462,7 +422,6 @@ class ChatController(
         val LOADING = Mutex()
         const val TOO_LONG = "Das war zu lang für das Modell auf dem Handy. Kürze den Text."
         const val TAG = "Chatbot"
-        const val TAVILY = "tavily"
         const val WIKIPEDIA = "wikipedia"
         const val DEEPSEEK = "deepseek"
         const val OPENROUTER = "openrouter"

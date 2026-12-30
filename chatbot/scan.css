@@ -1,0 +1,211 @@
+/* Reading the text on a photo (scan.js). Like a camera it is dark, whatever the
+   app is: light and colour need a night to be seen in. Over it lies clear glass.
+   Only opacity and transform move. */
+
+.scan-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  outline: 0;
+  background: #0b0a12;
+  color: #fff;
+  --scan-top: calc(max(var(--top, 0px), env(safe-area-inset-top, 0px)) + 12px);
+  --scan-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  animation: scan-appear 0.3s ease backwards;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.scan-leaving { opacity: 0; pointer-events: none; transition: opacity 0.22s ease; }
+@keyframes scan-appear { from { opacity: 0; } }
+
+/* ---------------------------------------------------------------- the room */
+
+.scan-ambient { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+.scan-shown .scan-ambient { opacity: 0.3; }
+
+/* A soft light from above that drifts from green over yellow, orange, pink and
+   violet to blue: six layers, one after the other. */
+.scan-aura { position: absolute; left: -25%; right: -25%; top: 0; height: 50%; transform-origin: top; pointer-events: none; transition: opacity 1.2s ease; animation: scan-drift 11s ease-in-out infinite alternate; }
+.scan-aura i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(52% 78% at 34% 0%, var(--a), transparent 100%),
+    radial-gradient(52% 70% at 68% 0%, var(--b), transparent 100%),
+    linear-gradient(color-mix(in srgb, var(--a) 58%, transparent), color-mix(in srgb, var(--b) 14%, transparent) 42%, transparent 72%);
+  animation: scan-hue 12s linear infinite;
+}
+.scan-aura i:nth-child(1) { --a: #2fd66c; --b: #12a889; animation-delay: -12s; }
+.scan-aura i:nth-child(2) { --a: #ffcc24; --b: #6fd13c; animation-delay: -10s; }
+.scan-aura i:nth-child(3) { --a: #ff8a2e; --b: #ffc229; animation-delay: -8s; }
+.scan-aura i:nth-child(4) { --a: #ff4f97; --b: #ff922e; animation-delay: -6s; }
+.scan-aura i:nth-child(5) { --a: #8a5cf6; --b: #e655b4; animation-delay: -4s; }
+.scan-aura i:nth-child(6) { --a: #1673ff; --b: #6a5cf6; animation-delay: -2s; }
+@keyframes scan-hue { 0% { opacity: 1; } 16.667%, 83.333% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes scan-drift { from { transform: translateX(-7%) scaleY(0.92); } to { transform: translateX(7%) scaleY(1.1); } }
+
+/* The same colours answer faintly from below: something for the glass to bend. */
+.scan-floor {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 48%; pointer-events: none; opacity: 0.16; transition: opacity 1s ease;
+  background:
+    radial-gradient(70% 55% at 6% 72%, #ff4f97, transparent 100%),
+    radial-gradient(70% 55% at 96% 58%, #1673ff, transparent 100%),
+    radial-gradient(80% 45% at 52% 104%, #ffab2e, transparent 100%);
+}
+.scan-root[data-state="found"] .scan-floor { opacity: 0.74; }
+.scan-root[data-state="found"] .scan-aura { opacity: 0.62; }
+.scan-root[data-state="empty"] .scan-aura, .scan-root[data-state="error"] .scan-aura { opacity: 0.25; }
+
+/* ---------------------------------------------------------------- the photo */
+
+.scan-stage { position: absolute; left: 18px; right: 18px; top: calc(var(--scan-top) + 62px); bottom: calc(var(--scan-bottom) + 34px); }
+.scan-card { position: absolute; visibility: hidden; transition: transform 0.64s var(--spring); }
+.scan-shown .scan-card { visibility: visible; }
+.scan-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 26px;
+  isolation: isolate;
+  background: #17151f;
+  box-shadow: 0 30px 70px rgb(0 0 0 / 0.55), 0 8px 22px rgb(0 0 0 / 0.35);
+}
+.scan-photo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), inset 0 1px 0.5px rgb(255 255 255 / 0.5); }
+.scan-picture, .scan-dim, .scan-veil, .scan-sweep, .scan-bloom { position: absolute; left: 0; top: 0; }
+.scan-picture { width: 100%; height: 100%; object-fit: fill; }
+.scan-dim { width: 100%; height: 100%; background: rgb(16 12 34 / 0.46); transition: opacity 0.5s ease; }
+.scan-veil { opacity: 0; transition: opacity 0.7s ease 0.1s; }
+.scan-sweep { transition: opacity 0.4s ease; }
+.scan-root[data-state="lighting"] .scan-dim, .scan-root[data-state="found"] .scan-dim,
+.scan-root[data-state="empty"] .scan-dim, .scan-root[data-state="error"] .scan-dim { opacity: 0; }
+.scan-root[data-state="lighting"] .scan-veil, .scan-root[data-state="found"] .scan-veil { opacity: 1; }
+.scan-root[data-state]:not(.scan-root[data-state="scanning"]) .scan-sweep { opacity: 0; }
+
+/* The bloom the picture comes out of. */
+.scan-bloom {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(closest-side, #fff 8%, rgb(255 244 226 / 0.94) 34%, rgb(255 184 190 / 0.6) 58%, rgb(158 130 255 / 0.3) 78%, transparent);
+}
+
+/* ---------------------------------------------------------------- the lines */
+
+.scan-marks { position: absolute; inset: 0; pointer-events: none; }
+.scan-line { position: absolute; display: block; margin: 0; padding: 0; min-width: 0; min-height: 0; border-radius: 6px; opacity: 0; pointer-events: auto; transition: opacity 0.3s ease; }
+.scan-line:active:not(:disabled) { transform: none; opacity: 1; }
+.scan-line.scan-lit { opacity: 1; }
+.scan-picking .scan-line.scan-lit { opacity: 0.34; }
+.scan-picking .scan-line.scan-lit[aria-pressed="true"] { opacity: 1; }
+.scan-line:focus-visible { outline: 2px solid #fff; outline-offset: 7px; }
+.scan-glow { position: absolute; pointer-events: none; }
+.scan-shine { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.scan-shine i { position: absolute; top: -8px; bottom: -8px; left: 0; width: 44%; opacity: 0; background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.9) 50%, transparent); }
+
+/* ------------------------------------------------------------ what is said */
+
+.scan-status, .scan-close, .scan-note {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07) 45%, rgb(255 255 255 / 0.13)), rgb(30 26 46 / 0.7);
+  box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.55), inset 0 -1px 0.5px rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.scan-status {
+  position: absolute; left: 18px; top: var(--scan-top);
+  display: flex; align-items: center; gap: 10px;
+  height: 44px; margin: 0; padding: 0 18px 0 13px; border-radius: 22px;
+  font-size: 15px; font-weight: 600; white-space: nowrap;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.3);
+}
+.scan-orb { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#2fd66c, #ffcc24, #ff8a2e, #ff4f97, #8a5cf6, #1673ff, #2fd66c); box-shadow: 0 0 12px rgb(255 255 255 / 0.4); animation: scan-turn 1.6s linear infinite; }
+.scan-root[data-state="lighting"] .scan-orb, .scan-root[data-state="found"] .scan-orb { animation-play-state: paused; }
+@keyframes scan-turn { to { transform: rotate(360deg); } }
+
+.scan-close { position: absolute; right: 16px; top: var(--scan-top); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: #fff; }
+.scan-root button:focus-visible:not(.scan-line) { outline: 2px solid #fff; outline-offset: 2px; }
+
+.scan-note {
+  position: absolute; left: 50%; bottom: calc(var(--scan-bottom) + 52px);
+  width: max-content; max-width: calc(100% - 40px);
+  margin: 0; padding: 15px 22px; border-radius: 24px;
+  font-size: 16px; font-weight: 600; text-align: center;
+  visibility: hidden; transform: translate(-50%, 16px);
+  transition: transform 0.5s var(--spring);
+}
+.scan-note.scan-said { visibility: visible; transform: translate(-50%, 0); }
+
+/* ---------------------------------------------------------------- the sheet */
+
+.scan-sheet {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: var(--scan-bottom);
+  display: flex;
+  flex-direction: column;
+  max-width: 500px;
+  max-height: min(52%, 460px);
+  margin: 0 auto;
+  padding: 20px 14px 14px;
+  border-radius: 34px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.04) 40%), rgb(34 29 52 / 0.93);
+  box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.6), inset 0 -1px 0.5px rgb(255 255 255 / 0.22), inset 0 0 0 0.5px rgb(255 255 255 / 0.2), inset 0 0 26px rgb(255 255 255 / 0.07), 0 18px 50px rgb(0 0 0 / 0.4);
+}
+.scan-sheet::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(255 255 255 / 0.3); }
+.scan-title { flex: none; margin: 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -0.022em; outline: 0; }
+.scan-hint { flex: none; margin: 2px 6px 10px; font-size: 13px; color: rgb(255 255 255 / 0.74); }
+.scan-text {
+  flex: 1 1 auto;
+  min-height: 56px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 12px;
+  padding: 12px 15px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.11);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16);
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.scan-text:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.scan-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.scan-actions button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 60px; padding: 8px 4px; border-radius: 20px; color: #fff; background: rgb(255 255 255 / 0.14); box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.3); font-size: 13px; font-weight: 600; }
+.scan-actions .scan-ask { flex: 1 0 100%; flex-direction: row; gap: 9px; min-height: 52px; border-radius: 26px; background: var(--card); color: var(--tint-fill); box-shadow: 0 6px 22px rgb(255 255 255 / 0.16); font-size: 17px; }
+.scan-ask svg { color: var(--tint); }
+
+/* Clear glass: what lies behind shows through, deeper in colour. */
+body.glass :is(.scan-status, .scan-close, .scan-note, .scan-sheet) {
+  -webkit-backdrop-filter: blur(22px) saturate(1.9);
+  backdrop-filter: blur(22px) saturate(1.9);
+}
+body.glass :is(.scan-status, .scan-close, .scan-note) { background: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05) 45%, rgb(255 255 255 / 0.12)), rgb(24 20 40 / 0.22); }
+body.glass .scan-status { background: linear-gradient(135deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.04) 45%, rgb(255 255 255 / 0.1)), rgb(24 20 40 / 0.5); }
+body.glass .scan-sheet { background: linear-gradient(160deg, rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.02) 36%, rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.09)), rgb(20 16 36 / 0.36); }
+
+/* Held sideways, the sheet stands beside the photo. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .scan-stage { bottom: var(--scan-bottom); }
+  .scan-sheet { left: auto; top: calc(var(--scan-top) + 54px); width: min(46%, 400px); max-height: none; margin: 0; }
+  .scan-sheet .scan-actions button { min-height: 44px; }
+}
+
+/* ------------------------------------------------------- calmer, if wished */
+
+@media (prefers-reduced-transparency: reduce) {
+  body .scan-root :is(.scan-status, .scan-close, .scan-note, .scan-sheet) { background: #27233a; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .scan-ambient { display: none; }
+}
+
+.scan-still, .scan-still * { animation: none !important; transition: none !important; }
+.scan-still .scan-sweep, .scan-still .scan-bloom, .scan-still .scan-shine { display: none; }
+.scan-still .scan-aura i:nth-child(5) { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .scan-root.scan-still[data-state="scanning"] .scan-status span { animation: scan-calm 1.6s ease-in-out infinite !important; animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+}
+@keyframes scan-calm { 50% { opacity: 0.55; } }

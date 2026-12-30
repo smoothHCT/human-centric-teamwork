@@ -4,8 +4,10 @@ import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
 import { createNotebooks } from './notebook/ui.js';
-import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
-import { fromWikipedia } from './notebook/web.js';
+import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched, newFacts, ownWords, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
+import { createPeek } from './peek.js';
+import { createScan } from './scan.js';
+import { createSidebar } from './sidebar.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { COMMON, SERIOUS, findPersona } from './personas.js';
@@ -59,24 +61,6 @@ Sachliche Fragen zu Körper, Pubertät und Verhütung beantwortest du altersgere
 
 // Only added when a search key is entered. The examples are needed: without
 // them the small model often claims it cannot know current things.
-const SEARCH_RULES = `
-Du hast eine Internetsuche. Du benutzt sie NUR für Dinge, die sich ändern: Wetter, Nachrichten, Sportergebnisse, \
-Preise und Kurse, Öffnungszeiten, Termine, Orte in der Nähe, oder wenn die Person dich ausdrücklich bittet zu suchen. \
-Auch wenn du etwas nicht kennst oder dir nicht sicher bist, zum Beispiel eine Person, Firma, ein Produkt oder Fachwort, \
-rate nicht, sondern suche. \
-Dann besteht deine ganze Antwort nur aus [suche] und Suchwörtern.
-Alles andere beantwortest du selbst, ohne [suche]: Gespräche, Gefühle, Allgemeinwissen, Rechnen, Rezepte, Witze, Geschichten.
-Beispiele:
-Frage: Was kostet Gold gerade? Antwort: [suche] Goldpreis aktuell
-Frage: Such mir ein Kino in Köln. Antwort: [suche] Kino Köln
-Frage: Wann hat Lidl am Sonntag offen? Antwort: [suche] Lidl Öffnungszeiten Sonntag
-Frage: Wer ist Jonas Feldkamp? Antwort: [suche] Jonas Feldkamp
-Frage: Wie koche ich Reis? Antwort: [happy] Ganz einfach: Reis waschen, mit der doppelten Menge Salzwasser aufkochen und zugedeckt quellen lassen.
-Frage: Wie heißt die Hauptstadt von Spanien? Antwort: [neutral] Das ist Madrid.
-Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.`;
-
-// Without a key she can still look things up in Wikipedia, but nothing that
-// changes by the day.
 const WIKI_RULES = `
 Du kannst in Wikipedia nachschlagen. Tu das, wenn du eine Person, Firma, einen Ort, ein Fachwort oder ein Ereignis \
 nicht kennst oder dir nicht sicher bist: rate nicht, sondern schlag nach. \
@@ -128,6 +112,7 @@ const personaTitle = $('persona-title');
 const attachButton = $('attach');
 const fileInput = $('file');
 const photoEl = $('photo');
+const photoTextEl = $('photo-text');
 const backend = createBackend();
 const memory = createMemory();
 // The age group decides what the whole app offers (see age.js).
@@ -299,7 +284,7 @@ function listenAgain() {
   if (!handsfree || !conversing) return;
   setTimeout(() => {
     if (conversing && !listening && !controller && !voicing && !input.value && !photo && !document.hidden
-      && !document.querySelector('dialog[open]')) listen();
+      && !document.querySelector('dialog[open]') && !scan.active() && !sidebar.active()) listen();
   }, 350);
 }
 
@@ -514,8 +499,9 @@ let ready = false;
 let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
-let keys = { tavily: false, wikipedia: false, elevenlabs: false, provider: 'gemma' };
+let keys = { wikipedia: false, elevenlabs: false, provider: 'gemma' };
 let photo = null; // { url, base64 } chosen for the next message
+let photoText = ''; // the writing on it that goes along („Frag dazu“)
 let lastPhoto = null; // { question, photo } of the latest one sent
 let persona = findPersona(memory.persona(), memory.ownPersonas());
 
@@ -820,7 +806,7 @@ function showActions(bubble) {
   // She may be sure of something that is wrong: looking it up is one tap away.
   const asked = !mine && [...messagesEl.querySelectorAll('.message.user:not(.lesson)')]
     .filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
-  if (asked && searching() && !inDanger() && !neverSearched(asked)) row.append(button(wikiOnly() ? 'In Wikipedia nachsehen' : 'Im Web nachsehen', () => { closeActions(); lookUp(bubble); }));
+  if (asked && searching() && !inDanger() && !neverSearched(asked)) row.append(button('In Wikipedia nachsehen', () => { closeActions(); lookUp(bubble); }));
   bubble.after(row);
   actions = row;
   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -835,11 +821,9 @@ messagesEl.addEventListener('click', (event) => {
   else closeActions();
 });
 
-const allWikipedia = (results) => results.length > 0 && results.every((each) => fromWikipedia(each.url));
-
 function searchPrompt(results) {
   const list = results.map((r, i) => `${i + 1}. ${r.title}: ${r.content}`).join('\n');
-  return `${allWikipedia(results) ? 'Auszüge aus Wikipedia' : 'Suchergebnisse aus dem Internet'}:\n${list || '(nichts gefunden)'}\n\n`
+  return `Auszüge aus Wikipedia:\n${list || '(nichts gefunden)'}\n\n`
     + 'Beantworte jetzt meine Frage mit diesen Ergebnissen, kurz, ohne Links und ohne [suche]. '
     + 'Wenn sie nicht passen, sag das ehrlich.';
 }
@@ -860,7 +844,7 @@ function addNote(bubble, fact, forget = () => memory.forget(fact)) {
 function cannotLookUp() {
   if (may().minor) return 'Das weiß ich leider nicht. Frag am besten jemanden, der sich damit auskennt, oder schau in einem Lexikon nach.';
   if (!backend.search) return 'Das weiß ich leider nicht.';
-  return 'Das weiß ich leider nicht. Im Menü unter „Stimme und Suche im Internet“ kannst du das Nachschlagen in Wikipedia einschalten oder einen Tavily-Schlüssel eintragen.';
+  return 'Das weiß ich leider nicht. Im Menü unter „Stimme und Nachschlagen“ kannst du das Nachschlagen in Wikipedia einschalten.';
 }
 
 // Looks the question before an answer up on the web, on request.
@@ -868,30 +852,25 @@ function lookUp(bubble) {
   const users = [...messagesEl.querySelectorAll('.message.user:not(.lesson)')];
   const question = users.filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
   if (!question || controller || !ready || inDanger() || neverSearched(question)) return;
-  send(`${wikiOnly() ? 'Schlag in Wikipedia nach' : 'Such im Internet'}: ${question}`, null, null, question);
+  send(`Schlag in Wikipedia nach: ${question}`, null, null, question);
 }
 
 function addSources(bubble, results) {
   if (!may().online) return; // the links would lead out onto the web
   const list = Object.assign(document.createElement('div'), { className: 'sources' });
-  const wiki = allWikipedia(results.slice(0, 3));
   for (const { title, url } of results.slice(0, 3)) {
     if (!/^https?:\/\/[^/?#\s]/i.test(url)) continue; // ("https://" alone is no address)
-    const link = Object.assign(document.createElement('button'), {
-      type: 'button',
-      textContent: wiki ? `Wikipedia: ${title}` : new URL(url).hostname.replace(/^www\./, ''),
-      title,
-    });
+    const link = Object.assign(document.createElement('button'), { type: 'button', textContent: `Wikipedia: ${title}`, title });
     link.addEventListener('click', () => backend.open(url));
     list.append(link);
   }
-  if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: wiki ? 'In Wikipedia nachgeschlagen (CC BY-SA 4.0). Antwort von der KI, bitte im Artikel prüfen.' : 'Aus dem Web, von einer KI zusammengefasst. Bitte prüfen.' }));
+  if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: 'In Wikipedia nachgeschlagen (CC BY-SA 4.0). Antwort von der KI, bitte im Artikel prüfen.' }));
   bubble.append(list);
 }
 
 const online = () => may().online && keys.provider !== 'gemma';
-const searching = () => may().online && Boolean(backend.search && (keys.tavily || keys.wikipedia));
-const wikiOnly = () => searching() && !keys.tavily;
+// Looking something up means Wikipedia, for adults.
+const searching = () => may().online && Boolean(backend.search && keys.wikipedia);
 const limits = () => LIMITS[online() ? 'online' : 'gemma'];
 
 // The small model on the phone often overlooks what the rules say about the
@@ -970,7 +949,7 @@ function systemPrompt() {
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
-  return `${systemRules(character, who)}${clock}${!searching() ? OFFLINE_RULE : wikiOnly() ? WIKI_RULES : SEARCH_RULES}${asFriend}${may().minor ? YOUTH_RULES : ''}\nHeute ist ${today}.${known}`;
+  return `${systemRules(character, who)}${clock}${searching() ? WIKI_RULES : OFFLINE_RULE}${asFriend}${may().minor ? YOUTH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -995,6 +974,9 @@ async function generate(messages, bubble, turn, silent = false) {
   let drawn = 0;
   const draw = (length) => {
     const follow = atEnd();
+    // The preview goes as soon as the answer is there.
+    turn.peek?.remove();
+    turn.peek = null;
     bubble.classList.remove('pending');
     render(bubble, text.slice(0, length));
     voiced.refresh();
@@ -1039,6 +1021,11 @@ async function generate(messages, bubble, turn, silent = false) {
   return raw;
 }
 
+const rest = (ms, signal) => new Promise((resolve, reject) => {
+  const timer = setTimeout(resolve, ms);
+  signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Abgebrochen', 'AbortError')); }, { once: true });
+});
+
 // replaced: the exchange this one answers anew, put back if that fails.
 async function send(text, attached = null, replaced = null, lookup = '') {
   // Up to 12 there is no free chat, whoever asks for one.
@@ -1075,6 +1062,7 @@ async function send(text, attached = null, replaced = null, lookup = '') {
     ? parseReminder(text) ?? followUp(text, history.at(-1)?.content) : null;
   let timer = null; // was one set?
   const clock = attached ? null : timeAsked(text);
+  const own = ownWords(text); // without what a photo said
   let broke = false;
   try {
     const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(question.content.length), reminded(question)];
@@ -1096,7 +1084,7 @@ async function send(text, attached = null, replaced = null, lookup = '') {
     // Small models often just say they do not know, or announce a search
     // without asking for it: then the question itself is looked up.
     const looked = !reminder && !clock && !attached && !broke && !turn.crisis;
-    if (!query && looked) query = unknownQuery(text, said, history.findLast((each) => each.role === 'user')?.content);
+    if (!query && looked) query = unknownQuery(own, said, history.findLast((each) => each.role === 'user')?.content);
     // In a crisis, and for what could do harm, nothing goes to the web.
     if (query && (turn.crisis || inDanger() || neverSearched(text) || neverSearched(query))) {
       query = '';
@@ -1106,24 +1094,30 @@ async function send(text, attached = null, replaced = null, lookup = '') {
     if (query && !searching() && looked && (!said || announces(text, said))) raw = `[neutral] ${cannotLookUp()}`;
     // What is about the person or their own people is not sent to Wikipedia on
     // the model's word alone: only when they ask for it with a tap.
-    if (query && wikiOnly() && !lookup && (keptHere(text) || keptHere(query))) {
+    if (query && searching() && !lookup && (own !== text.trim() || keptHere(text) || keptHere(query))) {
       query = '';
       if (!said || announces(text, said)) raw = '[neutral] Das ist persönlich, das schlage ich nicht von selbst nach.';
     }
     // Today's weather or a price would only find an article that says nothing about it.
-    if (query && wikiOnly() && (isCurrent(text) || isCurrent(query))) {
+    if (query && searching() && (isCurrent(text) || isCurrent(query))) {
       query = '';
-      if (!said || announces(text, said)) raw = '[neutral] So etwas Aktuelles steht nicht in Wikipedia. Mit einem Tavily-Schlüssel kann ich im ganzen Web danach suchen.';
+      if (!said || announces(text, said)) raw = '[neutral] So etwas Aktuelles steht nicht in Wikipedia, das kann ich nicht nachschauen.';
     }
     if (query && searching() && !turn.signal.aborted) {
-      bubble.textContent = wikiOnly() ? `Ich schlage in Wikipedia nach: ${query}` : `Ich suche im Internet: ${query}`;
       turn.raw = '';
       pose('thinking');
       // (Said once: that looking things up leaves the phone, and where to stop it.)
-      if (wikiOnly() && !localStorage.getItem('wikiTold')) {
+      if (!localStorage.getItem('wikiTold')) {
         localStorage.setItem('wikiTold', '1');
         showNotice('Ich schlage in Wikipedia nach, dorthin gehen die Suchwörter. Ausschalten kannst du das im Menü.');
       }
+      // Live: what is searched for, what came, and what she reads.
+      const peek = turn.peek = createPeek();
+      bubble.before(peek.el);
+      bubble.textContent = '';
+      peek.searching(query);
+      follow.refresh();
+      glide();
       try {
         results = await backend.search(query, turn.signal);
       } catch (error) {
@@ -1132,8 +1126,13 @@ async function send(text, attached = null, replaced = null, lookup = '') {
         raw = `[sad] Ich konnte gerade nicht nachschlagen. ${error.message}`;
       }
       if (results) {
-        // (The key is used up or no good: then it was Wikipedia after all.)
-        if (results.some((each) => each.fallback)) showNotice('Tavily nimmt deinen Schlüssel nicht an oder das Guthaben ist leer. Ich habe in Wikipedia nachgeschaut.');
+        const { peek } = turn;
+        peek.found(results.map((each) => each.title));
+        if (results.length) {
+          await rest(450, turn.signal);
+          peek.reading(results.map((each) => each.title), results.map((each) => each.content).join('\n\n'), results.length > 1 ? `${results.length} Artikel` : '');
+          glide();
+        }
         messages.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results) });
         raw = await generate(messages, bubble, turn);
         if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
@@ -1149,6 +1148,8 @@ async function send(text, attached = null, replaced = null, lookup = '') {
       addMessage('error', `Fehler: ${error.message}`);
     }
   }
+
+  turn.peek?.remove();
 
   // The conversation was cleared while this reply was still running.
   if (controller !== turn) return;
@@ -1169,11 +1170,11 @@ async function send(text, attached = null, replaced = null, lookup = '') {
       answer.sources = results.slice(0, 3).map(({ title, url }) => ({ title, url }));
     }
     if (timer !== null) addClockLink(bubble, timer);
-    for (const fact of reminder || inCrisis(text) ? [] : newFacts(text, reply.facts)) {
+    for (const fact of reminder || inCrisis(text) ? [] : newFacts(own, reply.facts)) {
       const learned = memory.learn(fact);
       if (learned) addNote(bubble, learned);
     }
-    if (!reminder && !inCrisis(text)) notePlans(bubble, text);
+    if (!reminder && !inCrisis(text)) notePlans(bubble, own);
     history.push(asked, answer);
     memory.keep(history);
     talked += 1;
@@ -1473,6 +1474,7 @@ async function askForAge({ confirm = false } = {}) {
   showChat();
   planCheckIn();
   menu.redraw();
+  sidebar.update();
   // Up to 12 it goes on to the learning path, now or once she is ready.
   openPath = !may().chat && !ready;
   if (!may().chat && ready) startLesson();
@@ -1550,7 +1552,7 @@ function celebrate(sentence) {
 function askBack() {
   const friend = memory.friend();
   if (!may().friend || !friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
-    || document.querySelector('dialog[open]') || notebooks.active()) return;
+    || document.querySelector('dialog[open]') || notebooks.active() || scan.active() || sidebar.active()) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
   // Not a cheerful question right after someone was in danger.
@@ -1568,21 +1570,61 @@ function askBack() {
 
 // ----------------------------------------------------------------- photos
 
-// Scales the photo down (and turns it upright) before the model sees it.
-async function choosePhoto(file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, PHOTO_SIZE / Math.max(bitmap.width, bitmap.height));
+// Scales the photo down (and turns it upright) before the model sees it. A
+// larger copy is read for writing, which the small one would blur.
+const SCAN_SIZE = 2048;
+function scaled(bitmap, size, quality) {
+  const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+async function choosePhoto(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const url = scaled(bitmap, PHOTO_SIZE, 0.85);
+  const sharp = translator.bridge.available ? scaled(bitmap, SCAN_SIZE, 0.9) : '';
   bitmap.close();
-  const url = canvas.toDataURL('image/jpeg', 0.85);
   if (!may().photo) return;
   setPhoto({ url, base64: url.slice(url.indexOf(',') + 1) });
+  // What is written on it is read at once, on the phone.
+  if (!sharp || lesson.active() || translator.active() || notebooks.active()) return;
+  document.querySelector('dialog[open]')?.close();
+  input.blur();
+  stopListening();
+  hush();
+  scanned = file;
+  scan.show(sharp);
+}
+
+let scanned = null; // the file of the photo being read
+const scan = createScan({
+  find: (image, signal) => translator.bridge.scan(image, { signal }),
+  // The text waits beside the photo; the field is for the person's question.
+  ask(text) {
+    setPhotoText(text.length > 1500 ? `${text.slice(0, 1500)} …` : text);
+    openField();
+    input.dispatchEvent(new Event('input'));
+  },
+  copy: (text) => backend.copy(text),
+  translate: () => {
+    setPhoto(null);
+    translator.photo(scanned);
+  },
+});
+
+function setPhotoText(text) {
+  photoText = text;
+  const lines = text.split('\n').filter((line) => line.trim()).length;
+  photoTextEl.hidden = !text;
+  photoTextEl.querySelector('span').textContent = text ? `Text vom Foto · ${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}` : '';
+  input.placeholder = text ? 'Was möchtest du wissen?' : 'Schreib mir etwas …';
 }
 
 function setPhoto(chosen) {
+  if (chosen !== photo) setPhotoText(''); // it belonged to the other picture
   photo = chosen;
   photoEl.hidden = !photo;
   if (photo) photoEl.querySelector('img').src = photo.url;
@@ -1723,9 +1765,8 @@ const notebooks = createNotebooks({
   group: () => age.group(),
   online: () => Boolean(online()),
   // The web search for sources, under the same rules as in the chat.
-  web: () => ({ allowed: may().online, possible: Boolean(backend.search), key: Boolean(keys.tavily), wiki: Boolean(keys.wikipedia) }),
+  web: () => ({ allowed: may().online, possible: Boolean(backend.search), wiki: Boolean(keys.wikipedia) }),
   search: (query, signal) => backend.search(query, signal, { full: true }),
-  research: () => backend.research,
   open: (url) => backend.open(url),
   ask(system, text, signal) {
     controller?.abort(); // one answer at a time
@@ -1746,9 +1787,41 @@ const notebooks = createNotebooks({
 });
 // Android's back button asks here first (see MainActivity).
 window.appBack = () => {
+  if (scan.back() || sidebar.back()) return true; // they lie on top
   if (document.querySelector('dialog[open]')) return false; // sheets close first
   return translator.back() || notebooks.back() || lesson.back();
 };
+
+// ------------------------------------------------------------------ sidebar
+
+// What "/" switches on and opens, as large entries on the left.
+const sidebar = createSidebar({
+  button: $('side-button'),
+  items() {
+    const group = age.group();
+    if (!group) return [];
+    return [
+      may().friend && { id: 'friend', title: 'Freund-Modus', hint: 'Fragt später nach deinen Plänen', icon: 'friend', on: memory.friend().on },
+      { id: 'learn', title: 'Lernen', hint: 'Schulfächer und Englisch', icon: 'learn', on: lesson.active() },
+      group !== 'kid' && { id: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte', icon: 'translate' },
+      group !== 'kid' && { id: 'notebook', title: 'Notizbücher', hint: 'Quellen, Fragen, Netz', icon: 'notebook' },
+    ].filter(Boolean);
+  },
+  run(id) {
+    conversing = false;
+    controller?.abort(); // one thing at a time
+    hush();
+    if (listening) stopListening();
+    runCommand({
+      friend: memory.friend().on ? '/freund aus' : '/freund',
+      learn: lesson.active() ? '/lernen aus' : '/lernen',
+      translate: '/übersetzen',
+      notebook: '/notizbuch',
+    }[id]);
+    updateControls();
+  },
+});
+sidebar.update();
 backend.tr?.post({ type: 'tr.ready' });
 
 // ---------------------------------------------------------------- commands
@@ -1765,6 +1838,7 @@ const RESEARCH = /^\/deep[\s-]?research(?:\s+(.{1,100}))?$/iu;
 function runCommand(text) {
   const research = text.match(RESEARCH);
   if (research) {
+    if (inCrisis(text)) return false; // the numbers to call come first
     if (!may().online) showNotice(age.group() === 'kid' ? 'Das gibt es hier nicht.' : 'Deep Research gibt es erst ab 18.');
     else notebooks.research(research[1]?.trim() ?? '');
     return true;
@@ -1807,11 +1881,7 @@ function runCommand(text) {
 function showCommandHint() {
   const typed = input.value.trim().toLowerCase();
   const offers = [
-    ...(!may().friend ? [] : [memory.friend().on
-      ? ['/freund aus', '/Freund aus · Freund-Modus ausschalten'] : ['/freund', '/Freund · Freund-Modus einschalten']]),
-    lesson.active() ? ['/lernen aus', '/Lernen aus · Üben beenden'] : ['/lernen', '/Lernen · Englisch, Physik, Mathe'],
-    ...(age.group() === 'kid' ? [] : [['/übersetzen', '/Übersetzen · Sprechen, Fotos, Texte'],
-      ['/notizbuch', '/Notizbuch · Quellen, Fragen, Netz']]),
+    // (The other commands live in the sidebar; typed out, they still work.)
     ...(may().online ? [['/deepresearch', '/DeepResearch · Tiefenrecherche mit Bericht']] : []),
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
@@ -1836,7 +1906,7 @@ $('composer').addEventListener('submit', (event) => {
   event.preventDefault();
   if (!age.group()) return; // nothing works before the question is answered
   if (listening) stopListening(); // e.g. Enter while the microphone is open
-  const text = input.value.trim();
+  let text = input.value.trim();
   if (controller) {
     if (performance.now() - controller.began < 350) return; // a double tap
     conversing = false;
@@ -1877,6 +1947,7 @@ $('composer').addEventListener('submit', (event) => {
     return updateControls();
   }
   const attached = photo; // (read first: leaving the lesson empties the chat's field)
+  if (attached && photoText) text = `Auf dem Foto steht:\n„${photoText}“\n\n${text || 'Erklär mir das kurz.'}`;
   lesson.leave(); // the look back is over: this is for the chat
   if (attached) setPhoto(attached);
   if (!online() && text.length > MAX_QUESTION) {
@@ -1949,6 +2020,7 @@ fileInput.addEventListener('change', async () => {
   }
 });
 photoEl.querySelector('button').addEventListener('click', () => setPhoto(null));
+photoTextEl.querySelector('button').addEventListener('click', () => setPhotoText(''));
 
 input.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
@@ -1974,7 +2046,7 @@ new ResizeObserver(() => {
   if (follow) glide();
 }).observe(dock);
 
-const glass = createGlass([...document.querySelectorAll('.field, #attach, #voice-note')]);
+const glass = createGlass([...document.querySelectorAll('.field, #attach, #voice-note, header .round')]);
 const glassSwitch = $('glass-effect');
 glassSwitch.checked = localStorage?.getItem('glass') !== '0';
 glass.set(glassSwitch.checked);

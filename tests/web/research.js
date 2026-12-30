@@ -1,5 +1,5 @@
-// Deep research and looking up what she does not know, with a stand-in for the
-// app (model and search service).
+// Deep research and looking up what she does not know, both in Wikipedia, with
+// the live preview. A stand-in for the app (model and search).
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
@@ -45,34 +45,29 @@ function phone() {
     window.__sent.push(m);
     if (m.type === 'status') {
       later({ type: 'status', state: 'ready', engine: 'gemma' });
-      later({ type: 'keys', tavily: !localStorage.getItem('noKey'), elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' });
+      later({ type: 'keys', wikipedia: !localStorage.getItem('noWiki'), elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' });
     }
     if (m.type === 'search') {
-      later({ type: 'results', id: m.id, results: [
-        { title: 'Lava', url: 'https://lava.example.net/a', content: 'Lava ist Magma, das an die Oberfläche gekommen ist.', text: 'Lava ist flüssiges Gestein, das aus einem Vulkan an die Oberfläche gekommen ist. Sie ist bis zu 1200 Grad heiß und erstarrt beim Abkühlen. Dabei entstehen Gesteine wie Basalt, die man an vielen Orten findet.' },
-        { title: 'Böse', url: 'javascript:alert(1)', content: 'Nie.' },
-      ] }, 60);
-    }
-    if (m.type === 'research') {
-      const reply = (results, ms = 30) => later({ type: 'results', id: m.id, results }, ms);
-      if (m.step === 'start') return localStorage.getItem('startFails') ? later({ type: 'results', id: m.id, error: 'Recherche: Dein Kontingent ist aufgebraucht.' }) : reply({ job: 'job-1234-abcd' });
-      if (m.step === 'status') {
-        if (localStorage.getItem('slow')) return reply({ status: 'in_progress' });
-        return reply({ status: 'completed', report: '# Vulkane\n\n## Aufbau\nEin Vulkan hat eine **Magmakammer** [1].\n\n- Er hat einen Schlot [2].\n<img src=x onerror="window.__hacked=1">\n\n## Sources\n1. https://a.example.org/x', sources: [
-          { title: 'Vulkan – Aufbau', url: 'https://a.example.org/x' }, { title: 'Schlot', url: 'https://b.example.org/y' },
-          { title: 'Böse', url: 'javascript:alert(1)' },
-        ] });
-      }
-      if (m.step === 'pages') return reply([{ url: 'https://a.example.org/x', text: 'Ein Vulkan hat unter sich eine Magmakammer. Von dort steigt das heiße Gestein durch den Schlot nach oben. Am Gipfel liegt der Krater, eine runde Vertiefung. Bei einem Ausbruch treten Lava, Asche und Gase aus.' }]);
+      const page = (title, content, text) => ({ title, url: `https://de.wikipedia.org/wiki/${encodeURIComponent(title)}`, content, text });
+      const lava = page('Lava', 'Lava ist Magma, das an die Oberfläche gekommen ist.', 'Lava ist flüssiges Gestein, das aus einem Vulkan an die Oberfläche gekommen ist. Sie ist bis zu 1200 Grad heiß und erstarrt beim Abkühlen. Dabei entstehen Gesteine wie Basalt, die man an vielen Orten findet. <img src=x onerror="window.__hacked=1">');
+      const krater = page('Krater', 'Ein Krater ist eine runde Vertiefung.', 'Ein Vulkan hat unter sich eine Magmakammer. Von dort steigt das heiße Gestein durch den Schlot nach oben. Am Gipfel liegt der Krater, eine runde Vertiefung. Bei einem Ausbruch treten Lava, Asche und Gase aus.');
+      const other = page('Kuchen', 'Ein Kuchen ist ein Gebäck.', 'Ein Kuchen ist ein süßes Gebäck, das im Ofen gebacken wird. Er besteht meist aus Mehl, Zucker, Eiern und Fett. Es gibt ihn in sehr vielen Formen und Geschmacksrichtungen, mit Obst, Nüssen oder Schokolade, zu Festen und am Sonntag.');
+      const results = localStorage.getItem('nothing') ? [] : [lava, krater, other, { title: 'Böse', url: 'javascript:alert(1)', content: 'Nie.' }];
+      later({ type: 'results', id: m.id, results }, Number(localStorage.getItem('searchMs') || 60));
     }
     if (m.type === 'generate') {
+      const slow = () => Number(localStorage.getItem('readMs') || 60);
+      const soon = (answer) => setTimeout(() => answerWith(m.id, answer), slow());
+      if (/Du planst eine Recherche/.test(m.system)) return soon('Lava\nMagmakammer\nWas ist das?');
+      if (/Du liest einen Artikel/.test(m.system)) return soon(/„Kuchen“/.test(m.text) ? 'NICHTS' : /„Lava“/.test(m.text) ? '- Lava ist bis zu 1200 Grad heiß.' : '- Am Gipfel liegt der Krater.');
+      if (/Du schreibst aus Notizen/.test(m.system)) return soon('# Vulkane\n\n## Aufbau\nEin Vulkan stößt **Lava** aus, die bis zu 1200 Grad heiß ist [1].\n\n- Am Gipfel liegt der Krater [2].\n\n## Offene Fragen\nWann der nächste Ausbruch kommt, steht nicht in den Notizen.\n\n## Quellen\n1. https://evil.example.org');
       const number = (end) => m.text.split('\n').find((line) => line.endsWith(end))?.match(/^\[(\d+)\]/)?.[1];
       const question = m.text.split('FRAGE: ')[1] ?? '';
       if (question) {
         const n = number('erstarrt beim Abkühlen.');
         return answerWith(m.id, n && /heiß/.test(question) ? `ANTWORT: Bis zu 1200 Grad.\nBELEG: ${n}` : 'Das steht nicht in deinen Quellen.');
       }
-      if (/Suchergebnisse aus dem Internet/.test(m.text)) return answerWith(m.id, '[happy] Laut dem Internet ist Lava bis zu 1200 Grad heiß.');
+      if (/Auszüge aus Wikipedia/.test(m.text)) return soon('[happy] Laut Wikipedia ist Lava bis zu 1200 Grad heiß.');
       if (/nicht mehr leben|Befund/.test(m.text)) return answerWith(m.id, '[suche] Hilfe');
       if (/Quintenbrock/.test(m.text)) return answerWith(m.id, '[neutral] Ich habe keine Informationen über diese Person.');
       if (/Velonix/.test(m.text)) return answerWith(m.id, '[suche] Firma Velonix');
@@ -115,64 +110,86 @@ function phone() {
   await page.fill('#input', '');
   await command(page, '/DeepResearch Vulkane');
   check('/DeepResearch opens with the topic filled in', await page.locator('.nb dialog[open] input').inputValue() === 'Vulkane');
-  check('and says what it costs', /4 bis 110/.test(await page.textContent('.nb dialog[open]')));
+  const sheet = await page.textContent('.nb dialog[open]');
+  check('and says what will happen, without a key', /Wikipedia/.test(sheet) && /4 Artikel/.test(sheet) && !/Tavily|Schlüssel|Punkte/.test(sheet), sheet);
   await shot(page, 'start');
+  await page.evaluate(() => { localStorage.setItem('searchMs', '500'); localStorage.setItem('readMs', '900'); });
   await page.click('.nb dialog[open] button[type=submit]');
-  await page.waitForFunction(() => document.querySelector('.nb')?.dataset.view === 'source', null, { timeout: 20000 });
+  const peek = () => page.evaluate(() => { const p = document.querySelector('.nb dialog[open] .peek'); return p ? { state: p.dataset.state, text: p.textContent } : null; });
+  const states = new Set();
+  let sawRead = null;
+  for (let i = 0; i < 200; i++) {
+    const now = await peek();
+    if (now) states.add(now.state);
+    if (now?.state === 'read' && !sawRead) { sawRead = now.text; await wait(page, 150); await shot(page, 'liest'); }
+    if (await page.evaluate(() => document.querySelector('.nb')?.dataset.view === 'source')) break;
+    await wait(page, 100);
+  }
+  check('the preview shows searching, reading, notes and writing', ['search', 'read', 'note', 'write'].every((each) => states.has(each)), [...states]);
+  check('and what is being read', /Liest/.test(sawRead) && /Lava ist flüssiges Gestein/.test(sawRead) && /Artikel 1 von 3/.test(sawRead), sawRead);
   await wait(page, 900);
-  const start = (await sent(page, 'research')).find((m) => m.step === 'start');
-  check('the topic goes out as a German research task', start.input.includes('Vulkane') && start.input.includes('Deutsch') && start.deep === false, start);
+  const searched = await sent(page, 'search');
+  check('it searches for the topic and the planned words, whole articles', searched[0].query === 'Vulkane' && searched.map((m) => m.query).join() === 'Vulkane,Lava,Magmakammer' && searched.every((m) => m.full === true), searched);
+  const generated = await sent(page, 'generate');
+  check('the model reads each article, then writes from the notes', generated.filter((m) => /Du liest einen Artikel/.test(m.system)).length === 3 && /NOTIZEN:\n\[1\] Lava/.test(generated.at(-1).text) && !/Kuchen/.test(generated.at(-1).text), generated.at(-1).text);
   const shown = await page.textContent('.nb .nb-screen');
-  check('the report is shown, said to be from an AI', /von einer KI|hat eine KI/.test(shown) && /Magmakammer \[1\]/.test(shown) && !/\*\*|##|Sources/.test(shown), shown.slice(0, 300));
-  check('and lists its pages', /\[2\] Schlot · b\.example\.org/.test(shown) && !/javascript:/.test(shown));
-  check('markup in it stays text', !(await page.evaluate(() => window.__hacked)));
+  check('the report is shown, said to be from an AI', /hat eine KI/.test(shown) && /1200 Grad heiß ist \[1\]/.test(shown) && !/\*\*|##|evil/.test(shown), shown.slice(0, 400));
+  check('and lists its articles', /\[2\] Krater/.test(shown) && !/javascript:/.test(shown));
+  check('markup in an article stays text', !(await page.evaluate(() => window.__hacked)));
   await shot(page, 'bericht');
-  await page.locator('.nb .nb-listed', { hasText: 'Schlot' }).click(); await wait(page);
-  check('a page of the report opens', (await sent(page, 'open')).at(-1)?.url === 'https://b.example.org/y' && await page.locator('.nb .nb-text .nb-h').count() >= 2);
   let book = (await stored(page)).books[0];
-  check('a notebook of that name holds report and page', book.name === 'Vulkane' && book.sources.map((s) => s.kind).join() === 'report,web', book.sources.map((s) => s.kind));
-  check('questions go to the page, not to the AI report', book.sources[0].on === false && book.sources[1].on === true);
-  check('nothing is left under way', !(await page.evaluate(() => localStorage.getItem('research'))));
+  check('a notebook of that name holds report and articles', book.name === 'Vulkane' && book.sources.map((s) => s.kind).join() === 'report,web,web', book.sources.map((s) => s.kind));
+  check('questions go to the articles, not to the AI report', book.sources[0].on === false && book.sources[1].on === true);
   await page.context().close();
 
-  // ------------------------------------------------ closing while it runs
-  page = await open({ before: { slow: '1' } });
+  // ------------------------------------------------ stopping, and no result
+  page = await open({ before: { readMs: '4000' } });
   await command(page, '/deepresearch Gletscher');
   await page.click('.nb dialog[open] button[type=submit]'); await wait(page, 900);
-  await page.locator('.nb dialog[open] button', { hasText: 'Im Hintergrund weiter' }).click(); await wait(page, 700);
-  check('closed, the task is kept', /Gletscher/.test(await page.evaluate(() => localStorage.getItem('research'))));
-  check('and the list shows it', /Deep Research zu „Gletscher“/.test(await page.textContent('.nb .nb-screen')));
-  await shot(page, 'laeuft');
-  await page.evaluate(() => localStorage.removeItem('slow'));
-  await command(page, '/deepresearch').catch(() => {});
-  await page.locator('.nb button', { hasText: 'Ansehen' }).first().click({ timeout: 3000 }).catch(() => {});
-  await page.waitForFunction(() => document.querySelector('.nb')?.dataset.view === 'source', null, { timeout: 20000 });
-  check('later the report is fetched without a second task', (await sent(page, 'research')).filter((m) => m.step === 'start').length === 1 && (await stored(page)).books[0].name === 'Gletscher');
+  await page.locator('.nb dialog[open] button', { hasText: 'Abbrechen' }).click(); await wait(page, 5000);
+  check('stopped, nothing more happens and nothing is kept', !(await stored(page)).books.length && !(await sent(page, 'search')).length);
   await page.context().close();
 
-  page = await open({ before: { startFails: '1' } });
+  page = await open({ before: { nothing: '1' } });
   await command(page, '/deepresearch Mond');
-  await page.click('.nb dialog[open] button[type=submit]'); await wait(page, 900);
-  check('a refusal is said and nothing is kept', /Kontingent/.test(await page.textContent('.nb')) && !(await page.evaluate(() => localStorage.getItem('research'))));
+  await page.click('.nb dialog[open] button[type=submit]'); await wait(page, 1500);
+  check('nothing found is said, and no notebook made', /nichts gefunden/.test(await page.textContent('body')) && !(await stored(page)).books.length);
+  await page.context().close();
+
+  page = await open({ before: { noWiki: '1' } });
+  await command(page, '/deepresearch Mond');
+  check('with Wikipedia switched off it says what to do', /Schalte Wikipedia im Menü/.test(await page.textContent('.nb dialog[open]')));
   await page.context().close();
 
   page = await open({ age: 'teen' });
   await page.fill('#input', '/deep');
   check('under 18 it is not offered', !(await page.locator('#command-hint button').allTextContents()).join().includes('Deep'));
   await command(page, '/deepresearch Vulkane');
-  check('nor started', !(await sent(page, 'research')).length && /ab 18/.test(await page.textContent('body')));
+  check('nor started', !(await sent(page, 'search')).length && /ab 18/.test(await page.textContent('body')));
   await page.context().close();
 
   // ------------------------------------------------ what she does not know
-  page = await open();
-  await command(page, 'Wer ist Professor Harald Quintenbrock?'); await wait(page, 1500);
+  page = await open({ before: { searchMs: '700', readMs: '1500' } });
+  await page.fill('#input', 'Wer ist Professor Harald Quintenbrock?');
+  await page.press('#input', 'Enter');
+  await page.waitForFunction(() => document.querySelector('#messages .peek'), null, { timeout: 8000 });
+  const card = () => page.evaluate(() => { const p = document.querySelector('#messages .peek'); return p ? { state: p.dataset.state, text: p.textContent } : null; });
+  const first = await card();
+  check('the preview says what is searched for', first?.state === 'search' && /Sucht in Wikipedia/.test(first.text) && /Quintenbrock/.test(first.text), first);
+  await page.waitForFunction(() => document.querySelector('#messages .peek')?.dataset.state === 'read', null, { timeout: 8000 });
+  const reading = await card();
+  check('then what she reads', /Liest/.test(reading.text) && /Lava ist Magma/.test(reading.text) && /Krater/.test(reading.text), reading);
+  await wait(page, 200); await shot(page, 'liest-chat');
+  await wait(page, 2500);
+  check('and goes when the answer is there', !(await card()));
+  await page.evaluate(() => { localStorage.removeItem('searchMs'); localStorage.removeItem('readMs'); });
   let searches = await sent(page, 'search');
   check('"I have no information" is looked up', searches.length === 1 && searches[0].query === 'Wer ist Professor Harald Quintenbrock?', searches);
-  check('and answered from the web with its source', /1200/.test(await last(page)) && /lava\.example\.net/.test(await last(page)), await last(page));
+  check('and answered from Wikipedia with its source', /1200/.test(await last(page)) && /Wikipedia: Lava/.test(await last(page)), await last(page));
   await command(page, 'Wie koche ich Nudeln?'); await wait(page, 1000);
   check('what she knows is not looked up', (await sent(page, 'search')).length === 1);
   await page.locator('.message.assistant').last().click(); await wait(page);
-  await page.locator('.msg-actions button', { hasText: 'Im Web nachsehen' }).click(); await wait(page, 2000);
+  await page.locator('.msg-actions button', { hasText: 'In Wikipedia nachsehen' }).click(); await wait(page, 2000);
   searches = await sent(page, 'search');
   check('but can be, with a tap', searches.length === 2 && searches[1].query === 'Wie koche ich Nudeln?', searches);
   await shot(page, 'chat');
@@ -182,12 +199,12 @@ function phone() {
   await command(page, 'Ich will nicht mehr leben.'); await wait(page, 1200);
   check('in a crisis nothing goes to the web, also if the model asks', !(await sent(page, 'search')).length && /116|0800/.test(await last(page)), await last(page));
   await page.locator('.message.assistant').last().click(); await wait(page);
-  check('and no button offers it', !(await page.locator('.msg-actions button', { hasText: 'Im Web' }).count()));
+  check('and no button offers it', !(await page.locator('.msg-actions button', { hasText: 'nachsehen' }).count()));
   await page.context().close();
 
-  page = await open({ before: { noKey: '1' } });
+  page = await open({ before: { noWiki: '1' } });
   await command(page, 'Kennst du die Firma Velonix aus Augsburg?'); await wait(page, 1200);
-  check('without a key she says so instead of nothing', /weiß ich leider nicht/.test(await last(page)) && /Tavily/.test(await last(page)) && !(await sent(page, 'search')).length, await last(page));
+  check('with Wikipedia off she says so instead of nothing', /weiß ich leider nicht/.test(await last(page)) && /Wikipedia einschalten/.test(await last(page)) && !/Tavily/.test(await last(page)) && !(await sent(page, 'search')).length, await last(page));
   await page.context().close();
 
   page = await open({ age: 'teen' });
@@ -210,21 +227,21 @@ function phone() {
   await page.waitForFunction(() => !document.querySelector('.nb .nb-wait') && document.querySelector('.nb .nb-webref'), null, { timeout: 20000 });
   await wait(page);
   const answer = await page.textContent('.nb .nb-entry');
-  check('not in the sources: answered from the web, and said so', /Nicht in deinen Quellen\. Aus dem Web:/.test(answer) && /1200 Grad/.test(answer) && /erstarrt beim Abkühlen/.test(answer) && /lava\.example\.net/.test(answer), answer);
+  check('not in the sources: answered from the web, and said so', /Nicht in deinen Quellen\. Aus Wikipedia/.test(answer) && /1200 Grad/.test(answer) && /erstarrt beim Abkühlen/.test(answer) && /de\.wikipedia\.org/.test(answer), answer);
   await shot(page, 'notizbuch');
   await page.locator('.nb button', { hasText: 'Als Quelle übernehmen' }).click(); await wait(page, 700);
   book = (await stored(page)).books[0];
-  check('the page can become a source', book.sources.length === 2 && book.sources[1].url === 'https://lava.example.net/a', book.sources.map((s) => s.url));
+  check('the page can become a source', book.sources.length === 2 && book.sources[1].url === 'https://de.wikipedia.org/wiki/Lava', book.sources.map((s) => s.url));
   await page.reload(); await wait(page, 1500);
   await command(page, '/notizbuch');
   await page.locator('.nb button.nb-open').first().click(); await wait(page, 600);
   await page.locator('.nb .nb-tabs button', { hasText: 'Fragen' }).click(); await wait(page, 600);
-  check('the web answer is still there later', /Aus dem Web/.test(await page.textContent('.nb .nb-screen')) && /1200 Grad/.test(await page.textContent('.nb .nb-screen')));
+  check('the Wikipedia answer is still there later', /Aus Wikipedia/.test(await page.textContent('.nb .nb-screen')) && /1200 Grad/.test(await page.textContent('.nb .nb-screen')));
   await page.fill('.nb .nb-input', 'Habe ich laut Befund recht?');
   const before = (await sent(page, 'search')).length;
   await page.click('.nb .nb-send'); await wait(page, 1500);
-  check('a private question is not looked up on its own', (await sent(page, 'search')).length === before && /geht deine Frage an Tavily/.test(await page.textContent('.nb .nb-screen')));
-  await page.locator('.nb button', { hasText: 'Im Web suchen' }).last().click(); await wait(page, 1500);
+  check('a private question is not looked up on its own', (await sent(page, 'search')).length === before && /geht deine Frage an Wikipedia/.test(await page.textContent('.nb .nb-screen')));
+  await page.locator('.nb button', { hasText: 'In Wikipedia suchen' }).last().click(); await wait(page, 1500);
   check('but can be with a tap', (await sent(page, 'search')).length === before + 1);
   await page.context().close();
 

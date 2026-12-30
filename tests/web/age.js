@@ -41,7 +41,7 @@ const used = () => {
     persona: 'warm',
     friend: { on: true, daily: true, name: 'Mira', plans: [{ what: 'Prüfung', day: '2027-01-14', text: 'x', gender: 'f', kind: 'went' }] },
   }));
-  localStorage.setItem('test-keys', JSON.stringify({ tavily: true, elevenlabs: true, deepseek: true, openrouter: false, provider: 'gemma' }));
+  localStorage.setItem('test-keys', JSON.stringify({ wikipedia: true, elevenlabs: true, deepseek: true, openrouter: false, provider: 'gemma' }));
 };
 
 (async () => {
@@ -225,7 +225,7 @@ const used = () => {
     await t.scene();
     check('in a scene there is a field, no microphone, no photo', await t.seen('#composer') && !(await t.seen('#mic')) && !(await t.seen('#attach')) && !(await t.seen('#talk')));
     await page.fill('#input', '/');
-    check('only learning is offered for „/“', (await page.locator('#command-hint button').allTextContents()).join('|') === '/Lernen aus · Üben beenden', await page.locator('#command-hint button').allTextContents());
+    check('a child is offered nothing for „/“', !(await page.locator('#command-hint button').count()), await page.locator('#command-hint button').allTextContents());
     await t.command('/freund');
     check('/freund does nothing', await t.text('#persona-title') === 'Lernen' && (await t.text('#voice-note')).includes('nicht'), await t.text('#voice-note'));
     await t.say('I like music');
@@ -282,7 +282,7 @@ const used = () => {
     await t.menu(); await page.click('[data-tab=persona]'); await wait(300);
     check('no evening message in the settings', await t.seen('#friend-on') && !(await t.seen('#friend-daily')));
     await page.click('[data-tab=keys]'); await wait(300);
-    check('no online services there', !(await t.seen('#provider-list')) && !(await t.seen('#key-elevenlabs')) && !(await t.seen('#key-tavily')) && !(await t.seen('#key-deepseek')), await t.text('[data-panel=keys]'));
+    check('no online services there', !(await t.seen('#provider-list')) && !(await t.seen('#key-elevenlabs')) && !(await t.seen('#wikipedia')) && !(await t.seen('#key-deepseek')), await t.text('[data-panel=keys]'));
     await t.closeMenu();
 
     await t.emit({ type: 'shared', text: 'Geteilter Text', image: '' }); await wait(600);

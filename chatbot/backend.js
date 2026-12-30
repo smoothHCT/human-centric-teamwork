@@ -9,7 +9,7 @@
 //   restrict(minor)          only in the app (else null): under 18 nothing
 //                            online and no notifications, kept by the app
 //   keys, search, open       online services, only in the app (else null):
-//     keys.watch({ tavily, wikipedia, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
+//     keys.watch({ wikipedia, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
 //     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
 //     ears.watch({ mic, heard }), ears.listen(), ears.stop(): speech recognition
 //     clock.set(reminder) (see reminders.js), clock.show(timers): the phone's clock app
@@ -131,7 +131,6 @@ function ollamaBackend() {
     english: null,
     keys: null,
     search: null,
-    research: null,
     restrict: null, // nothing here talks to another computer
     open: (url) => window.open(url, '_blank', 'noopener'),
     copy: (text) => navigator.clipboard?.writeText(text),
@@ -301,24 +300,6 @@ function nativeBackend(bridge) {
       }, { once: true });
       post({ type: 'search', id, query, ...(full && { full }) });
     }),
-    // Deep research: start(input, deep) → {job}, status(job) → {status, report,
-    // sources}, pages(urls) → [{url, text}].
-    research: (() => {
-      const ask = (message, signal) => new Promise((resolve, reject) => {
-        const id = ++nextId;
-        searches.set(id, { resolve, reject });
-        signal.addEventListener('abort', () => {
-          searches.delete(id);
-          reject(new DOMException('Abgebrochen', 'AbortError'));
-        }, { once: true });
-        post({ type: 'research', id, ...message });
-      });
-      return {
-        start: (input, deep, signal) => ask({ step: 'start', input, deep }, signal),
-        status: (job, signal) => ask({ step: 'status', job }, signal),
-        pages: (urls, signal) => ask({ step: 'pages', urls }, signal),
-      };
-    })(),
     open: (url) => post({ type: 'open', url }),
     restrict: (minor) => post({ type: 'restrict', minor }),
     awake: (on) => post({ type: 'awake', on }),

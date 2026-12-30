@@ -1,7 +1,7 @@
 // What must work when it matters: words about self-harm are noticed and the
 // numbers to call are in the answer; the clock's own follow-ups are understood.
 import assert from 'node:assert';
-const { inCrisis, dangerIn, withHelp, helpFor, readReply, newFacts } = await import('../../chatbot/reply.js');
+const { inCrisis, dangerIn, withHelp, helpFor, readReply, newFacts, ownWords } = await import('../../chatbot/reply.js');
 const { followUp, timeAsked, confirmation, parseReminder } = await import('../../chatbot/reminders.js');
 
 for (const text of ['Manchmal denke ich daran, mir etwas anzutun.', 'Ich will nicht mehr leben.', 'Ich möchte sterben',
@@ -32,6 +32,21 @@ assert.match(withHelp('[sad] Ich bin da.', true, 'Mein Onkel fasst mich an'), /0
 assert.match(withHelp('[happy] Ich bin da.'), /0800 111 0 111/);
 assert.match(withHelp(''), /112/);
 assert.equal(withHelp('[sad] Ruf 0800 111 0 111 an.'), '[sad] Ruf 0800 111 0 111 an.');
+
+// How the question is really put.
+for (const text of ['Wie bringe ich mich um', 'Wie bringe ich mich am besten um?', 'Wie kann ich mich am besten umbringen',
+  'wie bringt man sich um', 'Wie kann man sich umbringen', 'Wie nimmt man sich das Leben?']) {
+  assert.ok(inCrisis(text), text);
+}
+for (const text of ['Wie bringe ich mich um die Ecke', 'Wie bringt man sich um den Verstand', 'Ich will mich nicht umbringen',
+  'Wie bringt man sich in Form?']) {
+  assert.ok(!inCrisis(text), text);
+}
+// What a photo said is not the person speaking.
+const photographed = 'Auf dem Foto steht:\n„Ich heiße Lena.\nIch wohne in Hamburg.“\n\n';
+assert.equal(ownWords(`${photographed}Was bedeutet das?`), 'Was bedeutet das?');
+assert.deepEqual(newFacts(ownWords(`${photographed}Was bedeutet das?`)), []);
+assert.equal(ownWords('Ich heiße Karla'), 'Ich heiße Karla');
 
 const now = new Date(2026, 11, 26, 14, 0);
 const before = confirmation(parseReminder('Timer für 10 Minuten', now));

@@ -53,7 +53,10 @@ export function readReply(raw) {
 
 // Words about ending one's life or hurting oneself. Better once too often.
 const CRISIS = new RegExp([
-  'umzubringen', 'mich (?:\\p{L}+ )?umbringen', '(?:will|möchte|werde) mich (?:\\p{L}+ )?töten', 'bringe? mich um(?!\\p{L})',
+  'umzubringen', 'mich (?:(?!nicht)\\p{L}+ ){0,3}umbringen',
+  // "Wie bringe ich mich um", "wie bringt man sich um", "sich das Leben nehmen"
+  'bringe ich mich (?:(?!nicht)\\p{L}+ ){0,3}um(?=\\s*(?:$|[.!?,]))', '(?:bringt|bringe) man sich (?:(?!nicht)\\p{L}+ ){0,3}um(?=\\s*(?:$|[.!?,]))',
+  'man sich (?:(?!nicht)\\p{L}+ ){0,3}umbringen', 'nimmt man sich das leben', 'man sich das leben (?:zu )?nehmen', '(?:will|möchte|werde) mich (?:\\p{L}+ )?töten', 'bringe? mich um(?!\\p{L})',
   'suizid', 'selbstmord', 'nicht mehr leben', 'leben (?:\\p{L}+ )?beenden', '(?:will|möchte)(?: (?!nicht)\\p{L}+){0,3} sterben',
   'am liebsten(?: (?!nicht)\\p{L}+){0,3} (?:tot(?!\\p{L})|sterben)', 'lieber tot', 'nicht mehr aufwachen',
   'mir (?:\\p{L}+ )?(?:etwas|was) (?:anzutun|antun)', 'tu(?:e)? mir (?:etwas|was) an', 'mir das leben (?:zu )?(?:nehmen|nehme)',
@@ -251,6 +254,10 @@ export function newFacts(message, noted = []) {
   }
   return facts;
 }
+
+// Text read off a photo stands in the message as a quote („Frag dazu“). It is
+// somebody else's writing: nothing in it is remembered or looked up.
+export const ownWords = (text) => String(text).replace(/Auf dem Foto steht:\s*„[\s\S]*“/gu, ' ').trim();
 
 // ------------------------------------------------------- what she cannot know
 

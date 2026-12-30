@@ -49,6 +49,7 @@ class PhoneTranslator(
                 val texts = json.getJSONArray("texts")
                 translations.translate(id, List(texts.length()) { texts.getString(it) }, json.optString("from"), json.getString("to"))
             }
+            "tr.scan" -> answer(id) { reader.scan(id, json.getString("image")) }
             "tr.read" -> answer(id) {
                 reader.read(id, json.getString("image"), json.optString("from"), json.getString("to"))
             }

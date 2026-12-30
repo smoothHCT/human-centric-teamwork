@@ -54,7 +54,7 @@ function phone() {
     window.__sent.push(m);
     if (m.type === 'status') {
       later({ type: 'status', state: window.__notReady ? 'loading' : 'ready', engine: 'gemma' });
-      later({ type: 'keys', tavily: !window.__noKey, elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' });
+      later({ type: 'keys', wikipedia: !window.__noKey, elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' });
     }
     if (m.type === 'search') {
       if (window.__searchFails) return later({ type: 'results', id: m.id, error: 'Suche: Der Schlüssel wurde abgelehnt.' });
@@ -169,9 +169,9 @@ function phone() {
 
   // ------------------------------------------------------------- the way in
   const page = await open();
-  await page.fill('#input', '/no');
-  check('the slash offers the notebooks', (await page.locator('#command-hint button').allTextContents()).join('|').includes('/Notizbuch'));
-  await page.fill('#input', '');
+  await page.click('#side-button'); await wait(page, 700);
+  check('the sidebar offers the notebooks', await page.isVisible('.side-root >> text=Notizbücher'));
+  await page.keyboard.press('Escape'); await wait(page, 700);
   await command(page, '/notizbuch');
   check('/notizbuch opens them', await page.isVisible('.nb') && await view(page) === 'books');
   check('the chat under it is out of reach', await page.evaluate(() => document.querySelector('main').inert));
@@ -600,8 +600,9 @@ function phone() {
   await add(talk, 'web'); await wait(talk);
   await talk.locator('dialog.nb-sheet input[aria-label=Thema]').fill('Vulkane');
   await talk.locator('dialog.nb-sheet button[type=submit]').click();
-  await talk.waitForFunction(() => /Suche 2 von 3/.test(document.querySelector('.nb dialog[open] .nb-step')?.textContent), null, { timeout: 30000 });
-  check('the bar shows which search runs', /Suche 2 von 3/.test(await talk.locator('dialog.nb-sheet[open] .nb-step').textContent()) && await talk.locator('dialog.nb-sheet[open] progress').getAttribute('value') === '1');
+  await talk.waitForFunction(() => document.querySelector('.nb dialog[open] .peek')?.textContent.includes('2 von 3'), null, { timeout: 30000 });
+  const live = await talk.locator('dialog.nb-sheet[open] .peek').textContent();
+  check('the preview shows which search runs, and for what', live.includes('2 von 3') && live.includes('Vulkane Aufbau'), live);
   await shot(talk, 'web-suche');
   await button(talk, 'Abbrechen').click(); await wait(talk, 1500);
   check('cancelled: no proposals, no source', await talk.locator('.nb dialog[open]').count() === 0 && (await stored(talk)).books[0].sources.length === 3);
@@ -666,13 +667,13 @@ function phone() {
   check('a locked PDF is said kindly', /Passwort/.test(await nb(talk, '.tr-notice').textContent()));
   await shot(talk, 'quellen-voll');
 
-  // Without a key; and under 18 there is no web.
+  // With Wikipedia switched off; and under 18 there is no web.
   await talk.context().close();
   const keyless = await open({ before: () => { window.__noKey = true; } });
   await command(keyless, '/notizbuch');
   await create(keyless, 'K');
   await nb(keyless, '[data-add=web]').click(); await wait(keyless);
-  check('without a key: where to enter it', /Menü/.test(await keyless.locator('dialog.nb-sheet[open]').textContent()) && await keyless.locator('dialog.nb-sheet[open] input').count() === 0);
+  check('with Wikipedia off: where to switch it on', /Menü/.test(await keyless.locator('dialog.nb-sheet[open]').textContent()) && await keyless.locator('dialog.nb-sheet[open] input').count() === 0);
   const young = await open({ age: 'teen', width: 360, height: 640 });
   await command(young, '/notizbuch');
   await create(young, 'Jung');
