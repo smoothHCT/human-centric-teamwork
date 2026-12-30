@@ -83,11 +83,12 @@ wird.
 - **`/deepresearch Thema`:** Das gewählte Modell plant Suchbegriffe und liest
   mindestens 20 (sehr gründlich 30) Artikel **ganz**, in Teilen, die in sein
   Gedächtnis passen. Aus den Notizen schreibt es den Bericht Abschnitt für
-  Abschnitt, mindestens 500 Wörter (reicht das Geschriebene nicht, folgen die
+  Abschnitt, oben „Das Wichtigste in Kürze“, mindestens 500 Wörter (reicht das Geschriebene nicht, folgen die
   notierten Fakten mit Quellennummer). Bericht und die Anfänge der Artikel
   werden ein Notizbuch. Kostenlos; mit dem Modell auf dem Handy kann das eine
   Stunde oder länger dauern. Der Bildschirm bleibt an, „Jetzt Bericht
-  schreiben“ kürzt ab. Der Bericht kann Fehler enthalten.
+  schreiben“ kürzt ab. Abbrechen und „Zurück“ fragen erst nach. Der Bericht
+  kann Fehler enthalten.
 
 ## Online-Dienste (freiwillig)
 

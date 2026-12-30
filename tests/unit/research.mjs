@@ -67,5 +67,8 @@ check('but a model that is gone ends it', stopped instanceof Error && stopped.me
 let asked = 0;
 done = await run({ enough: () => asked++ > 40 });
 check('„enough“ stops reading and writes', done.read > 0 && done.read < 20 && done.report.length > 80, done.read);
+// Stopped between two articles: none counts that was not read.
+const opened = done.asked.filter((each) => /Du liest einen Teil/.test(each.system)).map((each) => each.text.match(/ARTIKEL „(.+?)“/)[1]);
+check('only articles read count, and a part is said to be one', done.read === new Set(opened).size && typeof done.partly === 'boolean', [done.read, new Set(opened).size]);
 
 if (failed) { console.log(`${failed} FAILED`); process.exit(1); }

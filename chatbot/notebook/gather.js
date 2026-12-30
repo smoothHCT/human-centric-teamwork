@@ -215,14 +215,34 @@ export function createGather(ctx) {
   }
 
   // A search or a research with the live preview of what is being read.
-  function watching(title, note, ...more) {
+  // With `careful`, leaving has to be said twice: hours of reading would be gone.
+  function watching(title, note, { more = [], careful = false } = {}) {
     const control = new AbortController();
     const peek = createPeek();
-    const el = ctx.sheet(title, (body, close) => {
-      body.append(peek.el, ...(note ? [h('p', { class: 'nb-hint' }, note)] : []), ...more, action('Abbrechen', close));
+    let sure = 0;
+    const quit = action('Abbrechen', () => leave());
+    const leave = () => {
+      if (!careful || sure) return el.close();
+      quit.textContent = 'Wirklich abbrechen? Dann ist alles weg.';
+      quit.scrollIntoView({ block: 'nearest' });
+      sure = setTimeout(() => {
+        sure = 0;
+        quit.textContent = 'Abbrechen';
+      }, 5000);
+      return undefined;
+    };
+    const el = ctx.sheet(title, (body) => {
+      body.append(peek.el, ...(note ? [h('p', { class: 'nb-hint' }, note)] : []), ...more, quit);
       body.tabIndex = -1;
       body.autofocus = true;
     }, { onclose: () => control.abort(), keep: true });
+    if (careful) {
+      el.holdBack = leave; // Android's back button asks here (see app.js)
+      el.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        leave();
+      });
+    }
     return { signal: control.signal, peek, close: () => el.close() };
   }
 
@@ -296,7 +316,7 @@ export function createGather(ctx) {
         return runResearch(bookId, value, deep);
       },
       h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
-      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia und liest jeden Artikel ganz, Stück für Stück: gründlich 20 Artikel, sehr gründlich 30. Dann schreibt sie einen langen Bericht mit mindestens 500 Wörtern. Auf dem Handy kann das eine Stunde oder länger dauern. Lass die App offen und das Handy am Strom; du kannst jederzeit früher schreiben lassen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
+      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia und liest jeden Artikel ganz, Stück für Stück: gründlich 20 Artikel, sehr gründlich 30. Dann schreibt sie einen langen Bericht von mindestens 500 Wörtern. Findet sich wenig oder kürzt du ab, sind es weniger Artikel und Wörter. Auf dem Handy kann das eine Stunde oder länger dauern. Lass die App offen und das Handy am Strom; du kannst jederzeit früher schreiben lassen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
       form.querySelector('[type=submit]').textContent = 'Recherche starten';
       form.querySelector('input').value = topic.slice(0, 100);
       body.append(form);
@@ -313,7 +333,7 @@ export function createGather(ctx) {
       write.textContent = 'Sie schreibt gleich …';
     });
     write.hidden = true; // nothing to write from yet
-    const view = watching('Deep Research', 'Lass die App offen. Wenn du abbrichst, ist die Recherche weg.', write);
+    const view = watching('Deep Research', 'Lass die App offen. Wenn du abbrichst, ist die Recherche weg.', { more: [write], careful: true });
     const { peek, signal } = view;
     const began = performance.now();
     let done = 0; // articles read, in parts of one
@@ -376,7 +396,7 @@ export function createGather(ctx) {
   }
 
   // The report and the articles it was written from become sources.
-  function keep(given, topic, { report, articles, read: count }) {
+  function keep(given, topic, { report, articles, read: count, partly }) {
     const store = ctx.store();
     let bookId = given && store.book(given) ? given : null;
     if (!bookId) {
@@ -384,7 +404,7 @@ export function createGather(ctx) {
       if (!made.ok) return ctx.notice(made.error);
       bookId = made.id;
     }
-    const written = store.addSource(bookId, { title: `KI-Bericht: ${topic}`, kind: 'report', text: reportSource(report, articles, MAX.text, count) });
+    const written = store.addSource(bookId, { title: `KI-Bericht: ${topic}`, kind: 'report', text: reportSource(report, articles, MAX.text, count, partly) });
     if (!written.ok) return ctx.notice(written.error);
     let read = 0;
     for (const each of articles) {

@@ -867,7 +867,7 @@ function addSources(bubble, results) {
     list.append(link);
   }
   if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: 'In Wikipedia nachgeschlagen (CC BY-SA 4.0). Antwort von der KI, bitte im Artikel prüfen.' }));
-  const deeper = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Ganz genau nachforschen: 20 Artikel lesen' });
+  const deeper = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Ganz genau nachforschen (20 Artikel, dauert lange)' });
   deeper.addEventListener('click', () => {
     const question = questionBefore(bubble);
     if (question && !controller && !inDanger() && !neverSearched(question)) notebooks.research((factTopic(question) || question).slice(0, 100));
@@ -878,7 +878,8 @@ function addSources(bubble, results) {
 
 // What was asked before an answer.
 const questionBefore = (bubble) => [...messagesEl.querySelectorAll('.message.user:not(.lesson)')]
-  .filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
+  .filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said
+  ?.replace(/^Schlag in Wikipedia nach:\s*/i, '');
 
 const online = () => may().online && keys.provider !== 'gemma';
 // Looking something up means Wikipedia, for adults.
@@ -1820,7 +1821,9 @@ const notebooks = createNotebooks({
 // Android's back button asks here first (see MainActivity).
 window.appBack = () => {
   if (scan.back() || sidebar.back()) return true; // they lie on top
-  if (document.querySelector('dialog[open]')) return false; // sheets close first
+  const sheet = [...document.querySelectorAll('dialog[open]')].pop();
+  if (sheet?.holdBack) return sheet.holdBack() || true; // a long research asks first
+  if (sheet) return false; // sheets close first
   return translator.back() || notebooks.back() || lesson.back();
 };
 

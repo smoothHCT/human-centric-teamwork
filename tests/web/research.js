@@ -175,10 +175,16 @@ function phone() {
   await page.context().close();
 
   // ------------------------------------------------ stopping, and no result
-  page = await open({ before: { readMs: '4000' } });
+  page = await open({ before: { readMs: '15000' } });
   await command(page, '/deepresearch Gletscher');
   await page.click('.nb dialog[open] button[type=submit]'); await wait(page, 900);
-  await page.locator('.nb dialog[open] button', { hasText: 'Abbrechen' }).click(); await wait(page, 5000);
+  const running = () => page.locator('.nb dialog[open] .peek').count();
+  check('back does not throw a research away', await page.evaluate(() => window.appBack()) && await running() === 1);
+  check('it asks first', /Wirklich abbrechen/.test(await page.textContent('.nb dialog[open]')));
+  await wait(page, 5500);
+  await page.locator('.nb dialog[open] button', { hasText: 'Abbrechen' }).click(); await wait(page, 300);
+  check('one tap only asks', await running() === 1);
+  await page.locator('.nb dialog[open] button', { hasText: 'Wirklich abbrechen' }).click(); await wait(page, 5000);
   check('stopped, nothing more happens and nothing is kept', !(await stored(page)).books.length && !(await sent(page, 'search')).length);
   await page.context().close();
 
@@ -224,6 +230,11 @@ function phone() {
   await page.locator('.msg-actions button', { hasText: 'In Wikipedia nachsehen' }).click(); await wait(page, 2000);
   searches = await sent(page, 'search');
   check('but can be, with a tap', searches.length === 2 && searches[1].query === 'Wie koche ich Nudeln?', searches);
+  await page.locator('.sources.deeper button').last().click(); await wait(page, 800);
+  const topic = await page.locator('.nb dialog[open] input').inputValue();
+  check('from there the research starts with the question itself', /Nudeln/.test(topic) && !/Schlag in/.test(topic), topic);
+  await page.evaluate(() => window.appBack() || document.querySelector('.nb dialog[open]').close()); await wait(page, 600);
+  await page.evaluate(() => window.appBack()); await wait(page, 600);
   await shot(page, 'chat');
   await page.context().close();
 
