@@ -1,0 +1,8 @@
+# Nur für den Dienst daneben: SearXNG selbst ist von außen nicht erreichbar.
+use_default_settings: true
+server:
+  limiter: false
+search:
+  formats:
+    - html
+    - json

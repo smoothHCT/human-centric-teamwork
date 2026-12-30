@@ -1,0 +1,29 @@
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    volumes:
+      - ./searxng:/etc/searxng
+    environment:
+      - SEARXNG_SECRET=${SEARXNG_SECRET:?SEARXNG_SECRET fehlt in .env}
+    restart: unless-stopped
+
+  suchdienst:
+    build: .
+    depends_on: [searxng]
+    ports:
+      - "127.0.0.1:8080:8080"  # nach außen nur über HTTPS davor, siehe README
+    environment:
+      - SD_KEYS=${SD_KEYS:?SD_KEYS fehlt in .env}
+      - SD_QUOTA=${SD_QUOTA:-200}
+      - SD_BACKEND=${SD_BACKEND:-searxng}
+      - SEARXNG_URL=http://searxng:8080
+      - BRAVE_KEY=${BRAVE_KEY:-}
+      - LLM_URL=${LLM_URL:-}
+      - LLM_KEY=${LLM_KEY:-}
+      - LLM_MODEL=${LLM_MODEL:-}
+    volumes:
+      - quota:/data
+    restart: unless-stopped
+
+volumes:
+  quota:

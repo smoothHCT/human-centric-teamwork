@@ -30,6 +30,12 @@ Ziel: eine App zum Veröffentlichen, die nützt statt süchtig zu machen.
 Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
 Weiß das Modell eine Sachfrage nicht, wird sie im Web gesucht.
 
+## Eigener Suchdienst (`such-dienst/`)
+
+Getrennt von der App: antwortet wie Tavily (Suche, Seitentext, Recherche), mit SearXNG oder
+Brave. Erste Version; Stand und offene Punkte stehen in `such-dienst/README.md`. Die App
+nutzt ihn noch nicht, und er läuft noch auf keinem Server.
+
 ## Altersregeln (`chatbot/age.js`)
 
 Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
