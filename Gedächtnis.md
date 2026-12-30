@@ -1,6 +1,7 @@
 # Gedächtnis: die Chat-App
 
 Stand: Version **19.0** (versionCode 60). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
 ## Worum es geht
