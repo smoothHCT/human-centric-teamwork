@@ -243,7 +243,11 @@
           </p>
         </div>
         <div class="online">
-          <label for="key-tavily">Tavily-Schlüssel (Websuche)</label>
+          <label class="switch-row">In Wikipedia nachschlagen <input id="wikipedia" type="checkbox" role="switch"></label>
+          <p class="note">Kostenlos und ohne Schlüssel. Weiß sie etwas nicht, gehen die Suchwörter an Wikipedia, mit Tavily-Schlüssel erst, wenn dessen Guthaben leer ist.</p>
+        </div>
+        <div class="online">
+          <label for="key-tavily">Tavily-Schlüssel (Suche im ganzen Web)</label>
           <input id="key-tavily" type="password" autocomplete="off" spellcheck="false">
           <p class="row">
             <button type="button" class="link" data-url="https://app.tavily.com">Schlüssel holen</button>
@@ -251,7 +255,7 @@
           </p>
         </div>
         <p class="note under-18">Chat und Fotos bleiben auf dem Handy. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
-        <p class="note online">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. Setzt du dort einen früheren Chat fort, geht sein Verlauf mit. ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen. Weiß sie eine Sachfrage nicht, schickt sie die Frage an Tavily (1 Punkt); Persönliches nicht. Anbieter kostenloser OpenRouter-Modelle dürfen Nachrichten speichern und nutzen. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
+        <p class="note online">Mit Gemma bleiben Chat und Fotos auf dem Handy. Mit DeepSeek oder OpenRouter gehen Nachrichten, Fotos und das Gemerkte dorthin; DeepSeek speichert in China, OpenRouter reicht sie an den Anbieter des Modells weiter. Setzt du dort einen früheren Chat fort, geht sein Verlauf mit. ElevenLabs bekommt die Antworten zum Vorlesen, Tavily die Suchanfragen. Weiß sie eine Sachfrage nicht, schlägt sie nach: mit Tavily-Schlüssel dort (1 Punkt), sonst bei Wikipedia, die dabei die Suchwörter und wie jede Website deine IP-Adresse sieht; Persönliches nicht. Ist das Tavily-Guthaben aufgebraucht, nimmt sie Wikipedia. Anbieter kostenloser OpenRouter-Modelle dürfen Nachrichten speichern und nutzen. Beim Sprechen bleibt der Ton nur auf dem Handy, wenn im Feld „auf dem Handy“ steht; sonst geht er an die Spracherkennung des Handys, meist Google.</p>
         <div class="actions online"><button type="submit" class="primary">Speichern</button></div>
       </form>
     </section>

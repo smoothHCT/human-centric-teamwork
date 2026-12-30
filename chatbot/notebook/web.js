@@ -55,6 +55,9 @@ export function webAddress(value) {
 
 export const hostOf = (url) => (webAddress(url) ? new URL(url).hostname.replace(/^www\./, '') : '');
 
+// Wikipedia is looked up without a key; its text has a licence of its own.
+export const fromWikipedia = (url) => /(^|\.)wikipedia\.org$/.test(hostOf(url));
+
 /** A search result as a proposed source, or null if it has no address or text. */
 export function proposal(result, max = PAGE) {
   const url = webAddress(result?.url);

@@ -9,7 +9,7 @@
 //   restrict(minor)          only in the app (else null): under 18 nothing
 //                            online and no notifications, kept by the app
 //   keys, search, open       online services, only in the app (else null):
-//     keys.watch({ tavily, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
+//     keys.watch({ tavily, wikipedia, elevenlabs, deepseek, openrouter, provider, openrouterModel }),
 //     keys.save(any of these; a key as text, provider: 'gemma' | 'deepseek' | 'openrouter')
 //     ears.watch({ mic, heard }), ears.listen(), ears.stop(): speech recognition
 //     clock.set(reminder) (see reminders.js), clock.show(timers): the phone's clock app

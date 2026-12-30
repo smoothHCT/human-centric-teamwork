@@ -78,7 +78,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await clear(); await ask('Wie koche ich Nudeln?');
   check('a stray tag later in an answer is dropped', (await sent('search')).length === 0 && (await lastReply()) === 'Ganz einfach: in Salzwasser kochen.', await lastReply());
   await clear(); await ask('Fehlersuche bitte');
-  check('search errors are shown', (await page.locator('.message.error').last().innerText()).includes('Invalid API key'));
+  check('a failed search is said in her answer, with the reason', /nicht nachschlagen\..*Invalid API key/.test(await lastReply()), await lastReply());
 
   await page.click('#reset');
   await page.setInputFiles('#file', __dirname + '/../out/scene.jpg'); await page.waitForTimeout(500);

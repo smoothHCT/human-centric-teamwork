@@ -7,7 +7,7 @@ import { helpFor, inCrisis, keptHere, lookupQuery, neverSearched } from '../repl
 import { pending } from '../research/research.js';
 import { createNet } from './graph-ui.js';
 import { createGather } from './gather.js';
-import { hostOf, proposal } from './web.js';
+import { fromWikipedia, hostOf, proposal } from './web.js';
 import { sentences } from './text.js';
 import { createStore, MAX, newId, tidyText } from './store.js';
 import { pick } from './search.js';
@@ -269,7 +269,7 @@ export function createNotebooks(app) {
   function privacy() {
     if (app.online()) return 'Gespeichert nur hier. Fragen gehen an dein Online-Modell.';
     const web = app.web();
-    return `Deine Quellen bleiben auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.${web.allowed && web.key && web.possible ? ' Findet sie dort nichts, geht die Frage an die Websuche.' : ''}`;
+    return `Deine Quellen bleiben auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.${web.allowed && web.possible && (web.key || web.wiki) ? ` Findet sie dort nichts, geht die Frage an ${web.key ? 'die Websuche' : 'Wikipedia'}.` : ''}`;
   }
 
   const bookMenu = (book) => () => menu(book.name, [
@@ -325,7 +325,7 @@ export function createNotebooks(app) {
         app.bridge.available && way('photo', null, 'cam', 'Buchfoto', () => choose(bookId, 'photo')),
         way('file', null, 'file', app.bridge.available ? 'Datei, PDF' : 'Datei', () => choose(bookId, 'file'))),
       way('learn', 'nb-wide', 'cap', 'Aus /Lernen zusammenstellen', () => gather.learnSheet(bookId)),
-      app.web().allowed && way('web', 'nb-wide', 'search', 'Quellen im Web suchen und zusammenführen', () => gather.webSheet(bookId)),
+      app.web().allowed && way('web', 'nb-wide', 'search', `Quellen ${wikiAlone() ? 'in Wikipedia' : 'im Web'} suchen und zusammenführen`, () => gather.webSheet(bookId)),
     ].filter(Boolean);
   }
 
@@ -567,7 +567,7 @@ export function createNotebooks(app) {
   // A web page names its address and the day it was read.
   // Under 18 it is text only: links lead out of the app, as in the chat.
   const origin = (source) => {
-    const label = `${hostOf(source.url)} · abgerufen am ${day(source.fetched)}`;
+    const label = `${hostOf(source.url)} · abgerufen am ${day(source.fetched)}${fromWikipedia(source.url) ? ' · CC BY-SA 4.0' : ''}`;
     return app.group() === 'adult' ? action(label, () => app.open(source.url), 'nb-link nb-origin', { title: source.url })
       : h('p', { class: 'nb-hint nb-origin' }, label);
   };
@@ -586,7 +586,7 @@ export function createNotebooks(app) {
           ask(book.id, entry.q, true);
         }, 'nb-link')));
     } else if (entry.state === 'busy') {
-      out.append(said(h('p', { class: 'nb-wait' }, entry.looking ? 'Das steht nicht in deinen Quellen. Ich suche im Web …' : 'Ich suche in deinen Quellen …'),
+      out.append(said(h('p', { class: 'nb-wait' }, entry.looking ? `Das steht nicht in deinen Quellen. ${wikiAlone() ? 'Ich schaue in Wikipedia nach' : 'Ich suche im Web'} …` : 'Ich suche in deinen Quellen …'),
         chips(action('Abbrechen', stopAsking, 'nb-pill'))));
     } else if (entry.state === 'done') {
       const cards = passageCards(book, entry.refs);
@@ -601,7 +601,7 @@ export function createNotebooks(app) {
         const page = entry.pages?.find((each) => each.url === ref.url);
         const have = book.sources.some((each) => each.url === ref.url);
         return h('div', { class: 'tr-card nb-webref' },
-          i === 0 && h('p', { class: 'nb-hint' }, 'Nicht in deinen Quellen. Aus dem Web:'),
+          i === 0 && h('p', { class: 'nb-hint' }, entry.refs.every((each) => fromWikipedia(each.url)) ? 'Nicht in deinen Quellen. Aus Wikipedia (CC BY-SA 4.0):' : 'Nicht in deinen Quellen. Aus dem Web:'),
           h('p', {}, ref.sentence),
           action(hostOf(ref.url), () => app.open(ref.url), 'nb-link', { title: ref.url }),
           page && !have && action('Als Quelle übernehmen', () => {
@@ -618,8 +618,8 @@ export function createNotebooks(app) {
       // The model can miss it, so this does not claim that it is not there.
       out.append(said(h('p', { class: 'nb-say' }, 'Ich habe dazu in deinen Quellen nichts gefunden.'),
         entry.problem && h('p', { class: 'nb-hint' }, entry.problem),
-        webReady() && !neverSearched(entry.q) && !entry.problem && h('p', { class: 'nb-hint' }, 'Bei „Im Web suchen“ geht deine Frage an Tavily.'),
-        chips(webReady() && !neverSearched(entry.q) && !entry.problem && action('Im Web suchen', () => lookNow(book.id, chatOf(book.id), entry), 'nb-pill'),
+        webReady() && !neverSearched(entry.q) && !entry.problem && h('p', { class: 'nb-hint' }, `Bei „${searchLabel()}“ geht deine Frage an ${app.web().key ? 'Tavily' : 'Wikipedia'}.`),
+        chips(webReady() && !neverSearched(entry.q) && !entry.problem && action(searchLabel(), () => lookNow(book.id, chatOf(book.id), entry), 'nb-pill'),
           action('Quelle hinzufügen', () => toAdd(book.id), 'nb-pill'),
           action('Anders fragen', () => {
             drafts.set(book.id, entry.q);
@@ -730,8 +730,11 @@ export function createNotebooks(app) {
   // What is about the person or their own people waits for their tap.
   const webReady = () => {
     const web = app.web();
-    return web.allowed && web.possible && web.key;
+    return web.allowed && web.possible && (web.key || web.wiki);
   };
+  // Without a key it is Wikipedia alone, and is called that.
+  const wikiAlone = () => !app.web().key && app.web().wiki;
+  const searchLabel = () => (wikiAlone() ? 'In Wikipedia suchen' : 'Im Web suchen');
 
   async function fromWeb(entry, q, before, control, asked = false) {
     if (!webReady() || neverSearched(q) || (!asked && keptHere(q))) return false;
@@ -784,7 +787,7 @@ export function createNotebooks(app) {
     if (running?.control !== control) return undefined;
     running = null;
     if (found) done(store.saveTurn(bookId, chatId, { ...entry, refs: entry.refs.map(({ url, title, sentence }) => ({ url, title, sentence })) }));
-    else entry.problem ??= 'Auch im Web habe ich nichts Passendes gefunden.';
+    else entry.problem ??= `Auch ${wikiAlone() ? 'in Wikipedia' : 'im Web'} habe ich nichts Passendes gefunden.`;
     if (onAsk(bookId)) {
       render();
       showNewest();

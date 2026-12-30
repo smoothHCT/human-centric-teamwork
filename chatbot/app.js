@@ -4,7 +4,8 @@ import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
 import { createNotebooks } from './notebook/ui.js';
-import { readReply, unknownQuery, announces, neverSearched, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
+import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched, newFacts, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
+import { fromWikipedia } from './notebook/web.js';
 import { askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { COMMON, SERIOUS, findPersona } from './personas.js';
@@ -74,7 +75,22 @@ Frage: Wie koche ich Reis? Antwort: [happy] Ganz einfach: Reis waschen, mit der 
 Frage: Wie heißt die Hauptstadt von Spanien? Antwort: [neutral] Das ist Madrid.
 Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.`;
 
-// Without a search key she would otherwise promise to look things up.
+// Without a key she can still look things up in Wikipedia, but nothing that
+// changes by the day.
+const WIKI_RULES = `
+Du kannst in Wikipedia nachschlagen. Tu das, wenn du eine Person, Firma, einen Ort, ein Fachwort oder ein Ereignis \
+nicht kennst oder dir nicht sicher bist: rate nicht, sondern schlag nach. \
+Dann besteht deine ganze Antwort nur aus [suche] und dem Namen oder Begriff.
+Alles andere beantwortest du selbst, ohne [suche]: Gespräche, Gefühle, Allgemeinwissen, Rechnen, Rezepte, Witze, Geschichten.
+Wetter, Nachrichten, Preise und Öffnungszeiten stehen nicht in Wikipedia: Sag dann ehrlich, dass du das nicht nachschauen kannst.
+Beispiele:
+Frage: Wer ist Jonas Feldkamp? Antwort: [suche] Jonas Feldkamp
+Frage: Was weißt du über Unterwiesental? Antwort: [suche] Unterwiesental
+Frage: Wie koche ich Reis? Antwort: [happy] Ganz einfach: Reis waschen, mit der doppelten Menge Salzwasser aufkochen und zugedeckt quellen lassen.
+Frage: Wie heißt die Hauptstadt von Spanien? Antwort: [neutral] Das ist Madrid.
+Frage: Erzähl mir was Lustiges. Antwort: [happy] Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.`;
+
+// Without a search she would otherwise promise to look things up.
 const OFFLINE_RULE = `
 Du hast kein Internet und kannst nichts nachschauen. Wetter, Nachrichten, Sportergebnisse, Preise, Kurse und \
 Öffnungszeiten kennst du deshalb nicht: Dann sag ehrlich, dass du kein Internet hast, und erfinde nichts.`;
@@ -498,7 +514,7 @@ let ready = false;
 let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
-let keys = { tavily: false, elevenlabs: false, provider: 'gemma' };
+let keys = { tavily: false, wikipedia: false, elevenlabs: false, provider: 'gemma' };
 let photo = null; // { url, base64 } chosen for the next message
 let lastPhoto = null; // { question, photo } of the latest one sent
 let persona = findPersona(memory.persona(), memory.ownPersonas());
@@ -804,7 +820,7 @@ function showActions(bubble) {
   // She may be sure of something that is wrong: looking it up is one tap away.
   const asked = !mine && [...messagesEl.querySelectorAll('.message.user:not(.lesson)')]
     .filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
-  if (asked && searching() && !inDanger() && !neverSearched(asked)) row.append(button('Im Web nachsehen', () => { closeActions(); lookUp(bubble); }));
+  if (asked && searching() && !inDanger() && !neverSearched(asked)) row.append(button(wikiOnly() ? 'In Wikipedia nachsehen' : 'Im Web nachsehen', () => { closeActions(); lookUp(bubble); }));
   bubble.after(row);
   actions = row;
   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -819,9 +835,11 @@ messagesEl.addEventListener('click', (event) => {
   else closeActions();
 });
 
+const allWikipedia = (results) => results.length > 0 && results.every((each) => fromWikipedia(each.url));
+
 function searchPrompt(results) {
   const list = results.map((r, i) => `${i + 1}. ${r.title}: ${r.content}`).join('\n');
-  return `Suchergebnisse aus dem Internet:\n${list || '(nichts gefunden)'}\n\n`
+  return `${allWikipedia(results) ? 'Auszüge aus Wikipedia' : 'Suchergebnisse aus dem Internet'}:\n${list || '(nichts gefunden)'}\n\n`
     + 'Beantworte jetzt meine Frage mit diesen Ergebnissen, kurz, ohne Links und ohne [suche]. '
     + 'Wenn sie nicht passen, sag das ehrlich.';
 }
@@ -842,7 +860,7 @@ function addNote(bubble, fact, forget = () => memory.forget(fact)) {
 function cannotLookUp() {
   if (may().minor) return 'Das weiß ich leider nicht. Frag am besten jemanden, der sich damit auskennt, oder schau in einem Lexikon nach.';
   if (!backend.search) return 'Das weiß ich leider nicht.';
-  return 'Das weiß ich leider nicht. Mit deinem Tavily-Schlüssel (Menü, „Stimme und Suche im Internet“) kann ich im Internet nachsehen.';
+  return 'Das weiß ich leider nicht. Im Menü unter „Stimme und Suche im Internet“ kannst du das Nachschlagen in Wikipedia einschalten oder einen Tavily-Schlüssel eintragen.';
 }
 
 // Looks the question before an answer up on the web, on request.
@@ -850,28 +868,30 @@ function lookUp(bubble) {
   const users = [...messagesEl.querySelectorAll('.message.user:not(.lesson)')];
   const question = users.filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
   if (!question || controller || !ready || inDanger() || neverSearched(question)) return;
-  send(`Such im Internet: ${question}`, null, null, question);
+  send(`${wikiOnly() ? 'Schlag in Wikipedia nach' : 'Such im Internet'}: ${question}`, null, null, question);
 }
 
 function addSources(bubble, results) {
   if (!may().online) return; // the links would lead out onto the web
   const list = Object.assign(document.createElement('div'), { className: 'sources' });
+  const wiki = allWikipedia(results.slice(0, 3));
   for (const { title, url } of results.slice(0, 3)) {
     if (!/^https?:\/\/[^/?#\s]/i.test(url)) continue; // ("https://" alone is no address)
     const link = Object.assign(document.createElement('button'), {
       type: 'button',
-      textContent: new URL(url).hostname.replace(/^www\./, ''),
+      textContent: wiki ? `Wikipedia: ${title}` : new URL(url).hostname.replace(/^www\./, ''),
       title,
     });
     link.addEventListener('click', () => backend.open(url));
     list.append(link);
   }
-  if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: 'Aus dem Web, von einer KI zusammengefasst. Bitte prüfen.' }));
+  if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: wiki ? 'In Wikipedia nachgeschlagen (CC BY-SA 4.0). Antwort von der KI, bitte im Artikel prüfen.' : 'Aus dem Web, von einer KI zusammengefasst. Bitte prüfen.' }));
   bubble.append(list);
 }
 
 const online = () => may().online && keys.provider !== 'gemma';
-const searching = () => may().online && Boolean(backend.search && keys.tavily);
+const searching = () => may().online && Boolean(backend.search && (keys.tavily || keys.wikipedia));
+const wikiOnly = () => searching() && !keys.tavily;
 const limits = () => LIMITS[online() ? 'online' : 'gemma'];
 
 // The small model on the phone often overlooks what the rules say about the
@@ -950,7 +970,7 @@ function systemPrompt() {
   const clock = backend.clock
     ? '\nWecker und Timer stellt nur die App, wenn jemand schreibt wie „Erinnere mich in 10 Minuten an die Pizza“. Behaupte nie, selbst einen gestellt zu haben.'
     : '';
-  return `${systemRules(character, who)}${clock}${searching() ? SEARCH_RULES : OFFLINE_RULE}${asFriend}${may().minor ? YOUTH_RULES : ''}\nHeute ist ${today}.${known}`;
+  return `${systemRules(character, who)}${clock}${!searching() ? OFFLINE_RULE : wikiOnly() ? WIKI_RULES : SEARCH_RULES}${asFriend}${may().minor ? YOUTH_RULES : ''}\nHeute ist ${today}.${known}`;
 }
 
 // The most recent messages that still fit, always starting with a question.
@@ -1084,14 +1104,40 @@ async function send(text, attached = null, replaced = null, lookup = '') {
     }
     // (An answer that only says she does not know stands as it is.)
     if (query && !searching() && looked && (!said || announces(text, said))) raw = `[neutral] ${cannotLookUp()}`;
+    // What is about the person or their own people is not sent to Wikipedia on
+    // the model's word alone: only when they ask for it with a tap.
+    if (query && wikiOnly() && !lookup && (keptHere(text) || keptHere(query))) {
+      query = '';
+      if (!said || announces(text, said)) raw = '[neutral] Das ist persönlich, das schlage ich nicht von selbst nach.';
+    }
+    // Today's weather or a price would only find an article that says nothing about it.
+    if (query && wikiOnly() && (isCurrent(text) || isCurrent(query))) {
+      query = '';
+      if (!said || announces(text, said)) raw = '[neutral] So etwas Aktuelles steht nicht in Wikipedia. Mit einem Tavily-Schlüssel kann ich im ganzen Web danach suchen.';
+    }
     if (query && searching() && !turn.signal.aborted) {
-      bubble.textContent = `Ich suche im Internet: ${query}`;
+      bubble.textContent = wikiOnly() ? `Ich schlage in Wikipedia nach: ${query}` : `Ich suche im Internet: ${query}`;
       turn.raw = '';
       pose('thinking');
-      results = await backend.search(query, turn.signal);
-      messages.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results) });
-      raw = await generate(messages, bubble, turn);
-      if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
+      // (Said once: that looking things up leaves the phone, and where to stop it.)
+      if (wikiOnly() && !localStorage.getItem('wikiTold')) {
+        localStorage.setItem('wikiTold', '1');
+        showNotice('Ich schlage in Wikipedia nach, dorthin gehen die Suchwörter. Ausschalten kannst du das im Menü.');
+      }
+      try {
+        results = await backend.search(query, turn.signal);
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        console.error(error);
+        raw = `[sad] Ich konnte gerade nicht nachschlagen. ${error.message}`;
+      }
+      if (results) {
+        // (The key is used up or no good: then it was Wikipedia after all.)
+        if (results.some((each) => each.fallback)) showNotice('Tavily nimmt deinen Schlüssel nicht an oder das Guthaben ist leer. Ich habe in Wikipedia nachgeschaut.');
+        messages.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results) });
+        raw = await generate(messages, bubble, turn);
+        if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
+      }
     }
   } catch (error) {
     raw = turn.raw ?? '';
@@ -1677,7 +1723,7 @@ const notebooks = createNotebooks({
   group: () => age.group(),
   online: () => Boolean(online()),
   // The web search for sources, under the same rules as in the chat.
-  web: () => ({ allowed: may().online, possible: Boolean(backend.search), key: Boolean(keys.tavily) }),
+  web: () => ({ allowed: may().online, possible: Boolean(backend.search), key: Boolean(keys.tavily), wiki: Boolean(keys.wikipedia) }),
   search: (query, signal) => backend.search(query, signal, { full: true }),
   research: () => backend.research,
   open: (url) => backend.open(url),

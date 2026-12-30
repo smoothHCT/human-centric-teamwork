@@ -38,7 +38,7 @@ const SERVICES = ['deepseek', 'openrouter', 'elevenlabs', 'tavily'];
 
 // Who can answer: name, what to say about it, and what its key is called.
 const PROVIDERS = {
-  gemma: ['Gemma · auf dem Handy', 'privat, auch ohne Internet'],
+  gemma: ['Gemma · auf dem Handy', 'privat, antwortet auch ohne Internet'],
   deepseek: ['DeepSeek · online', 'klüger, Daten gehen nach China', 'DeepSeek'],
   openrouter: ['OpenRouter · online', 'viele Modelle zur Auswahl', 'OpenRouter'],
 };
@@ -59,7 +59,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   const form = $('persona-form');
   let tab = 'chats';
   let editing = ''; // id of the own character in the form
-  let keys = { tavily: false, elevenlabs: false, provider: 'gemma' };
+  let keys = { tavily: false, wikipedia: false, elevenlabs: false, provider: 'gemma' };
   let wanted = ''; // the service tapped before there was a key for it
 
   const item = (main, ...extras) => make('li', {}, main, ...extras);
@@ -199,6 +199,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     if (!backend.keys) return;
     drawProviders();
     drawModels();
+    $('wikipedia').checked = Boolean(keys.wikipedia);
     for (const name of SERVICES) {
       $(`set-${name}`).hidden = !keys[name];
       $(`key-${name}`).placeholder = keys[name] ? 'gespeichert · neu zum Ändern' : 'Schlüssel einfügen';
@@ -309,6 +310,8 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   });
 
   // Only filled fields change something.
+  $('wikipedia').addEventListener('change', () => backend.keys?.save({ wikipedia: $('wikipedia').checked }));
+
   $('keys-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const values = {};

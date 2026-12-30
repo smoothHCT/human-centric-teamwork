@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URLEncoder
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,10 @@ import org.json.JSONObject
 // of Android classes so they can be tested on a desktop JVM.
 
 /** A failure already put into words for the person. */
-class OnlineError(message: String) : IOException(message)
+class OnlineError(message: String, val code: Int = 0) : IOException(message) {
+    /** The key is no good or used up: asking again would not help. */
+    val spent get() = code == 401 || code == 402 || code == 432 || code == 433
+}
 
 // A pasted key may carry invisible characters. They would make the request fail
 // with an error that repeats the whole key.
@@ -69,7 +73,7 @@ private fun HttpURLConnection.check(service: String, vararg alsoFine: Int) {
         code in 500..599 -> "Der Dienst ist gerade überlastet."
         else -> reason.ifEmpty { "Fehler" }
     }
-    throw OnlineError("$service: $said (HTTP $code)")
+    throw OnlineError("$service: $said (HTTP $code)", code)
 }
 
 /** Web search: https://docs.tavily.com */
@@ -150,6 +154,90 @@ class Tavily(private val key: String, private val base: String = "https://api.ta
                 JSONObject().put("url", entry.optString("url")).put("text", entry.optString("raw_content").take(PAGE))
             },
         )
+    }
+}
+
+/**
+ * Looking something up in the German Wikipedia: free and without a key
+ * (https://www.mediawiki.org/wiki/API:Search). One request after the other and
+ * with a name of its own, as Wikimedia asks. The text is CC BY-SA 4.0; the page
+ * says where it is from.
+ */
+class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php") {
+    companion object {
+        const val AGENT = "GemmaChat/20 (Android app; looks up what its user asks)"
+        private const val INTRO = 600 // characters of an article's opening, for the chat
+        private const val PAGE = 16_000 // characters of one article; the notebook keeps less
+
+        // The lists at the end of an article are no text to learn from.
+        private val TAIL = Regex("\n==+ *(Literatur|Weblinks|Einzelnachweise|Siehe auch|Anmerkungen) *==+")
+
+        private val FILLER = (
+            "wer was wie wo wann warum wieso weshalb welche welcher welches ist sind war waren wird werden wurde " +
+                "hat haben hatte heißt bedeutet der die das den dem des ein eine einen einem einer eines " +
+                "eigentlich denn mal mir uns du ich er sie es ihn ihm dort davon dazu darüber kennst weißt kannst " +
+                "könntest erzähl erzähle erklär erkläre sag sage bitte such suche schlag nach im internet in " +
+                "wikipedia über etwas genau so gibt"
+            ).split(" ").toSet()
+
+        /** Wikipedia wants the words looked for, not the question around them. */
+        fun terms(query: String): String = query.split(Regex("\\s+"))
+            .map { it.trim('?', '!', '.', ',', ';', ':', '"', '„', '“', '”', '(', ')') }
+            .filter { it.isNotEmpty() && it.lowercase() !in FILLER }
+            .joinToString(" ")
+            .ifEmpty { query.trim() }
+            .take(250)
+    }
+
+    /** Like [Tavily.search]: [{title, url, content}], with [full] also the article's [text]. */
+    fun search(query: String, full: Boolean = false): JSONArray {
+        val words = terms(query)
+        val count = if (full) 2 else 3
+        var pages = find(words, count)
+        // A verb or an adjective too many finds nothing: then only the nouns and names.
+        val names = words.split(" ").filter { it.first().isUpperCase() }.joinToString(" ")
+        if (pages.isEmpty() && names.isNotEmpty() && names != words) pages = find(names, count)
+        return JSONArray(
+            pages.map { page ->
+                val intro = page.optString("extract").trim()
+                val result = JSONObject()
+                    .put("title", page.optString("title"))
+                    .put("url", page.optString("fullurl"))
+                    .put("content", intro.take(INTRO))
+                if (full) {
+                    // (Without the whole article the opening is still a source.)
+                    val text = runCatching { article(page.getInt("pageid")) }.getOrDefault("")
+                    result.put("text", text.ifEmpty { intro })
+                }
+                result
+            },
+        )
+    }
+
+    private fun find(words: String, count: Int): List<JSONObject> = pages(
+        "generator=search&gsrnamespace=0&gsrlimit=$count&gsrsearch=${URLEncoder.encode(words, "UTF-8")}" +
+            "&prop=extracts%7Cinfo&inprop=url&exintro=1&explaintext=1&exlimit=max",
+    ).filter { it.optString("extract").isNotBlank() }.sortedBy { it.optInt("index") }
+
+    // Whole articles come only one at a time.
+    private fun article(id: Int): String {
+        val text = pages("pageids=$id&prop=extracts&explaintext=1").firstOrNull()?.optString("extract").orEmpty()
+        return (TAIL.find(text)?.let { text.substring(0, it.range.first) } ?: text).trim().take(PAGE)
+    }
+
+    private fun pages(question: String): List<JSONObject> {
+        val address = "$base?action=query&format=json&formatversion=2&$question"
+        val connection = connect(address, mapOf("User-Agent" to AGENT), null)
+        try {
+            connection.check("Wikipedia")
+            val answer = JSONObject(connection.inputStream.use { it.readBytes().decodeToString() })
+            answer.optJSONObject("error")?.let { throw OnlineError("Wikipedia: ${it.optString("info")}") }
+            // (Nothing found: there is no "query" at all.)
+            val pages = answer.optJSONObject("query")?.optJSONArray("pages") ?: return emptyList()
+            return List(pages.length()) { pages.getJSONObject(it) }
+        } finally {
+            connection.disconnect()
+        }
     }
 }
 

@@ -53,6 +53,14 @@ Nutzungsdaten. Vorgelesen wird mit den Stimmen des Handys. Öffnen lässt es sic
 auch über die Kachel „Übersetzen“ in den Schnelleinstellungen und durch langes
 Drücken auf das App-Symbol.
 
+## Wikipedia (ab 18)
+
+Weiß Gemma eine Sachfrage nicht, schlägt sie in der deutschen Wikipedia nach, kostenlos und ohne
+Schlüssel. Dabei gehen die Suchwörter an Wikipedia; Persönliches, Gefährliches und Krisen bleiben
+auf dem Handy. Die Antwort nennt Artikel und Lizenz (CC BY-SA 4.0). Wetter, Nachrichten, Preise
+und Öffnungszeiten stehen dort nicht. Im Menü unter „Stimme und Suche im Internet“ lässt es
+sich ausschalten. Wikimedia begrenzt, wie oft in kurzer Zeit gefragt werden darf.
+
 ## Online-Dienste (freiwillig)
 
 Über das Regler-Symbol oben trägst du eigene Schlüssel ein. Sie werden nur in
@@ -67,7 +75,8 @@ den privaten Daten der App gespeichert. Ohne Schlüssel bleibt alles wie oben.
 - **[Tavily](https://app.tavily.com):** Websuche. Gemma entscheidet selbst, wann
   sie sucht (Wetter, Nachrichten, Preise, Öffnungszeiten …) oder wenn du darum
   bittest. Das kleine Modell kann Treffer falsch zusammenfassen oder auch
-  einmal unnötig suchen. Ab 18.
+  einmal unnötig suchen. Ab 18. Ist das Guthaben aufgebraucht oder der Schlüssel ungültig,
+  nimmt die App Wikipedia.
   - **Unbekanntes:** Antwortet es auf eine Sachfrage nur mit „weiß ich nicht“,
     wird die Frage selbst gesucht (auch in den Notizbüchern). Persönliches,
     Gefährliches und Krisen bleiben auf dem Handy.

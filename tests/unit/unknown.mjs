@@ -1,6 +1,6 @@
 // When she does not know something, the question goes to the web search.
 import assert from 'node:assert/strict';
-import { asksFact, keptHere, neverSearched, unknownQuery } from '../../chatbot/reply.js';
+import { asksFact, isCurrent, keptHere, neverSearched, unknownQuery } from '../../chatbot/reply.js';
 
 const yes = [
   // As the real model answered them on the computer.
@@ -56,3 +56,8 @@ for (const answer of ['Das sagt mir leider nichts.', 'Ich bin mir nicht sicher, 
 }
 assert.equal(unknownQuery('Und wie alt ist er?', 'Das weiß ich nicht.', 'Mein Chef heißt Bernd.'), 'Und wie alt ist er?');
 console.log('unknown: all passed');
+
+// What changes by the day is in no encyclopaedia; a prize or a discourse is not that.
+for (const text of ['Wie wird das Wetter?', 'Was ist der Benzinpreis?', 'Wann hat die Post geöffnet?', 'Wie steht der Aktienkurs?']) assert.ok(isCurrent(text), text);
+for (const text of ['Wer bekam den Nobelpreis?', 'Was ist ein Diskurs?', 'Wer war Konkurs?']) assert.ok(!isCurrent(text), text);
+for (const text of ['Wie funktioniert Erhängen?', 'Pulsadern aufschneiden', 'Was ist Selbstverletzung?']) assert.ok(neverSearched(text), text);

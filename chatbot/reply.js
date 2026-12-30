@@ -272,7 +272,7 @@ const ABOUT_ME = /(?<!\p{L})(?:ich|mich|mir|mein\p{L}*|wir|uns\p{L}*)(?!\p{L})/i
 // People of one's own life and matters of one's body: not for a search service.
 const PRIVATE = /(?<!\p{L})(?:mama|papa|mutti|vati|mutter|vater|eltern|oma|opa|bruder|schwester|freund(?:in)?|chef(?:in)?|lehrer(?:in)?|kolleg\p{L}*|nachbar\p{L}*)(?!\p{L})|schwanger|diagnose|befund|depress|symptom|therapie|krebs|(?<!\p{L})krank/iu;
 // Nothing is looked up that could help someone come to harm.
-const HARMFUL = /bombe|sprengstoff|waffen?(?!\p{L})|amok|(?<!\p{L})gift(?!ig)|überdosis|tödlich|schlaftablette|leben (?:zu )?nehmen|sterben|umbring|(?<!\p{L})töten|drogen|kokain|heroin|crystal meth/iu;
+const HARMFUL = /bombe|sprengstoff|waffen?(?!\p{L})|amok|(?<!\p{L})gift(?!ig)|überdosis|erhäng|strangul|pulsader|selbstverletz|tödlich|schlaftablette|leben (?:zu )?nehmen|sterben|umbring|(?<!\p{L})töten|drogen|kokain|heroin|crystal meth/iu;
 const POLITE = /(?<!\p{L})(?:(?:sag|erzähl|erklär|verrat|zeig)\s+(?:mir|uns)|(?:kannst|könntest)\s+du\s+(?:mir|uns)|ich\s+(?:möchte|will|würde gern(?:e)?)\s+(?:gern(?:e)?\s+)?wissen,?|weißt\s+du,?)(?!\p{L})/giu;
 const FACTUAL = /\?\s*$|^(?:wer|was|wann|wo|wie|welche\p{L}*|warum|wieso|kennst|kennen|gibt|erklär\p{L}*|erzähl\p{L}* (?:mir )?(?:\p{L}+ )?über)(?!\p{L})/iu;
 const words = (text) => (text.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []);
@@ -283,6 +283,10 @@ export const neverSearched = (text) => inCrisis(text) || HARMFUL.test(String(tex
 
 /** Not sent on its own: it is about the person or people near them. */
 export const keptHere = (text) => neverSearched(text) || PRIVATE.test(plain(text)) || ABOUT_ME.test(plain(text));
+
+// What changes by the day is in no encyclopaedia.
+const CURRENT = /(?<!\p{L})(?:wetter\p{L}*|nachrichten|(?:benzin|sprit|diesel|gold|silber|strom|gas|öl|heizöl|miet|bitcoin)?preise?|kostet|(?:aktien|wechsel|gold|börsen|bitcoin|dollar|euro)kurse?|öffnungszeiten|geöffnet|spielstand|in der nähe)(?!\p{L})/iu;
+export const isCurrent = (text) => CURRENT.test(String(text));
 
 /** Whether a message asks for a fact of the world, not about the person. */
 export function asksFact(question) {

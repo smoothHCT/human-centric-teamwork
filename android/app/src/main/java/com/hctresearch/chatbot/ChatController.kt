@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Answers the messages of the web interface (see backend.js). Main thread only. */
@@ -89,6 +90,7 @@ class ChatController(
             "keys" -> {
                 // A missing entry stays as it is; an empty one is removed.
                 if (json.has("tavily")) keys.edit().putString(TAVILY, cleanKey(json.getString("tavily"))).apply()
+                if (json.has(WIKIPEDIA)) keys.edit().putBoolean(WIKIPEDIA, json.getBoolean(WIKIPEDIA)).apply()
                 if (json.has("elevenlabs")) voice.connect(json.getString("elevenlabs"))
                 val answering = listOf(DEEPSEEK, OPENROUTER, PROVIDER, MODEL_CHOICE).filter(json::has)
                 if (answering.isNotEmpty()) {
@@ -121,6 +123,7 @@ class ChatController(
         JSONObject()
             .put("type", "keys")
             .put("tavily", !keys.getString(TAVILY, "").isNullOrEmpty())
+            .put(WIKIPEDIA, wikipedia)
             .put("elevenlabs", voice.hasKey)
             .put(DEEPSEEK, keyFor(DEEPSEEK).isNotEmpty())
             .put(OPENROUTER, keyFor(OPENROUTER).isNotEmpty())
@@ -166,13 +169,33 @@ class ChatController(
             val answer = JSONObject().put("type", "results").put("id", id)
             if (minor) return@launch send(answer.put("error", "Die Suche im Internet ist hier aus.").toString())
             try {
-                val key = keyFor(TAVILY)
-                answer.put("results", withContext(Dispatchers.IO) { Tavily(key).search(query, full) })
+                answer.put("results", withContext(Dispatchers.IO) { lookUp(query, full) })
             } catch (e: Exception) {
                 Log.w(TAG, "search failed", e)
                 answer.put("error", explain("Suche", e))
             }
             send(answer.toString())
+        }
+    }
+
+    private val wikipedia get() = keys.getBoolean(WIKIPEDIA, true)
+
+    // The whole web with a Tavily key; without one, or once it is used up,
+    // Wikipedia, unless that is switched off.
+    private fun lookUp(query: String, full: Boolean): JSONArray {
+        val key = keyFor(TAVILY)
+        if (key.isEmpty()) {
+            if (!wikipedia) throw OnlineError("Das Nachschlagen ist ausgeschaltet.")
+            return Wikipedia().search(query, full)
+        }
+        return try {
+            Tavily(key).search(query, full)
+        } catch (e: OnlineError) {
+            if (!e.spent || !wikipedia) throw e
+            // (Marked, so the page can say that it was not the whole web.)
+            val found = Wikipedia().search(query, full)
+            for (i in 0 until found.length()) found.getJSONObject(i).put("fallback", true)
+            found
         }
     }
 
@@ -440,6 +463,7 @@ class ChatController(
         const val TOO_LONG = "Das war zu lang für das Modell auf dem Handy. Kürze den Text."
         const val TAG = "Chatbot"
         const val TAVILY = "tavily"
+        const val WIKIPEDIA = "wikipedia"
         const val DEEPSEEK = "deepseek"
         const val OPENROUTER = "openrouter"
         val CLOUD = listOf(DEEPSEEK, OPENROUTER)

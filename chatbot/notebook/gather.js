@@ -195,26 +195,31 @@ export function createGather(ctx) {
   function webSheet(bookId) {
     const web = ctx.app.web();
     if (!web.allowed) return;
-    ctx.sheet('Quellen im Web suchen', (body, close) => {
-      if (!web.possible || !web.key) {
+    ctx.sheet(web.key || !web.wiki ? 'Quellen im Web suchen' : 'Quellen in Wikipedia suchen', (body, close) => {
+      if (!web.possible || (!web.key && !web.wiki)) {
         body.append(h('p', { class: 'nb-hint' }, !web.possible
           ? 'Die Websuche gibt es nur in der App auf dem Handy.'
-          : 'Dafür braucht die App deinen eigenen Schlüssel der Websuche Tavily. Trag ihn im Menü ein, unter „Stimme und Suche im Internet“.'),
+          : 'Schalte im Menü unter „Stimme und Suche im Internet“ Wikipedia ein, oder trag deinen Schlüssel der Websuche Tavily ein.'),
         action('Verstanden', close, 'tr-primary'));
         return;
       }
       const form = topicForm(close, 'Wonach soll ich suchen?', (topic) => gatherWeb(bookId, topic));
-      form.insertBefore(action('Gründlicher: Deep Research mit Bericht', () => {
-        const typed = form.querySelector('input').value;
-        close();
-        researchSheet(bookId, typed);
-      }), form.lastChild);
-      body.append(h('p', { class: 'nb-hint' }, 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel.'), form);
+      if (web.key) {
+        form.insertBefore(action('Gründlicher: Deep Research mit Bericht', () => {
+          const typed = form.querySelector('input').value;
+          close();
+          researchSheet(bookId, typed);
+        }), form.lastChild);
+      }
+      body.append(h('p', { class: 'nb-hint' }, web.key
+        ? 'Dein Thema geht an die Websuche Tavily, mit deinem Schlüssel.'
+        : 'Gesucht wird in Wikipedia (Texte unter CC BY-SA 4.0). Dein Thema geht dorthin. Für das ganze Web und Deep Research brauchst du einen Tavily-Schlüssel.'), form);
     }, { keep: true });
   }
 
   async function gatherWeb(bookId, topic) {
-    const bar = progress('Im Web suchen');
+    const wikiAlone = !ctx.app.web().key;
+    const bar = progress(wikiAlone ? 'In Wikipedia suchen' : 'Im Web suchen');
     bar.step('Überlege Suchanfragen …');
     await paint();
     const raw = await model(QUERIES, `Thema: ${topic}`, bar.signal);
@@ -239,7 +244,7 @@ export function createGather(ctx) {
     bar.close();
     if (!found.size) return ctx.notice(problem || `Zu „${topic}“ habe ich nichts gefunden.`);
     propose({
-      title: 'Gefunden im Web',
+      title: wikiAlone ? 'Gefunden in Wikipedia' : 'Gefunden im Web',
       note: `Hake an, was eine Quelle werden soll. Nicht alles im Netz stimmt: Schau, von wem es kommt.${problem ? ' Eine Suche hat nicht geklappt.' : ''}`,
       items: [...found.values()].slice(0, RESULTS).map((each) => ({
         title: each.title,
