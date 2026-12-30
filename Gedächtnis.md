@@ -118,6 +118,9 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   fünf Design-Agenten). Die App ist die Schrift, das Schriftgewicht ihre Stimme.
 - **Idee 2 „Faltung“** liegt in `docs/design/idee-2-faltung/`: ein Blatt mattes Farbpapier, das
   sich faltet. Zwischen 1 und 2 ist noch nicht entschieden.
+- **Idee 3 „Lebendiges Licht“** liegt in `docs/design/idee-3-lebendiges-licht/`: Wunsch des
+  Besitzers, Googles Neural Expressive als Grundlage, Tiefe aus seiner Dribbble-Vorlage
+  („DEX Wallet Connection“, Monty Hayton; nur Prinzipien übernehmen). Noch nicht entschieden.
 - Entschieden: Die Figur und die Glimmis kommen aus der ganzen App heraus (mit dem Redesign).
 - Verworfen: Brutalismus, „Zimmer“, „Drehrad“, „Ein Faden“, dunkle Ive-Richtung mit Figur.
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
