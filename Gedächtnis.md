@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **21.0** (versionCode 62). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **21.1** (versionCode 63). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -31,8 +31,8 @@ gehen die Befehle weiterhin. Unter „/“ wird nur `/deepresearch` vorgeschlage
 | `/deepresearch Thema` | Das Modell liest Wikipedia-Artikel und schreibt einen Bericht; wird ein Notizbuch |
 
 Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
-Weiß das Modell eine Sachfrage nicht, schlägt es in Wikipedia nach und zeigt dabei live, was es
-liest. Nur ab 18; im Menü abschaltbar. Eine Websuche gibt es seit 21.0 nicht mehr (Tavily wurde auf
+Sachfragen werden zuerst in Wikipedia nachgeschlagen (seit 21.1, weil das kleine Modell selten
+zugibt, etwas nicht zu wissen); dabei sieht man live, was gelesen wird. Nur ab 18; im Menü abschaltbar. Eine Websuche gibt es seit 21.0 nicht mehr (Tavily wurde auf
 Wunsch ganz entfernt).
 
 ## Eigener Suchdienst (`such-dienst/`)

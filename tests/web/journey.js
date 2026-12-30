@@ -61,7 +61,13 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('the switch turns looking up on', (await sent('keys'))[0]?.wikipedia === true && await page.isChecked('#wikipedia'), await sent('keys'));
   await page.click('#menu-close'); await page.waitForTimeout(500);
 
+  // A question about the world is looked up first and answered once.
   await clear(); await ask('Wer ist Karl Testmann?');
+  const first = await sent('generate');
+  check('a factual question is looked up before she answers', (await sent('search'))[0]?.query === 'Wer ist Karl Testmann?' && first.length === 1 && first[0].text.startsWith('Auszüge aus Wikipedia') && first[0].text.includes('ersten Testturm'), first);
+  // Anything else is looked up when the model asks for it.
+  await page.click('#reset'); await page.waitForTimeout(600);
+  await clear(); await ask('Karl Testmann bitte');
   const g = await sent('generate');
   check('searches what the model asked for', (await sent('search'))[0]?.query === 'Karl Testmann', await sent('search'));
   check('second round has the results', g.length === 2 && g[1].text.includes('ersten Testturm') && g[1].history.at(-1).content.includes('[suche]'), g);

@@ -68,8 +68,9 @@ Drücken auf das App-Symbol.
 
 ## Wikipedia (ab 18)
 
-Weiß Gemma eine Sachfrage nicht, schlägt sie in der deutschen Wikipedia nach, kostenlos und ohne
-Schlüssel. Dabei gehen die Suchwörter an Wikipedia; Persönliches, Gefährliches und Krisen bleiben
+Bei einer Sachfrage schlägt sie zuerst in der deutschen Wikipedia nach und antwortet dann mit den
+Einleitungen von bis zu vier Artikeln, kostenlos und ohne Schlüssel. Gespräch, Persönliches,
+Rechnen, Witze und Rezepte beantwortet sie selbst (`factTopic` in `reply.js`). Dabei gehen die Suchwörter an Wikipedia; Persönliches, Gefährliches und Krisen bleiben
 auf dem Handy. Die Antwort nennt Artikel und Lizenz (CC BY-SA 4.0). Wetter, Nachrichten, Preise
 und Öffnungszeiten stehen dort nicht. Im Menü unter „Stimme und Nachschlagen“ lässt es
 sich ausschalten. Wikimedia begrenzt, wie oft in kurzer Zeit gefragt werden darf.
@@ -79,7 +80,7 @@ wird.
 - **Unbekanntes:** Antwortet das Modell auf eine Sachfrage nur mit „weiß ich
   nicht“, wird nachgeschlagen (auch in den Notizbüchern).
 - **`/deepresearch Thema`:** Das gewählte Modell plant Suchbegriffe, liest
-  nacheinander bis zu 4 (sehr gründlich 7) Artikel, macht sich Notizen und
+  nacheinander bis zu 8 (sehr gründlich 14) Artikel, macht sich Notizen und
   schreibt einen Bericht. Bericht und Artikel werden ein Notizbuch. Kostenlos;
   mit dem kleinen Modell auf dem Handy dauert es Minuten, und der Bericht kann
   Fehler enthalten.

@@ -303,6 +303,33 @@ export function asksFact(question) {
     && !/(?<!\p{L})(?:(?:du|dein\p{L}*) (?:heißt|bist|magst|fühlst|denkst)|(?:heißt|bist|magst|fühlst|denkst) du)(?!\p{L})/iu.test(asked);
 }
 
+// ----------------------------------------------- looked up before she answers
+
+// The small model seldom admits that it does not know. So a question about the
+// world is looked up first. These are not such questions:
+const TALK = /(?<!\p{L})(?:wie geht|wie läuft|was geht|was machst|wie war|alles (?:klar|gut|okay|ok)(?!\p{L})|wie bitte|warum nicht|was noch|was meinst|was soll|und (?:dann|jetzt)(?!\p{L})|wie spät|wie ?viel uhr|welche[rn]? (?:wochen)?tag|welches datum|den wievielten|hilf(?!\p{L})|[^.!?]*helfen)/iu;
+const MAKE = /(?<!\p{L})(?:(?:eine?n?|noch eine?n?) (?:\p{L}+ )?(?:geschichte|witz|gedicht|rätsel|märchen|lied|reim|spruch)(?!\p{L})|(?:koche|kocht|backe|backt)(?!\p{L})|auf (?:englisch|französisch|spanisch|italienisch|deutsch)(?!\p{L}))|rezept|übersetz/iu;
+const SUM = /\d\s*(?:[-+*\/×÷=^%]|mal|plus|minus|geteilt|hoch|prozent)/iu;
+const TO_HER = /(?<!\p{L})(?:du|dir|dich|dein\p{L}*|euch|euer)(?!\p{L})/iu;
+// "Erzähl mir etwas über …", "Erkläre …", "Infos zu …": asked without a question.
+const TOPIC = /^(?:bitte )?(?:(?:erzähle?|erkläre?|sage?)(?: (?:bitte|mal|doch|mir|uns|etwas|was|mehr|kurz|genauer))* (?:über|von|zu)|erkläre?(?: (?:bitte|mal|doch|mir|uns|kurz|genauer))*|(?:infos?|informationen|wissen) (?:über|zu|von)|ich (?:will|möchte|würde gerne?)(?: gerne?)? (?:mehr|etwas|was|alles) über) (.+?)(?: (?:wissen|erfahren))?[.!?]*$/iu;
+// Words that alone name nothing to look for.
+const EMPTY = new Set(('wann wurde wird warum wieso weshalb welche welcher welches woher wohin woraus womit wofür denn eigentlich '
+  + 'genau genauer nochmal einmal bitte anders einfacher kürzer mehr dazu davon darüber dann jetzt noch schon auch nicht '
+  + 'gibt ganz etwas alles sind sein seine ihre ihren dieser diese dieses heißt bedeutet kann können passiert macht').split(' '));
+
+/** What to look up before answering, or '': the message is for her to answer. */
+export function factTopic(question) {
+  const text = String(question).replace(/\s+/g, ' ').trim();
+  if (text.length < 8 || text.length > 200 || neverSearched(text) || isCurrent(text) || SUM.test(text) || TALK.test(text) || MAKE.test(text)) return '';
+  const asked = plain(text).replace(/(?<!\p{L})(?:weißt|kennst|kennen sie) (?:du,? )?/giu, '').replace(/(?<!\p{L})kannst du /giu, '').replace(/^[\s,:]+/, '').trim();
+  // (On the message itself: „erzähl mir“ is no politeness to take off there.)
+  const named = text.match(TOPIC)?.[1];
+  const about = named ?? (FACTUAL.test(asked) ? asked : '');
+  if (!about || PRIVATE.test(about) || ABOUT_ME.test(about) || TO_HER.test(about)) return '';
+  return words(about).some((word) => !EMPTY.has(word)) || /\p{Lu}{2,}/u.test(about) ? about : '';
+}
+
 /** Whether an answer only says that a search would follow. */
 export const announces = (question, answer) => answer.length <= 140 && ANNOUNCED.test(answer)
   && words(answer).some((word) => words(question).includes(word));

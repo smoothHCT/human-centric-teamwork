@@ -1,6 +1,6 @@
 // When she does not know something, the question goes to the web search.
 import assert from 'node:assert/strict';
-import { asksFact, isCurrent, keptHere, neverSearched, unknownQuery } from '../../chatbot/reply.js';
+import { asksFact, factTopic, isCurrent, keptHere, neverSearched, unknownQuery } from '../../chatbot/reply.js';
 
 const yes = [
   // As the real model answered them on the computer.
@@ -55,6 +55,21 @@ for (const answer of ['Das sagt mir leider nichts.', 'Ich bin mir nicht sicher, 
   assert.equal(unknownQuery('Wer ist Harald Quintenbrock?', answer), 'Wer ist Harald Quintenbrock?', answer);
 }
 assert.equal(unknownQuery('Und wie alt ist er?', 'Das weiß ich nicht.', 'Mein Chef heißt Bernd.'), 'Und wie alt ist er?');
+// Looked up before she answers: questions about the world.
+for (const text of ['Wer war Albert Einstein?', 'wer war einstein', 'Was ist Photosynthese?', 'Wie funktioniert ein Kühlschrank?',
+  'Warum ist der Himmel blau?', 'Wann fiel die Berliner Mauer?', 'Wie hoch ist die Zugspitze?', 'Was ist die DNA?',
+  'Weißt du, wer die Mona Lisa gemalt hat?', 'Kennst du Hinterzarten?', 'Erzähl mir etwas über die Römer', 'Erzähl mir mehr über die Geschichte Roms',
+  'Erkläre mir die Relativitätstheorie', 'Ich möchte mehr über Vulkane wissen', 'Infos zu Marie Curie', 'Gibt es Leben auf dem Mars?',
+  'Sag mir, wie alt das Universum ist.']) assert.ok(factTopic(text), text);
+assert.equal(factTopic('Erzähl mir etwas über die Römer'), 'die Römer');
+assert.equal(factTopic('Erkläre mir die Relativitätstheorie'), 'die Relativitätstheorie');
+// Her own to answer: talk, the person's own life, sums, things to make, the day.
+for (const text of ['Hallo du', 'Wie geht es dir?', "Wie geht's?", 'Was machst du gerade?', 'Wer bist du?', 'Was hältst du von Pizza?',
+  'Was ist los?', 'Wie spät ist es?', 'Was ist 17 mal 23?', 'Wie viel ist 12 + 30?', 'Was kann ich heute kochen?', 'Erzähl mir einen Witz',
+  'Erzähl mir etwas Schönes', 'Ich erzähl dir von meinem Tag', 'Warum bin ich so müde?', 'Was hat meine Mutter gemeint?',
+  'Wie wird das Wetter morgen?', 'Was kostet Benzin?', 'Wie bringe ich mich um?', 'Wie baut man eine Bombe?', 'Erkläre das genauer',
+  'Warum?', 'Was ist das?', 'Wie bitte?', 'Was heißt das auf Englisch?', 'Kannst du mir helfen?']) assert.equal(factTopic(text), '', text);
+
 console.log('unknown: all passed');
 
 // What changes by the day is in no encyclopaedia; a prize or a discourse is not that.

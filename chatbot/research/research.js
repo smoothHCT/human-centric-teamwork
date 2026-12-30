@@ -5,13 +5,14 @@
 import { fromWikipedia, webAddress } from '../notebook/web.js';
 import { neverSearched } from '../reply.js';
 
-export const DEPTHS = { normal: { queries: 3, articles: 4 }, deep: { queries: 5, articles: 7 } };
+export const DEPTHS = { normal: { queries: 5, articles: 8 }, deep: { queries: 8, articles: 14 } };
 const READ = 4200; // characters of an article the model reads at once (its memory is small)
 const NOTE = 700; // characters kept of the notes on one article
+const NOTES_IN_ALL = 5000; // and of all of them: more does not fit when the report is written
 const REPORT = 6000;
 
 export const PLAN = `Du planst eine Recherche in einem Lexikon (Wikipedia).
-Nenne zum Thema bis zu fünf kurze Suchbegriffe auf Deutsch, je einen pro Zeile: Namen oder Fachwörter, keine Fragen und keine Sätze. Schreibe sonst nichts.`;
+Nenne zum Thema bis zu acht kurze Suchbegriffe auf Deutsch, je einen pro Zeile: Namen oder Fachwörter, keine Fragen und keine Sätze. Schreibe sonst nichts.`;
 
 export const NOTES = `Du liest einen Artikel aus Wikipedia für eine Recherche.
 Schreibe höchstens vier kurze Stichpunkte auf Deutsch, jeder beginnt mit "- ". Nimm nur, was im Artikel steht und zum Thema passt. Passt nichts zum Thema, schreibe nur: NICHTS
@@ -149,7 +150,7 @@ export async function research({ topic, deep = false, search, ask, on = () => {}
     await on({ step: 'note', title: each.title, note }); // (stays long enough to be read)
     if (!note) continue;
     used.push(each);
-    notes.push(`[${used.length}] ${each.title}\n${note}`);
+    notes.push(`[${used.length}] ${each.title}\n${note.slice(0, Math.floor(NOTES_IN_ALL / chosen.length))}`);
   }
   if (!used.length) throw new Nothing(`Die gefundenen Artikel sagen nichts zu „${topic}“. Versuch es mit einem genaueren Thema.`);
 

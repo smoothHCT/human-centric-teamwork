@@ -296,7 +296,7 @@ export function createGather(ctx) {
         return runResearch(bookId, value, deep);
       },
       h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
-      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia, liest nacheinander den Anfang jedes Artikels und schreibt einen Bericht. Gründlich sind es bis zu 4 Artikel, sehr gründlich bis zu 7. Das kann einige Minuten dauern, lass die App dabei offen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
+      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia, liest nacheinander den Anfang jedes Artikels und schreibt einen Bericht. Gründlich sind es bis zu 8 Artikel, sehr gründlich bis zu 14. Das kann viele Minuten dauern, lass die App dabei offen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
       form.querySelector('[type=submit]').textContent = 'Recherche starten';
       form.querySelector('input').value = topic.slice(0, 100);
       body.append(form);

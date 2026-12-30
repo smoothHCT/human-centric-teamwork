@@ -4,7 +4,7 @@ import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
 import { createNotebooks } from './notebook/ui.js';
-import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched, newFacts, ownWords, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
+import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched, newFacts, ownWords, factTopic, lookupQuery, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
 import { createPeek } from './peek.js';
 import { createScan } from './scan.js';
 import { createSidebar } from './sidebar.js';
@@ -821,11 +821,13 @@ messagesEl.addEventListener('click', (event) => {
   else closeActions();
 });
 
-function searchPrompt(results) {
+// eager: looked up before she tried herself, so she may still know the answer.
+function searchPrompt(results, eager) {
   const list = results.map((r, i) => `${i + 1}. ${r.title}: ${r.content}`).join('\n');
   return `Auszüge aus Wikipedia:\n${list || '(nichts gefunden)'}\n\n`
     + 'Beantworte jetzt meine Frage mit diesen Ergebnissen, kurz, ohne Links und ohne [suche]. '
-    + 'Wenn sie nicht passen, sag das ehrlich.';
+    + (eager ? 'Passen sie nicht zur Frage, antworte aus deinem eigenen Wissen und sag dazu, dass du es nicht nachgeprüft hast.'
+      : 'Wenn sie nicht passen, sag das ehrlich.');
 }
 
 // Shows what was just remembered, with a way to take it back.
@@ -1063,6 +1065,9 @@ async function send(text, attached = null, replaced = null, lookup = '') {
   let timer = null; // was one set?
   const clock = attached ? null : timeAsked(text);
   const own = ownWords(text); // without what a photo said
+  // A question about the world is looked up first, then answered.
+  const topic = !attached && !reminder && !clock && !lookup && own === text.trim() && searching() && !turn.crisis && !inDanger()
+    ? factTopic(own) : '';
   let broke = false;
   try {
     const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(question.content.length), reminded(question)];
@@ -1077,6 +1082,8 @@ async function send(text, attached = null, replaced = null, lookup = '') {
       raw = confirmation(reminder);
     } else if (lookup) {
       raw = `[suche] ${lookup}`;
+    } else if (topic) {
+      raw = `[suche] ${lookupQuery(topic, history.findLast((each) => each.role === 'user')?.content)}`;
     } else {
       raw = await generate(messages, bubble, turn);
     }
@@ -1123,9 +1130,16 @@ async function send(text, attached = null, replaced = null, lookup = '') {
       } catch (error) {
         if (error.name === 'AbortError') throw error;
         console.error(error);
-        raw = `[sad] Ich konnte gerade nicht nachschlagen. ${error.message}`;
+        if (topic) showNotice(`Nachschlagen ging gerade nicht. ${error.message}`);
+        else raw = `[sad] Ich konnte gerade nicht nachschlagen. ${error.message}`;
       }
-      if (results) {
+      // Nothing came for a question she was not stuck on: she answers it herself.
+      if (topic && !results?.length) {
+        results = null;
+        peek.remove();
+        raw = await generate(messages, bubble, turn);
+        raw = readReply(raw).text ? raw : '[sad] Dazu habe ich leider nichts Passendes gefunden.';
+      } else if (results) {
         const { peek } = turn;
         peek.found(results.map((each) => each.title));
         if (results.length) {
@@ -1133,8 +1147,10 @@ async function send(text, attached = null, replaced = null, lookup = '') {
           peek.reading(results.map((each) => each.title), results.map((each) => each.content).join('\n\n'), results.length > 1 ? `${results.length} Artikel` : '');
           glide();
         }
-        messages.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results) });
-        raw = await generate(messages, bubble, turn);
+        // (The excerpts take room in the model's small memory: less of the past.)
+        const asking = [messages[0], ...recentHistory(question.content.length + 3000), messages.at(-1)];
+        asking.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results, Boolean(topic)) });
+        raw = await generate(asking, bubble, turn);
         if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
       }
     }

@@ -111,7 +111,7 @@ function phone() {
   await command(page, '/DeepResearch Vulkane');
   check('/DeepResearch opens with the topic filled in', await page.locator('.nb dialog[open] input').inputValue() === 'Vulkane');
   const sheet = await page.textContent('.nb dialog[open]');
-  check('and says what will happen, without a key', /Wikipedia/.test(sheet) && /4 Artikel/.test(sheet) && !/Tavily|Schlüssel|Punkte/.test(sheet), sheet);
+  check('and says what will happen, without a key', /Wikipedia/.test(sheet) && /8 Artikel/.test(sheet) && !/Tavily|Schlüssel|Punkte/.test(sheet), sheet);
   await shot(page, 'start');
   await page.evaluate(() => { localStorage.setItem('searchMs', '500'); localStorage.setItem('readMs', '900'); });
   await page.click('.nb dialog[open] button[type=submit]');

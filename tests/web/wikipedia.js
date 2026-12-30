@@ -101,7 +101,7 @@ function phone() {
   check('what she does not know is looked up, without any key', searches.length === 1 && searches[0].query === 'Wer ist Professor Harald Quintenbrock?', searches);
   const asked = await sent(page, 'generate');
   check('she is told that she has Wikipedia', /Du kannst in Wikipedia nachschlagen/.test(asked[0].system) && !/Du hast eine Internetsuche|Du hast kein Internet/.test(asked[0].system), asked[0].system.slice(-900));
-  check('and that these are its words', /Auszüge aus Wikipedia/.test(asked[1].text), asked[1].text);
+  check('she is given the article before she answers, in one go', asked.length === 1 && /Auszüge aus Wikipedia/.test(asked[0].text), asked);
   let answer = await last(page);
   check('the answer names Wikipedia, the licence and the article', /In Wikipedia nachgeschlagen \(CC BY-SA 4\.0\)/.test(answer) && /Wikipedia: Lava/.test(answer), answer);
   await shot(page, 'chat');

@@ -82,7 +82,9 @@ private fun HttpURLConnection.check(service: String, vararg alsoFine: Int) {
 class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php") {
     companion object {
         const val AGENT = "GemmaChat/21 (Android app; looks up what its user asks)"
-        private const val INTRO = 600 // characters of an article's opening, for the chat
+        private const val INTRO = 500 // characters of an article's opening, for the chat
+        private const val FIRST = 1_600 // and of the one that fits best
+        private const val ARTICLES = 4 // for the chat
         private const val PAGE = 16_000 // characters of one article; the notebook keeps less
 
         // The lists at the end of an article are no text to learn from.
@@ -108,18 +110,18 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
     /** [{title, url, content}], with [full] also the article's [text]. */
     fun search(query: String, full: Boolean = false): JSONArray {
         val words = terms(query)
-        val count = if (full) 2 else 3
+        val count = if (full) 2 else ARTICLES
         var pages = find(words, count)
         // A verb or an adjective too many finds nothing: then only the nouns and names.
         val names = words.split(" ").filter { it.first().isUpperCase() }.joinToString(" ")
         if (pages.isEmpty() && names.isNotEmpty() && names != words) pages = find(names, count)
         return JSONArray(
-            pages.map { page ->
+            pages.mapIndexed { at, page ->
                 val intro = page.optString("extract").trim()
                 val result = JSONObject()
                     .put("title", page.optString("title"))
                     .put("url", page.optString("fullurl"))
-                    .put("content", intro.take(INTRO))
+                    .put("content", intro.take(if (at == 0 && !full) FIRST else INTRO))
                 if (full) {
                     // (Without the whole article the opening is still a source.)
                     val text = runCatching { article(page.getInt("pageid")) }.getOrDefault("")
