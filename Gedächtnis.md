@@ -116,6 +116,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 - **Idee 1 „Stimmschrift“** liegt in `docs/design/idee-1-stimmschrift/` (Bild, Film, Tafel der
   fünf Design-Agenten). Die App ist die Schrift, das Schriftgewicht ihre Stimme.
+- **Idee 2 „Faltung“** liegt in `docs/design/idee-2-faltung/`: ein Blatt mattes Farbpapier, das
+  sich faltet. Zwischen 1 und 2 ist noch nicht entschieden.
 - Entschieden: Die Figur und die Glimmis kommen aus der ganzen App heraus (mit dem Redesign).
 - Verworfen: Brutalismus, „Zimmer“, „Drehrad“, „Ein Faden“, dunkle Ive-Richtung mit Figur.
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
