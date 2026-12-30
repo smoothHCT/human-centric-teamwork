@@ -105,7 +105,8 @@ class ChatController(
                 reportKeys()
             }
             "restrict" -> restrict(json.getBoolean("minor"))
-            "search" -> search(json.getInt("id"), json.getString("query"), json.optBoolean("full"))
+            "search" -> search(json.getInt("id"), json.getString("query"), json.optBoolean("full"), json.optInt("count"))
+            "article" -> article(json.getInt("id"), json.getString("url"))
             "open" -> open(json.getString("url"))
             "setup" -> prepare()
             "generate" -> generate(json)
@@ -162,12 +163,18 @@ class ChatController(
         scope.launch(Dispatchers.IO) { reply.cancel() }
     }
 
-    private fun search(id: Int, query: String, full: Boolean) {
+    private fun search(id: Int, query: String, full: Boolean, count: Int) =
+        answerFromWikipedia(id) { it.search(query, full, count) }
+
+    // One whole article, read by Deep Research.
+    private fun article(id: Int, url: String) = answerFromWikipedia(id) { JSONArray().put(it.read(url)) }
+
+    private fun answerFromWikipedia(id: Int, ask: (Wikipedia) -> JSONArray) {
         scope.launch {
             val answer = JSONObject().put("type", "results").put("id", id)
             if (minor) return@launch send(answer.put("error", "Die Suche im Internet ist hier aus.").toString())
             try {
-                answer.put("results", withContext(Dispatchers.IO) { lookUp(query, full) })
+                answer.put("results", withContext(Dispatchers.IO) { lookUp(ask) })
             } catch (e: Exception) {
                 Log.w(TAG, "search failed", e)
                 answer.put("error", explain("Wikipedia", e))
@@ -179,9 +186,9 @@ class ChatController(
     private val wikipedia get() = keys.getBoolean(WIKIPEDIA, true)
 
     // Only Wikipedia is asked, unless that is switched off.
-    private fun lookUp(query: String, full: Boolean): JSONArray {
+    private fun lookUp(ask: (Wikipedia) -> JSONArray): JSONArray {
         if (!wikipedia) throw OnlineError("Das Nachschlagen ist ausgeschaltet.")
-        return Wikipedia().search(query, full)
+        return ask(Wikipedia())
     }
 
     // Sources found on the web open in the browser.

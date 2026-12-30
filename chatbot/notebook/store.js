@@ -6,7 +6,7 @@
 import { webAddress } from './web.js';
 
 export const KEY = 'notebooks';
-export const LIMIT = 300_000; // characters of everything together, as stored
+export const LIMIT = 1_000_000; // characters of everything together, as stored
 export const ROOM = 200_000; // characters that stay free for the chats
 export const MAX = {
   books: 30, sources: 20, text: 60_000, name: 60, title: 80,

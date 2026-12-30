@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URI
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
@@ -83,8 +84,10 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
     companion object {
         const val AGENT = "GemmaChat/21 (Android app; looks up what its user asks)"
         private const val INTRO = 500 // characters of an article's opening, for the chat
-        private const val FIRST = 1_600 // and of the one that fits best
+        private const val FIRST = 3_500 // and of the one that fits best
         private const val ARTICLES = 4 // for the chat
+        private const val MOST = 10 // results at once, for Deep Research to choose from
+        private const val WHOLE = 120_000 // characters of one article read by Deep Research
         private const val PAGE = 16_000 // characters of one article; the notebook keeps less
 
         // The lists at the end of an article are no text to learn from.
@@ -108,9 +111,9 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
     }
 
     /** [{title, url, content}], with [full] also the article's [text]. */
-    fun search(query: String, full: Boolean = false): JSONArray {
+    fun search(query: String, full: Boolean = false, asked: Int = 0): JSONArray {
         val words = terms(query)
-        val count = if (full) 2 else ARTICLES
+        val count = if (asked > 0) minOf(asked, MOST) else if (full) 2 else ARTICLES
         var pages = find(words, count)
         // A verb or an adjective too many finds nothing: then only the nouns and names.
         val names = words.split(" ").filter { it.first().isUpperCase() }.joinToString(" ")
@@ -121,7 +124,7 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
                 val result = JSONObject()
                     .put("title", page.optString("title"))
                     .put("url", page.optString("fullurl"))
-                    .put("content", intro.take(if (at == 0 && !full) FIRST else INTRO))
+                    .put("content", intro.take(if (at == 0 && !full && asked == 0) FIRST else INTRO))
                 if (full) {
                     // (Without the whole article the opening is still a source.)
                     val text = runCatching { article(page.getInt("pageid")) }.getOrDefault("")
@@ -132,6 +135,23 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
         )
     }
 
+    /** The whole article behind an address that [search] gave: {title, url, text}. */
+    fun read(url: String): JSONObject {
+        val address = URI(url)
+        if (address.host?.endsWith("de.wikipedia.org") != true || address.path?.startsWith("/wiki/") != true) {
+            throw OnlineError("Das ist kein Artikel aus der deutschen Wikipedia.")
+        }
+        val title = address.path.removePrefix("/wiki/").replace('_', ' ')
+        val page = pages("titles=${URLEncoder.encode(title, "UTF-8")}&redirects=1&prop=extracts&explaintext=1").firstOrNull()
+        return JSONObject()
+            .put("title", page?.optString("title") ?: title)
+            .put("url", url)
+            .put("text", whole(page?.optString("extract").orEmpty(), WHOLE))
+    }
+
+    // Without the lists at its end, which are no text to learn from.
+    private fun whole(text: String, max: Int) = (TAIL.find(text)?.let { text.substring(0, it.range.first) } ?: text).trim().take(max)
+
     private fun find(words: String, count: Int): List<JSONObject> = pages(
         "generator=search&gsrnamespace=0&gsrlimit=$count&gsrsearch=${URLEncoder.encode(words, "UTF-8")}" +
             "&prop=extracts%7Cinfo&inprop=url&exintro=1&explaintext=1&exlimit=max",
@@ -140,7 +160,7 @@ class Wikipedia(private val base: String = "https://de.wikipedia.org/w/api.php")
     // Whole articles come only one at a time.
     private fun article(id: Int): String {
         val text = pages("pageids=$id&prop=extracts&explaintext=1").firstOrNull()?.optString("extract").orEmpty()
-        return (TAIL.find(text)?.let { text.substring(0, it.range.first) } ?: text).trim().take(PAGE)
+        return whole(text, PAGE)
     }
 
     private fun pages(question: String): List<JSONObject> {

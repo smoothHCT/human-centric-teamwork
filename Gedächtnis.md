@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **21.1** (versionCode 63). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **22.0** (versionCode 64). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -28,11 +28,12 @@ gehen die Befehle weiterhin. Unter „/“ wird nur `/deepresearch` vorgeschlage
 | `/lernen`, `/lernen aus` | Realschule Bayern 5–10: Mathe, Physik, Englisch, Biologie, Chemie, Geographie, Geschichte; Lernpfad, Tipps, „Warum“, Schieberegler |
 | `/übersetzen` | Sprechen, Kamera (Text markieren und übersetzen), Texte, Verlauf |
 | `/notizbuch` | Eigene Quellen (Text, Datei, PDF, Buchfoto, aus /Lernen, Web), Fragen mit Belegsatz, Stellen, Lückentext, Wissensnetz |
-| `/deepresearch Thema` | Das Modell liest Wikipedia-Artikel und schreibt einen Bericht; wird ein Notizbuch |
+| `/deepresearch Thema` | Das Modell liest mindestens 20 ganze Wikipedia-Artikel (sehr gründlich 30) und schreibt einen Bericht mit mindestens 500 Wörtern; wird ein Notizbuch |
 
 Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
 Sachfragen werden zuerst in Wikipedia nachgeschlagen (seit 21.1, weil das kleine Modell selten
-zugibt, etwas nicht zu wissen); dabei sieht man live, was gelesen wird. Nur ab 18; im Menü abschaltbar. Eine Websuche gibt es seit 21.0 nicht mehr (Tavily wurde auf
+zugibt, etwas nicht zu wissen); dabei sieht man live, was gelesen wird. Nur ab 18; im Menü abschaltbar. Seit 22.0 sind nachgeschlagene Antworten ausführlich, und darunter startet ein Knopf
+„Ganz genau nachforschen“ Deep Research. Eine Websuche gibt es seit 21.0 nicht mehr (Tavily wurde auf
 Wunsch ganz entfernt).
 
 ## Eigener Suchdienst (`such-dienst/`)

@@ -52,14 +52,26 @@ function phone() {
       const lava = page('Lava', 'Lava ist Magma, das an die Oberfläche gekommen ist.', 'Lava ist flüssiges Gestein, das aus einem Vulkan an die Oberfläche gekommen ist. Sie ist bis zu 1200 Grad heiß und erstarrt beim Abkühlen. Dabei entstehen Gesteine wie Basalt, die man an vielen Orten findet. <img src=x onerror="window.__hacked=1">');
       const krater = page('Krater', 'Ein Krater ist eine runde Vertiefung.', 'Ein Vulkan hat unter sich eine Magmakammer. Von dort steigt das heiße Gestein durch den Schlot nach oben. Am Gipfel liegt der Krater, eine runde Vertiefung. Bei einem Ausbruch treten Lava, Asche und Gase aus.');
       const other = page('Kuchen', 'Ein Kuchen ist ein Gebäck.', 'Ein Kuchen ist ein süßes Gebäck, das im Ofen gebacken wird. Er besteht meist aus Mehl, Zucker, Eiern und Fett. Es gibt ihn in sehr vielen Formen und Geschmacksrichtungen, mit Obst, Nüssen oder Schokolade, zu Festen und am Sonntag.');
-      const results = localStorage.getItem('nothing') ? [] : [lava, krater, other, { title: 'Böse', url: 'javascript:alert(1)', content: 'Nie.' }];
+      // Deep Research asks for more: further articles for every search.
+      const more = m.count ? Array.from({ length: 7 }, (_, i) => page(`${m.query} ${i + 1}`, 'Ein weiterer Artikel.', '')) : [];
+      const results = localStorage.getItem('nothing') ? [] : [lava, krater, other, { title: 'Böse', url: 'javascript:alert(1)', content: 'Nie.' }, ...more];
+      window.__pages = { ...window.__pages, ...Object.fromEntries([lava, krater, other].map((each) => [each.url, each.text])) };
       later({ type: 'results', id: m.id, results }, Number(localStorage.getItem('searchMs') || 60));
+    }
+    if (m.type === 'article') {
+      const title = decodeURIComponent(m.url.split('/wiki/')[1]);
+      // Lava is long: it has to be read in several parts, to its last sentence.
+      const long = title === 'Lava' ? `${'Lava fließt langsam den Hang hinab und wird dabei fest. '.repeat(260)}Das steht ganz am Ende.` : '';
+      const text = `${window.__pages?.[m.url] ?? `${title} ist ein Stück Erdgeschichte, über das es viel zu berichten gibt. `.repeat(4)} ${long}`;
+      later({ type: 'results', id: m.id, results: [{ title, url: m.url, text }] });
     }
     if (m.type === 'generate') {
       const slow = () => Number(localStorage.getItem('readMs') || 60);
       const soon = (answer) => setTimeout(() => answerWith(m.id, answer), slow());
-      if (/Du planst eine Recherche/.test(m.system)) return soon('Lava\nMagmakammer\nWas ist das?');
-      if (/Du liest einen Artikel/.test(m.system)) return soon(/„Kuchen“/.test(m.text) ? 'NICHTS' : /„Lava“/.test(m.text) ? '- Lava ist bis zu 1200 Grad heiß.' : '- Am Gipfel liegt der Krater.');
+      if (/Du planst eine/.test(m.system)) return soon('Lava\nMagmakammer\nWas ist das?');
+      if (/Du fasst Stichpunkte/.test(m.system)) return soon('- Kurz zusammengefasst.');
+      if (/Du rahmst/.test(m.system)) return soon('Vulkane bringen Gestein nach oben.\n\nOffene Fragen\n- Wann der nächste Ausbruch kommt.');
+      if (/Du liest einen Teil/.test(m.system)) return soon(/„Kuchen“/.test(m.text) ? 'NICHTS' : /„Lava“/.test(m.text) ? '- Lava ist bis zu 1200 Grad heiß.' : '- Am Gipfel liegt der Krater.');
       if (/Du schreibst aus Notizen/.test(m.system)) return soon('# Vulkane\n\n## Aufbau\nEin Vulkan stößt **Lava** aus, die bis zu 1200 Grad heiß ist [1].\n\n- Am Gipfel liegt der Krater [2].\n\n## Offene Fragen\nWann der nächste Ausbruch kommt, steht nicht in den Notizen.\n\n## Quellen\n1. https://evil.example.org');
       const number = (end) => m.text.split('\n').find((line) => line.endsWith(end))?.match(/^\[(\d+)\]/)?.[1];
       const question = m.text.split('FRAGE: ')[1] ?? '';
@@ -111,35 +123,55 @@ function phone() {
   await command(page, '/DeepResearch Vulkane');
   check('/DeepResearch opens with the topic filled in', await page.locator('.nb dialog[open] input').inputValue() === 'Vulkane');
   const sheet = await page.textContent('.nb dialog[open]');
-  check('and says what will happen, without a key', /Wikipedia/.test(sheet) && /8 Artikel/.test(sheet) && !/Tavily|Schlüssel|Punkte/.test(sheet), sheet);
+  check('and says what will happen, without a key', /Wikipedia/.test(sheet) && /20 Artikel/.test(sheet) && !/Tavily|Schlüssel|Punkte/.test(sheet), sheet);
   await shot(page, 'start');
-  await page.evaluate(() => { localStorage.setItem('searchMs', '500'); localStorage.setItem('readMs', '900'); });
+  await page.evaluate(() => { localStorage.setItem('searchMs', '300'); localStorage.setItem('readMs', '120'); });
   await page.click('.nb dialog[open] button[type=submit]');
   const peek = () => page.evaluate(() => { const p = document.querySelector('.nb dialog[open] .peek'); return p ? { state: p.dataset.state, text: p.textContent } : null; });
   const states = new Set();
   let sawRead = null;
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 1500; i++) {
     const now = await peek();
     if (now) states.add(now.state);
-    if (now?.state === 'read' && !sawRead) { sawRead = now.text; await wait(page, 150); await shot(page, 'liest'); }
+    if (now?.state === 'read' && !sawRead) { sawRead = now.text; await wait(page, 100); await shot(page, 'liest'); }
     if (await page.evaluate(() => document.querySelector('.nb')?.dataset.view === 'source')) break;
     await wait(page, 100);
   }
   check('the preview shows searching, reading, notes and writing', ['search', 'read', 'note', 'write'].every((each) => states.has(each)), [...states]);
-  check('and what is being read', /Liest/.test(sawRead) && /Lava ist flüssiges Gestein/.test(sawRead) && /Artikel 1 von 3/.test(sawRead), sawRead);
+  check('and what is being read, of how many', /Liest/.test(sawRead) && /Lava ist flüssiges Gestein/.test(sawRead) && /Artikel 1 von 20/.test(sawRead) && /Teil 1\//.test(sawRead), sawRead);
   await wait(page, 900);
   const searched = await sent(page, 'search');
-  check('it searches for the topic and the planned words, whole articles', searched[0].query === 'Vulkane' && searched.map((m) => m.query).join() === 'Vulkane,Lava,Magmakammer' && searched.every((m) => m.full === true), searched);
+  check('it searches for the topic and the planned words, many results each', searched.map((m) => m.query).join() === 'Vulkane,Lava,Magmakammer' && searched.every((m) => m.count === 10), searched);
   const generated = await sent(page, 'generate');
-  check('the model reads each article, then writes from the notes', generated.filter((m) => /Du liest einen Artikel/.test(m.system)).length === 3 && /NOTIZEN:\n\[1\] Lava/.test(generated.at(-1).text) && !/Kuchen/.test(generated.at(-1).text), generated.at(-1).text);
+  const notes = generated.filter((m) => /Du liest einen Teil/.test(m.system));
+  const articles = new Set(notes.map((m) => m.text.match(/ARTIKEL „(.+?)“/)[1]));
+  check('at least twenty articles are read', articles.size === 20 && (await sent(page, 'article')).length === 20, [articles.size, [...articles]]);
+  const lava = notes.filter((m) => /ARTIKEL „Lava“/.test(m.text));
+  check('a long one from its first to its last sentence', lava.length >= 3 && /Das steht ganz am Ende\./.test(lava.at(-1).text) && lava.every((m) => m.text.length < 6300), lava.map((m) => m.text.length));
+  const sections = generated.filter((m) => /Du schreibst aus Notizen/.test(m.system));
+  check('the report is written from the notes, then framed', /NOTIZEN:\n\[1\] Lava/.test(sections[0]?.text) && !/\] Kuchen/.test(sections.map((m) => m.text).join()) && /Du rahmst/.test(generated.at(-1).system), [sections.length, generated.at(-1).text.slice(0, 200)]);
   const shown = await page.textContent('.nb .nb-screen');
-  check('the report is shown, said to be from an AI', /hat eine KI/.test(shown) && /1200 Grad heiß ist \[1\]/.test(shown) && !/\*\*|##|evil/.test(shown), shown.slice(0, 400));
-  check('and lists its articles', /\[2\] Krater/.test(shown) && !/javascript:/.test(shown));
+  check('the report is shown, said to be from an AI', /hat eine KI/.test(shown) && /20 Artikel/.test(shown) && /1200 Grad heiß ist \[1\]/.test(shown) && /Offene Fragen/.test(shown) && !/\*\*|##|evil/.test(shown), shown.slice(0, 400));
+  check('and lists its articles', /\[\d+\] Krater · de\.wikipedia/.test(shown) && !/javascript:/.test(shown), shown.slice(shown.indexOf('Artikel dazu'), shown.indexOf('Artikel dazu') + 400));
   check('markup in an article stays text', !(await page.evaluate(() => window.__hacked)));
   await shot(page, 'bericht');
   let book = (await stored(page)).books[0];
-  check('a notebook of that name holds report and articles', book.name === 'Vulkane' && book.sources.map((s) => s.kind).join() === 'report,web,web', book.sources.map((s) => s.kind));
+  check('a notebook of that name holds report and articles', book.name === 'Vulkane' && book.sources[0].kind === 'report' && book.sources.slice(1).every((s) => s.kind === 'web') && book.sources.length >= 15, book.sources.map((s) => s.kind));
   check('questions go to the articles, not to the AI report', book.sources[0].on === false && book.sources[1].on === true);
+  await page.context().close();
+
+  // ------------------------------------------- enough: write from what is read
+  page = await open({ before: { readMs: '500' } });
+  await command(page, '/deepresearch Vulkane');
+  await page.click('.nb dialog[open] button[type=submit]');
+  const early = page.locator('.nb dialog[open] button', { hasText: 'Jetzt Bericht schreiben' });
+  await early.waitFor({ state: 'visible', timeout: 20000 });
+  await wait(page, 2500);
+  await shot(page, 'frueher');
+  await early.click();
+  await page.waitForFunction(() => document.querySelector('.nb')?.dataset.view === 'source', null, { timeout: 30000 });
+  const read = (await sent(page, 'article')).length;
+  check('„Jetzt Bericht schreiben“ stops reading and writes', read >= 1 && read < 20 && /hat eine KI/.test(await page.textContent('.nb .nb-screen')), read);
   await page.context().close();
 
   // ------------------------------------------------ stopping, and no result

@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **21.1** (versionCode 63). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **22.0** (versionCode 64). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 

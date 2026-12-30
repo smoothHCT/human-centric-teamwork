@@ -81,6 +81,20 @@ class WikipediaTest {
     }
 
     @Test
+    fun deepResearchAsksForManyAndReadsOneWholeArticle() {
+        answers += 200 to """{"query":{"pages":[${page(1, 1, "Lava", "Kurz.")}]}}"""
+        assertEquals(1, wikipedia.search("Lava", asked = 50).length())
+        assertTrue(asked.last(), "gsrlimit=10&" in asked.last())
+        val long = "Lava ist heiß. ".repeat(3_000) + "Ganz am Ende."
+        answers += 200 to """{"query":{"pages":[{"pageid":7,"title":"Lava","extract":"$long\n\n== Weblinks ==\nEin Link."}]}}"""
+        val article = wikipedia.read("https://de.wikipedia.org/wiki/Gro%C3%9Fe_Lava")
+        assertEquals(long, article.getString("text")) // all of it, without the lists at its end
+        assertTrue(asked.last(), "titles=Gro%C3%9Fe+Lava&redirects=1" in asked.last())
+        assertThrows(OnlineError::class.java) { wikipedia.read("https://example.org/wiki/Lava") }
+        assertEquals(2, asked.size)
+    }
+
+    @Test
     fun nothingFoundTriesTheNamesAloneAndStops() {
         answers += 200 to """{"batchcomplete":true}"""
         answers += 200 to """{"batchcomplete":true}"""

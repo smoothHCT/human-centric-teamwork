@@ -249,6 +249,17 @@ function nativeBackend(bridge) {
     current.wake();
   };
 
+  // A question to Wikipedia, answered under its number.
+  const lookUp = (signal, message) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    searches.set(id, { resolve, reject });
+    signal.addEventListener('abort', () => {
+      searches.delete(id);
+      reject(new DOMException('Abgebrochen', 'AbortError'));
+    }, { once: true });
+    post({ ...message, id });
+  });
+
   return {
     voice: {
       watch(callbacks) { voice = callbacks; },
@@ -291,15 +302,9 @@ function nativeBackend(bridge) {
       watch(callback) { keyListener = callback; },
       save: (values) => post({ type: 'keys', ...values }),
     },
-    search: (query, signal, { full = false } = {}) => new Promise((resolve, reject) => {
-      const id = ++nextId;
-      searches.set(id, { resolve, reject });
-      signal.addEventListener('abort', () => {
-        searches.delete(id);
-        reject(new DOMException('Abgebrochen', 'AbortError'));
-      }, { once: true });
-      post({ type: 'search', id, query, ...(full && { full }) });
-    }),
+    search: (query, signal, { full = false, count } = {}) => lookUp(signal, { type: 'search', query, ...(full && { full }), ...(count && { count }) }),
+    // One whole article, for Deep Research: its text.
+    article: async (url, signal) => (await lookUp(signal, { type: 'article', url }))[0]?.text ?? '',
     open: (url) => post({ type: 'open', url }),
     restrict: (minor) => post({ type: 'restrict', minor }),
     awake: (on) => post({ type: 'awake', on }),

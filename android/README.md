@@ -69,7 +69,8 @@ Drücken auf das App-Symbol.
 ## Wikipedia (ab 18)
 
 Bei einer Sachfrage schlägt sie zuerst in der deutschen Wikipedia nach und antwortet dann mit den
-Einleitungen von bis zu vier Artikeln, kostenlos und ohne Schlüssel. Gespräch, Persönliches,
+Einleitungen von bis zu vier Artikeln (vom passendsten mehr), ausführlich, kostenlos und ohne
+Schlüssel. Ein Knopf darunter startet Deep Research zur selben Frage. Gespräch, Persönliches,
 Rechnen, Witze und Rezepte beantwortet sie selbst (`factTopic` in `reply.js`). Dabei gehen die Suchwörter an Wikipedia; Persönliches, Gefährliches und Krisen bleiben
 auf dem Handy. Die Antwort nennt Artikel und Lizenz (CC BY-SA 4.0). Wetter, Nachrichten, Preise
 und Öffnungszeiten stehen dort nicht. Im Menü unter „Stimme und Nachschlagen“ lässt es
@@ -79,11 +80,14 @@ wird.
 
 - **Unbekanntes:** Antwortet das Modell auf eine Sachfrage nur mit „weiß ich
   nicht“, wird nachgeschlagen (auch in den Notizbüchern).
-- **`/deepresearch Thema`:** Das gewählte Modell plant Suchbegriffe, liest
-  nacheinander bis zu 8 (sehr gründlich 14) Artikel, macht sich Notizen und
-  schreibt einen Bericht. Bericht und Artikel werden ein Notizbuch. Kostenlos;
-  mit dem kleinen Modell auf dem Handy dauert es Minuten, und der Bericht kann
-  Fehler enthalten.
+- **`/deepresearch Thema`:** Das gewählte Modell plant Suchbegriffe und liest
+  mindestens 20 (sehr gründlich 30) Artikel **ganz**, in Teilen, die in sein
+  Gedächtnis passen. Aus den Notizen schreibt es den Bericht Abschnitt für
+  Abschnitt, mindestens 500 Wörter (reicht das Geschriebene nicht, folgen die
+  notierten Fakten mit Quellennummer). Bericht und die Anfänge der Artikel
+  werden ein Notizbuch. Kostenlos; mit dem Modell auf dem Handy kann das eine
+  Stunde oder länger dauern. Der Bildschirm bleibt an, „Jetzt Bericht
+  schreiben“ kürzt ab. Der Bericht kann Fehler enthalten.
 
 ## Online-Dienste (freiwillig)
 

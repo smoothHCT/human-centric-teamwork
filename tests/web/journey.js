@@ -73,9 +73,9 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('second round has the results', g.length === 2 && g[1].text.includes('ersten Testturm') && g[1].history.at(-1).content.includes('[suche]'), g);
   check('rules and date are in the prompt', g[0].system.includes('in Wikipedia nachschlagen') && /Heute ist \w+, \d+\. \w+ \d{4}\./.test(g[0].system), g[0].system.slice(-80));
   check('answer shown, tag hidden', (await lastReply()).startsWith('Karl Testmann hat 1900') && !(await lastReply()).includes('suche'), await lastReply());
-  check('only real web links offered', JSON.stringify(await page.locator('.sources button').allInnerTexts()) === '["Wikipedia: Karl Testmann"]', await page.locator('.sources button').allInnerTexts());
+  check('only real web links offered', JSON.stringify(await page.locator('.sources:not(.deeper) button').allInnerTexts()) === '["Wikipedia: Karl Testmann"]', await page.locator('.sources:not(.deeper) button').allInnerTexts());
   check('the search tag is never read out', (await sent('say')).every(m => !/suche/i.test(m.text)), await sent('say'));
-  await page.locator('.sources button').click();
+  await page.locator('.sources:not(.deeper) button').click();
   check('link opens outside', (await sent('open'))[0]?.url === 'https://de.wikipedia.org/wiki/Karl_Testmann');
   await page.screenshot({ path: `${out}/w-search.png` });
   await clear(); await ask('Danke');
@@ -298,7 +298,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('a timer is set by the app', a?.kind === 'timer' && a.seconds === 600 && a.label === 'Pizza' && (await sent('generate')).length === 0, a);
   check('she says so', (await lastReply()).includes('Der Timer klingelt in 10 Minuten: Pizza.'), await lastReply());
   await page.screenshot({ path: `${out}/w-timer.png` });
-  await clear(); await page.locator('.message.assistant').last().locator('.sources button').click();
+  await clear(); await page.locator('.message.assistant').last().locator('.sources:not(.deeper) button').click();
   check('and shows where it is', (await sent('clock'))[0]?.timers === true, await sent('clock'));
   await clear(); await ask('Weck mich um halb 7');
   check('an alarm for a time of day', (await sent('alarm'))[0]?.kind === 'alarm' && (await sent('alarm'))[0].minute === 30, await sent('alarm'));

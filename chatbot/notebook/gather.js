@@ -215,11 +215,11 @@ export function createGather(ctx) {
   }
 
   // A search or a research with the live preview of what is being read.
-  function watching(title, note) {
+  function watching(title, note, ...more) {
     const control = new AbortController();
     const peek = createPeek();
     const el = ctx.sheet(title, (body, close) => {
-      body.append(peek.el, note && h('p', { class: 'nb-hint' }, note), action('Abbrechen', close));
+      body.append(peek.el, ...(note ? [h('p', { class: 'nb-hint' }, note)] : []), ...more, action('Abbrechen', close));
       body.tabIndex = -1;
       body.autofocus = true;
     }, { onclose: () => control.abort(), keep: true });
@@ -296,7 +296,7 @@ export function createGather(ctx) {
         return runResearch(bookId, value, deep);
       },
       h('div', { class: 'tr-chips', role: 'group', 'aria-label': 'Gründlichkeit' }, depth),
-      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia, liest nacheinander den Anfang jedes Artikels und schreibt einen Bericht. Gründlich sind es bis zu 8 Artikel, sehr gründlich bis zu 14. Das kann viele Minuten dauern, lass die App dabei offen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
+      h('p', { class: 'nb-hint' }, `Die KI sucht in Wikipedia und liest jeden Artikel ganz, Stück für Stück: gründlich 20 Artikel, sehr gründlich 30. Dann schreibt sie einen langen Bericht mit mindestens 500 Wörtern. Auf dem Handy kann das eine Stunde oder länger dauern. Lass die App offen und das Handy am Strom; du kannst jederzeit früher schreiben lassen. Dein Thema geht an Wikipedia${ctx.app.online() ? ', Thema und gelesene Texte gehen auch an dein Online-Modell' : ''}.`));
       form.querySelector('[type=submit]').textContent = 'Recherche starten';
       form.querySelector('input').value = topic.slice(0, 100);
       body.append(form);
@@ -306,29 +306,56 @@ export function createGather(ctx) {
 
   async function runResearch(bookId, topic, deep) {
     if (!ctx.app.ready()) return ctx.notice('Das Modell ist noch nicht bereit.');
-    const view = watching('Deep Research', 'Wenn du abbrichst, ist die Recherche weg.');
+    let enough = false;
+    const write = action('Jetzt Bericht schreiben', () => {
+      enough = true;
+      write.disabled = true;
+      write.textContent = 'Sie schreibt gleich …';
+    });
+    write.hidden = true; // nothing to write from yet
+    const view = watching('Deep Research', 'Lass die App offen. Wenn du abbrichst, ist die Recherche weg.', write);
     const { peek, signal } = view;
-    let reading = '';
+    const began = performance.now();
+    let done = 0; // articles read, in parts of one
+    let place = '';
+    // What is still to do, guessed from how long it has taken so far.
+    const left = (i, n) => {
+      if (done < 1.5) return '';
+      const minutes = Math.ceil(((performance.now() - began) / done) * (n - i) / 60_000);
+      return minutes > 1 ? ` · noch etwa ${minutes} Min.` : '';
+    };
     const show = (event) => {
       if (event.step === 'plan') peek.writing('', 'Überlege, wonach ich suche …');
       if (event.step === 'search') peek.searching(event.query, `Suche ${event.i + 1} von ${event.n}`);
       if (event.step === 'found') peek.found(event.titles);
       if (event.step === 'read') {
-        reading = `Artikel ${event.i + 1} von ${event.n}`;
-        peek.reading(event.title, event.text, reading);
+        const at = event.i + event.part / event.parts;
+        place = `Artikel ${event.i + 1} von ${event.n}${event.parts > 1 ? ` · Teil ${event.part + 1}/${event.parts}` : ''}${left(at, event.n)}`;
+        done = Math.max(done, at);
+        peek.reading(event.title, event.text, place);
       }
-      if (event.step === 'write' || event.step === 'writing') peek.writing(event.text ?? '', topic);
+      if (event.step === 'note' && event.note) write.hidden = enough;
+      if (event.step === 'write') {
+        write.hidden = true;
+        peek.writing('', `Schreibt Abschnitt ${event.i + 1} von ${event.n} …`);
+      }
+      if (event.step === 'writing') peek.writing(event.text, `Abschnitt ${event.i + 1} von ${event.n}`);
+      if (event.step === 'frame') peek.writing('', 'Einleitung und offene Fragen …');
       if (event.step !== 'note') return undefined;
       peek.note(event.title, event.note);
-      return rest(1100, signal);
+      return rest(700, signal);
     };
+    ctx.app.awake(true);
     try {
       const result = await research({
         topic,
         deep,
+        online: ctx.app.online(),
         signal,
         on: show,
-        search: (query, stop) => ctx.app.search(query, stop),
+        enough: () => enough,
+        search: (query, stop, count) => ctx.app.search(query, stop, { count }),
+        read: (url, stop) => ctx.app.article(url, stop),
         ask: async (system, text, options) => {
           const answer = await model(system, text, options.signal, options);
           options.signal.throwIfAborted();
@@ -343,11 +370,13 @@ export function createGather(ctx) {
       if (!(error instanceof Nothing)) console.error(error);
       view.close();
       return ctx.notice(error.message || 'Die Recherche hat nicht geklappt.');
+    } finally {
+      ctx.app.awake(false);
     }
   }
 
   // The report and the articles it was written from become sources.
-  function keep(given, topic, { report, articles }) {
+  function keep(given, topic, { report, articles, read: count }) {
     const store = ctx.store();
     let bookId = given && store.book(given) ? given : null;
     if (!bookId) {
@@ -355,11 +384,12 @@ export function createGather(ctx) {
       if (!made.ok) return ctx.notice(made.error);
       bookId = made.id;
     }
-    const written = store.addSource(bookId, { title: `KI-Bericht: ${topic}`, kind: 'report', text: reportSource(report, articles, MAX.text) });
+    const written = store.addSource(bookId, { title: `KI-Bericht: ${topic}`, kind: 'report', text: reportSource(report, articles, MAX.text, count) });
     if (!written.ok) return ctx.notice(written.error);
     let read = 0;
     for (const each of articles) {
-      const text = cleanPage(each.text).slice(0, PAGE);
+      // (Notebooks have little room: of many articles only the beginning stays.)
+      const text = cleanPage(each.text).slice(0, Math.min(PAGE, Math.floor(100_000 / articles.length)));
       if (text.length < 200) continue;
       if (store.addSource(bookId, { title: each.title, kind: 'web', text, url: each.url, fetched: Date.now() }).ok) read += 1;
     }
@@ -367,7 +397,7 @@ export function createGather(ctx) {
     if (read) store.useSource(bookId, written.id, false);
     ctx.go({ name: 'book', id: bookId, tab: 'quellen' });
     ctx.openSource(bookId, written.id);
-    ctx.notice(read ? `Der Bericht ist da, dazu ${read === 1 ? 'ein Artikel' : `${read} Artikel`} als Quellen.` : 'Der Bericht ist da.');
+    ctx.notice(`Der Bericht ist da. Gelesen: ${count} Artikel${read ? `; die Anfänge von ${read} liegen als Quellen dabei` : ''}.`);
     return undefined;
   }
 

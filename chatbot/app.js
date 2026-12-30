@@ -608,9 +608,10 @@ function showStatus({ state, text, hint = '', action = '' }) {
 const restingState = () => (input.value.trim() ? 'listening' : 'idle');
 
 let awake = false;
+let researching = false;
 
 function updateControls() {
-  const talking = listening || (handsfree && conversing);
+  const talking = listening || (handsfree && conversing) || researching;
   if (talking !== awake) backend.awake?.(awake = talking);
   avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim() && !photo);
@@ -825,7 +826,7 @@ messagesEl.addEventListener('click', (event) => {
 function searchPrompt(results, eager) {
   const list = results.map((r, i) => `${i + 1}. ${r.title}: ${r.content}`).join('\n');
   return `Auszüge aus Wikipedia:\n${list || '(nichts gefunden)'}\n\n`
-    + 'Beantworte jetzt meine Frage mit diesen Ergebnissen, kurz, ohne Links und ohne [suche]. '
+    + 'Beantworte jetzt meine Frage ausführlich mit diesen Ergebnissen: in mehreren Absätzen, mit den wichtigen Einzelheiten, Zahlen und Namen, ohne Links und ohne [suche]. '
     + (eager ? 'Passen sie nicht zur Frage, antworte aus deinem eigenen Wissen und sag dazu, dass du es nicht nachgeprüft hast.'
       : 'Wenn sie nicht passen, sag das ehrlich.');
 }
@@ -851,8 +852,7 @@ function cannotLookUp() {
 
 // Looks the question before an answer up on the web, on request.
 function lookUp(bubble) {
-  const users = [...messagesEl.querySelectorAll('.message.user:not(.lesson)')];
-  const question = users.filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
+  const question = questionBefore(bubble);
   if (!question || controller || !ready || inDanger() || neverSearched(question)) return;
   send(`Schlag in Wikipedia nach: ${question}`, null, null, question);
 }
@@ -867,8 +867,18 @@ function addSources(bubble, results) {
     list.append(link);
   }
   if (list.childElementCount) list.prepend(Object.assign(document.createElement('small'), { textContent: 'In Wikipedia nachgeschlagen (CC BY-SA 4.0). Antwort von der KI, bitte im Artikel prüfen.' }));
-  bubble.append(list);
+  const deeper = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Ganz genau nachforschen: 20 Artikel lesen' });
+  deeper.addEventListener('click', () => {
+    const question = questionBefore(bubble);
+    if (question && !controller && !inDanger() && !neverSearched(question)) notebooks.research((factTopic(question) || question).slice(0, 100));
+  });
+  bubble.append(list, Object.assign(document.createElement('div'), { className: 'sources deeper' }));
+  bubble.lastChild.append(deeper);
 }
+
+// What was asked before an answer.
+const questionBefore = (bubble) => [...messagesEl.querySelectorAll('.message.user:not(.lesson)')]
+  .filter((each) => each.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.said;
 
 const online = () => may().online && keys.provider !== 'gemma';
 // Looking something up means Wikipedia, for adults.
@@ -1148,7 +1158,7 @@ async function send(text, attached = null, replaced = null, lookup = '') {
           glide();
         }
         // (The excerpts take room in the model's small memory: less of the past.)
-        const asking = [messages[0], ...recentHistory(question.content.length + 3000), messages.at(-1)];
+        const asking = [messages[0], ...recentHistory(question.content.length + 5000), messages.at(-1)];
         asking.push({ role: 'assistant', content: raw }, { role: 'user', content: searchPrompt(results, Boolean(topic)) });
         raw = await generate(asking, bubble, turn);
         if (!readReply(raw).text) raw = '[sad] Dazu habe ich leider nichts Passendes gefunden.';
@@ -1782,7 +1792,13 @@ const notebooks = createNotebooks({
   online: () => Boolean(online()),
   // The web search for sources, under the same rules as in the chat.
   web: () => ({ allowed: may().online, possible: Boolean(backend.search), wiki: Boolean(keys.wikipedia) }),
-  search: (query, signal) => backend.search(query, signal, { full: true }),
+  search: (query, signal, options = { full: true }) => backend.search(query, signal, options),
+  article: (url, signal) => backend.article(url, signal),
+  // (The screen stays on while she researches: that takes long.)
+  awake: (on) => {
+    researching = on;
+    updateControls();
+  },
   open: (url) => backend.open(url),
   ask(system, text, signal) {
     controller?.abort(); // one answer at a time

@@ -128,7 +128,7 @@ check('unreadable storage starts fresh and is put aside', createStore(broken).bo
 const filling = createStore(storage());
 const full = filling.addBook('Voll').id;
 let result = { ok: true };
-for (let i = 0; i < 8 && result.ok; i++) result = filling.addSource(full, { text: `${i}`.padEnd(MAX.text, 'a') });
+for (let i = 0; i < 19 && result.ok; i++) result = filling.addSource(full, { text: `${i}`.padEnd(MAX.text, 'a') });
 check('all notebooks stay under the limit', !result.ok && result.error === FULL && filling.size() <= LIMIT, [result, filling.size()]);
 check('making it smaller always works', filling.removeSource(full, filling.book(full).sources[0].id).ok);
 // Turns give way when the space is used up.
