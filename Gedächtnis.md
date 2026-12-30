@@ -69,7 +69,7 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 ## Bauen, testen, ausliefern
 
-- Tests: `tests/run.sh` (etwa 40 Minuten, 46 Dateien; Node 22, Playwright, ffmpeg).
+- Tests: `tests/run.sh` (etwa eine Stunde, 46 Dateien; Node 22, Playwright, ffmpeg).
   Android: `cd android && ./gradlew :app:testReleaseUnitTest`.
 - Version in `android/app/build.gradle.kts` hochzählen (Android installiert nichts Älteres),
   dann `./gradlew :app:assembleRelease`, APK prüfen, committen, pushen, APK schicken.
