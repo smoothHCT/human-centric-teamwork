@@ -13,6 +13,7 @@ import { pick } from './search.js';
 import { NOT_IN, SYSTEM, buildPrompt, quotesAreReal, readAnswer } from './ask.js';
 import { check, choices, cloze, kindOf, pool, terms } from './quiz.js';
 import { PREFIX, layout, pocketText } from '../research/report.js';
+import { swipeClose } from '../swipe.js';
 
 const COVERS = ['blue', 'violet', 'ember'];
 const PHOTO_SIDE = 2560; // px, the longest side that is read (as the camera of "Lesen")
@@ -148,6 +149,8 @@ export function createNotebooks(app) {
       app.placed?.();
     });
     root.querySelectorAll('dialog:not([open])').forEach((old) => old.remove());
+    // (Not where a wipe would throw work away.)
+    if (!keep) swipeClose(el, () => el.close());
     root.append(el);
     fill(body, () => el.close());
     el.showModal();
@@ -923,7 +926,7 @@ export function createNotebooks(app) {
         body.hidden = !show;
         button.setAttribute('aria-expanded', String(show));
         if (show && !still(root) && body.animate) {
-          body.animate([{ height: '0px', opacity: 0 }, { height: `${body.offsetHeight}px`, opacity: 1 }], { duration: 360, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+          body.animate([{ translate: '0 -8px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
         }
       } }, h('span', {}, texts[head].replace(/:$/, '')), icon('right', 18));
       return h('section', { class: 'rs-sec' }, button, body);

@@ -9,6 +9,7 @@ import { after, EASE, enter, still, h, icon, iconButton, topBar, sky, badge, kee
 import { own, german } from './languages.js';
 import { createWave } from './band.js';
 import { numbers, dates } from './checks.js';
+import { swipeClose } from '../swipe.js';
 
 const SAVED = 'Das Gespräch wird auf diesem Handy gespeichert.';
 const NOT_SAVED = 'Das Gespräch wird nicht gespeichert.';
@@ -469,10 +470,10 @@ export function createSpeaking(ctx) {
     const way = (right.parentElement.offsetLeft - left.parentElement.offsetLeft) * 0.45;
     // Never quite gone, so that there is no blink on the way.
     for (const [name, from] of [[left, way], [right, -way]]) {
-      name.animate([{ translate: `${from}px 0px`, opacity: 0.35 }, { translate: '0px 0px', opacity: 1 }], { duration: 380, easing: EASE });
+      name.animate([{ translate: `${from}px 0px`, opacity: 0.35 }, { translate: '0px 0px', opacity: 1 }], { duration: 260, easing: EASE });
     }
-    swapButton.querySelector('svg').animate([{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 380, easing: EASE });
-    dock.querySelector('.tr-theirs-mic')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 380, easing: EASE });
+    swapButton.querySelector('svg').animate([{ rotate: '-180deg' }, { rotate: '0deg' }], { duration: 260, easing: EASE });
+    dock.querySelector('.tr-theirs-mic')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: EASE });
   }
 
   function face(open) {
@@ -813,7 +814,7 @@ export function createSpeaking(ctx) {
     running?.paper.cancel();
     node.dataset.growing = '';
     const rest = node.matches('.tr-consent') ? -1 : 0; // over its border
-    const paper = node.animate([{ bottom: `${rest + to - from}px` }, { bottom: `${rest}px` }], { duration: 340, easing: EASE, pseudoElement: '::before' });
+    const paper = node.animate([{ bottom: `${rest + to - from}px` }, { bottom: `${rest}px` }], { duration: 240, easing: EASE, pseudoElement: '::before' });
     growing.set(node, { paper, to });
     paper.onfinish = () => {
       growing.delete(node);
@@ -829,7 +830,7 @@ export function createSpeaking(ctx) {
     for (const [node, { top, height }] of was) {
       if (node.parentNode !== inner) continue;
       const moved = top - node.getBoundingClientRect().top;
-      if (Math.abs(moved) > 1) node.animate([{ translate: `0px ${moved}px` }, { translate: '0px 0px' }], { duration: 340, easing: EASE, composite: 'add' });
+      if (Math.abs(moved) > 1) node.animate([{ translate: `0px ${moved}px` }, { translate: '0px 0px' }], { duration: 240, easing: EASE, composite: 'add' });
       if (node.matches('.tr-turn, .tr-consent')) grow(node, height);
     }
   }
@@ -1017,6 +1018,7 @@ export function createSpeaking(ctx) {
     });
     track(dialog);
     (el.closest('.tr') ?? document.body).append(dialog);
+    swipeClose(dialog, () => dialog.close());
     dialog.showModal();
     fit(dialog.querySelector('h1'));
     runWaves();
@@ -1098,7 +1100,7 @@ export function createSpeaking(ctx) {
     if (!shown) return;
     keyboard();
     // The phone moves the field at once: let it travel instead.
-    if (typing && Math.abs(rose) > 120 && !still(el)) dock.animate([{ translate: `0px ${rose}px` }, { translate: '0px 0px' }], { duration: 300, easing: EASE });
+    if (typing && Math.abs(rose) > 120 && !still(el)) dock.animate([{ translate: `0px ${rose}px` }, { translate: '0px 0px' }], { duration: 240, easing: EASE });
   });
   document.addEventListener('visibilitychange', runWaves);
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', runWaves);

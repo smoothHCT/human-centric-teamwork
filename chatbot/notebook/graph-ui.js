@@ -6,13 +6,18 @@
 //                   removed: [term], names: { term: shown name }, pinned: [term] }
 //     onState     called with the whole new state after every change
 //     openSource  (sourceId, sentence) shows that sentence in its source
-//   returns { update({ sources, state }), back(), destroy() }
+//   returns { update({ sources, state }), back(), destroy(), probe() }
 //     back()      closes an open sheet and returns true; false if there is none
+//     probe()     what is painted at this moment, for the tests
+//
+// The net itself is painted on one canvas, not built of elements, and only when
+// something changes: at rest nothing runs. While a finger moves or stretches it,
+// the picture is not painted again but moved as it is (see carry()).
 //
 // A line without a sentence („meine Vermutung“) has source null and sentence ''.
 // What the net is made of is in graph.js; its look in net.css.
 import {
-  read, tidy, view, edgesAmong, near, radius, arrange, placeNames, pairKey,
+  read, tidy, view, edgesAmong, adjacency, near, radius, arrange, placeNames, pairKey,
   withLine, withoutLine, withRemoved, withPinned, withName,
 } from './graph.js';
 
@@ -22,7 +27,32 @@ const VIOLET = '#ffb8da';
 const SUGGESTIONS = ['ist Teil von', 'führt zu', 'weil'];
 const SVG = 'http://www.w3.org/2000/svg';
 const FONT = '"Inter", system-ui, sans-serif';
+const CHIPS = 24; // connections of a term shown at first
+const WIDE = 130; // px painted beyond each side while a finger moves the net
 let instances = 0;
+
+// How names look: [font, size, colour].
+const NAME = ['500 12px', 12, '#d9d5e8'];
+const STRONG = ['700 13px', 13, '#fff'];
+const LABEL = ['600 11px', 11, VIOLET];
+
+// Lines by how much they matter just now: [colour, width, opacity].
+const LINES = {
+  auto: ['#c9c3e0', 0.8, 0.2],
+  crowded: ['#c9c3e0', 0.8, 0.13],
+  direct: ['#e8e4f8', 1.2, 0.55],
+  both: ['#c9c3e0', 0.8, 0.1],
+  far: ['#c9c3e0', 0.8, 0.025],
+};
+
+// The sources as read last: leaving a notebook and coming back reads nothing anew.
+let lastRead = null;
+const signOf = (all) => JSON.stringify(all.map((each) => [each.id, each.title, each.text]));
+function readOnce(all) {
+  const signature = signOf(all);
+  if (lastRead?.signature !== signature) lastRead = { signature, model: read(all) };
+  return lastRead;
+}
 
 const ICONS = {
   search: 'M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13zM16 16l4 4',
@@ -75,9 +105,8 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const pen = document.createElement('canvas').getContext('2d');
 
   let list = sources;
-  let model = read(list);
+  let { signature, model } = readOnce(list);
   let st = tidy(state, model.formOf);
-  let signature = sign(list);
 
   const off = new Set();        // switched-off sources
   let onlyMine = false;
@@ -93,12 +122,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   let linkFrom = null;          // „Linie ziehen“: waiting for the second term
   let menu = null;
   let allSentences = false;
+  let allLinks = false;
 
   const places = new Map();     // term → [x, y] where it rests
   let cam = { k: 1, x: 0, y: 0 };
   let lens = { k: 1, x: 0, y: 0 }; // moving about while one term is in the middle
   let current = null;           // view() of the moment
-  let scene = { nodes: new Map(), edges: [], signature: '' };
+  let scene = { nodes: new Map(), edges: [], order: [], signature: '' };
   let ring = new Map();         // term → [x, y] on screen, around the focus
   let steps = new Map();
   let ringMix = 0;
@@ -112,14 +142,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
 
   // ------------------------------------------------------------ the frame
 
-  const svg = s('svg', { class: 'net-svg', role: 'img' });
-  const defs = s('defs');
-  const halo = s('radialGradient', { id: `${uid}-halo` });
-  halo.append(s('stop', { offset: '0.25', 'stop-color': '#ff8fc4', 'stop-opacity': '0.8' }), s('stop', { offset: '1', 'stop-color': '#9a3ae0', 'stop-opacity': '0' }));
-  defs.append(halo);
-  const layer = { edges: s('g'), nodes: s('g'), names: s('g') };
-  const rubber = s('line', { class: 'net-rubber', stroke: VIOLET, 'stroke-width': '2.4', 'stroke-dasharray': '2 7', 'stroke-linecap': 'round', visibility: 'hidden' });
-  svg.append(defs, layer.edges, layer.nodes, rubber, layer.names);
+  // Below: only the wide glow of your own lines, which may then breathe without
+  // anything being painted again (see net.css).
+  const shine = h('canvas', { class: 'net-shine', 'aria-hidden': 'true', hidden: true });
+  const canvas = h('canvas', { class: 'net-canvas', role: 'img' });
+  const rope = h('div', { class: 'net-rubber', 'aria-hidden': 'true', hidden: true }); // the line being pulled
+  const ink = canvas.getContext('2d');
+  const shineInk = shine.getContext('2d');
 
   const search = h('input', { type: 'search', class: 'net-search', placeholder: 'Begriff suchen', 'aria-label': 'Begriff suchen', autocomplete: 'off', enterkeyhint: 'search' });
   const filterButton = button('net-round net-to-filter', 'Filter', () => toggleFilter(), icon('filter'));
@@ -139,12 +168,11 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const veil = h('div', { class: 'net-veil', hidden: true });
   const toast = h('div', { class: 'net-toast', role: 'status', hidden: true });
   const live = h('p', { class: 'net-live', 'aria-live': 'polite' });
-  const net = h('div', { class: 'net' }, svg, empty, listView, foot, top, banner, results, panel, veil, toast, live);
+  const net = h('div', { class: 'net' }, shine, canvas, rope, empty, listView, foot, top, banner, results, panel, veil, toast, live);
   root.replaceChildren(net);
 
   // ------------------------------------------------------------ helpers
 
-  function sign(all) { return JSON.stringify(all.map((each) => [each.id, each.title, each.text])); }
   const nameOf = (key) => st.names[key] ?? key;
   const sourceAt = (id) => list.findIndex((each) => each.id === id);
   const sourceName = (id) => list[sourceAt(id)]?.title ?? 'Quelle entfernt';
@@ -154,9 +182,16 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const lineBetween = (a, b) => st.lines.find((each) => pairKey(each.a, each.b) === pairKey(a, b));
   const say = (text) => { live.textContent = text; };
 
+  const widths = new Map();
   function width(text, font) {
-    pen.font = `${font} ${FONT}`;
-    return pen.measureText(text).width;
+    const key = `${font} ${text}`;
+    let found = widths.get(key);
+    if (found === undefined) {
+      pen.font = `${font} ${FONT}`;
+      if (widths.size > 4000) widths.clear();
+      widths.set(key, found = pen.measureText(text).width);
+    }
+    return found;
   }
 
   // The sentence with the terms marked.
@@ -187,8 +222,23 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
 
   // ------------------------------------------------------------ what is shown
 
+  // Going through all terms and lines is done once per change, not per tap.
+  let memo = {};
+  function look() {
+    const key = `${[...off].join()}|${onlyMine}`;
+    if (memo.model !== model || memo.st !== st || memo.key !== key) memo = { model, st, key, view: view(model, st, { off, onlyMine }) };
+    return memo;
+  }
+  // Every line between the terms that pass the filter, by term.
+  function whole() {
+    const now = look();
+    now.by ??= adjacency(edgesAmong(model, st, new Set(now.view.all.map((term) => term.key)), { off, onlyMine }));
+    return now.by;
+  }
+  const unfiltered = () => (look().unfiltered ??= view(model, st));
+
   function refresh() {
-    current = view(model, st, { off, onlyMine });
+    current = look().view;
     const exists = (key) => key && !st.removed.includes(key) && (model.terms.has(key) || st.lines.some((line) => line.a === key || line.b === key));
     if (focus && !exists(focus)) { focus = null; if (sheet === 'term') sheet = null; }
     if (linkFrom && !exists(linkFrom)) linkFrom = null;
@@ -274,18 +324,19 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
   }
 
-  // The elements: one group per point, one or two lines per connection.
+  // What is to be painted: one entry per point and per line.
   function build() {
     const keys = new Set(current.shown);
     steps = new Map();
     if (focus && !listMode) {
       // Around the focus also terms that are not among the most important ones.
-      const all = edgesAmong(model, st, new Set(current.all.map((term) => term.key)), { off, onlyMine });
+      const all = whole();
       const found = near(all, focus, depth);
-      const weight = (key) => all.filter((edge) => pairKey(edge.a, edge.b) === pairKey(focus, key)).reduce((sum, edge) => sum + (edge.own ? 100 : edge.evidence.length), 0) + (model.terms.get(key)?.score ?? 0) / 100;
+      const direct = new Map((all.get(focus) ?? []).map(({ other, edge }) => [other, edge.own ? 100 : edge.evidence.length]));
+      const weight = new Map([...found.keys()].map((key) => [key, (direct.get(key) ?? 0) + (model.terms.get(key)?.score ?? 0) / 100]));
       for (const [step, limit] of [[0, 1], [1, 14], [2, 16]]) {
         const at = [...found].filter(([, each]) => each === step).map(([key]) => key);
-        for (const key of at.sort((a, b) => weight(b) - weight(a)).slice(0, limit)) { steps.set(key, step); keys.add(key); }
+        for (const key of at.sort((a, b) => weight.get(b) - weight.get(a)).slice(0, limit)) { steps.set(key, step); keys.add(key); }
       }
       if (!steps.has(focus)) { steps.set(focus, 0); keys.add(focus); }
     }
@@ -293,62 +344,44 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     const degree = new Map();
     for (const edge of edges) for (const key of [edge.a, edge.b]) degree.set(key, (degree.get(key) ?? 0) + 1);
     const signatureNow = JSON.stringify([[...keys].map((key) => [key, nameOf(key), [...termOf(key).sources].filter((id) => !off.has(id)), st.pinned.includes(key), degree.get(key)]), edges.map((edge) => [edge.a, edge.b, edge.own?.label, edge.own && edge.own.a])]);
-    svg.setAttribute('aria-label', `Netz mit ${plural(keys.size, 'Begriff', 'Begriffen')} und ${plural(edges.length, 'Linie', 'Linien')}. Die Liste zeigt dasselbe als Text.`);
+    canvas.setAttribute('aria-label', `Netz mit ${plural(keys.size, 'Begriff', 'Begriffen')} und ${plural(edges.length, 'Linie', 'Linien')}. Die Liste zeigt dasselbe als Text.`);
     if (signatureNow === scene.signature) { raise(); return; }
 
-    layer.edges.replaceChildren();
-    layer.nodes.replaceChildren();
-    layer.names.replaceChildren();
     const nodes = new Map();
     for (const key of keys) {
       const r = radius(degree.get(key) ?? 0);
-      const group = s('g', { class: 'net-node', 'data-term': key });
-      const glow = s('circle', { r: r + 26, fill: `url(#${uid}-halo)`, visibility: 'hidden' });
-      group.append(glow);
+      // A term from several sources wears all their colours.
       const parts = [...termOf(key).sources].filter((id) => !off.has(id)).sort((a, b) => sourceAt(a) - sourceAt(b));
-      if (parts.length < 2) group.append(s('circle', { r, fill: parts.length ? colourOf(parts[0]) : GREY }));
-      else parts.forEach((id, i) => {
-        // A term from several sources wears all their colours.
-        const angle = (n) => (n / parts.length) * 2 * Math.PI - Math.PI / 2;
-        const point = (n) => `${(r * Math.cos(angle(n))).toFixed(2)} ${(r * Math.sin(angle(n))).toFixed(2)}`;
-        group.append(s('path', { d: `M0 0L${point(i)}A${r} ${r} 0 0 1 ${point(i + 1)}Z`, fill: colourOf(id), stroke: '#1a0d1f', 'stroke-width': '1.2' }));
+      nodes.set(key, {
+        key, r, name: nameOf(key), pinned: st.pinned.includes(key), colours: parts.length ? parts.map(colourOf) : [GREY],
+        w: width(nameOf(key), '500 12px'), degree: degree.get(key) ?? 0, score: model.terms.get(key)?.score ?? 0,
+        x: 0, y: 0, sr: r, scale: 1, alpha: 1, halo: false, chosen: false, spot: null,
       });
-      if (st.pinned.includes(key)) group.append(s('circle', { class: 'net-pinned', r: r + 3.5, fill: 'none', stroke: '#fff', 'stroke-width': '1.4' }));
-      const chosen = s('circle', { r: r + 3, fill: 'none', stroke: '#fff', 'stroke-width': '2', visibility: 'hidden' });
-      group.append(chosen);
-      const text = s('text', { class: 'net-name' });
-      text.textContent = nameOf(key);
-      layer.nodes.append(group);
-      layer.names.append(text);
-      nodes.set(key, { key, r, group, glow, chosen, text, w: width(nameOf(key), '500 12px'), degree: degree.get(key) ?? 0, score: model.terms.get(key)?.score ?? 0 });
     }
-    const drawn = edges.sort((a, b) => Boolean(a.own) - Boolean(b.own)).map((edge) => {
-      if (!edge.own) {
-        const line = s('line', { class: 'net-auto' });
-        layer.edges.append(line);
-        return { ...edge, line };
-      }
-      const glow = s('line', { class: 'net-glow' });
-      const line = s('line', { class: 'net-own' });
-      const head = s('path', { class: 'net-head', d: 'M-4 -5L4 0L-4 5' }); // which way it reads
-      const text = s('text', { class: 'net-name net-label' });
-      text.textContent = edge.own.label;
-      layer.edges.append(glow, line, head);
-      layer.names.append(text);
-      return { ...edge, glow, line, head, text };
-    });
-    layer.edges.classList.toggle('net-crowded', edges.length > 110);
-    scene = { nodes, edges: drawn, signature: signatureNow };
+    const drawn = edges.sort((a, b) => Boolean(a.own) - Boolean(b.own))
+      .map((edge) => ({ ...edge, dim: '', head: false, spot: null }));
+    const mine = JSON.stringify(drawn.filter((edge) => edge.own).map((edge) => [edge.a, edge.b]));
+    scene = { nodes, edges: drawn, order: [], signature: signatureNow, crowded: edges.length > 110, mine };
     raise();
+    if (mine !== shineFor) { shineFor = mine; glimmer(); }
   }
 
   // Around the focus lies on top of what fades.
   function raise() {
-    for (const [key] of [...steps].sort((a, b) => b[1] - a[1])) {
-      const node = scene.nodes.get(key);
-      if (node) layer.nodes.append(node.group);
-    }
+    const up = [...steps].sort((a, b) => b[1] - a[1]).map(([key]) => scene.nodes.get(key)).filter(Boolean);
+    const lifted = new Set(up);
+    scene.order = [...[...scene.nodes.values()].filter((node) => !lifted.has(node)), ...up];
   }
+
+  // The glow of your own lines swells a few times and then rests.
+  let shineFor = '[]';
+  function glimmer() {
+    shine.hidden = true;
+    if (still.matches || !scene.edges.some((edge) => edge.own)) return;
+    void shine.offsetWidth; // so that the swelling starts from the beginning
+    shine.hidden = false;
+  }
+  shine.addEventListener('animationend', () => { shine.hidden = true; });
 
   // Where the neighbours of the focus go: in a ring around it, each in the
   // direction it had before.
@@ -408,63 +441,57 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   function paint() {
     if (!size.w || listMode) return;
     const zoom = clamp(Math.sqrt(focus ? lens.k : cam.k), 0.75, 1.6);
-    const at = new Map();
     for (const node of scene.nodes.values()) {
       const [x, y] = screen(node.key);
       const step = focus ? steps.get(node.key) : 0;
       const middle = node.key === focus || node.key === linkFrom;
-      const scale = zoom * (node.key === focus ? 1 + 0.4 * ringMix : 1);
-      const faded = focus && step === undefined;
-      node.group.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(3)})`);
-      node.group.setAttribute('opacity', faded ? (1 - 0.89 * ringMix).toFixed(2) : step === 2 ? '0.8' : '1');
-      node.glow.setAttribute('visibility', middle ? 'visible' : 'hidden');
-      node.chosen.setAttribute('visibility', middle ? 'visible' : 'hidden');
-      at.set(node.key, { x, y, r: node.r * scale, faded, step });
+      node.scale = zoom * (node.key === focus ? 1 + 0.4 * ringMix : 1);
+      node.faded = Boolean(focus) && step === undefined;
+      node.step = step;
+      node.alpha = node.faded ? 1 - 0.89 * ringMix : step === 2 ? 0.8 : 1;
+      node.halo = middle;
+      node.chosen = middle;
+      node.x = x;
+      node.y = y;
+      node.sr = node.r * node.scale;
     }
     for (const edge of scene.edges) {
-      const a = at.get(edge.a);
-      const b = at.get(edge.b);
+      const a = scene.nodes.get(edge.a);
+      const b = scene.nodes.get(edge.b);
       const direct = focus && (edge.a === focus || edge.b === focus);
       const both = focus && !a.faded && !b.faded;
-      const dim = !focus ? '' : direct ? 'direct' : both ? 'both' : 'far';
-      for (const line of [edge.glow, edge.line]) {
-        if (!line) continue;
-        line.setAttribute('x1', a.x.toFixed(1));
-        line.setAttribute('y1', a.y.toFixed(1));
-        line.setAttribute('x2', b.x.toFixed(1));
-        line.setAttribute('y2', b.y.toFixed(1));
-        line.setAttribute('data-dim', dim);
-      }
+      edge.dim = !focus ? '' : direct ? 'direct' : both ? 'both' : 'far';
       if (edge.own) {
         // The arrow runs as the sentence reads, from a to b.
-        const from = at.get(edge.own.a);
-        const to = at.get(edge.own.b);
-        const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
-        const length = Math.hypot(to.x - from.x, to.y - from.y);
-        edge.head.setAttribute('transform', `translate(${(from.x + (to.x - from.x) * 0.64).toFixed(1)} ${(from.y + (to.y - from.y) * 0.64).toFixed(1)}) rotate(${angle.toFixed(1)})`);
-        edge.head.setAttribute('visibility', length > 34 ? 'visible' : 'hidden');
-        edge.head.setAttribute('data-dim', dim);
+        const from = scene.nodes.get(edge.own.a);
+        const to = scene.nodes.get(edge.own.b);
+        edge.head = Math.hypot(to.x - from.x, to.y - from.y) > 34;
       }
     }
-    paintNames(at, zoom);
+    paintNames(zoom);
+    draw();
   }
 
   // Names: the most important first, and only where nothing else is.
-  function paintNames(at, zoom) {
+  function paintNames(zoom) {
+    const at = scene.nodes;
     const waiting = Boolean(trail) && trailAt < 0.55;
     const rank = (node) => (node.key === focus ? 1e6 : 0) + (node.key === linkFrom ? 5e5 : 0)
       + (focus && at.get(node.key).step === 1 ? 1e4 : 0) + (focus && at.get(node.key).step === 2 ? 5e3 : 0)
-      + (st.pinned.includes(node.key) ? 500 : 0) + node.degree * 2 + node.score;
+      + (node.pinned ? 500 : 0) + node.degree * 2 + node.score;
     const order = [...scene.nodes.values()].sort((a, b) => rank(b) - rank(a));
-    const items = order.map((node) => {
-      const spot = at.get(node.key);
+    const items = order.map((spot) => {
+      const node = spot;
       const strong = node.key === focus;
       return {
         x: spot.x,
         y: spot.y,
-        r: spot.faded ? 0 : spot.r + (strong || st.pinned.includes(node.key) ? 3 : 0),
-        w: spot.faded || waiting ? 0 : strong ? width(nameOf(node.key), '700 13px') : node.w,
+        r: spot.faded ? 0 : spot.sr + (strong || node.pinned ? 3 : 0),
+        w: spot.faded || waiting ? 0 : strong ? width(node.name, '700 13px') : node.w,
         size: strong ? 13 : 12,
+        // Painted wide: what is off the screen is named for when it comes in.
+        bounds: margin && (spot.x < 0 || spot.x > size.w || spot.y < 0 || spot.y > size.h)
+          ? { left: -margin, right: size.w + margin, top: -margin, bottom: size.h + margin } : undefined,
       };
     });
     const bounds = {
@@ -475,15 +502,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     };
     // The words on your own lines only in focus: in the overview they are too much.
     const spots = placeNames(items, bounds);
-    order.forEach((node, i) => {
-      const spot = spots[i];
-      node.text.setAttribute('visibility', spot ? 'visible' : 'hidden');
-      node.text.classList.toggle('net-strong', node.key === focus);
-      if (!spot) return;
-      node.text.setAttribute('x', spot.x.toFixed(1));
-      node.text.setAttribute('y', spot.y.toFixed(1));
-      node.text.setAttribute('text-anchor', spot.anchor);
-    });
+    order.forEach((node, i) => { node.spot = spots[i]; });
     const taken = [
       ...items.map((item) => [item.x - item.r, item.y - item.r, item.x + item.r, item.y + item.r]),
       ...spots.map((spot, i) => {
@@ -494,8 +513,8 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       }).filter(Boolean),
     ];
     for (const edge of scene.edges) {
-      if (!edge.text) continue;
-      let placed = false;
+      if (!edge.own) continue;
+      edge.spot = null;
       if (focus && ringMix > 0.6 && (edge.a === focus || edge.b === focus)) {
         const a = at.get(edge.a);
         const b = at.get(edge.b);
@@ -509,15 +528,238 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
           const box = [x - w / 2 - 2, y - 10, x + w / 2 + 2, y + 3];
           if (box[1] < bounds.top || box[3] > bounds.bottom || taken.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
           taken.push(box);
-          edge.text.setAttribute('x', x.toFixed(1));
-          edge.text.setAttribute('y', y.toFixed(1));
-          edge.text.setAttribute('text-anchor', 'middle');
-          placed = true;
+          edge.spot = { x, y, anchor: 'middle' };
           break;
         }
       }
-      edge.text.setAttribute('visibility', placed ? 'visible' : 'hidden');
     }
+  }
+
+  // ------------------------------------------------------------ the painting
+
+  let dpr = 1; // of the screen
+  let res = 1; // of the canvas just now
+  let margin = 0; // how far it reaches beyond each side just now
+  let wide = null; // the camera the wide picture was painted with, while it is up
+  let rubber = null; // the line being pulled: [x, y, x2, y2]
+  let roped = ''; // the two points that light up for it
+  let painted = 0; // how often, for the tests
+  const sprites = new Map(); // a name is drawn once and then only copied
+
+  function sprite(text, [font, px, fill]) {
+    const key = `${font} ${fill} ${text}`;
+    let found = sprites.get(key);
+    if (found) return found;
+    const w = width(text, font);
+    const pad = 3;
+    const image = document.createElement('canvas');
+    image.width = Math.ceil((w + pad * 2) * dpr);
+    image.height = Math.ceil((px * 1.5 + pad * 2) * dpr);
+    const c = image.getContext('2d');
+    c.scale(dpr, dpr);
+    c.font = `${font} ${FONT}`;
+    const base = pad + px * 1.1;
+    c.lineWidth = 3.5;
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgb(18 13 32 / 0.92)';
+    c.strokeText(text, pad, base);
+    c.fillStyle = fill;
+    c.fillText(text, pad, base);
+    if (sprites.size > 300) sprites.clear();
+    sprites.set(key, found = { image, w, pad, base, px });
+    return found;
+  }
+
+  // Where the box of a name starts: as SVG's text-anchor would have it.
+  const leftOf = (spot, w) => (spot.anchor === 'middle' ? spot.x - w / 2 : spot.anchor === 'start' ? spot.x : spot.x - w);
+
+  function write(text, look, spot) {
+    const made = sprite(text, look);
+    // On whole pixels, so that the letters stay sharp.
+    const x = Math.round((leftOf(spot, made.w) - made.pad + margin) * res);
+    const y = Math.round((spot.y - made.base + margin) * res);
+    ink.drawImage(made.image, x, y, (made.image.width * res) / dpr, (made.image.height * res) / dpr);
+  }
+
+  // Gives the canvases their size: the screen, or wider and a little less sharp
+  // (about as many pixels) while a finger moves the net.
+  function stretch(beyond) {
+    margin = beyond;
+    res = beyond ? Math.min(2, dpr) : dpr;
+    for (const each of [canvas, shine]) {
+      each.width = Math.round((size.w + margin * 2) * res);
+      each.height = Math.round((size.h + margin * 2) * res);
+      Object.assign(each.style, margin
+        ? { left: `${-margin}px`, top: `${-margin}px`, width: `${size.w + margin * 2}px`, height: `${size.h + margin * 2}px`, transform: '' }
+        : { left: '', top: '', width: '', height: '', transform: '' });
+    }
+  }
+
+  // Moving and stretching: the painted picture is moved as it is, which costs
+  // next to nothing. Painted again only where it would no longer cover the
+  // screen or get too coarse, and once when the fingers are gone (land()).
+  function carry() {
+    if (!size.w || listMode) return;
+    const now = moving();
+    if (wide) {
+      const k = now.k / wide.k;
+      const dx = now.x - wide.x * k;
+      const dy = now.y - wide.y * k;
+      if (k > 0.6 && k < 1.7 && dx <= margin * k && dy <= margin * k && dx + (size.w + margin) * k >= size.w && dy + (size.h + margin) * k >= size.h) {
+        canvas.style.transform = `translate(${dx + margin * (1 - k)}px, ${dy + margin * (1 - k)}px) scale(${k})`;
+        return;
+      }
+    } else {
+      stretch(WIDE);
+      shine.hidden = true;
+    }
+    wide = now;
+    canvas.style.transform = '';
+    paint();
+  }
+
+  function land() {
+    cancelAnimationFrame(painting);
+    painting = 0;
+    if (!wide) return;
+    wide = null;
+    stretch(0);
+    paint();
+  }
+
+  function line(c, a, b) {
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.stroke();
+  }
+
+  const weak = (edge) => edge.dim === 'far' || edge.dim === 'both';
+
+  function glowOf(c, edge, colour, wide) {
+    c.strokeStyle = colour;
+    c.lineWidth = wide;
+    c.globalAlpha = weak(edge) ? 0.04 : 0.3;
+    line(c, scene.nodes.get(edge.a), scene.nodes.get(edge.b));
+  }
+
+  function drawPoint(node) {
+    const { r, scale } = node;
+    ink.setTransform(res * scale, 0, 0, res * scale, (node.x + margin) * res, (node.y + margin) * res);
+    ink.globalAlpha = node.alpha;
+    const circle = (radiusNow) => { ink.beginPath(); ink.arc(0, 0, radiusNow, 0, 2 * Math.PI); };
+    if (node.halo) {
+      const glow = ink.createRadialGradient(0, 0, 0, 0, 0, r + 26);
+      glow.addColorStop(0.25, 'rgb(255 143 196 / 0.8)');
+      glow.addColorStop(1, 'rgb(154 58 224 / 0)');
+      ink.fillStyle = glow;
+      circle(r + 26);
+      ink.fill();
+    }
+    const n = node.colours.length;
+    if (n < 2) {
+      ink.fillStyle = node.colours[0];
+      circle(r);
+      ink.fill();
+    } else {
+      ink.strokeStyle = '#1a0d1f';
+      ink.lineWidth = 1.2;
+      node.colours.forEach((colour, i) => {
+        ink.fillStyle = colour;
+        ink.beginPath();
+        ink.moveTo(0, 0);
+        ink.arc(0, 0, r, (i / n) * 2 * Math.PI - Math.PI / 2, ((i + 1) / n) * 2 * Math.PI - Math.PI / 2);
+        ink.closePath();
+        ink.fill();
+        ink.stroke();
+      });
+    }
+    ink.strokeStyle = '#fff';
+    if (node.pinned) { ink.lineWidth = 1.4; circle(r + 3.5); ink.stroke(); }
+    if (node.chosen) { ink.lineWidth = 2; circle(r + 3); ink.stroke(); }
+  }
+
+  function draw() {
+    if (!size.w || listMode) return;
+    painted += 1;
+    const glowing = !shine.hidden;
+    // Painted while wide: this is now where the finger's moving starts from.
+    if (wide) { wide = moving(); canvas.style.transform = ''; }
+    for (const c of glowing ? [ink, shineInk] : [ink]) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.setTransform(res, 0, 0, res, margin * res, margin * res);
+      c.lineCap = 'round';
+    }
+    // The pale lines, all of one kind in a row (they come first in the list).
+    let kind = '';
+    let from = 0;
+    for (; from < scene.edges.length && !scene.edges[from].own; from++) {
+      const edge = scene.edges[from];
+      const next = edge.dim || (scene.crowded ? 'crowded' : 'auto');
+      if (next !== kind) {
+        kind = next;
+        [ink.strokeStyle, ink.lineWidth, ink.globalAlpha] = LINES[kind];
+        ink.lineCap = 'butt';
+      }
+      line(ink, scene.nodes.get(edge.a), scene.nodes.get(edge.b));
+    }
+    // Your own lines: glow, line and which way it reads.
+    ink.lineCap = 'round';
+    ink.lineJoin = 'round';
+    for (; from < scene.edges.length; from++) {
+      const edge = scene.edges[from];
+      const a = scene.nodes.get(edge.a);
+      const b = scene.nodes.get(edge.b);
+      glowOf(ink, edge, '#ff5fa2', 8);
+      if (glowing) glowOf(shineInk, edge, '#a85cff', 12);
+      ink.strokeStyle = VIOLET;
+      ink.lineWidth = 2.2;
+      ink.globalAlpha = weak(edge) ? 0.2 : 1;
+      line(ink, a, b);
+      if (!edge.head) continue;
+      const start = scene.nodes.get(edge.own.a);
+      const end = scene.nodes.get(edge.own.b);
+      ink.save();
+      ink.translate(start.x + (end.x - start.x) * 0.64, start.y + (end.y - start.y) * 0.64);
+      ink.rotate(Math.atan2(end.y - start.y, end.x - start.x));
+      ink.lineWidth = 2;
+      ink.beginPath();
+      ink.moveTo(-4, -5);
+      ink.lineTo(4, 0);
+      ink.lineTo(-4, 5);
+      ink.stroke();
+      ink.restore();
+    }
+    for (const node of scene.order) drawPoint(node);
+    ink.globalAlpha = 1;
+    // Names lie on top of everything.
+    ink.setTransform(1, 0, 0, 1, 0, 0);
+    for (const node of scene.nodes.values()) if (node.spot) write(node.name, node.key === focus ? STRONG : NAME, node.spot);
+    for (const edge of scene.edges) if (edge.own && edge.spot) write(edge.own.label, LABEL, edge.spot);
+  }
+
+  // What is painted just now (the tests ask; nothing else needs it).
+  function probe() {
+    const box = (text, look, spot) => {
+      if (!spot) return null;
+      const { w, px } = sprite(text, look);
+      return { x: leftOf(spot, w), y: spot.y - px * 0.97, width: w, height: px * 1.21 };
+    };
+    return {
+      painted,
+      moved: canvas.style.transform,
+      nodes: listMode ? [] : scene.order.map((node) => ({
+        key: node.key, x: node.x, y: node.y, r: node.sr, opacity: node.alpha, halo: node.halo, colours: node.colours, pinned: node.pinned,
+        name: node.name, strong: node.key === focus, box: box(node.name, node.key === focus ? STRONG : NAME, node.spot),
+      })),
+      edges: listMode ? [] : scene.edges.map((edge) => ({
+        a: edge.a, b: edge.b, dim: edge.dim, own: edge.own ? { a: edge.own.a, b: edge.own.b, label: edge.own.label, head: edge.head } : null,
+        box: edge.own ? box(edge.own.label, LABEL, edge.spot) : null,
+      })),
+      rubber: rubber && [...rubber],
+      shining: !shine.hidden,
+    };
   }
 
   // „Alles zeigen“: every point and name back on the screen.
@@ -566,6 +808,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     focus = key;
     sheet = 'term';
     allSentences = false;
+    allLinks = false;
     closeSearch();
     refresh();
     if (fresh) moveRing();
@@ -686,11 +929,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     veil.replaceChildren(h('div', { class: 'net-press' },
       h('div', { class: 'net-lifted' }, ...[...termOf(key).sources].map(dot), h('span', { text: nameOf(key) })), box));
     veil.hidden = false;
+    net.classList.add('net-held');
     box.firstChild.focus({ preventScroll: true });
   }
 
   function closeMenu() {
     menu = null;
+    net.classList.remove('net-held');
     veil.hidden = true;
     veil.replaceChildren();
   }
@@ -753,12 +998,8 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     h('span', { text: 'Antippen zeigt' }),
     ...[1, 2].map((n) => h('button', { type: 'button', 'aria-pressed': String(depth === n), on: { click: () => { depth = n; refresh(); moveRing(0.5); } } }, plural(n, 'Schritt', 'Schritte'))));
 
-  const neighbours = (key) => {
-    const all = edgesAmong(model, st, new Set(current.all.map((term) => term.key)), { off, onlyMine });
-    return all.filter((edge) => edge.a === key || edge.b === key)
-      .map((edge) => ({ other: edge.a === key ? edge.b : edge.a, edge }))
-      .sort((a, b) => Boolean(b.edge.own) - Boolean(a.edge.own) || b.edge.evidence.length - a.edge.evidence.length);
-  };
+  const neighbours = (key) => [...(whole().get(key) ?? [])]
+    .sort((a, b) => Boolean(b.edge.own) - Boolean(a.edge.own) || b.edge.evidence.length - a.edge.evidence.length);
 
   function ownCard(line) {
     const sentence = line.sentence
@@ -791,7 +1032,8 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       mentions.length ? h('div', { class: 'net-card' }, ...(allSentences ? mentions : mentions.slice(0, few)).map((each) => quote(each, [key]))) : inSources.length ? '' : h('p', { class: 'net-note', text: 'Kein Satz in den gewählten Quellen.' }),
       mentions.length > few && !allSentences ? button('net-link net-all', undefined, () => { allSentences = true; renderSheet(); aim(); paint(); }, `Alle ${mentions.length} Sätze lesen`) : '',
       around.length ? h('h3', { text: 'Verbunden mit' }) : '',
-      around.length ? h('div', { class: 'net-chips' }, ...around.map(({ other, edge }) => button(`net-chip ${edge.own ? 'net-mine' : ''}`, undefined, () => showPair(key, other), nameOf(other)))) : '',
+      around.length ? h('div', { class: 'net-chips' }, ...(allLinks ? around : around.slice(0, CHIPS)).map(({ other, edge }) => button(`net-chip ${edge.own ? 'net-mine' : ''}`, undefined, () => showPair(key, other), nameOf(other)))) : '',
+      around.length > CHIPS && !allLinks ? button('net-link net-all', undefined, () => { allLinks = true; renderSheet(); }, `Alle ${around.length} Verbindungen zeigen`) : '',
     ];
   }
 
@@ -895,8 +1137,10 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   }
 
   function filterSheet() {
-    const all = view(model, st);
-    const count = (id) => all.all.filter((term) => term.sources.has(id)).length;
+    const all = unfiltered();
+    const counts = new Map();
+    for (const term of all.all) for (const id of term.sources) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const count = (id) => counts.get(id) ?? 0;
     const chips = (keys, label, run) => h('div', { class: 'net-chips' }, ...keys.map((key) => button('net-chip', label(key), () => run(key), nameOf(key), icon('close'))));
     return [
       'Filter',
@@ -943,12 +1187,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     if (!content) { empty.replaceChildren(); return; }
     const filtered = onlyMine || off.size || (!current.all.length && st.removed.length);
     empty.replaceChildren(h('h2', { text: content[0] }), h('p', { text: content[1] }),
-      filtered ? button('net-main', undefined, () => { off.clear(); onlyMine = false; if (!view(model, st).all.length) save({ ...st, removed: [] }); else refresh(); }, 'Alles wieder zeigen') : '');
+      filtered ? button('net-main', undefined, () => { off.clear(); onlyMine = false; if (!unfiltered().all.length) save({ ...st, removed: [] }); else refresh(); }, 'Alles wieder zeigen') : '');
   }
 
   function renderList() {
     listView.hidden = !listMode;
-    svg.classList.toggle('net-gone', listMode);
+    canvas.classList.toggle('net-gone', listMode);
+    shine.classList.toggle('net-gone', listMode);
     listButton.replaceChildren(icon(listMode ? 'net' : 'list'));
     listButton.setAttribute('aria-label', listMode ? 'Als Netz zeigen' : 'Als Liste zeigen');
     if (!listMode) { listView.replaceChildren(); return; }
@@ -979,7 +1224,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     if (!wanted) { results.replaceChildren(); return; }
     const has = (text) => text.toLocaleLowerCase('de').includes(wanted);
     const starts = (key) => (nameOf(key).toLocaleLowerCase('de').startsWith(wanted) ? 1 : 0);
-    const found = view(model, st).all
+    const found = unfiltered().all
       .filter((term) => has(nameOf(term.key)) || [...term.forms].some(has))
       .sort((a, b) => starts(b.key) - starts(a.key));
     const gone = st.removed.filter((key) => has(nameOf(key)));
@@ -1015,9 +1260,9 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   // A finger that went down on the net never presses what only appeared under it
   // when it was lifted (a sheet, the menu after holding).
   let downOnNet = false;
-  net.addEventListener('pointerdown', (event) => { downOnNet = svg.contains(event.target); }, true);
+  net.addEventListener('pointerdown', (event) => { downOnNet = event.target === canvas; }, true);
   net.addEventListener('click', (event) => {
-    if (!downOnNet || !event.detail || svg.contains(event.target)) return;
+    if (!downOnNet || !event.detail || event.target === canvas) return;
     event.preventDefault();
     event.stopPropagation();
   }, true);
@@ -1062,8 +1307,10 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const moving = () => (focus ? lens : cam);
   const moveTo = (next) => { if (focus) lens = next; else cam = next; };
 
+  // However many moves a finger makes within one frame, it is followed once.
   let painting = 0;
-  const later = () => { painting ||= requestAnimationFrame(() => { painting = 0; paint(); }); };
+  const later = () => { painting ||= requestAnimationFrame(() => { painting = 0; carry(); }); };
+  let wheeling = 0;
 
   function zoomAt([x, y], factor, from = moving()) {
     const k = clamp(from.k * factor, 0.4, 4);
@@ -1075,22 +1322,30 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     const [x, y] = screen(from);
     const target = hit(to, 28);
     const [tx, ty] = target && target !== from ? screen(target) : to;
-    rubber.setAttribute('x1', x); rubber.setAttribute('y1', y);
-    rubber.setAttribute('x2', tx); rubber.setAttribute('y2', ty);
-    rubber.setAttribute('visibility', 'visible');
-    for (const node of scene.nodes.values()) node.glow.setAttribute('visibility', node.key === from || node.key === target ? 'visible' : 'hidden');
+    rubber = [x, y, tx, ty];
+    // Only the line follows the finger; the net is painted anew when another
+    // point lights up.
+    rope.style.width = `${Math.hypot(tx - x, ty - y)}px`;
+    rope.style.transform = `translate(${x}px, ${y - 1.2}px) rotate(${Math.atan2(ty - y, tx - x)}rad)`;
+    rope.hidden = false;
+    if (roped === `${from} ${target}`) return;
+    roped = `${from} ${target}`;
+    for (const node of scene.nodes.values()) node.halo = node.key === from || node.key === target;
+    draw();
   }
 
   function endRubber() {
-    rubber.setAttribute('visibility', 'hidden');
+    rubber = null;
+    roped = '';
+    rope.hidden = true;
     paint();
   }
 
-  svg.addEventListener('pointerdown', (event) => {
+  canvas.addEventListener('pointerdown', (event) => {
     if (event.button > 0) return;
     const at = where(event);
     fingers.set(event.pointerId, at);
-    try { svg.setPointerCapture(event.pointerId); } catch { /* a made-up event has no pointer to hold */ }
+    try { canvas.setPointerCapture(event.pointerId); } catch { /* a made-up event has no pointer to hold */ }
     cancelAnimationFrame(running.paint);
     search.blur();
     if (gesture) clearTimeout(gesture.timer);
@@ -1109,12 +1364,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
         if (gesture !== mine || mine.type !== 'wait') return;
         mine.type = 'held';
         navigator.vibrate?.(12);
-        scene.nodes.get(node)?.glow.setAttribute('visibility', 'visible');
+        const held = scene.nodes.get(node);
+        if (held) { held.halo = true; draw(); }
       }, 450);
     }
   });
 
-  svg.addEventListener('pointermove', (event) => {
+  canvas.addEventListener('pointermove', (event) => {
     if (!fingers.has(event.pointerId) || !gesture) return;
     const at = where(event);
     fingers.set(event.pointerId, at);
@@ -1149,9 +1405,11 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     if (done.type === 'pinch') {
       const [rest] = [...fingers.values()];
       gesture = rest ? { type: 'pan', at: rest, from: moving() } : null;
+      if (!rest) land();
       return;
     }
     gesture = null;
+    if (done.type === 'pan') { land(); return; }
     if (cancelled) { endRubber(); return; }
     if (done.type === 'held') openMenu(done.node);
     if (done.type === 'rubber') {
@@ -1168,10 +1426,15 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     else if (sheet) closeSheet();
   }
 
-  svg.addEventListener('pointerup', (event) => release(event, false));
-  svg.addEventListener('pointercancel', (event) => release(event, true));
-  svg.addEventListener('contextmenu', (event) => event.preventDefault());
-  svg.addEventListener('wheel', (event) => { event.preventDefault(); zoomAt(where(event), Math.exp(-event.deltaY / 400)); }, { passive: false });
+  canvas.addEventListener('pointerup', (event) => release(event, false));
+  canvas.addEventListener('pointercancel', (event) => release(event, true));
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    zoomAt(where(event), Math.exp(-event.deltaY / 400));
+    clearTimeout(wheeling);
+    wheeling = setTimeout(land, 160);
+  }, { passive: false });
 
   // ------------------------------------------------------------ size and life
 
@@ -1182,7 +1445,10 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     if (!away && w === size.w && hh === size.h) return;
     away = false;
     size = { w, h: hh };
-    svg.setAttribute('viewBox', `0 0 ${w} ${hh}`);
+    const sharp = Math.min(3, window.devicePixelRatio || 1);
+    if (sharp !== dpr) { dpr = sharp; sprites.clear(); }
+    wide = null;
+    stretch(0);
     // A new width needs a new order; the keyboard only takes height.
     if (layoutWidth && Math.abs(w - layoutWidth) > 24) { places.clear(); cam = { k: 1, x: 0, y: 0 }; }
     refresh();
@@ -1194,9 +1460,13 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   let gone = false;
   Promise.all(['500 12px Inter', '600 11px Inter', '700 13px Inter'].map((font) => document.fonts.load(font))).then(() => {
     if (gone) return;
-    for (const node of scene.nodes.values()) node.w = width(nameOf(node.key), '500 12px');
+    widths.clear();
+    sprites.clear();
+    for (const node of scene.nodes.values()) node.w = width(node.name, '500 12px');
     paint();
   }, () => {});
+  // Android may take a canvas's picture away while the app is in the background.
+  canvas.addEventListener('contextrestored', () => paint());
 
   function back() {
     if (menu) { closeMenu(); return true; }
@@ -1212,10 +1482,8 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     update({ sources: nextSources, state: nextState } = {}) {
       if (nextSources) {
         list = nextSources;
-        const next = sign(list);
-        if (next !== signature) {
-          signature = next;
-          model = read(list);
+        if (signOf(list) !== signature) {
+          ({ signature, model } = readOnce(list));
           draft = null;
           if (sheet === 'line' || sheet === 'pair') sheet = focus ? 'term' : null;
           for (const id of off) if (!list.some((each) => each.id === id)) off.delete(id);
@@ -1225,13 +1493,17 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       refresh();
     },
     back,
+    probe,
     destroy() {
       gone = true;
       watcher.disconnect();
       clearTimeout(noticeTimer);
       clearTimeout(leaving);
+      clearTimeout(wheeling);
       clearTimeout(gesture?.timer);
       for (const each of [...Object.values(running), painting]) cancelAnimationFrame(each);
+      sprites.clear();
+      for (const each of [canvas, shine]) each.width = each.height = 0; // the memory goes at once
       root.replaceChildren();
     },
   };

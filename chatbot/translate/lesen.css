@@ -8,16 +8,15 @@
 .tr .tr-reading > .tr-cam, .tr .tr-reading > .tr-doc { position: absolute; inset: 0; z-index: 3; }
 /* The light still shows above a file. */
 .tr-doc { background: linear-gradient(rgb(var(--veil) / 0.1), var(--bg) 46%); }
-.tr-start .tr-scroll { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+.tr-start .tr-scroll { padding-bottom: 28px; }
 .tr-reading .tr-start .tr-scroll > .tr-title { align-self: stretch; padding: 14px 6px 10px; }
 .tr .tr-start .tr-title h1 { font-size: 40px; line-height: 1.15; }
 .tr-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* The two ways in: big surfaces of colour with a soft shape that keeps turning. */
 .tr .tr-tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; min-height: 132px; padding: 16px; border-radius: var(--radius-card); background: linear-gradient(140deg, #0b7f72, #1b5ccc); box-shadow: var(--shadow); color: #fff; text-align: left; }
 .tr .tr-tile[data-tile="file"] { background: linear-gradient(140deg, #0c6a4f, #0f5f86); }
-.tr-tile::after { content: ""; position: absolute; z-index: -1; right: -18px; top: -20px; width: 92px; height: 92px; border-radius: 44% 56% 62% 38% / 46% 40% 60% 54%; background: rgb(255 255 255 / 0.17); animation: tr-turn 18s linear infinite; }
-.tr-tile[data-tile="file"]::after { border-radius: 58% 42% 40% 60% / 55% 60% 40% 45%; animation-direction: reverse; }
-@keyframes tr-turn { to { rotate: 360deg; } }
+.tr-tile::after { content: ""; position: absolute; z-index: -1; right: -18px; top: -20px; width: 92px; height: 92px; border-radius: 44% 56% 62% 38% / 46% 40% 60% 54%; background: rgb(255 255 255 / 0.17); }
+.tr-tile[data-tile="file"]::after { border-radius: 58% 42% 40% 60% / 55% 60% 40% 45%; }
 .tr .tr-tile .tr-icon { width: 30px; height: 30px; margin-bottom: auto; }
 .tr-tile b { font-size: 21px; font-weight: 700; }
 .tr-tile small { font-size: 12px; line-height: 1.3; }

@@ -5,7 +5,8 @@
 // with the voice while it is read out.
 //
 // It costs little: half the size of the screen or less, thirty pictures a second
-// at most, none while the page is hidden or covered, and fewer whenever nothing
+// at most, none while the page is hidden or covered or while something on it is
+// being moved (see busy()), and fewer whenever nothing
 // quick is to be seen: the model needs the phone while it writes, and a light
 // that only breathes is as calm with half the pictures (see pace()). Only the
 // fine dust along the veins is sharper: soft dots on a second layer of its own,
@@ -23,24 +24,30 @@ const PLACES = {
 };
 // The time between two pictures, ms.
 const FRAME = 1000 / 30; // something quick: her voice, listening, a ring, a flash
-const RESTING_FRAME = 1000 / 24; // it only breathes
+const RESTING_FRAME = 1000 / 20; // it only breathes
 const QUIET_FRAME = 1000 / 15; // words arrive without a voice: the eye is on them
-const IDLE_FRAME = 1000 / 12; // nothing has happened for a while
+const IDLE_FRAME = 1000 / 10; // nothing has happened for a while
 const IDLE_AFTER = 12000; // ms without a touch, a key or a change
+const MOVING_WAIT = 100; // ms: how soon to look again while it holds still
+const SETTLE = 180; // ms after the last scroll or lifted finger until it goes on
 const LAID_OUT = 400; // ms: how often the places on the screen are measured again
 const MAX_PIXELS = 130000;
+const TILE = 16; // the clouds repeat after so many of their largest grains
+const GRAIN = 512; // points of their picture, each way
 const DUST_CELL = 5; // CSS pixels: room for one dot
 const DUST_GAP = 1000 / 12; // ms: it shimmers slower than the light moves
 const DUST_SLOW_GAP = 1000 / 6; // while the model works, or nothing happens
 const DUST_HIGH = 0.62; // the share of the screen the veins reach
 const MAX_DOTS = 12000;
 
-// Shared by the light and its dust, so that the dots lie on the veins.
+// Shared by the light and its dust, so that the dots lie on the veins. The
+// clouds it is made of (four sizes of noise on one another) are reckoned once,
+// into a picture that repeats (clouds() below): then every dot of the screen
+// takes six looks into it instead of reckoning a hundred random numbers.
 const NOISE = `
+uniform mediump sampler2D u_n;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.53;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}`;
+float fbm(vec2 p){return texture2D(u_n,p/${TILE}.).r;}`;
 
 // One dot per cell of a grid, shaken nine times a second; bright only near a vein.
 const DUST_VERTEX = `
@@ -106,8 +113,11 @@ void main(){
   float wide=min(u_res.x,520.),t=u_t;
   vec2 p=x/wide;
   vec3 col=vec3(.031,.031,.043);
-  vec2 q=vec2(fbm(p*1.7+vec2(t*.11,0.)),fbm(p*1.7+vec2(5.2,1.3-t*.09)));
   float high=x.y/u_res.y;
+  vec2 d=(x-vec2(u_res.x*.5,u_botY))/vec2(wide*.73,max(u_botH,1.));
+  /* (Only where the sky or the plume is: elsewhere nothing needs it.) */
+  vec2 q=vec2(0.);
+  if(high<u_topH+.25||dot(d,d)<5.)q=vec2(fbm(p*1.7+vec2(t*.11,0.)),fbm(p*1.7+vec2(5.2,1.3-t*.09)));
   /* the sky of light at the upper edge, with fine veins */
   if(high<u_topH+.25){
     float n=fbm(p*2.1+q*1.8+vec2(0.,t*.07));
@@ -119,7 +129,6 @@ void main(){
     col+=mix(vec3(1.),u_c2,.35)*fil*.34*s*s*u_top;
   }
   /* the light that rises out of the pill */
-  vec2 d=(x-vec2(u_res.x*.5,u_botY))/vec2(wide*.73,max(u_botH,1.));
   if(dot(d,d)<5.){
     float m=fbm(p*2.6+vec2(q.x,-t*.55));
     float plume=exp(-dot(d,d)*1.7-(m-.5)*1.6);
@@ -159,6 +168,54 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
+// The picture of the clouds, the same in every run: the sum of smooth noise in
+// four sizes, each half as strong as the one before, and each repeating where
+// the picture does.
+let picture = null;
+function clouds() {
+  if (picture) return picture;
+  let seed = 7;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+    return (seed >>> 8) / 0x1000000;
+  };
+  const sum = new Float32Array(GRAIN * GRAIN);
+  [0.53, 0.265, 0.133, 0.066].forEach((strength, octave) => {
+    const cells = TILE << octave;
+    const grid = Float32Array.from({ length: cells * cells }, random);
+    // Which two points of the grid each point of the picture lies between, and
+    // how far along; the same across as down.
+    const low = new Int32Array(GRAIN);
+    const high = new Int32Array(GRAIN);
+    const along = new Float32Array(GRAIN);
+    for (let i = 0; i < GRAIN; i++) {
+      const x = (i * cells) / GRAIN;
+      const f = x % 1;
+      low[i] = x;
+      high[i] = (low[i] + 1) % cells;
+      along[i] = f * f * (3 - 2 * f);
+    }
+    const line = new Float32Array(cells); // one row of the grid, mixed from the two around it
+    for (let y = 0, point = 0; y < GRAIN; y++) {
+      for (let x = 0; x < cells; x++) {
+        const above = grid[low[y] * cells + x];
+        line[x] = strength * (above + (grid[high[y] * cells + x] - above) * along[y]);
+      }
+      for (let x = 0; x < GRAIN; x++, point++) sum[point] += line[low[x]] + (line[high[x]] - line[low[x]]) * along[x];
+    }
+  });
+  picture = new Uint8Array(sum.length);
+  for (let i = 0; i < sum.length; i++) picture[i] = sum[i] * 255 + 0.5;
+  return picture;
+}
+
+function grain(gl) {
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, GRAIN, GRAIN, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, clouds());
+  for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.REPEAT);
+  for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+}
+
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -180,6 +237,7 @@ function createDust(canvas) {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
+    grain(gl);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({ length: MAX_DOTS }, (_, i) => i), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(program, 'a_i');
@@ -207,7 +265,7 @@ function createDust(canvas) {
     draw(width, height, { t, top, topH, colour }, atOnce, gap = DUST_GAP) {
       if (!gl || gl.isContextLost()) return;
       const high = Math.ceil(height * DUST_HIGH);
-      const px = Math.min(2, window.devicePixelRatio || 1);
+      const px = Math.min(1.5, window.devicePixelRatio || 1);
       const w = Math.round(width * px);
       const h = Math.round(high * px);
       const time = performance.now();
@@ -266,6 +324,9 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   let flash = null; // { x, y, from, size }
   let bumped = 0; // a short brightening, dying away
   const drops = { since: 0, until: 0, x: 0, y: 0 };
+  let touching = 0; // when a finger that is down was last heard of; 0: none
+  let lifted = -1e9;
+  let scrolled = -1e9;
 
   function compile() {
     const make = (type, source) => {
@@ -281,6 +342,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
+    grain(gl);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(program, 'a');
@@ -447,8 +509,23 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     else timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(loop); }, wait - 6);
   }
 
+  // While the screen is being moved the light holds its picture: a canvas that
+  // is not drawn anew costs next to nothing, and the phone has its strength for
+  // the motion. Scrolling always stops it; a finger or something sliding does
+  // only while the light has nothing of its own to show.
+  function busy(time) {
+    if (time - scrolled < SETTLE) return true;
+    if (state === 'listening' || state === 'thinking' || drops.since || rings.length || flash) return false;
+    // (A lift that was never reported does not hold it for good.)
+    if ((touching && time - touching < 6000) || time - lifted < SETTLE) return true;
+    // (What goes round without end does not count.)
+    return document.getAnimations().some((each) => each.playState === 'running' && each.effect?.getComputedTiming().iterations !== Infinity);
+  }
+
   function loop(time) {
     frame = 0;
+    // (Never before the first picture: there is nothing to hold yet.)
+    if (shown && busy(time)) return next(MOVING_WAIT);
     const gap = pace(time);
     if (time - drawn < gap - 8) return next(gap - (time - drawn));
     const dt = Math.min(0.1, (time - drawn) / 1000);
@@ -514,6 +591,28 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   document.addEventListener('visibilitychange', () => { wake(); run(); still(); });
   addEventListener('resize', () => { laid = null; still(); });
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true });
+  // Where the finger is. (Touch events: they go on while the page scrolls, where
+  // pointer events are cancelled; a mouse has only those.)
+  const down = () => { touching = performance.now(); };
+  const up = (event) => {
+    if (event.touches?.length) return;
+    touching = 0;
+    lifted = performance.now();
+  };
+  const listen = (type, then) => document.addEventListener(type, then, { capture: true, passive: true });
+  listen('touchstart', down);
+  listen('touchmove', down);
+  listen('touchend', up);
+  listen('touchcancel', up);
+  listen('pointerdown', (event) => { if (event.pointerType === 'mouse') down(); });
+  listen('pointerup', (event) => { if (event.pointerType === 'mouse') up(event); });
+  listen('wheel', () => { scrolled = performance.now(); });
+  // (The list that moves to its end by itself, as an answer grows, does not count:
+  // only what a finger set going, with the run that follows it.)
+  listen('scroll', () => {
+    const time = performance.now();
+    if (touching || time - lifted < 800 || time - scrolled < SETTLE) scrolled = time;
+  });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { run(); still(); });
 
   start();

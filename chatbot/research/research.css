@@ -125,7 +125,7 @@ dialog .peek { flex: none; }
 .nb .rs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px 10px 16px; border-radius: 18px; text-align: left; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
 .nb .rs-head:active { scale: 0.985; }
 .rs-head span { min-width: 0; overflow-wrap: anywhere; }
-.rs-head .tr-icon { color: var(--secondary); transition: rotate 0.3s var(--spring); }
+.rs-head .tr-icon { color: var(--secondary); transition: rotate 0.18s var(--spring); }
 .rs-head[aria-expanded="true"] .tr-icon { rotate: 90deg; }
 .rs-body { overflow: hidden; padding: 0 16px 14px; font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }
 .rs-body[hidden] { display: none; }
@@ -145,14 +145,14 @@ dialog .peek { flex: none; }
 .rs-note .nb-note { margin-top: 6px; }
 
 /* It comes in: the card rises, and its parts follow. */
-.nb-fresh .rs-stack { animation: rs-rise 0.75s var(--bounce) 0.08s backwards; }
-.nb-fresh .rs-card > * { animation: rs-part 0.45s var(--ease-out) backwards; animation-delay: 0.38s; }
-.nb-fresh .rs-card > :nth-child(2) { animation-delay: 0.44s; }
-.nb-fresh .rs-card > :nth-child(3) { animation-delay: 0.5s; }
-.nb-fresh .rs-card > :nth-child(4) { animation-delay: 0.56s; }
-.nb-fresh .rs-card > :nth-child(n + 5) { animation-delay: 0.62s; }
-.nb-fresh .rs-question { animation: rs-part 0.6s var(--ease-out) backwards; }
-@keyframes rs-rise { from { opacity: 0; transform: perspective(900px) translateY(200px) rotateX(28deg); } }
+.nb-fresh .rs-stack { animation: rs-rise 0.3s var(--ease-out) backwards; }
+.nb-fresh .rs-card > * { animation: rs-part 0.2s var(--ease-out) backwards; animation-delay: 0.1s; }
+.nb-fresh .rs-card > :nth-child(2) { animation-delay: 0.13s; }
+.nb-fresh .rs-card > :nth-child(3) { animation-delay: 0.16s; }
+.nb-fresh .rs-card > :nth-child(4) { animation-delay: 0.19s; }
+.nb-fresh .rs-card > :nth-child(n + 5) { animation-delay: 0.22s; }
+.nb-fresh .rs-question { animation: rs-part 0.22s var(--ease-out) backwards; }
+@keyframes rs-rise { from { opacity: 0; transform: perspective(900px) translateY(90px) rotateX(16deg); } }
 @keyframes rs-part { from { opacity: 0; translate: 0 14px; } }
 
 @media (max-width: 380px), (max-height: 700px) {

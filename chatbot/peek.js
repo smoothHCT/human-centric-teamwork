@@ -40,7 +40,7 @@ export function createPeek() {
     window_.classList.toggle('waiting', waiting);
     text.textContent = value;
     text.getAnimations?.().forEach((each) => each.cancel());
-    if (!calm.matches && value) text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    if (!calm.matches && value) text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
   }
 
   // A long text drifts upwards, at about the pace one could read along.

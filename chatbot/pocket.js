@@ -7,6 +7,8 @@
 //   document.dispatchEvent(new CustomEvent('pocket:keep',
 //     { detail: { text, from: 'translate' | 'learn' | 'research' | 'talk', source: element } }))
 
+import { swipeClose } from './swipe.js';
+
 const KEY = 'pocket';
 export const MAX_CARDS = 200;
 const MAX_TEXT = 6000;
@@ -77,6 +79,7 @@ export function createPocket({ tray, dialog, haptic = () => {}, notice = () => {
     drawList();
     dialog.showModal();
   };
+  swipeClose(dialog, () => dialog.close());
 
   // The newest card lies in front, whole and readable.
   function drawTray() {
@@ -142,7 +145,7 @@ export function createPocket({ tray, dialog, haptic = () => {}, notice = () => {
     const land = () => {
       drawTray();
       haptic('card');
-      if (!calm()) tray.animate([{ translate: '0 0' }, { translate: '0 5px', offset: 0.35 }, { translate: '0 -2px', offset: 0.7 }, { translate: '0 0' }], { duration: 360, easing: 'ease-out' });
+      if (!calm()) tray.animate([{ translate: '0 0' }, { translate: '0 5px', offset: 0.35 }, { translate: '0 -2px', offset: 0.7 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
     };
     if (calm() || !from?.width || !to.width || !document.body.animate) return land();
     const flyer = make('div', 'pocket-flyer', titleOf(card.text));

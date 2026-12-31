@@ -54,7 +54,7 @@
 .tr .tr-packs.tr-none { visibility: hidden; }
 .tr-hello .tr-note { margin-top: 12px; color: inherit; }
 
-.tr-flow { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; display: flex; flex-direction: column; -webkit-mask-image: linear-gradient(transparent, #000 34px); mask-image: linear-gradient(transparent, #000 34px); }
+.tr-flow { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; display: flex; flex-direction: column; }
 .tr-speak[data-view="start"] .tr-flow { pointer-events: none; }
 .tr-flow-in { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 32px 16px 8px; }
 
@@ -155,16 +155,7 @@
 .tr .tr-talk { position: relative; width: 176px; height: 80px; flex: none; padding: 0; border-radius: 40px; isolation: isolate; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .tr .tr-talk:active { scale: 0.96; }
 .tr-shell, .tr-lit, .tr-wave, .tr-halo { position: absolute; pointer-events: none; }
-@property --sheen { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.tr-shell { inset: 0; border-radius: inherit; border: 1.6px solid transparent; background: linear-gradient(#0e0f14, #0e0f14) padding-box, conic-gradient(from var(--sheen), #4f8fb0, #5fc4b4, #2f8a6c, #56b08f, #3f7f74, #6fc0c4, #4a86bc, #3f62a8, #4f8578, #48789a, #4aa88a, #3c6c9c, #4f8fb0) border-box; box-shadow: var(--shadow); animation: tr-sheen 9s infinite alternate; }
-/* (In eight steps a second, eased by hand: the rim is painted anew at each.) */
-@keyframes tr-sheen {
-  0% { --sheen: -16deg; animation-timing-function: steps(18); }
-  25% { --sheen: -12deg; animation-timing-function: steps(18); }
-  50% { --sheen: 0deg; animation-timing-function: steps(18); }
-  75% { --sheen: 12deg; animation-timing-function: steps(18); }
-  100% { --sheen: 16deg; }
-}
+.tr-shell { inset: 0; border-radius: inherit; border: 1.6px solid transparent; background: linear-gradient(#0e0f14, #0e0f14) padding-box, conic-gradient(#4f8fb0, #5fc4b4, #2f8a6c, #56b08f, #3f7f74, #6fc0c4, #4a86bc, #3f62a8, #4f8578, #48789a, #4aa88a, #3c6c9c, #4f8fb0) border-box; box-shadow: var(--shadow); }
 .tr-lit { inset: 0; border-radius: inherit; border: 2px solid transparent; background: linear-gradient(90deg, #3ff0c0, #c4ffec, #3ff0c0) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 0.35s var(--spring); }
 .tr-talk.tr-on .tr-lit { opacity: 1; }
 .tr-halo { z-index: -1; inset: -20px; opacity: 0; background: radial-gradient(closest-side, rgb(63 240 192 / 0.5), rgb(37 96 255 / 0.22) 64%, transparent); }

@@ -447,7 +447,7 @@ export function createCourse(app, host) {
       drawnFills.set(key, node.dataset.fill);
       if (still || !before || before === node.dataset.fill) continue;
       filling = true;
-      const timing = { duration: 550, delay: 200, easing: EASE, fill: 'backwards' };
+      const timing = { duration: 300, delay: 60, easing: EASE, fill: 'backwards' };
       if (node.dataset.fill === 'half') node.querySelector('.arc').animate([{ strokeDasharray: '0 100' }, { strokeDasharray: '50 50' }], timing);
       else node.querySelector('.circle').animate([{ transform: 'scale(0.7)' }, { transform: 'scale(1)' }], timing);
     }

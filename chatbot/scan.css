@@ -12,7 +12,7 @@
   color: #fff;
   --scan-top: calc(max(var(--top, 0px), env(safe-area-inset-top, 0px)) + 12px);
   --scan-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  animation: scan-appear 0.3s ease backwards;
+  animation: scan-appear 0.2s ease backwards;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -61,7 +61,7 @@
 /* ---------------------------------------------------------------- the photo */
 
 .scan-stage { position: absolute; left: 18px; right: 18px; top: calc(var(--scan-top) + 62px); bottom: calc(var(--scan-bottom) + 34px); }
-.scan-card { position: absolute; visibility: hidden; transition: transform 0.64s var(--spring); }
+.scan-card { position: absolute; visibility: hidden; transition: transform 0.3s var(--spring); }
 .scan-shown .scan-card { visibility: visible; }
 .scan-photo {
   position: absolute;
@@ -108,7 +108,7 @@
 /* ------------------------------------------------------------ what is said */
 
 .scan-status, .scan-close, .scan-note {
-  background: linear-gradient(135deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07) 45%, rgb(255 255 255 / 0.13)), rgb(30 26 46 / 0.7);
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07) 45%, rgb(255 255 255 / 0.13)), rgb(30 26 46 / 0.82);
   box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.55), inset 0 -1px 0.5px rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.25);
 }
 .scan-status {
@@ -131,7 +131,7 @@
   margin: 0; padding: 15px 22px; border-radius: 24px;
   font-size: 16px; font-weight: 600; text-align: center;
   visibility: hidden; transform: translate(-50%, 16px);
-  transition: transform 0.5s var(--spring);
+  transition: transform 0.26s var(--spring);
 }
 .scan-note.scan-said { visibility: visible; transform: translate(-50%, 0); }
 
@@ -179,14 +179,11 @@
 .scan-actions .scan-ask { flex: 1 0 100%; flex-direction: row; gap: 9px; min-height: 52px; border-radius: 26px; background: var(--label); color: var(--bg); box-shadow: 0 6px 22px rgb(255 255 255 / 0.16); font-size: 17px; }
 .scan-ask svg { color: var(--tint-fill); }
 
-/* Clear glass: what lies behind shows through, deeper in colour. */
-body .scan-root :is(.scan-status, .scan-close, .scan-note, .scan-sheet) {
-  -webkit-backdrop-filter: blur(22px) saturate(1.9);
-  backdrop-filter: blur(22px) saturate(1.9);
-}
-body .scan-root :is(.scan-status, .scan-close, .scan-note) { background: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05) 45%, rgb(255 255 255 / 0.12)), rgb(24 20 40 / 0.22); }
-body .scan-root .scan-status { background: linear-gradient(135deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.04) 45%, rgb(255 255 255 / 0.1)), rgb(24 20 40 / 0.5); }
-body .scan-root .scan-sheet { background: linear-gradient(160deg, rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.02) 36%, rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.09)), rgb(20 16 36 / 0.36); }
+/* (Tinted glass without a blur: blurring what moves behind it is worked out
+   anew at every picture, which no phone does smoothly.) */
+
+/* What was read: the light stops drifting while one reads and scrolls. */
+.scan-root[data-state="found"] :is(.scan-aura, .scan-aura i) { animation-play-state: paused; }
 
 /* Held sideways, the sheet stands beside the photo. */
 @media (orientation: landscape) and (max-height: 540px) {
@@ -198,7 +195,7 @@ body .scan-root .scan-sheet { background: linear-gradient(160deg, rgb(255 255 25
 /* ------------------------------------------------------- calmer, if wished */
 
 @media (prefers-reduced-transparency: reduce) {
-  body .scan-root :is(.scan-status, .scan-close, .scan-note, .scan-sheet) { background: #27233a; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body .scan-root :is(.scan-status, .scan-close, .scan-note, .scan-sheet) { background: #27233a; }
   .scan-ambient { display: none; }
 }
 

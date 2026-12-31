@@ -47,8 +47,7 @@ const icon = (parent, d) => {
 };
 
 // A canvas of width × height CSS pixels, sharp on the phone.
-function canvasFor(element, width, height) {
-  const ratio = Math.min(2, window.devicePixelRatio || 1);
+function canvasFor(element, width, height, ratio = Math.min(2, window.devicePixelRatio || 1)) {
   element.width = Math.max(1, Math.round(width * ratio));
   element.height = Math.max(1, Math.round(height * ratio));
   element.style.width = `${width}px`;
@@ -269,7 +268,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     ui.card.style.height = `${height}px`;
     ui.card.style.left = `${Math.round((roomWidth - width) / 2)}px`;
     ui.card.style.top = `${Math.round((roomHeight - height) / 2)}px`;
-    if (current.sweeping) current.sweepContext = canvasFor(ui.sweep, width, height);
+    if (current.sweeping) current.sweepContext = canvasFor(ui.sweep, width, height, 1);
     if (current.found) {
       placeLines(current);
       paintVeil(current);
@@ -427,16 +426,21 @@ export function createScan({ host = document.body, find, ask, copy, translate })
       { opacity: 0, transform: 'scale(0.15)' },
       { opacity: strength, transform: 'scale(0.7)', offset: 0.24 },
       { opacity: 0, transform: 'scale(1.9)' },
-    ], { duration: 1150, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
+    ], { duration: 600, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
   }
 
   function startSweep(current) {
     if (current.still) return;
     current.sweeping = true;
     const start = performance.now();
+    let drawn = 0;
     const step = (now) => {
       if (run !== current || !current.sweeping) return;
-      if (current.sweepContext) drawSweep(current.sweepContext, current.width, current.height, (now - start) / 1000 + 0.45);
+      // (Thirty pictures a second: the phone is reading the photo meanwhile.)
+      if (current.sweepContext && now - drawn > 28) {
+        drawn = now;
+        drawSweep(current.sweepContext, current.width, current.height, (now - start) / 1000 + 0.45);
+      }
       current.frame = requestAnimationFrame(step);
     };
     current.frame = requestAnimationFrame(step);
@@ -480,11 +484,11 @@ export function createScan({ host = document.body, find, ask, copy, translate })
           { opacity: 0, transform: 'scale(1.14, 1.5)' },
           { opacity: 1, transform: 'scale(1.015, 1.06)', offset: 0.45 },
           { opacity: 1, transform: 'none' },
-        ], { duration: 620, easing: SPRING });
+        ], { duration: 360, easing: SPRING });
         shine.firstChild.animate([
           { opacity: 1, transform: 'translateX(-100%)' },
           { opacity: 1, transform: 'translateX(250%)' },
-        ], { duration: 640, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' });
+        ], { duration: 450, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' });
       });
     });
     later(current, still ? 0 : first + (count - 1) * step + 480, () => rise(current));
@@ -498,7 +502,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     ui.root.dataset.state = 'found';
     makeRoom(current);
     if (!current.still) {
-      ui.sheet.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 640, easing: SPRING });
+      ui.sheet.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 280, easing: SPRING });
     }
     ui.title.focus({ preventScroll: true });
   }
@@ -598,10 +602,10 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     layout(current);
     ui.root.classList.add('scan-shown');
     startSweep(current);
-    if (current.sweeping) current.sweepContext = canvasFor(ui.sweep, current.width, current.height);
+    if (current.sweeping) current.sweepContext = canvasFor(ui.sweep, current.width, current.height, 1);
     if (!still) {
-      ui.photo.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: 760, easing: SPRING });
-      ui.picture.animate([{ transform: 'scale(1.16)' }, { transform: 'none' }], { duration: 1300, easing: SPRING });
+      ui.photo.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: SPRING });
+      ui.picture.animate([{ transform: 'scale(1.16)' }, { transform: 'none' }], { duration: 500, easing: SPRING });
       flash(current);
     }
 

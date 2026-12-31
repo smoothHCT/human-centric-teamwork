@@ -114,7 +114,7 @@ export function createPanels(ctx) {
         continue;
       }
       const way = old - node.getBoundingClientRect().top;
-      if (Math.abs(way) > 1) node.animate([{ translate: `0 ${way}px` }, { translate: '0 0' }], { duration: 320, easing: EASE });
+      if (Math.abs(way) > 1) node.animate([{ translate: `0 ${way}px` }, { translate: '0 0' }], { duration: 240, easing: EASE });
     }
   }
 
@@ -180,7 +180,7 @@ export function createPanels(ctx) {
     if (fresh && drawer) {
       // The drawer slides in from the left, its rows follow one after another.
       if (still(el)) return;
-      surface.animate([{ translate: '-100% 0' }, { translate: '0 0' }], { duration: 420, easing: EASE });
+      surface.animate([{ translate: '-100% 0' }, { translate: '0 0' }], { duration: 270, easing: EASE });
       content.querySelectorAll('.tr-p-top, .tr-p-new, .tr-p-talk').forEach((node, i) => enter(node, { x: -14, y: 0, delay: 60 + Math.min(i, 8) * 28 }));
     } else if (fresh) {
       enter(surface, { y: 48, scale: 0.98, time: 380, delay: replaced ? 150 : 0 }); // (the drawer goes first)

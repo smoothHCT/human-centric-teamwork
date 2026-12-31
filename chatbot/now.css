@@ -12,6 +12,7 @@
   width: min(100% - 16px, 520px);
   max-height: calc(100% - var(--top, 0px) - 12px);
   margin: 0 auto calc(env(safe-area-inset-bottom) + 8px);
+  transform-origin: 50% 100%;
   overflow: hidden;
   border-radius: 40px;
   background: #16161c;

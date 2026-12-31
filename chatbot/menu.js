@@ -4,6 +4,7 @@
 
 import { rulesFor } from './age.js';
 import { allPersonas } from './personas.js';
+import { swipeClose } from './swipe.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, properties = {}, ...children) => {
@@ -239,6 +240,7 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     if (event.target === dialog && event.clientY < box.top) dialog.close();
   });
   const head = dialog.querySelector('.sheet-head');
+  swipeClose(dialog, () => dialog.close(), { skip: '.sheet-head' });
   let grabbed = null; // where the pull began
   const release = (event) => {
     if (grabbed === null) return;

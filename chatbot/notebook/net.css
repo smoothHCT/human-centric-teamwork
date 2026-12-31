@@ -26,9 +26,12 @@
   background: linear-gradient(#2a0c2b, #1f0d27 34%, #140e1b 70%, #0d0a11);
 }
 .net [hidden] { display: none !important; }
-/* Light behind the net, breathing. */
-.net::before { content: ""; position: absolute; z-index: -1; inset: 8% -20% 18%; background: radial-gradient(closest-side at 36% 40%, rgb(214 36 110 / 0.3), transparent), radial-gradient(closest-side at 68% 66%, rgb(138 43 226 / 0.34), transparent); animation: net-breathe 8s ease-in-out infinite alternate; pointer-events: none; }
+/* Light behind the net, breathing: a few times after it comes into sight, then
+   it rests (at rest nothing on this screen may keep the phone busy). */
+.net::before { content: ""; position: absolute; z-index: -1; inset: 8% -20% 18%; background: radial-gradient(closest-side at 36% 40%, rgb(214 36 110 / 0.3), transparent), radial-gradient(closest-side at 68% 66%, rgb(138 43 226 / 0.34), transparent); animation: net-breathe 8s ease-in-out 3 alternate both; pointer-events: none; }
 @keyframes net-breathe { from { opacity: 0.55; } to { opacity: 1; scale: 1.08; } }
+/* Under the blurred veil of the menu nothing moves: the blur is made once. */
+.net-held::before, .net-held .net-shine { animation-play-state: paused; }
 .net * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .net button { margin: 0; border: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
 .net button:disabled { cursor: default; opacity: 0.45; }
@@ -42,26 +45,15 @@
 
 /* ------------------------------------------------------------- the net */
 
-.net .net-svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.net .net-svg.net-gone { display: none; }
-.net-name { font: 500 12px "Inter", system-ui, sans-serif; fill: #d9d5e8; stroke: rgb(18 13 32 / 0.92); stroke-width: 3.5px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
-.net-name.net-strong { font-size: 13px; font-weight: 700; fill: #fff; }
-.net-node > circle, .net-node > path { transition: opacity 0.2s; }
-.net-name.net-label { font-size: 11px; font-weight: 600; fill: var(--net-violet); }
-/* Lines from the sources are pale: they only say „stands in the same sentence“. */
-.net-auto { stroke: #c9c3e0; stroke-width: 0.8; stroke-opacity: 0.2; }
-.net-crowded .net-auto { stroke-opacity: 0.13; }
-.net-auto[data-dim="direct"] { stroke: #e8e4f8; stroke-width: 1.2; stroke-opacity: 0.55; }
-.net-auto[data-dim="both"] { stroke-opacity: 0.1; }
-.net-auto[data-dim="far"] { stroke-opacity: 0.025; }
-/* The learner's own lines shine. */
-.net-own { stroke: var(--net-violet); stroke-width: 2.2; stroke-linecap: round; }
-.net-glow { stroke: #ff5fa2; stroke-width: 8; stroke-opacity: 0.3; stroke-linecap: round; animation: net-shine 3.2s steps(16) infinite; }
-@keyframes net-shine { 50% { stroke-width: 12; stroke: #a85cff; } }
-.net-head { fill: none; stroke: var(--net-violet); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.net-own[data-dim="far"], .net-own[data-dim="both"], .net-head[data-dim="far"], .net-head[data-dim="both"] { stroke-opacity: 0.2; }
-.net-glow[data-dim="far"], .net-glow[data-dim="both"] { stroke-opacity: 0.04; }
-.net-rubber { pointer-events: none; }
+/* The net is painted by graph-ui.js; how points, names and lines look is there. */
+.net .net-canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.net .net-shine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; animation: net-shine 3.2s ease-in-out 3; }
+.net .net-gone:is(canvas) { display: none; }
+/* The line being pulled from a point to another: dots, as long as it is now. */
+.net-rubber { position: absolute; top: 0; left: 0; height: 2.4px; border-radius: 2px; transform-origin: 0 50%; pointer-events: none; background: repeating-linear-gradient(90deg, var(--net-violet) 0 4.4px, transparent 4.4px 9px); }
+/* The learner's own lines shine: a wider violet glow swells over the pink one.
+   Only its opacity changes, so nothing is painted again. */
+@keyframes net-shine { 50% { opacity: 1; } }
 
 /* ------------------------------------------------------------ around it */
 
@@ -202,6 +194,6 @@
 .net-sheet:not([hidden]) ~ .net-toast { bottom: auto; top: 60px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .net-sheet.net-up, .net-sheet.net-down, .net::before, .net-glow { animation: none; }
+  .net-sheet.net-up, .net-sheet.net-down, .net::before, .net .net-shine { animation: none; }
   .net *, .net *::after { transition: none !important; }
 }

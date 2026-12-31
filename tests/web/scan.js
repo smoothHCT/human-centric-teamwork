@@ -230,7 +230,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
     await new Promise((resolve) => setTimeout(resolve, 250));
     return window.frames === start;
   }));
-  check('the glass is clear', await page.evaluate(() => /blur/.test(getComputedStyle(document.querySelector('.scan-sheet')).backdropFilter)));
+  // (No blur: it would be worked out anew at every picture, and stutter.)
+  check('the glass is not blurred', await page.evaluate(() => getComputedStyle(document.querySelector('.scan-sheet')).backdropFilter === 'none'));
 
   await page.click('.scan-copy');
   check('copy gets all the text and stays open', JSON.stringify((await calls(page)).at(-1)) === JSON.stringify(['copy', await whole(page)]) && await state(page) === 'found');

@@ -26,8 +26,8 @@ export function createCounter({ host, landed = () => {} }) {
     if (still(el) || !old.animate) return digits.replaceChildren(next);
     digits.replaceChildren(old, next);
     old.setAttribute('aria-hidden', 'true');
-    old.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -100%', opacity: 0 }], { duration: 380, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards' }).finished.finally(() => old.remove());
-    next.animate([{ translate: '0 100%', opacity: 0, filter: 'blur(3px)' }, { translate: '0 0', opacity: 1, filter: 'blur(0)' }], { duration: 380, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    old.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -100%', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards' }).finished.finally(() => old.remove());
+    next.animate([{ translate: '0 100%', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
     return undefined;
   }
 

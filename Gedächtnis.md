@@ -126,6 +126,11 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   Dauer-Animationen, die neu zeichnen (nur `transform`/`opacity`); keine `:has`-Regeln über die
   ganze Seite; das Licht zeichnet in Ruhe seltener (`pace` in `light.js`). Gemessen wurde nur im
   Test-Browser ohne Grafikkarte, nicht auf einem Handy.
+- Nach 23.2 außerdem (Ruckeln am Samsung): kein `mask-image` auf großen Listen und kein
+  `backdrop-filter`; nur `transform`/`opacity` bewegen, Bedienbewegungen 150–300 ms; während
+  gescrollt, gewischt oder geschoben wird, steht das Licht (`busy` in `light.js`); sein Rauschen
+  kommt aus einem vorberechneten Bild (`clouds`); die App bittet um die höchste Bildrate
+  (`fastestScreen`). Auch das ist noch auf keinem Handy geprüft.
 - Nicht gewählt: Idee 1 „Stimmschrift“, Idee 2 „Faltung“ (liegen in `docs/design/`).
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
   durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.

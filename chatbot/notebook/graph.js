@@ -77,7 +77,16 @@ function bases(word) {
   return out;
 }
 
-const stopped = (word) => STOP.has(word) || bases(word).some((each) => STOP.has(each) && !(word.endsWith('er') && each === word.slice(0, -2)));
+// (Remembered: the same words come again and again.)
+const known = new Map();
+function stopped(word) {
+  let is = known.get(word);
+  if (is === undefined) {
+    if (known.size > 20000) known.clear();
+    known.set(word, is = STOP.has(word) || bases(word).some((each) => STOP.has(each) && !(word.endsWith('er') && each === word.slice(0, -2))));
+  }
+  return is;
+}
 
 const WORD = /[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu;
 
@@ -91,9 +100,10 @@ function words(sentence) {
     if (!/^\p{Lu}/u.test(word) || sentence[at + word.length] === '-') continue;
     if (word.length < 3 && !/^(Ei|\p{Lu}{2})$/u.test(word)) continue;
     if (/^[IVXL]+$/.test(word)) continue; // Ludwig XVI
-    const initial = at <= lead || /[:.!?]\s*[„"“»(]?\s*$/u.test(sentence.slice(0, at));
+    // (Only the last few characters are looked at, not the whole sentence.)
+    const initial = at <= lead || /[:.!?]\s*[„"“»(]?\s*$/u.test(sentence.slice(Math.max(0, at - 24), at));
     // „des Königs“, „des Terrors“: this s is the genitive's.
-    const genitive = /[bdfgklmnprt]s$/.test(word) && /\b[Dd]es\s+(\p{Ll}+en\s+)?$/u.test(sentence.slice(0, at));
+    const genitive = /[bdfgklmnprt]s$/.test(word) && /\b[Dd]es\s+(\p{Ll}+en\s+)?$/u.test(sentence.slice(Math.max(0, at - 80), at));
     out.push({ word: genitive ? word.slice(0, -1) : word, read: word, at, initial, after: sentence.slice(at + word.length) });
   }
   return out;
@@ -184,7 +194,20 @@ export function read(sources) {
   const terms = new Map();
   const links = new Map();
   let order = 0;
+  // The same sentence of the same source counts once: one object stands for it.
+  const places = new Map(); // source and sentence → { source, sentence }
+  const has = new Map(); // term or link → Set of those
+  const add = (owner, list, place) => {
+    let set = has.get(owner);
+    if (!set) has.set(owner, set = new Set());
+    if (set.has(place)) return;
+    set.add(place);
+    list.push({ source: place.source, sentence: place.sentence });
+  };
   for (const { source, sentence, found } of all) {
+    const at = `${source}\u0000${sentence}`;
+    let place = places.get(at);
+    if (!place) places.set(at, place = { source, sentence });
     const here = new Map();
     for (const hit of found) {
       const form = typeof hit === 'string' ? hit : hit.text;
@@ -198,7 +221,7 @@ export function read(sources) {
       if (!term) terms.set(key, term = { key, forms: new Set(), sources: new Set(), mentions: [], order: order++ });
       for (const form of forms) term.forms.add(form);
       term.sources.add(source);
-      if (!term.mentions.some((each) => each.source === source && each.sentence === sentence)) term.mentions.push({ source, sentence });
+      add(term, term.mentions, place);
     }
     const keys = [...here.keys()];
     for (let i = 0; i < keys.length; i++) {
@@ -206,7 +229,7 @@ export function read(sources) {
         const id = pairKey(keys[i], keys[j]);
         let link = links.get(id);
         if (!link) links.set(id, link = { a: keys[i], b: keys[j], evidence: [] });
-        if (!link.evidence.some((each) => each.source === source && each.sentence === sentence)) link.evidence.push({ source, sentence });
+        add(link, link.evidence, place);
       }
     }
   }
@@ -289,21 +312,29 @@ export function edgesAmong(model, state, keys, { off = new Set(), onlyMine = fal
   return [...edges.values()];
 }
 
-// Who is at most `depth` steps from a term: Map key → steps (the term: 0).
-export function near(edges, start, depth = 1) {
+// Who hangs on whom: Map term → [{ other, edge }].
+export function adjacency(edges) {
   const next = new Map();
-  for (const { a, b } of edges) {
+  for (const edge of edges) {
+    const { a, b } = edge;
     if (!next.has(a)) next.set(a, []);
     if (!next.has(b)) next.set(b, []);
-    next.get(a).push(b);
-    next.get(b).push(a);
+    next.get(a).push({ other: b, edge });
+    next.get(b).push({ other: a, edge });
   }
+  return next;
+}
+
+// Who is at most `depth` steps from a term: Map key → steps (the term: 0).
+// Takes the edges, or their adjacency() if that is made already.
+export function near(edges, start, depth = 1) {
+  const next = edges instanceof Map ? edges : adjacency(edges);
   const steps = new Map([[start, 0]]);
   let front = [start];
   for (let step = 1; step <= depth; step++) {
     const found = [];
     for (const key of front) {
-      for (const other of next.get(key) ?? []) {
+      for (const { other } of next.get(key) ?? []) {
         if (!steps.has(other)) { steps.set(other, step); found.push(other); }
       }
     }
@@ -332,86 +363,102 @@ export function arrange(nodes, edges, area, { seed = 7, steps = 360, pictures = 
   const gx = pull(width * 0.66);
   const gy = pull(height * 0.5);
   const known = nodes.filter((node) => node.x !== undefined).length;
-  const places = nodes.map((node) => (node.x !== undefined ? [node.x, node.y]
-    : [cx + (next() - 0.5) * width * 0.5, cy + (next() - 0.5) * height * 0.5]));
+  // Flat arrays, made once: this runs thousands of times over every pair.
+  const n = nodes.length;
+  const X = new Float64Array(n), Y = new Float64Array(n), PX = new Float64Array(n), PY = new Float64Array(n);
+  nodes.forEach((node, i) => {
+    X[i] = node.x !== undefined ? node.x : cx + (next() - 0.5) * width * 0.5;
+    Y[i] = node.x !== undefined ? node.y : cy + (next() - 0.5) * height * 0.5;
+  });
+  const fixed = nodes.map((node) => Boolean(node.fixed));
   const degree = nodes.map(() => 0);
   for (const [i, j] of edges) { degree[i]++; degree[j]++; }
+  const springs = edges.map(([i, j, own]) => [i, j, (own ? 5 : 2.6) / Math.sqrt(Math.max(1, Math.min(degree[i], degree[j])))]);
+  const low = nodes.map((node) => area.left + Math.max(node.r, node.w / 2));
+  const high = nodes.map((node) => area.right - Math.max(node.r, node.w / 2));
+  const over = nodes.map((node) => area.top + node.r + 2);
+  const under = nodes.map((node) => area.bottom - node.r - 17);
   const inside = (i) => {
-    const node = nodes[i];
-    const half = Math.max(node.r, node.w / 2);
-    places[i][0] = Math.min(area.right - half, Math.max(area.left + half, places[i][0]));
-    places[i][1] = Math.min(area.bottom - node.r - 17, Math.max(area.top + node.r + 2, places[i][1]));
+    X[i] = Math.min(high[i], Math.max(low[i], X[i]));
+    Y[i] = Math.min(under[i], Math.max(over[i], Y[i]));
   };
-  const trail = [places.map((each) => [...each])];
+  const picture = () => Array.from({ length: n }, (_, i) => [X[i], Y[i]]);
+  const trail = [picture()];
   // A picture that is mostly there already only settles a little.
-  const calm = known > nodes.length * 0.6 ? 0.25 : 1;
+  const calm = known > n * 0.6 ? 0.25 : 1;
+  const square = ideal * ideal;
   for (let step = 0; step < steps; step++) {
     const heat = Math.max(0.6, ideal * 0.35 * calm * (1 - step / (steps * 0.85)));
-    const push = nodes.map(() => [0, 0]);
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const dx = places[j][0] - places[i][0] || next() - 0.5;
-        const dy = places[j][1] - places[i][1] || next() - 0.5;
-        const f = (ideal * ideal) / Math.max(120, dx * dx + dy * dy);
-        push[i][0] -= dx * f; push[i][1] -= dy * f; push[j][0] += dx * f; push[j][1] += dy * f;
+    PX.fill(0);
+    PY.fill(0);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const dx = X[j] - X[i] || next() - 0.5;
+        const dy = Y[j] - Y[i] || next() - 0.5;
+        const d = dx * dx + dy * dy;
+        const f = square / (d > 120 ? d : 120);
+        PX[i] -= dx * f; PY[i] -= dy * f; PX[j] += dx * f; PY[j] += dy * f;
       }
     }
-    for (const [i, j, own] of edges) {
-      const dx = places[j][0] - places[i][0];
-      const dy = places[j][1] - places[i][1];
-      const d = Math.hypot(dx, dy) || 1;
-      const f = ((own ? 5 : 2.6) * (d / ideal)) / Math.sqrt(Math.max(1, Math.min(degree[i], degree[j])));
-      push[i][0] += dx * f * 0.5; push[i][1] += dy * f * 0.5; push[j][0] -= dx * f * 0.5; push[j][1] -= dy * f * 0.5;
+    for (let e = 0; e < springs.length; e++) {
+      const [i, j, strength] = springs[e];
+      const dx = X[j] - X[i];
+      const dy = Y[j] - Y[i];
+      const f = (strength * ((Math.sqrt(dx * dx + dy * dy) || 1) / ideal)) * 0.5;
+      PX[i] += dx * f; PY[i] += dy * f; PX[j] -= dx * f; PY[j] -= dy * f;
     }
-    for (let i = 0; i < nodes.length; i++) {
-      if (nodes[i].fixed) continue;
-      push[i][0] += (cx - places[i][0]) * gx;
-      push[i][1] += (cy - places[i][1]) * gy;
-      const length = Math.hypot(...push[i]) || 1;
-      const go = Math.min(length * 0.12, heat);
-      places[i][0] += (push[i][0] / length) * go;
-      places[i][1] += (push[i][1] / length) * go;
+    for (let i = 0; i < n; i++) {
+      if (fixed[i]) continue;
+      const x = PX[i] + (cx - X[i]) * gx;
+      const y = PY[i] + (cy - Y[i]) * gy;
+      const length = Math.sqrt(x * x + y * y) || 1;
+      const go = Math.min(length * 0.12, heat) / length;
+      X[i] += x * go;
+      Y[i] += y * go;
       inside(i);
     }
     // In the second half every point and its name get a place of their own.
     if (step > steps * 0.4) {
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
           const a = nodes[i], b = nodes[j];
-          if (a.fixed && b.fixed) continue;
-          const dx = places[j][0] - places[i][0];
-          const dy = places[j][1] - places[i][1];
+          if (fixed[i] && fixed[j]) continue;
+          const dx = X[j] - X[i];
+          const dy = Y[j] - Y[i];
           const ox = (a.w + b.w) / 2 + 4 - Math.abs(dx);
+          if (ox <= 0) continue;
           const oy = a.r + b.r + 19 - Math.abs(dy);
-          if (ox <= 0 || oy <= 0) continue;
-          const axis = ox / 2.4 < oy ? 0 : 1;
-          const by = ((axis ? dy : dx) < 0 ? -1 : 1) * (axis ? oy : ox) * 0.3;
-          if (!a.fixed) places[i][axis] -= by * (b.fixed ? 2 : 1);
-          if (!b.fixed) places[j][axis] += by * (a.fixed ? 2 : 1);
+          if (oy <= 0) continue;
+          const axis = ox / 2.4 < oy ? X : Y;
+          const by = ((axis === Y ? dy : dx) < 0 ? -1 : 1) * (axis === Y ? oy : ox) * 0.3;
+          if (!fixed[i]) axis[i] -= by * (fixed[j] ? 2 : 1);
+          if (!fixed[j]) axis[j] += by * (fixed[i] ? 2 : 1);
         }
       }
-      for (let i = 0; i < nodes.length; i++) if (!nodes[i].fixed) inside(i);
+      for (let i = 0; i < n; i++) if (!fixed[i]) inside(i);
     }
-    if (step % Math.ceil(steps / pictures) === 0) trail.push(places.map((each) => [...each]));
+    if (step % Math.ceil(steps / pictures) === 0) trail.push(picture());
   }
-  trail.push(places.map((each) => [...each]));
-  return { places, trail };
+  trail.push(picture());
+  return { places: picture(), trail };
 }
 
 // Where each name goes so that nothing covers anything; the rest are left out.
-//   items [{ x, y, r, w, size? }] most important first; returns for each
-//   { x, y, anchor } or null. Circles of all items are kept free.
+//   items [{ x, y, r, w, size?, bounds? }] most important first; returns for each
+//   { x, y, anchor } or null. Circles of all items are kept free. An item may
+//   bring bounds of its own.
 export function placeNames(items, bounds) {
   const taken = items.map((item, i) => ({ x0: item.x - item.r, x1: item.x + item.r, y0: item.y - item.r, y1: item.y + item.r, i }));
   const free = (box, i) => taken.every((each) => each.i === i || box.x1 < each.x0 || box.x0 > each.x1 || box.y1 < each.y0 || box.y0 > each.y1);
   return items.map((item, i) => {
     if (item.w === 0) return null;
     const { x, y, r, w, size = 12 } = item;
+    const room = item.bounds ?? bounds;
     const spots = [[x, y + r + size - 1, 'middle'], [x, y - r - 5, 'middle'], [x + r + 4, y + 4, 'start'], [x - r - 4, y + 4, 'end']];
     for (const [sx, sy, anchor] of spots) {
       const x0 = anchor === 'middle' ? sx - w / 2 : anchor === 'start' ? sx : sx - w;
       const box = { x0: x0 - 2, x1: x0 + w + 2, y0: sy - size + 2, y1: sy + 3, i: -1 };
-      if (box.x0 < bounds.left || box.x1 > bounds.right || box.y0 < bounds.top || box.y1 > bounds.bottom || !free(box, i)) continue;
+      if (box.x0 < room.left || box.x1 > room.right || box.y0 < room.top || box.y1 > room.bottom || !free(box, i)) continue;
       taken.push(box);
       return { x: sx, y: sy, anchor };
     }

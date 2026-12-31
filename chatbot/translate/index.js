@@ -211,7 +211,7 @@ export function createTranslator(app) {
       // The bright pill stretches while it travels to its tab.
       if (from >= 0 && !still(root)) {
         const long = 1 + 0.22 * Math.abs(to - from);
-        parts.mark.animate([{ scale: '1 1' }, { scale: `${long} 0.92`, offset: 0.4 }, { scale: '1 1' }], { duration: 440, easing: 'ease-in-out' });
+        parts.mark.animate([{ scale: '1 1' }, { scale: `${long} 0.92`, offset: 0.4 }, { scale: '1 1' }], { duration: 280, easing: 'ease-in-out' });
       }
     }
     parts.tabs.dataset.on = names[to];

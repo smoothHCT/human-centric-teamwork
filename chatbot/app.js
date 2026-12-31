@@ -208,7 +208,13 @@ function shapePill() {
     : writing ? 'type'
       : controller ? (document.body.dataset.light === 'speaking' ? 'speak' : 'think')
         : voicing ? 'speak' : 'rest';
-  if (composer.dataset.mode !== mode) composer.dataset.mode = mode;
+  if (composer.dataset.mode !== mode) {
+    // The pill changes its shape at once and swells into it: gliding there would
+    // lay the whole page out anew at every picture.
+    const quiet = [composer.dataset.mode, mode].every((each) => each === 'rest' || each === 'type');
+    composer.dataset.mode = mode;
+    if (!quiet && !calm.matches) composer.animate([{ scale: 0.96 }, { scale: 1 }], { duration: 200, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+  }
   put($('pill-label'), 'textContent', mode === 'listen' ? input.placeholder.replace(/\s*…$/, '') : '');
   wave.mode(mode === 'listen' || mode === 'think' || mode === 'speak' ? mode : null);
 }
@@ -845,7 +851,9 @@ function layTail() {
     const last = messagesEl.lastElementChild;
     const styles = getComputedStyle(messagesEl);
     const used = last.offsetTop + last.offsetHeight - asked.offsetTop;
-    tail = Math.max(0, messagesEl.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom) - used - parseFloat(styles.rowGap));
+    // (So that above it only the gap to what came before is left: nothing of
+    // that peeks out under the head.)
+    tail = Math.max(0, messagesEl.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom) - used);
   }
   messagesEl.style.setProperty('--tail', `${Math.floor(tail)}px`);
 }
@@ -1801,14 +1809,14 @@ function shapeChat(on) {
   messagesEl.scrollTop = messagesEl.scrollHeight;
   if (!on && !calm.matches) {
     const way = before - last();
-    if (Math.abs(way) > 1) messagesEl.animate([{ translate: `0 ${way}px` }, { translate: '0 0' }], { duration: 340, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    if (Math.abs(way) > 1) messagesEl.animate([{ translate: `0 ${way}px` }, { translate: '0 0' }], { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
     appear(greetingEl);
   }
 }
 
 // What was swapped at once comes up softly.
 function appear(element) {
-  if (!calm.matches) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out' });
+  if (!calm.matches) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
 }
 
 function translate(tab) {
@@ -1922,7 +1930,6 @@ function choosePlace(id) {
 const now = createNow({
   items: sheetItems,
   run: choosePlace,
-  from: () => (composer.hidden ? null : composer),
   // Behind the sheet the light rests.
   opened: () => light.pause('sheet', true),
   closed: () => light.pause('sheet', false),
@@ -2145,6 +2152,9 @@ const pocket = createPocket({
   calm: () => calm.matches,
   changed: () => updateControls(),
 });
+
+// The photo scan lies over everything, opaque: the light rests beneath it too.
+new MutationObserver(() => light.pause('scan', Boolean(document.querySelector('.scan-root')))).observe(document.body, { childList: true });
 
 // A sheet over the page: the light beneath it rests.
 for (const dialog of document.querySelectorAll('dialog')) {

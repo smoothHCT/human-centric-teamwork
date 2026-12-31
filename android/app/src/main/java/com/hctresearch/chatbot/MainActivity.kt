@@ -63,6 +63,7 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply { addView(web) }
         setContentView(root)
         matchColours()
+        fastestScreen()
 
         // The page reaches up behind the status bar, so that its colours do, and
         // keeps clear of it itself. Navigation bar and keyboard stay outside it.
@@ -267,6 +268,19 @@ class MainActivity : Activity() {
         super.onConfigurationChanged(newConfig)
         if (::root.isInitialized) matchColours()
         if (::controller.isInitialized) fitFont()
+    }
+
+    // Screens with 120 pictures a second often hold an app like this one at 60:
+    // ask for the fastest the screen has at its present size. (The phone's own
+    // setting for smooth motion, and battery saving, still have the last word.)
+    private fun fastestScreen() {
+        @Suppress("DEPRECATION")
+        val screen = windowManager.defaultDisplay ?: return
+        val now = screen.mode
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 
     // The system's large print is followed, but only as far as the page holds it.

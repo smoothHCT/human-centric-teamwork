@@ -1,6 +1,8 @@
 // The knowledge net on its own: a small page with only createNet and three
 // sources on it, under the app's Content-Security-Policy, on 390 × 844 and
 // 360 × 640. Fingers are real touch events. Own server on port 8782.
+// The net is painted on a canvas: where things are is asked of net.probe(),
+// and that they are really there is looked up in the canvas's own pixels.
 // OUT=dir says where the pictures go.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -92,16 +94,50 @@ const server = http.createServer((request, response) => {
   }
   const wait = (page, ms = 500) => page.waitForTimeout(ms);
   const at = (page, term) => page.evaluate((key) => {
-    const node = document.querySelector(`.net-node[data-term="${key}"]`);
+    const node = window.net.probe().nodes.find((each) => each.key === key);
     if (!node) return null;
-    const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(node.getAttribute('transform'));
     const box = document.querySelector('.net').getBoundingClientRect();
-    return [box.left + Number(x), box.top + Number(y)];
+    return [box.left + node.x, box.top + node.y];
   }, term);
   const count = (page, selector) => page.locator(selector).count();
+  const nodes = (page) => page.evaluate(() => window.net.probe().nodes);
+  // The picture itself, to see whether anything changed.
+  const picture = (page) => page.evaluate(() => `${window.net.probe().painted} ${document.querySelector('.net-canvas').toDataURL()}`);
+  // Is it painted where it is said to be? Every point shows its colour and every
+  // name has light letters in its box.
+  const unpainted = (page) => page.evaluate(() => {
+    const canvas = document.querySelector('.net-canvas');
+    const ink = canvas.getContext('2d');
+    const ratio = canvas.width / canvas.clientWidth;
+    const pixels = (x, y, w, h) => ink.getImageData(Math.round(x * ratio), Math.round(y * ratio), Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio))).data;
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const { nodes, edges } = window.net.probe();
+    const missing = [];
+    let points = 0;
+    for (const node of nodes) {
+      // In the middle of the first colour's share; lines and names lie elsewhere.
+      if (node.opacity < 1 || node.x < 0 || node.x > canvas.clientWidth || node.y < 0 || node.y > canvas.clientHeight) continue;
+      const angle = Math.PI / node.colours.length - Math.PI / 2;
+      const want = rgb(node.colours[0]);
+      const there = pixels(node.x + Math.cos(angle) * node.r * 0.5 - 1, node.y + Math.sin(angle) * node.r * 0.5 - 1, 2, 2);
+      points++;
+      let found = false;
+      for (let i = 0; i < there.length; i += 4) if (there[i + 3] > 250 && want.every((value, c) => Math.abs(there[i + c] - value) < 12)) found = true;
+      if (!found) missing.push(node.key);
+    }
+    for (const { name, box } of [...nodes.filter((each) => each.opacity === 1), ...edges.filter((each) => each.own).map((each) => ({ name: each.own.label, box: each.box }))]) {
+      if (!box) continue;
+      const there = pixels(box.x, box.y, box.width, box.height);
+      let light = 0;
+      for (let i = 0; i < there.length; i += 4) if (there[i + 3] > 200 && there[i] > 170 && there[i + 2] > 170) light++;
+      if (light < 10) missing.push(`name ${name}`);
+    }
+    return { points, missing };
+  });
   // Names that cover each other (a little touching of the boxes is fine).
   const overlaps = (page) => page.evaluate(() => {
-    const boxes = [...document.querySelectorAll('.net-name')].filter((t) => t.getAttribute('visibility') === 'visible').map((t) => [t.textContent, t.getBBox()]);
+    const { nodes, edges } = window.net.probe();
+    const boxes = [...nodes.map((each) => [each.name, each.box]), ...edges.filter((each) => each.own).map((each) => [each.own.label, each.box])].filter(([, box]) => box);
     const hit = [];
     boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if (p.x < q.x + q.width - 2 && q.x < p.x + p.width - 2 && p.y < q.y + q.height - 4 && q.y < p.y + p.height - 4) hit.push(`${a}/${b}`); }));
     return { names: boxes.length, hit };
@@ -119,13 +155,18 @@ const server = http.createServer((request, response) => {
     };
     await page.evaluate(([sources, state]) => window.start(sources, state), [SOURCES, STATE]);
     await wait(page, 2000);
-    const points = await count(page, '.net-node');
+    const points = (await nodes(page)).length;
     check('at most 35 points', points > 25 && points <= 35, points);
     const first = await overlaps(page);
     check('names do not cover each other', !first.hit.length && first.names > points * 0.6, first);
-    const still = await page.evaluate(() => document.querySelector('.net-svg').innerHTML);
+    const drawn = await unpainted(page);
+    check('points and names are on the canvas', drawn.points > 20 && !drawn.missing.length, drawn);
+    const stood = await picture(page);
     await wait(page, 600);
-    check('then the net stands still', still === await page.evaluate(() => document.querySelector('.net-svg').innerHTML));
+    check('then the net stands still', stood === await picture(page));
+    const endless = await page.evaluate(() => document.getAnimations().filter((each) => each.effect.getTiming().iterations === Infinity).map((each) => each.animationName));
+    check('nothing on it moves for ever', !endless.length, endless);
+    check('your own lines glow and point', (await page.evaluate(() => window.net.probe().edges.filter((e) => e.own).map((e) => e.own.head))).length === 4);
     await page.screenshot({ path: `${out}/net-gesamt.png` });
 
     // A tap near a point focuses it.
@@ -133,7 +174,7 @@ const server = http.createServer((request, response) => {
     await tap([x + 12, y - 8]);
     check('a tap within 22 px opens the term', (await page.textContent('.net-sheet h2')) === 'Brennpunkt');
     check('with its sentences', (await count(page, '.net-sheet .net-quote')) >= 2 && (await count(page, '.net-sheet mark')) > 0);
-    const faded = await page.$$eval('.net-node[opacity="0.11"]', (all) => all.length);
+    const faded = (await nodes(page)).filter((each) => each.opacity < 0.12).length;
     check('the rest fades', faded > 10, faded);
     await page.screenshot({ path: `${out}/net-fokus.png` });
     const focused = await overlaps(page);
@@ -151,7 +192,7 @@ const server = http.createServer((request, response) => {
       await tap(await at(page, 'Brennpunkt'));
     };
     await reach('2 Schritte');
-    check('two steps show more', (await page.$$eval('.net-node:not([opacity="0.11"])', (all) => all.length)) > points - faded);
+    check('two steps show more', (await nodes(page)).filter((each) => each.opacity > 0.12).length > points - faded);
     await reach('1 Schritt');
 
     // A closed sheet slides away; to the rest it is gone at once.
@@ -200,9 +241,25 @@ const server = http.createServer((request, response) => {
     await page.screenshot({ path: `${out}/net-menu.png` });
     await page.evaluate(() => window.net.back());
 
-    // Draw a line: hold, then drag to the second point.
+    // Draw a line: hold, then drag to the second point. While it is pulled, the
+    // line follows the finger and both ends light up.
+    await page.click('.net-sheet:not([hidden]) .net-close', { timeout: 500 }).catch(() => {});
+    {
+      const [a, b] = [await at(page, 'Auge'), await at(page, 'Netzhaut')];
+      await touch('touchStart', [a]);
+      await wait(page, 650);
+      await touch('touchMove', [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 20]]);
+      await touch('touchMove', [b]);
+      await wait(page, 100);
+      const pulled = await page.evaluate(() => [window.net.probe().rubber, window.net.probe().nodes.filter((n) => n.halo).map((n) => n.key).sort(), document.querySelector('.net-rubber').getBoundingClientRect().width]);
+      check('the pulled line follows, both ends light up', pulled[0] && pulled[1].join() === 'Auge,Netzhaut' && pulled[2] > 1, pulled);
+      await touch('touchCancel', []);
+      await wait(page, 200);
+      check('and a broken-off pull leaves nothing', !(await page.isVisible('.net-rubber')) && !(await page.evaluate(() => window.net.probe().nodes.some((n) => n.halo))));
+    }
     await drag(await at(page, 'Auge'), await at(page, 'Netzhaut'), 650);
     check('hold and drag starts a line', (await page.textContent('.net-sheet h2')) === 'Auge – Netzhaut');
+    check('the pulled line is put away', !(await page.isVisible('.net-rubber')) && !(await page.evaluate(() => window.net.probe().rubber)));
     check('no line without a name', await page.isDisabled('.net-sheet button[type="submit"]'));
     await page.click('.net-form .net-chip >> text=ist Teil von');
     await page.click('.net-swap');
@@ -233,7 +290,7 @@ const server = http.createServer((request, response) => {
 
     // Search also finds what is not among the 35.
     const hidden = await page.evaluate((sources) => {
-      const shown = new Set([...document.querySelectorAll('.net-node')].map((n) => n.dataset.term));
+      const shown = new Set(window.net.probe().nodes.map((n) => n.key));
       return [...window.read(sources).terms.keys()].find((key) => !shown.has(key));
     }, SOURCES);
     await page.fill('.net-search', hidden.slice(0, 6));
@@ -253,8 +310,8 @@ const server = http.createServer((request, response) => {
     await page.click('.net-row[role="switch"] >> text=Mitschrift');
     await page.click('.net-row[role="switch"] >> text=Nur meine Linien');
     await wait(page);
-    const mine = await count(page, '.net-node');
-    check('only my lines', mine > 0 && mine <= 10 && !(await count(page, '.net-auto')), mine);
+    const mine = (await nodes(page)).length;
+    check('only my lines', mine > 0 && mine <= 10 && await page.evaluate(() => window.net.probe().edges.every((e) => e.own)), mine);
     await page.click('.net-row[role="switch"] >> text=Nur meine Linien');
     await page.click('.net-sheet .net-main >> text=Fertig');
     await wait(page);
@@ -265,6 +322,21 @@ const server = http.createServer((request, response) => {
     const moved = await at(page, 'Licht');
     check('one finger moves the net', Math.abs(moved[0] - before[0] - 50) < 3 && Math.abs(moved[1] - before[1] + 40) < 3, [before, moved]);
     const gap = async () => { const a = await at(page, 'Licht'); const b = await at(page, 'Auge'); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    // While the fingers are down the painted picture is only moved.
+    await touch('touchStart', [[20, 700]]);
+    await touch('touchMove', [[40, 690]]);
+    await wait(page, 100);
+    const early = await page.evaluate(() => window.net.probe());
+    for (let i = 1; i <= 5; i++) await touch('touchMove', [[40 + i * 6, 690 - i * 4]]);
+    await wait(page, 100);
+    const late = await page.evaluate(() => window.net.probe());
+    check('moving does not paint again', late.painted === early.painted && late.moved !== early.moved && /translate/.test(late.moved), [early.painted, late.painted, early.moved, late.moved]);
+    await touch('touchEnd', []);
+    await wait(page, 100);
+    const landed = await page.evaluate(() => [window.net.probe().moved, document.querySelector('.net-canvas').width, document.querySelector('.net').clientWidth * devicePixelRatio]);
+    check('and is painted sharp once the finger is gone', landed[0] === '' && landed[1] === landed[2], landed);
+    const sharp = await unpainted(page);
+    check('where it says it is', sharp.points > 5 && !sharp.missing.length, sharp);
     const narrow = await gap();
     await touch('touchStart', [[150, 400], [250, 400]]);
     for (let i = 1; i <= 8; i++) await touch('touchMove', [[150 - i * 6, 400], [250 + i * 6, 400]]);
@@ -274,8 +346,8 @@ const server = http.createServer((request, response) => {
     check('two fingers zoom', wide > narrow * 1.5, [narrow, wide]);
     await page.click('.net-fit');
     await wait(page);
-    const outside = await page.$$eval('.net-node', (nodes) => nodes.map((n) => [n.dataset.term, ...n.getAttribute('transform').match(/[-\d.]+/g).map(Number)])
-      .filter(([, x, y]) => x < 8 || x > 382 || y < 52 || y > 844 - 30));
+    const outside = (await nodes(page)).map((n) => [n.key, n.x, n.y])
+      .filter(([, x, y]) => x < 8 || x > 382 || y < 52 || y > 844 - 30);
     check('„Alles zeigen“ brings every point back', !outside.length, outside);
 
     // The screens outside may hand in new sources at any time.
@@ -340,13 +412,34 @@ const server = http.createServer((request, response) => {
         const from = performance.now();
         window.start(list, {});
         await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-        if (document.querySelectorAll('.net-node').length < 30) return Infinity;
+        if (window.net.probe().nodes.length < 30) return Infinity;
         return performance.now() - from;
       }, long));
     }
     const ms = timed.sort((a, b) => a - b)[1];
     console.log(`     built in ${Math.round(ms)} ms (3 × 8000 characters, processor slowed 4×)`);
     check('quick enough on a slow phone', ms < 1500, timed);
+    // A term that hangs on very many others once held the phone for seconds.
+    const hub = await page.evaluate(async () => {
+      const words = Array.from({ length: 400 }, (_, i) => `Kern${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}ung`);
+      const text = words.map((word, i) => `Das Kabel liegt neben der ${word} und der ${words[(i * 7 + 1) % 400]} beim ${words[(i * 13 + 2) % 400]}.`).join(' ');
+      window.start([{ id: 'a', title: 'Viel', text }], {});
+      await new Promise((done) => setTimeout(done, 1700));
+      const node = window.net.probe().nodes.find((each) => each.key === 'Kabel');
+      const canvas = document.querySelector('.net-canvas');
+      const box = canvas.getBoundingClientRect();
+      const finger = { pointerId: 5, button: 0, bubbles: true, clientX: box.left + node.x, clientY: box.top + node.y };
+      const from = performance.now();
+      canvas.dispatchEvent(new PointerEvent('pointerdown', finger));
+      canvas.dispatchEvent(new PointerEvent('pointerup', finger));
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      return { ms: performance.now() - from, title: document.querySelector('.net-sheet h2')?.textContent, chips: document.querySelectorAll('.net-sheet .net-chips .net-chip').length };
+    });
+    console.log(`     a tap on a term with 400 connections: ${Math.round(hub.ms)} ms`);
+    check('a tap on a much connected term is quick', hub.title === 'Kabel' && hub.ms < 1000, hub);
+    check('its connections come a few at a time', hub.chips === 24, hub.chips);
+    await page.click('.net-sheet .net-all >> text=Verbindungen zeigen');
+    check('and all on asking', (await count(page, '.net-sheet .net-chips .net-chip')) === 400);
     await context.close();
   }
 
@@ -354,9 +447,10 @@ const server = http.createServer((request, response) => {
     const { context, page } = await open(360, 640, { reducedMotion: 'reduce' });
     await page.evaluate(([sources, state]) => window.start(sources, state), [SOURCES, STATE]);
     await wait(page, 200);
-    const now = await page.evaluate(() => document.querySelector('.net-svg').innerHTML);
+    const now = await picture(page);
     await wait(page, 500);
-    check('less motion: placed at once', now === await page.evaluate(() => document.querySelector('.net-svg').innerHTML));
+    check('less motion: placed at once', now === await picture(page));
+    check('less motion: nothing breathes or glows', !(await page.evaluate(() => document.getAnimations().length || window.net.probe().shining)));
     const small = await overlaps(page);
     check('360 × 640: names do not cover each other', !small.hit.length && small.names > 15, small);
     await page.screenshot({ path: `${out}/net-klein.png` });
@@ -368,7 +462,10 @@ const server = http.createServer((request, response) => {
     check('360 × 640: the legend is one line, the word on pale lines in sight', legend.tall <= 48 && legend.rows === 1 && legend.hint.height < 20 && legend.hint.left >= 0 && legend.hint.right <= legend.fit && /Blasse Linie: steht im selben Satz/.test(legend.text), legend);
     await page.touchscreen.tap(...await at(page, 'Linse'));
     await wait(page, 300);
-    const room = await page.evaluate(() => [document.querySelector('.net-sheet').getBoundingClientRect().top, document.querySelector('.net-node[data-term="Linse"]').getBoundingClientRect().bottom]);
+    const room = await page.evaluate(() => {
+      const linse = window.net.probe().nodes.find((n) => n.key === 'Linse');
+      return [document.querySelector('.net-sheet').getBoundingClientRect().top, document.querySelector('.net').getBoundingClientRect().top + linse.y + linse.r];
+    });
     check('360 × 640: the term stays above its sheet', room[1] < room[0], room);
     await page.screenshot({ path: `${out}/net-klein-fokus.png` });
     const inSight = (selector) => page.evaluate((s) => {

@@ -613,7 +613,7 @@ export function createCamera(ctx, { onleave }) {
     // It tips in and comes to lie flat.
     if (!still(el) && canvas.animate) {
       canvas.animate([{ transform: 'perspective(900px) translateY(70px) rotateX(34deg) rotateZ(-7deg) scale(0.82)' }, { transform: 'none' }],
-        { duration: 520, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)' });
+        { duration: 300, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)' });
     }
   }
 

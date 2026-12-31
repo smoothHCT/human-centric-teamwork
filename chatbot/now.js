@@ -4,9 +4,11 @@
 // known about the person and the settings. It is built anew from items() each
 // time it opens and only says which entry was chosen.
 
+import { swipeClose } from './swipe.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
-const GROW = 460; // ms
-const SHRINK = 280;
+const GROW = 240; // ms
+const SHRINK = 180;
 const TURN = 26000; // the shapes go round once
 const MORPH = 7000; // into the other one and back
 const MORPH_STEP = 125; // ms between two outlines: so slow a change needs no more
@@ -92,7 +94,7 @@ function shape(name, still, morphs) {
 }
 
 /** items() → { photo, tiles: [{id, title, hint, tone}], rows: [{id, title, hint?, icon, on?}] } */
-export function createNow({ items, run, from = () => null, opened = () => {}, closed = () => {}, host = document.body }) {
+export function createNow({ items, run, opened = () => {}, closed = () => {}, host = document.body }) {
   const root = element('div', 'now-root');
   root.hidden = true;
   const scrim = element('div', 'now-scrim');
@@ -224,15 +226,11 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
     return parts.length;
   }
 
-  // Where the pill is, seen from the sheet: the shape it grows out of.
-  function pillClip() {
-    const pill = from()?.getBoundingClientRect();
-    const box = panel.getBoundingClientRect();
-    if (!pill?.width) return `inset(${box.height - 64}px 16px 0px 16px round 32px)`;
-    const top = Math.max(0, pill.top - box.top);
-    const bottom = Math.max(0, box.bottom - pill.bottom);
-    return `inset(${top}px ${Math.max(0, box.right - pill.right)}px ${bottom}px ${Math.max(0, pill.left - box.left)}px round 32px)`;
-  }
+  // Low and a little small, where the pill is: it comes up from there and goes
+  // back. (Only place, size and opacity move, which the phone does without
+  // painting anything anew. It once grew by being cut out, and stuttered.)
+  const low = { opacity: 0, transform: 'translateY(64px) scale(0.92)' };
+  const up = { opacity: 1, transform: 'none' };
 
   function open() {
     if (shown || chosen) return;
@@ -247,10 +245,9 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
     addEventListener('keydown', onKey, true);
     body.scrollTop = 0;
     if (!still()) {
-      const clip = pillClip();
-      motion = panel.animate([{ clipPath: clip, opacity: 0.6 }, { opacity: 1, offset: 0.25 }, { clipPath: 'inset(0px 0px 0px 0px round 40px)' }], { duration: GROW, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+      motion = panel.animate([low, up], { duration: GROW, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
       [...body.querySelectorAll('.now-photo, .now-tile, .now-item:not(.now-photo)')].forEach((part, i) => {
-        part.animate([{ opacity: 0, translate: '0 28px', scale: 0.94 }, { opacity: 1, translate: '0 0', scale: 1 }], { duration: 380, delay: 70 + Math.min(i, 8) * 38, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)', fill: 'backwards' });
+        part.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: 180, delay: Math.min(i, 8) * 12, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' });
       });
     }
     root.classList.add('now-on');
@@ -279,9 +276,8 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
     hold(false);
     if (!chosen) returnTo?.focus?.({ preventScroll: true });
     if (quickly || still()) return gone();
-    const clip = pillClip();
     motion?.cancel();
-    motion = panel.animate([{ clipPath: 'inset(0px 0px 0px 0px round 40px)', opacity: 1 }, { opacity: 1, offset: 0.7 }, { clipPath: clip, opacity: 0 }], { duration: SHRINK, easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)', fill: 'forwards' });
+    motion = panel.animate([up, low], { duration: SHRINK, easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)', fill: 'forwards' });
     motion.onfinish = () => {
       gone();
       motion?.cancel();
@@ -299,7 +295,8 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
   scrim.addEventListener('click', () => close());
   closer.addEventListener('click', () => close());
 
-  // Pulled down at its head, it goes back into the pill.
+  // Pulled down at its head, or wiped down on its content, it goes back into the pill.
+  swipeClose(panel, () => close(), { skip: '.now-head' });
   let grabbed = null;
   head.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button')) return;

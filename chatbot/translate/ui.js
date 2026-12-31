@@ -1,5 +1,6 @@
 // What every screen of /Übersetzen is made of.
 import { createStore } from '../pocket.js';
+import { swipeClose } from '../swipe.js';
 
 const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -76,7 +77,7 @@ export const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
  * `el` comes in: it fades while it settles from `x`, `y` and `scale`. Only for
  * something that is new on the screen; a redraw of the same view stays quiet.
  */
-export function enter(el, { x = 0, y = 14, scale = 1, delay = 0, time = 340 } = {}) {
+export function enter(el, { x = 0, y = 14, scale = 1, delay = 0, time = 240 } = {}) {
   if (!el?.animate || still(el)) return;
   // Only what moves is named: an element keeps its own squeeze or place meanwhile.
   const from = { opacity: 0 };
@@ -92,7 +93,7 @@ export function glide(nodes, change) {
   change();
   for (const [node, top] of tops) {
     const way = top - node.getBoundingClientRect().top;
-    if (Math.abs(way) > 1 && !still(node)) node.animate([{ translate: `0px ${way}px` }, { translate: '0px 0px' }], { duration: 340, easing: EASE, composite: 'add' });
+    if (Math.abs(way) > 1 && !still(node)) node.animate([{ translate: `0px ${way}px` }, { translate: '0px 0px' }], { duration: 240, easing: EASE, composite: 'add' });
   }
 }
 
@@ -175,6 +176,7 @@ export function sheet({ label, onclose } = {}) {
   // One that is still on its way out makes room at once.
   document.querySelectorAll('dialog.tr-sheet:not([open])').forEach((old) => old.remove());
   (document.querySelector('.tr') ?? document.body).append(el);
+  swipeClose(el, () => el.close());
   el.showModal();
   return { el, body, close: () => el.close() };
 }

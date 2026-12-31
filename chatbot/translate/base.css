@@ -18,7 +18,7 @@
 .tr .tr-leaving:not(.tr-ask)[hidden] { background: var(--bg); }
 .tr[hidden], .tr [hidden] { display: none !important; }
 /* The translator rises over the chat and sinks away again. */
-.tr { transition: opacity 0.26s var(--spring), translate 0.36s var(--spring), display 0.3s allow-discrete; }
+.tr { transition: opacity 0.2s var(--spring), translate 0.26s var(--spring), display 0.26s allow-discrete; }
 .tr[hidden] { opacity: 0; translate: 0 32px; pointer-events: none; }
 @starting-style { .tr:not([hidden]) { opacity: 0; translate: 0 32px; } }
 /* A panel goes: its ground fades, the drawer or sheet leaves (panels.css). How
@@ -68,7 +68,7 @@
 .tr-tabs-ghost { position: absolute; z-index: 2; pointer-events: none; }
 .tr :is(.tr-tabs, .tr-tabs-ghost) button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 60px; padding: 0; border: 0; background: none; font: 600 12px/1.2 inherit; font-family: inherit; color: var(--secondary); }
 .tr :is(.tr-tabs, .tr-tabs-ghost) button[aria-current="true"] { color: #2b1d6b; }
-:is(.tr-tabs, .tr-tabs-ghost) > i { position: absolute; z-index: -1; top: 5px; left: 5px; width: calc((100% - 10px) / 3); height: 60px; border-radius: 999px; background: linear-gradient(135deg, #d9d2fa, #f1eefd 46%, #cfdcfb); box-shadow: 0 2px 10px rgb(75 60 140 / 0.16); transition: translate 0.44s var(--spring); }
+:is(.tr-tabs, .tr-tabs-ghost) > i { position: absolute; z-index: -1; top: 5px; left: 5px; width: calc((100% - 10px) / 3); height: 60px; border-radius: 999px; background: linear-gradient(135deg, #d9d2fa, #f1eefd 46%, #cfdcfb); box-shadow: 0 2px 10px rgb(75 60 140 / 0.16); transition: translate 0.28s var(--spring); }
 :is(.tr-tabs, .tr-tabs-ghost)[data-on="read"] > i { translate: 100% 0; }
 :is(.tr-tabs, .tr-tabs-ghost)[data-on="ask"] > i { translate: 200% 0; }
 /* „Fragen“: a drop of the light, as small as a tab's symbol. */
@@ -97,14 +97,14 @@
 
 /* (.tr dialog first: the chat's own dialogs are glass and of a fixed height; these are not.) */
 .tr dialog.tr-sheet { width: 100%; max-width: 640px; height: fit-content; max-height: calc(100% - var(--top, 0px) - 30px); margin: auto auto 0; padding: 10px 18px calc(env(safe-area-inset-bottom) + 18px); border: 0; border-radius: 32px 32px 0 0; background: var(--bg); color: var(--label); overflow-y: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.tr dialog.tr-sheet { translate: 0 100%; transition: translate 0.36s var(--spring), display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
+.tr dialog.tr-sheet { translate: 0 100%; transition: translate 0.26s var(--spring), display 0.26s allow-discrete, overlay 0.26s allow-discrete; }
 .tr dialog.tr-sheet[open] { translate: 0 0; }
 .tr dialog:not([open]) { pointer-events: none; }
-.tr dialog.tr-sheet::backdrop { background: rgb(14 10 30 / 0); transition: background 0.3s, display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
-.tr dialog.tr-sheet[open]::backdrop { background: rgb(14 10 30 / 0.45); }
+.tr dialog.tr-sheet::backdrop { background: rgb(14 10 30 / 0.45); opacity: 0; transition: opacity 0.22s, display 0.26s allow-discrete, overlay 0.26s allow-discrete; }
+.tr dialog.tr-sheet[open]::backdrop { opacity: 1; }
 @starting-style {
   .tr dialog.tr-sheet[open] { translate: 0 100%; }
-  .tr dialog.tr-sheet[open]::backdrop { background: rgb(14 10 30 / 0); }
+  .tr dialog.tr-sheet[open]::backdrop { opacity: 0; }
 }
 .tr-grab { width: 38px; height: 5px; border-radius: 9px; background: var(--separator); margin: 0 auto 12px; }
 .tr-sheet-body { display: flex; flex-direction: column; gap: 12px; flex: none; }
