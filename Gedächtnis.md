@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **23.0** (versionCode 66). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **23.1** (versionCode 67). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -121,6 +121,11 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 - Abweichungen vom Entwurf: beim Englischlernen werden ganze Sätze zu Karten (keine
   Vokabelkarten), Wortblasen erst nach der Antwort, keine Anzeige „3 von 4“; die Tasche zeigt
   nur den obersten Titel.
+- Flüssigkeit (seit 23.1), bei Änderungen beachten: die Seite nur anfassen, wenn sich etwas
+  ändert (`put`/`mark` in `app.js`); eine wachsende Antwort nur ergänzen (`render`); keine
+  Dauer-Animationen, die neu zeichnen (nur `transform`/`opacity`); keine `:has`-Regeln über die
+  ganze Seite; das Licht zeichnet in Ruhe seltener (`pace` in `light.js`). Gemessen wurde nur im
+  Test-Browser ohne Grafikkarte, nicht auf einem Handy.
 - Nicht gewählt: Idee 1 „Stimmschrift“, Idee 2 „Faltung“ (liegen in `docs/design/`).
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
   durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.
