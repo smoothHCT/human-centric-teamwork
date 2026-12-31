@@ -272,7 +272,9 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
     if (!shown) return;
     shown = false;
     root.classList.remove('now-on');
-    root.classList.add('now-out');
+    // Dismissed, taps go through at once. With something chosen the sheet still
+    // takes them: the second of a double tap would press what lies behind.
+    root.classList.toggle('now-out', !chosen);
     removeEventListener('keydown', onKey, true);
     hold(false);
     if (!chosen) returnTo?.focus?.({ preventScroll: true });
@@ -321,6 +323,11 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
     open,
     close: () => close(),
     back() {
+      // Chosen, and the sheet still shrinking: back takes the choice back.
+      if (chosen) {
+        chosen = null;
+        return true;
+      }
       if (!shown) return false;
       close();
       return true;

@@ -153,6 +153,26 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('an entry closes it and then runs', isClosed(now) && now.ran.length === 1 && now.ran[0].id === 'learn' && now.ran[0].gone, now);
   check('and it says that it is gone', await page.evaluate(() => window.__opened.join()) === 'true,false');
 
+  // Impatient: more taps while the sheet still shrinks into the pill.
+  await page.evaluate(() => { window.__ran.length = 0; });
+  await tap(page);
+  const caught = await page.evaluate(() => {
+    document.querySelector('.now-root [data-id="learn"]').click();
+    return Boolean(document.elementFromPoint(48, innerHeight - 48)?.closest('.now-root'));
+  });
+  await wait(page);
+  check('a second tap after a choice does not reach the page', caught);
+  await tap(page);
+  const taken = await page.evaluate(() => {
+    window.__ran.length = 0;
+    document.querySelector('.now-root [data-id="learn"]').click();
+    return window.now.back();
+  });
+  await wait(page);
+  now = await state(page);
+  check('back right after a choice takes it back', taken && isClosed(now) && !now.ran.length, { taken, now });
+  await page.evaluate(() => { window.__ran.length = 0; });
+
   await tap(page);
   await page.tap('.now-root [data-id="photo"]');
   check('a photo is asked for at once, within the tap', await page.evaluate(() => window.__ran.at(-1).id === 'photo' && document.querySelector('.now-root').hidden));
