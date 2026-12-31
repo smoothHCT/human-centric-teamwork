@@ -358,7 +358,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await ask('Erste Frage');
   const last = () => page.locator('.message.assistant').last();
   await last().click(); await page.waitForTimeout(100);
-  check('her answer offers its actions', (await page.locator('.msg-actions button').allInnerTexts()).join() === 'Kopieren,Teilen,Vorlesen,Behalten,Nochmal', await page.locator('.msg-actions button').allInnerTexts());
+  // („Behalten“ stands under the latest answer already, so the row leaves it out.)
+  check('her answer offers its actions', (await page.locator('.msg-actions button').allInnerTexts()).join() === 'Kopieren,Teilen,Vorlesen,Nochmal' && await page.isVisible('.keep'), await page.locator('.msg-actions button').allInnerTexts());
   await clear(); await page.locator('.msg-actions button', { hasText: 'Kopieren' }).click();
   check('copy sends the text without tags', (await sent('copy'))[0]?.text === await last().innerText(), await sent('copy'));
   await page.locator('.msg-actions button', { hasText: 'Teilen' }).click();
