@@ -5,7 +5,7 @@
 
 /* Both keep their place and size; only what is inside scrolls. A soft piece of
    the sky lies at their top. */
-.tr-panels > .tr-screen { position: absolute; overflow: hidden; background: linear-gradient(color-mix(in oklab, #59a6ea 22%, var(--bg)), color-mix(in oklab, #86309f 6%, var(--bg)) 90px, var(--bg) 190px); color: var(--label); box-shadow: 0 24px 60px rgb(14 10 30 / 0.32), inset 0 0 0 1px var(--separator); transition: translate 0.24s var(--spring); }
+.tr-panels > .tr-screen { position: absolute; overflow: hidden; background: linear-gradient(color-mix(in oklab, var(--translate-1) 34%, var(--bg)), color-mix(in oklab, var(--translate-3) 8%, var(--bg)) 90px, var(--bg) 190px); color: var(--label); box-shadow: 0 24px 60px rgb(14 10 30 / 0.32), inset 0 0 0 1px var(--separator); transition: translate 0.24s var(--spring); }
 .tr-panels > .tr-p-sheet { top: calc(var(--top, 0px) + 62px); bottom: calc(env(safe-area-inset-bottom) + 12px); left: 0; right: 0; width: min(520px, calc(100% - 24px)); margin: 0 auto; border-radius: 32px; }
 .tr-panels > .tr-p-drawer { top: calc(var(--top, 0px) + 8px); bottom: calc(env(safe-area-inset-bottom) + 8px); left: 0; width: min(300px, 78%); border-radius: 0 32px 32px 0; }
 .tr-panels[hidden] > .tr-p-sheet { translate: 0 44px; }
@@ -16,9 +16,9 @@
 
 .tr-p-top { display: flex; align-items: flex-start; gap: 6px; padding: 16px 14px 10px 22px; }
 .tr-panels .tr-p-top .tr-title { flex: 1; min-width: 0; padding: 4px 0 0; color: var(--label); }
-.tr-panels .tr-title h1 { font-size: 30px; line-height: 1.15; }
+.tr .tr-panels .tr-title h1 { font-size: 30px; line-height: 1.15; }
 .tr-panels .tr-title p { color: var(--secondary); opacity: 1; }
-.tr .tr-p-nav { width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--control); color: var(--label); }
+.tr .tr-p-nav { width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--control); color: var(--label); }
 .tr .tr-p-nav:first-child { margin-left: -8px; }
 
 .tr-panels .tr-scroll { padding: 6px 14px 22px; -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); }
@@ -37,7 +37,7 @@
 
 /* The menu: title, a new talk, the talks, and at the foot two ways on. */
 .tr-p-drawer .tr-p-top { padding: 24px 16px 12px; }
-.tr-panels .tr-p-drawer .tr-title h1 { font-size: 32px; }
+.tr .tr-panels .tr-p-drawer .tr-title h1 { font-size: 32px; }
 .tr-p-new { display: flex; flex-direction: column; gap: 16px; padding: 0 14px 4px; flex: none; }
 .tr-panels .tr-p-new h4 { margin: 0; }
 .tr .tr-p-drawer .tr-p-wide { min-height: 50px; justify-content: flex-start; border: 1px solid var(--separator); box-shadow: none; }
@@ -47,7 +47,7 @@
 .tr-p-talk b { font-size: 17px; font-weight: 500; }
 .tr-p-talk small { font-size: 12px; color: var(--secondary); }
 /* A chat with the AI wears a small light in front of its name. */
-.tr-p-chat b::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffc2d6 35%, #8d6cf5); }
+.tr-p-chat b::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #9fe8ff 35%, #4a62ff); }
 .tr-p-foot-bar { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 8px 14px calc(env(safe-area-inset-bottom) + 16px); }
 
 .tr .tr-p-wide { width: 100%; flex: none; min-height: 56px; }

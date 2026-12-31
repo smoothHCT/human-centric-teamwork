@@ -5,7 +5,7 @@
 // The screen stays put: head, the two languages, what was said, and one big
 // button. Its parts are made once and only changed, so nothing flickers and
 // what moves can move on. Face to face lies over it.
-import { after, EASE, enter, still, h, icon, iconButton, topBar, sky, badge } from './ui.js';
+import { after, EASE, enter, still, h, icon, iconButton, topBar, sky, badge, keeping } from './ui.js';
 import { own, german } from './languages.js';
 import { createWave } from './band.js';
 import { numbers, dates } from './checks.js';
@@ -625,6 +625,8 @@ export function createSpeaking(ctx) {
     const mine = item.who === 'me';
     return h('div', { class: 'tr-tags tr-actions' },
       chip('Kopieren', () => { ctx.copy(item.target); toast('Kopiert.'); }, 'copy'),
+      // (Both sides: in the pocket one wants to know what was meant.)
+      keeping(ctx, () => `${item.target}\n${item.source}`, 'tr-chip'),
       mine && chip('Kommt das an?', () => backCheck(item)),
       mine && chip('Einfacher sagen', () => simplify(item), null, { disabled: busyModel() }),
       mine && chip('Selbst sagen', () => sign(item, true)));

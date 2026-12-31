@@ -2,7 +2,7 @@
    said in the middle, one big button below. Face to face lies over it. */
 .tr-speak { --mine: #ebe7fb; --theirs: #fff;
   --ok-bg: #e1f3e7; --ok: #146c37; --bad-bg: #ffe6e2; --bad: #b32017; --note-bg: #fff0d9; --note: #754600; }
-.night .tr-speak { --mine: #1d1a29; --theirs: #ece9f8;
+.night .tr-speak { --mine: #171d20; --theirs: #e4f6ef;
   --ok-bg: #16341f; --ok: #8fdcab; --bad-bg: #44191a; --bad: #ffaaa2; --note-bg: #3a2c12; --note: #f4cf8b; }
 
 .tr .tr-on-night { display: none; }
@@ -24,15 +24,17 @@
 .tr-speak[data-view="talk"] .tr-sky-talk { opacity: 1; }
 
 /* ---------------------------------------------------------------- the head */
-.tr .tr-speak .tr-newtalk { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px 0 12px; border-radius: 999px; background: rgb(255 255 255 / 0.17); color: #fff; font-size: 14px; font-weight: 600; vertical-align: middle; transition: opacity 0.28s var(--spring), scale 0.28s var(--spring), visibility 0.28s; }
+.tr .tr-speak .tr-newtalk { display: inline-flex; align-items: center; gap: 6px; justify-self: center; height: 44px; padding: 0 14px 0 11px; border-radius: 999px; background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); white-space: nowrap; color: #fff; font-size: 14px; font-weight: 600; vertical-align: middle; transition: opacity 0.28s var(--spring), scale 0.28s var(--spring), visibility 0.28s; }
 .tr-newtalk .tr-icon { width: 15px; height: 15px; }
 .tr .tr-speak:not([data-view="talk"]) .tr-newtalk { opacity: 0; scale: 0.9; visibility: hidden; }
 
-.tr-langs { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 12px 0; color: #fff; }
+/* The two languages in one capsule, theirs in the green of this place. */
+.tr-langs { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; margin: 6px 14px 0; padding: 4px; border-radius: 30px; background: rgb(14 16 20 / 0.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.11); color: #fff; }
+.tr-lang[data-who="other"] span { color: #7bf5d0; }
 .tr .tr-lang { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px; }
 .tr-lang small { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
-.tr-lang span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: -0.025em; }
-.tr .tr-swap { position: relative; z-index: 1; width: 42px; height: 42px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgb(255 255 255 / 0.17); color: #fff; }
+.tr-lang span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+.tr .tr-swap { position: relative; z-index: 1; width: 44px; height: 44px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgb(255 255 255 / 0.1); color: #fff; }
 .tr-swap .tr-icon { rotate: 90deg; }
 
 /* ---------------------------------------------------------------- the middle */
@@ -43,10 +45,10 @@
 .tr-hello::after { content: ""; flex: 7 1 0; }
 .tr-hello > * { flex: none; }
 .tr-hello.tr-gone { opacity: 0; translate: 0 -18px; visibility: hidden; pointer-events: none; transition: opacity 0.18s var(--spring), translate 0.34s var(--spring), visibility 0s 0.18s; }
-.tr-hello h1 { margin: 0; font-size: 70px; font-weight: 300; line-height: 1.06; letter-spacing: -0.05em; }
-.tr-hello h1 span { color: #e2b8ff; font-weight: 700; }
+.tr-hello h1 { margin: 0; font-size: 64px; font-weight: 650; line-height: 1.06; letter-spacing: -0.04em; }
+.tr-hello h1 span { color: #7bf5d0; font-weight: 800; }
 .tr-hello-sub { margin: 10px 0 0; font-size: 15px; line-height: 1.35; }
-.tr .tr-packs { display: inline-flex; align-items: center; gap: 7px; height: 34px; margin-top: 14px; padding: 0 15px; border-radius: 999px; background: rgb(255 255 255 / 0.17); color: #fff; font-size: 13px; font-weight: 600; position: relative; }
+.tr .tr-packs { display: inline-flex; align-items: center; gap: 7px; height: 34px; margin-top: 14px; padding: 0 15px; border-radius: 999px; background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); color: #fff; font-size: 13px; font-weight: 600; position: relative; }
 .tr-packs::after { content: ""; position: absolute; inset: -6px 0; }
 .tr-packs .tr-icon { width: 16px; height: 16px; }
 .tr .tr-packs.tr-none { visibility: hidden; }
@@ -59,7 +61,7 @@
 /* What I say goes to the right, what they say to the left, on white paper. */
 .tr-turn { flex: none; min-width: 0; margin-left: 24px; padding: 8px 18px 12px; border-radius: 26px; background: var(--mine); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .tr-turn.tr-theirs { margin: 0 24px 0 0; background: var(--theirs); }
-.night .tr-speak .tr-turn.tr-theirs { --label: #171421; --secondary: #575069; --control: rgb(90 80 130 / 0.14); --separator: rgb(60 50 100 / 0.18); --tint: #5a43cf;
+.night .tr-speak .tr-turn.tr-theirs { --label: #0a1f1a; --secondary: #41574f; --control: rgb(10 90 70 / 0.12); --separator: rgb(10 80 60 / 0.18); --tint: #07665a;
   --ok-bg: #d6eedd; --ok: #11592d; --bad-bg: #ffdcd7; --bad: #9d1b13; --note-bg: #f7e6c6; --note: #6b3f00; color: var(--label); }
 .tr.night .tr-turn.tr-theirs .tr-on-day { display: contents; }
 .tr.night .tr-turn.tr-theirs .tr-on-night { display: none; }
@@ -74,15 +76,18 @@
 .tr-turn > .tr-closed { position: absolute; margin: 0; pointer-events: none; }
 .tr-closed > span { display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; min-height: 38px; padding: 7px 13px; border-radius: 999px; background: var(--control); font-size: 12px; font-weight: 500; line-height: 1.3; }
 .tr-closed .tr-icon { width: 15px; height: 15px; }
-.tr-meta { align-self: stretch; display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.tr-meta { align-self: stretch; display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .tr-meta > span:first-child { flex: 1; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--secondary); }
 .tr-tools { display: flex; margin-right: -9px; flex: none; }
-.tr .tr-tool { position: relative; width: 36px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 16px; color: var(--secondary); }
+.tr .tr-tool { position: relative; width: 44px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 16px; color: var(--secondary); }
 .tr-tool::after { content: ""; position: absolute; inset: -6px 0; }
 .tr-tool .tr-icon { width: 18px; height: 18px; }
 .tr .tr-tool.tr-playing, .tr .tr-tool[aria-expanded="true"] { background: var(--control); color: var(--tint); }
-.tr .tr-turn > .tr-out { padding: 0; align-self: stretch; text-align: start; font-size: 26px; line-height: 1.18; letter-spacing: -0.028em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tr .tr-turn > .tr-out { padding: 0; align-self: stretch; text-align: start; font-size: 26px; font-weight: 600; line-height: 1.18; letter-spacing: -0.018em; overflow-wrap: anywhere; white-space: pre-wrap; }
 .tr .tr-turn > .tr-out.tr-long { font-size: 20px; line-height: 1.3; letter-spacing: -0.018em; }
+/* A sentence is tapped to be shown large: a one-line one is still hit. */
+.tr .tr-out:is(button) { position: relative; }
+.tr .tr-out:is(button)::after { content: ""; position: absolute; inset: 0 0 -14px; }
 .tr-turn > small { align-self: stretch; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--secondary); overflow-wrap: anywhere; }
 .tr-turn > .tr-mark { align-self: flex-end; }
 .tr-turn .tr-badge { align-self: flex-end; margin: -2px -5px -4px; }
@@ -91,7 +96,7 @@
 .tr-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; max-width: 100%; }
 .tr-tag, .tr .tr-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; background: var(--control); font-size: 12px; font-weight: 500; line-height: 1.3; max-width: 100%; }
 .tr-tag { padding: 5px 10px; overflow-wrap: anywhere; }
-.tr .tr-chip { min-height: 38px; padding: 7px 13px; text-align: left; }
+.tr .tr-chip { min-height: 44px; padding: 7px 14px; text-align: left; }
 .tr .tr-chip:disabled { opacity: 0.45; cursor: default; }
 .tr-tag .tr-icon, .tr-chip .tr-icon { width: 15px; height: 15px; }
 .tr-tag.tr-ok { background: var(--ok-bg); color: var(--ok); }
@@ -125,7 +130,7 @@
 .tr-consent { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 16px 10px; border-radius: 22px; border: 1px solid var(--separator); background: var(--card); color: var(--label); text-align: center; }
 .tr-consent p { margin: 0; font-size: 15px; line-height: 1.35; }
 .tr-consent small { font-size: 12px; line-height: 1.35; color: var(--secondary); }
-.tr .tr-nosave { justify-content: center; flex-wrap: wrap; column-gap: 7px; min-height: 36px; padding: 6px 16px; text-align: center; }
+.tr .tr-nosave { justify-content: center; flex-wrap: wrap; column-gap: 7px; min-height: 44px; padding: 6px 16px; text-align: center; }
 .tr-nosave span + span::before { content: "· "; }
 .tr-nosave span:only-child::before { content: none; }
 .tr-hint { flex: none; margin: 0; padding: 10px 14px; border-radius: 16px; background: var(--note-bg); color: var(--note); font-size: 13px; line-height: 1.4; text-align: center; }
@@ -146,16 +151,16 @@
 .tr .tr-side .tr-icon { width: 22px; height: 22px; }
 
 /* The big button: a dark capsule with an iridescent rim that drifts slowly, and
-   the light inside (band.js). While it listens the rim turns amber and glows. */
+   the light inside (band.js). While it listens the rim turns bright mint and glows. */
 .tr .tr-talk { position: relative; width: 176px; height: 80px; flex: none; padding: 0; border-radius: 40px; isolation: isolate; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .tr .tr-talk:active { scale: 0.96; }
 .tr-shell, .tr-lit, .tr-wave, .tr-halo { position: absolute; pointer-events: none; }
 @property --sheen { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.tr-shell { inset: 0; border-radius: inherit; border: 1.6px solid transparent; background: linear-gradient(#0e0f14, #0e0f14) padding-box, conic-gradient(from var(--sheen), #728bb7, #7aacb6, #5c825c, #9f763b, #677b64, #82a8b2, #718eb8, #755ba2, #847567, #816581, #9f743d, #725ba2, #728bb7) border-box; box-shadow: var(--shadow); animation: tr-sheen 9s ease-in-out infinite alternate; }
+.tr-shell { inset: 0; border-radius: inherit; border: 1.6px solid transparent; background: linear-gradient(#0e0f14, #0e0f14) padding-box, conic-gradient(from var(--sheen), #4f8fb0, #5fc4b4, #2f8a6c, #56b08f, #3f7f74, #6fc0c4, #4a86bc, #3f62a8, #4f8578, #48789a, #4aa88a, #3c6c9c, #4f8fb0) border-box; box-shadow: var(--shadow); animation: tr-sheen 9s ease-in-out infinite alternate; }
 @keyframes tr-sheen { from { --sheen: -16deg; } to { --sheen: 16deg; } }
-.tr-lit { inset: 0; border-radius: inherit; border: 2px solid transparent; background: linear-gradient(90deg, #f28f29, #ffb27a, #f28f29) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 0.35s var(--spring); }
+.tr-lit { inset: 0; border-radius: inherit; border: 2px solid transparent; background: linear-gradient(90deg, #3ff0c0, #c4ffec, #3ff0c0) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 0.35s var(--spring); }
 .tr-talk.tr-on .tr-lit { opacity: 1; }
-.tr-halo { z-index: -1; inset: -20px; opacity: 0; background: radial-gradient(closest-side, rgb(242 143 41 / 0.55), rgb(255 178 122 / 0.26) 64%, transparent); }
+.tr-halo { z-index: -1; inset: -20px; opacity: 0; background: radial-gradient(closest-side, rgb(63 240 192 / 0.5), rgb(37 96 255 / 0.22) 64%, transparent); }
 .tr-wave { inset: 0; width: 100%; height: 100%; border-radius: inherit; }
 
 .tr-under-pill { display: grid; justify-items: center; align-items: center; min-height: 40px; max-width: 100%; }
@@ -169,11 +174,11 @@
 .tr-speakrow:not(.tr-busy) .tr-say-hint, .tr-speakrow.tr-busy .tr-slot { transition: opacity 0.09s linear, visibility 0s 0.09s; }
 
 .tr-ways { display: flex; gap: 3px; padding: 3px; border-radius: 16px; background: var(--control); }
-.tr .tr-ways button { flex: 1; min-width: 0; min-height: 38px; padding: 4px 8px; border-radius: 13px; font-size: 14px; }
+.tr .tr-ways button { flex: 1; min-width: 0; min-height: 44px; padding: 4px 8px; border-radius: 13px; font-size: 14px; }
 .tr .tr-ways button[aria-pressed="true"] { background: var(--card); font-weight: 600; box-shadow: var(--shadow); }
 .tr-write form { display: flex; align-items: flex-end; gap: 8px; }
 .tr-write textarea.tr-field { flex: 1; min-width: 0; width: auto; height: 50px; min-height: 50px; margin: 0; padding: 14px 18px; line-height: 22px; border-radius: 25px; resize: none; box-shadow: var(--shadow); }
-.tr .tr-send { width: 50px; height: 50px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(160deg, #6a4fe0, #3c1c7a); color: #fff; }
+.tr .tr-send { width: 50px; height: 50px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--tr-go); color: #fff; }
 .tr-send .tr-icon { width: 22px; height: 22px; }
 .tr .tr-send:disabled { opacity: 0.35; cursor: default; }
 
@@ -192,14 +197,14 @@
 @starting-style { .tr-facing.tr-open { opacity: 0; scale: 0.95; } }
 .tr-face { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; text-align: center; border-radius: 30px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
 /* The other one reads from across the table. */
-.tr-face-top { rotate: 180deg; color: #fff; background: linear-gradient(#3c1c7a, #6d2a92 55%, #a94a94); }
-.night .tr-face-top { background: linear-gradient(#1c0d3d, #3f1750 60%, #52223c); }
+.tr-face-top { rotate: 180deg; color: #fff; background: linear-gradient(#05231f, #0a4a42 60%, #123457); }
 .tr-face-in { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 22px 14px; }
 .tr-face-text { flex: 1; min-height: 0; align-self: stretch; overflow-y: auto; display: flex; flex-direction: column; }
 .tr-face-text > div { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .tr-face small { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.8; }
 .tr-face p { margin: 0; }
 .tr .tr-face .tr-out, .tr-face .tr-live-text { max-width: 100%; box-sizing: border-box; padding: 0; line-height: 1.12; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.tr .tr-face .tr-out { font-weight: 600; }
 .tr .tr-face .tr-big { font-size: 44px; }
 .tr .tr-face .tr-mid-size { font-size: 31px; line-height: 1.18; }
 .tr .tr-face .tr-small { font-size: 22px; line-height: 1.3; letter-spacing: -0.02em; }
@@ -209,8 +214,8 @@
 .tr-face-top .tr-loading::after { background: #fff; }
 .tr-face-top .tr-error { padding: 8px 12px; border-radius: 14px; background: var(--card); }
 .tr .tr-face-top .tr-chip { color: var(--label); background: var(--card); }
-.tr .tr-face-top .tr-theirs-mic { flex: none; height: 44px; padding: 0 20px; background: rgb(255 255 255 / 0.94); color: #3c1c7a; font-size: 15px; }
-.tr .tr-face-top .tr-theirs-mic.tr-on { background: #221d33; color: #fff; }
+.tr .tr-face-top .tr-theirs-mic { flex: none; height: 44px; padding: 0 20px; background: rgb(255 255 255 / 0.94); color: #063b33; font-size: 15px; }
+.tr .tr-face-top .tr-theirs-mic.tr-on { background: #021c17; color: #fff; box-shadow: inset 0 0 0 2px #7bf5d0; }
 /* Across the table only their language; the German is in the conversation. */
 .tr-face-top .tr-consent { flex: none; align-self: stretch; flex-flow: row wrap; justify-content: center; gap: 4px 10px; padding: 8px 12px; border-radius: 18px; }
 .tr-face-top .tr-consent p { flex-basis: 100%; font-size: 14px; }
@@ -218,13 +223,15 @@
 .tr .tr-face-top .tr-nosave { flex-direction: column; gap: 0; background: var(--control); }
 .tr-face-top .tr-consent .tr-badge { align-self: center; }
 .tr-face .tr-tags { justify-content: center; margin: 0; }
+/* (Small on a short phone, hit as large as everything else.) */
+.tr .tr-face-top :is(.tr-nosave, .tr-theirs-mic) { position: relative; }
+.tr .tr-face-top :is(.tr-nosave, .tr-theirs-mic)::after { content: ""; position: absolute; inset: -5px 0; }
 .tr-face .tr-remind { align-items: center; }
 .tr-face-mid { flex: none; display: flex; align-items: center; justify-content: center; gap: clamp(14px, 6vw, 28px); }
 
 /* ---------------------------------------------------------- shown large */
 .tr dialog.tr-sign { width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; flex-direction: column; color: #fff; text-align: center;
-  background: linear-gradient(#962616, #d24a20 34%, #f68a52 70%, #fcceb4); }
-.tr.night dialog.tr-sign { background: linear-gradient(#3d0f0a, #5c2110 40%, #5a2c1a 70%, #261813); }
+  background: linear-gradient(#06362f, #0a564b 40%, #10406a 72%, #08121c); }
 .tr-sign-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(var(--top, 0px) + 10px) 18px 8px; }
 .tr-sign-bar b { font-size: 15px; font-weight: 600; }
 .tr-poster { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 28px; }
@@ -232,7 +239,7 @@
 .tr-poster .tr-big { font-size: 60px; }
 .tr-poster .tr-mid-size { font-size: 44px; }
 .tr-poster .tr-small { font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; }
-.tr .tr-listen { align-self: center; flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 24px; margin-bottom: 14px; border-radius: 999px; background: #fff; color: #962616; font-weight: 600; font-size: 15px; }
+.tr .tr-listen { align-self: center; flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 24px; margin-bottom: 14px; border-radius: 999px; background: #fff; color: #06463c; font-weight: 600; font-size: 15px; }
 .tr-under { flex: none; margin: 0 22px calc(env(safe-area-inset-bottom) + 24px); max-height: 30%; overflow-y: auto; border-radius: 26px; padding: 16px 22px 10px; background: var(--card); color: var(--label); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tr-under p { margin: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 

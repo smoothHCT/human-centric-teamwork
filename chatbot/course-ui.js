@@ -5,8 +5,9 @@
 import { addCards } from './learn.js';
 import {
   STEPS, currentStep, doneSentence, enoughToday, exercises, finishUnit, goalOf, levelsFor, mark, nextStation,
-  ring, rightOrder, roundCards, scenesFor, standing, station, stationLabel,
+  ring, rightOrder, roundCards, scenesFor, standing, station, stationLabel, words,
 } from './course.js';
+import { createStore } from './pocket.js';
 
 export const make = (tag, properties = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), properties);
@@ -18,6 +19,85 @@ export const button = (textContent, onClick, className = '') => {
   element.addEventListener('click', onClick);
   return element;
 };
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The words of an English sentence as bubbles. Those that were said, in their
+// order, fill up one after the other; missing: the ones that were not.
+export function bubbles(sentence, said = '') {
+  const tokens = sentence.split(/\s+/);
+  const wanted = tokens.map((token) => words(token).join(' ').toLowerCase());
+  const got = words(said).map((word) => word.toLowerCase());
+  // The longest run of words that both have in the same order.
+  const length = Array.from({ length: wanted.length + 1 }, () => new Array(got.length + 1).fill(0));
+  for (let i = wanted.length - 1; i >= 0; i--) {
+    for (let j = got.length - 1; j >= 0; j--) {
+      length[i][j] = wanted[i] === got[j] ? length[i + 1][j + 1] + 1 : Math.max(length[i + 1][j], length[i][j + 1]);
+    }
+  }
+  const element = make('b', { className: 'bubbles', lang: 'en' });
+  const missing = [];
+  let j = 0;
+  let filled = 0;
+  tokens.forEach((token, i) => {
+    while (j < got.length && wanted[i] !== got[j] && length[i][j + 1] >= length[i + 1][j]) j += 1;
+    const heard = wanted[i] !== '' && wanted[i] === got[j];
+    if (heard) j += 1;
+    else if (wanted[i]) missing.push(words(token).join(' '));
+    // (A gap „…“ is no word to say.)
+    const bubble = make('span', { textContent: token, className: wanted[i] ? (heard ? 'bubble full' : 'bubble') : 'gap' });
+    if (heard) bubble.style.setProperty('--n', filled++);
+    element.append(...(i ? [' '] : []), bubble);
+  });
+  return { element, missing };
+}
+
+// The card falls away, down into the pocket. (A picture of it: it stays itself.)
+function drop(card) {
+  if (calm() || !document.body.animate) return;
+  const from = card.getBoundingClientRect();
+  const flyer = card.cloneNode(true);
+  flyer.classList.add('flying');
+  flyer.setAttribute('aria-hidden', 'true');
+  flyer.inert = true;
+  Object.assign(flyer.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px` });
+  document.body.append(flyer);
+  const flight = flyer.animate([
+    { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
+    { transform: 'translate(0, -18px) scale(1.03) rotate(-3deg)', opacity: 1, offset: 0.25 },
+    { transform: `translate(${innerWidth / 2 - from.left - from.width / 2}px, ${innerHeight - from.top - from.height / 2}px) scale(0.3) rotate(8deg)`, opacity: 0 },
+  ], { duration: 620, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+  flight.finished.finally(() => flyer.remove());
+}
+
+// A sentence as a card. keepable: it can be put into the pocket (pocket.js).
+export function phraseCard({ en, de }, keepable) {
+  const card = make('div', { className: 'word-card' },
+    make('small', { textContent: 'Satz' }),
+    make('b', { textContent: en, lang: 'en' }),
+    make('span', { textContent: de }));
+  if (!keepable) return card;
+  const text = `${en}\n${de}`;
+  const keep = button('Behalten', () => {
+    document.dispatchEvent(new CustomEvent('pocket:keep', { detail: { text, from: 'learn' } }));
+    if (!createStore().has(text)) return; // no room: the app has said so
+    drop(card);
+    kept();
+  }, 'keep-card');
+  const kept = () => {
+    keep.textContent = 'In der Tasche';
+    keep.disabled = true;
+  };
+  if (createStore().has(text)) kept();
+  card.append(keep);
+  return card;
+}
+
+// The sentences that wait for tomorrow, each a card. (A child has no pocket.)
+export const waitingCards = (cards, group) => (cards.length ? [
+  make('p', { className: 'small', textContent: 'Morgen zum Wiederholen:' }),
+  make('div', { className: 'word-cards' }, ...cards.map((each) => phraseCard(each, group !== 'kid'))),
+] : []);
 
 /**
  * host: { group(), open(mode), say(text, speed), canSpeak(), play(scene),
@@ -58,9 +138,15 @@ export function createCourse(app, host) {
     return element;
   }
   function top() {
-    messages.dispatchEvent(new Event('pointerdown')); // ends a scroll on its way
-    messages.scrollTop = 0;
+    const up = () => {
+      messages.dispatchEvent(new Event('pointerdown')); // ends a scroll on its way
+      messages.scrollTop = 0;
+    };
+    up();
     app.update();
+    // Once more when the buttons below have their height: a screen that was
+    // short enough until then would else be kept at its end.
+    requestAnimationFrame(() => requestAnimationFrame(up));
   }
 
   // ------------------------------------------------------- the end of a unit
@@ -91,11 +177,11 @@ export function createCourse(app, host) {
     review: { name: 'Wiederholen', icon: 'M5 12a7 7 0 0 1 12-4.900L19 9M19 4v5h-5M19 12a7 7 0 0 1-12 4.900L5 15M5 20v-5h5' },
   };
   const FILL = { empty: 'neu', half: 'geübt', full: 'ausprobiert' };
-  // Every scene has its own colours: from, to, and the writing that reads well
-  // on them.
+  // Every scene has its own warm colours: from and to, deep enough for white
+  // writing, and a bright one for its way and its sparks.
   const TINTS = {
-    warm: ['#ff6f70', '#ff9b30', '#33090f'], cheerful: ['#ffb51c', '#ffd54a', '#3b2400'],
-    calm: ['#3b7739', '#5a7c24', '#fff'], witty: ['#7933c6', '#b53a98', '#fff'], brave: ['#222a7e', '#4b58bd', '#fff'],
+    warm: ['#b0480a', '#c02758', '#ff9a3d'], cheerful: ['#8c5000', '#a93c18', '#ffc24d'],
+    calm: ['#bd2d60', '#8a2f9a', '#ff6fa3'], witty: ['#9c2f9e', '#6434c9', '#cf85ff'], brave: ['#b02a30', '#7c2262', '#ff7361'],
   };
   // Three scenes to a colour, one of them on every level.
   const SCENE_TINT = {
@@ -111,7 +197,6 @@ export function createCourse(app, host) {
   const drawnFills = new Map();
   let drawnCurrent = null;
 
-  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const drawing = (className, box, inner) => {
     const element = make('span', { className, ariaHidden: 'true' });
     element.innerHTML = `<svg viewBox="${box}">${inner}</svg>`;
@@ -323,8 +408,8 @@ export function createCourse(app, host) {
         element.querySelector('.trail .down')?.classList.toggle('walked', walked[i] && reached(i + 1));
       });
       const leg = make('section', { className: 'leg', ariaLabel: scene.title }, sign(scene), make('ol', {}, ...stops));
-      const [from, to, ink] = TINTS[tintOf(scene.id)];
-      for (const [name, value] of [['--a', from], ['--b', to], ['--ink', ink]]) leg.style.setProperty(name, value);
+      const [from, to, glow] = TINTS[tintOf(scene.id)];
+      for (const [name, value] of [['--a', from], ['--b', to], ['--glow', glow]]) leg.style.setProperty(name, value);
       Object.assign(leg.dataset, { scene: scene.id, level: scene.level, state: stationLabel(station(lessons(), scene.id)) });
       messages.append(leg);
     }
@@ -395,7 +480,7 @@ export function createCourse(app, host) {
   // enough for today.
   function sparks(card, tint, rest) {
     if (calm() || rest || host.group() === 'kid') return;
-    const colours = TINTS[tint];
+    const colours = [TINTS[tint][2], TINTS[tint][1]];
     const burst = make('div', { className: 'sparks', ariaHidden: 'true' });
     card.append(burst);
     const flights = Array.from({ length: 12 }, (_, i) => {
@@ -533,6 +618,9 @@ export function createCourse(app, host) {
           const right = rightOrder(task.en, chosen.map((each) => each.textContent));
           for (const each of [...answer.children, ...bank.children]) each.disabled = true;
           if (right) {
+            // The words fill up one after the other.
+            answer.classList.add('right');
+            [...answer.children].forEach((each, i) => each.style.setProperty('--n', i));
             result.textContent = 'Richtig.';
           } else {
             wrong.add(task.en);
@@ -596,7 +684,7 @@ export function createCourse(app, host) {
     const card = sheet(
       make('h3', { textContent: 'Geschafft' }),
       ...praise(result),
-      ...(cards.length ? [make('p', { className: 'small', textContent: `Morgen zum Wiederholen: ${cards.map((each) => each.en).join(' · ')}` })] : []),
+      ...waitingCards(cards, host.group()),
     );
     ending(result.rest, scene);
     top();

@@ -6,21 +6,27 @@
 /* The camera and a file lie over everything, the two tabs below too. */
 .tr .tr-reading { position: static; isolation: auto; }
 .tr .tr-reading > .tr-cam, .tr .tr-reading > .tr-doc { position: absolute; inset: 0; z-index: 3; }
-.tr-doc { background: var(--bg); }
+/* The light still shows above a file. */
+.tr-doc { background: linear-gradient(rgb(var(--veil) / 0.1), var(--bg) 46%); }
 .tr-start .tr-scroll { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
-.tr-reading .tr-start .tr-scroll > .tr-title { align-self: center; padding: 18px 8px 10px; }
-.tr-start .tr-title h1 { font-size: 40px; line-height: 1.15; }
+.tr-reading .tr-start .tr-scroll > .tr-title { align-self: stretch; padding: 14px 6px 10px; }
+.tr .tr-start .tr-title h1 { font-size: 40px; line-height: 1.15; }
 .tr-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tr .tr-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 100px; padding: 14px 8px; border-radius: 26px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); }
-.tr .tr-tile .tr-icon { width: 30px; height: 30px; margin-bottom: 4px; }
-.tr-tile b { color: var(--label); font-size: 17px; font-weight: 600; }
-.tr-tile small { color: var(--secondary); font-size: 12px; text-align: center; }
+/* The two ways in: big surfaces of colour with a soft shape that keeps turning. */
+.tr .tr-tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; min-height: 132px; padding: 16px; border-radius: var(--radius-card); background: linear-gradient(140deg, #0b7f72, #1b5ccc); box-shadow: var(--shadow); color: #fff; text-align: left; }
+.tr .tr-tile[data-tile="file"] { background: linear-gradient(140deg, #0c6a4f, #0f5f86); }
+.tr-tile::after { content: ""; position: absolute; z-index: -1; right: -18px; top: -20px; width: 92px; height: 92px; border-radius: 44% 56% 62% 38% / 46% 40% 60% 54%; background: rgb(255 255 255 / 0.17); animation: tr-turn 18s linear infinite; }
+.tr-tile[data-tile="file"]::after { border-radius: 58% 42% 40% 60% / 55% 60% 40% 45%; animation-direction: reverse; }
+@keyframes tr-turn { to { rotate: 360deg; } }
+.tr .tr-tile .tr-icon { width: 30px; height: 30px; margin-bottom: auto; }
+.tr-tile b { font-size: 21px; font-weight: 700; }
+.tr-tile small { font-size: 12px; line-height: 1.3; }
 
 .tr-options { padding: 14px 14px 6px; gap: 9px; }
 .tr .tr-options .tr-row { min-height: 48px; padding: 8px 14px 8px 18px; border: 1px solid var(--separator); border-radius: 17px; }
 .tr-options .tr-row b { font-weight: 600; }
 .tr .tr-options .tr-glossary { min-height: 48px; padding: 4px 4px 4px 19px; border: 0; }
-.tr-end { flex: none !important; flex-direction: row !important; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px 0 14px; border: 1px solid var(--separator); border-radius: 999px; font-size: 13px; font-weight: 600; }
+.tr-end { flex: none !important; flex-direction: row !important; align-items: center; gap: 4px; min-height: 34px; padding: 0 10px 0 14px; border: 1px solid var(--separator); border-radius: 999px; font-size: 13px; font-weight: 600; }
 .tr-end em { font-style: normal; }
 .tr-end .tr-icon { width: 16px; height: 16px; }
 
@@ -39,8 +45,8 @@
 .tr-empty { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--secondary); }
 
 /* ---------------------------------------------------------------- camera */
-/* Dark around the picture in both looks; the card below follows the theme. */
-.tr-cam { background: #0e0c14; color: #fff; }
+/* The photo is a card in front of the light. */
+.tr-cam { background: linear-gradient(rgb(var(--veil) / 0.1), rgb(var(--veil) / 0.75) 30%, var(--bg) 62%); color: #fff; }
 .tr-cam-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .tr-cam-main > .tr-head { flex: none; z-index: 2; }
 .tr-cam .tr-head .tr-round { background: none; }
@@ -50,9 +56,12 @@
 .tr .tr-cam-right > .off { visibility: hidden; opacity: 0; transition: opacity 0.1s, visibility 0s 0.1s; }
 .tr .tr-cam .tr-head .tr-round[aria-pressed="true"] { background: #fff; color: #1a1722; }
 .tr .tr-flip { font-size: 14px; font-weight: 700; }
+/* "Italienisch → Deutsch" in a capsule. */
+.tr .tr-cam .tr-head .tr-pair { padding: 0 6px; border-radius: 999px; background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.tr .tr-cam .tr-pair button[data-side="to"] { color: #7bf5d0; }
 
 /* The preview, 3 : 4 where the screen allows: what is seen is what is taken. */
-.tr-stage { position: relative; z-index: 1; flex: 1000 1 0px; min-height: 0; max-height: 133.34vw; overflow: hidden; touch-action: none; }
+.tr-stage { position: relative; z-index: 1; flex: 1000 1 0px; min-height: 0; max-height: calc((100vw - 24px) * 1.3334); margin: 0 12px; overflow: hidden; touch-action: none; border-radius: 30px; background: radial-gradient(120% 90% at 28% 16%, #3b3b42, #1f1f26 58%, #141419); box-shadow: 0 24px 50px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.14); }
 .tr-cam-video, .tr-photo, .tr-photo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tr-cam-video { object-fit: cover; pointer-events: none; }
 .tr-photo canvas { display: block; object-fit: contain; }
@@ -65,8 +74,8 @@
 .tr-corners { position: absolute; inset: 30px 22px 38px; pointer-events: none; transition: opacity 0.3s, scale 0.35s var(--spring); }
 .tr-corners i { position: absolute; width: 42px; height: 42px; border: 0 solid rgb(255 255 255 / 0.92); filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.35)); }
 .tr-corners i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; border-top-left-radius: 16px; }
-.tr-corners i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; border-top-right-radius: 16px; border-color: #c9bcff; }
-.tr-corners i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; border-bottom-left-radius: 16px; border-color: #c9bcff; }
+.tr-corners i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; border-top-right-radius: 16px; border-color: #7bf5d0; }
+.tr-corners i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; border-bottom-left-radius: 16px; border-color: #7bf5d0; }
 .tr-corners i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; border-bottom-right-radius: 16px; }
 .tr-cam:not([data-view="live"]) .tr-corners { opacity: 0; scale: 1.05; }
 .tr-cam[data-taking] .tr-corners { scale: 0.95; }
@@ -74,23 +83,25 @@
 .tr-focus { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 6px rgb(0 0 0 / 0.4); pointer-events: none; }
 .tr-zoom { position: absolute; left: 0; right: 0; bottom: 12px; width: fit-content; margin: auto; padding: 4px 12px; border-radius: 999px; background: rgb(12 9 14 / 0.6); font-size: 13px; font-weight: 600; pointer-events: none; }
 
-.tr-cam-low { flex: 1 0 auto; min-height: 196px; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* (Room for the card with "Behalten" from the start: the photo does not move.) */
+.tr-cam-low { flex: 1 0 auto; min-height: 236px; display: grid; grid-template-columns: minmax(0, 1fr); }
 .tr-cam-live, .tr-cam-sheet { grid-area: 1 / 1; }
 .tr-cam-live { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 14px); }
 .tr-cam-hint { margin: 0; font-size: 15px; text-align: center; }
 .tr-cam-tools { display: flex; align-items: center; justify-content: center; gap: 52px; }
 .tr-cam-tools > span { width: 46px; }
 .tr .tr-cam-side { width: 46px; height: 46px; flex: none; }
-.tr .tr-shutter { display: grid; place-items: center; flex: none; width: 80px; height: 80px; padding: 0; border: 4px solid #e9e4ff; border-radius: 50%; transition: scale 0.2s var(--spring), opacity 0.26s; }
+.tr .tr-shutter { display: grid; place-items: center; flex: none; width: 80px; height: 80px; padding: 0; border: 4px solid #e2fff4; border-radius: 50%; transition: scale 0.2s var(--spring), opacity 0.26s; }
 .tr .tr-shutter:disabled { opacity: 0.4; cursor: default; }
-.tr-shutter u { display: block; width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(150deg, #c9bcff, #86309f 45%, #3c1c7a); transition: scale 0.2s var(--spring); }
+.tr-shutter u { display: block; width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(150deg, #7bf5d0, #0b8f86 45%, #2560ff); transition: scale 0.2s var(--spring); }
 .tr-cam[data-taking] .tr-shutter u { scale: 0.8; }
 
 /* The card with what was found. */
-.tr-cam-sheet { align-self: end; display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 10px calc(env(safe-area-inset-bottom) + 10px); padding: 0 14px 8px; border-radius: 28px; background: var(--card); color: var(--label); }
-.tr .tr-cam-grab { width: 100%; height: 20px; padding: 0; display: grid; place-items: center; }
+.tr-cam-sheet { align-self: end; display: flex; flex-direction: column; align-items: center; gap: 7px; margin: 8px 10px calc(env(safe-area-inset-bottom) + 8px); padding: 0 14px 6px; border-radius: var(--radius-card); background: linear-gradient(180deg, #1d1d25, #15151b); box-shadow: var(--shadow); color: var(--label); }
+.tr .tr-cam-grab { position: relative; width: 100%; height: 16px; padding: 0; display: grid; place-items: center; }
+.tr-cam-grab::after { content: ""; position: absolute; inset: -14px 0; }
 .tr-cam-grab i { width: 38px; height: 4px; border-radius: 4px; background: var(--separator); }
-.tr-cam-status { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; max-width: 100%; margin-top: -6px; }
+.tr-cam-status { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 30px; max-width: 100%; margin-top: -6px; }
 .tr-cam-status .tr-icon { color: var(--secondary); }
 .tr-cam-pill { margin: 0; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; line-height: 1.3; font-weight: 600; text-align: center; }
 .tr-cam-bar { width: 100%; height: 4px; border-radius: 4px; background: var(--fill); overflow: hidden; }
@@ -101,33 +112,40 @@
 .tr .tr-cam-actions .tr-cam-side { background: var(--fill); color: var(--tint); }
 .tr .tr-cam-actions .tr-quiet { background: var(--fill); box-shadow: none; padding: 10px 12px; white-space: nowrap; }
 .tr .tr-cam-actions .tr-primary { padding: 10px 12px; white-space: nowrap; }
-.tr-badge-slot { display: flex; justify-content: center; align-items: center; height: 24px; }
+/* After the translation "Behalten" leads, "Neues Foto" steps back. */
+.tr .tr-cam[data-view="result"] .tr-cam-actions .tr-primary { background: var(--fill); box-shadow: none; }
+.tr .tr-cam-keep .tr-primary { min-width: 176px; }
+.tr-badge-slot { display: flex; justify-content: center; align-items: center; height: 22px; }
 
 .tr .tr-pair { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; }
 .tr .tr-pair i { font-style: normal; opacity: 0.8; }
-.tr .tr-pair button { min-height: 40px; padding: 0 7px; border-radius: 999px; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr .tr-pair button { min-height: 44px; padding: 0 7px; border-radius: 999px; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A line of the photo: first marked, then written over in the other language. */
-.tr .tr-line { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; margin: 0; border-radius: 5px; text-align: left; line-height: 1.15; letter-spacing: normal; box-shadow: inset 0 -2px 0 rgb(122 92 255 / 0.55); }
+.tr .tr-line { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; margin: 0; border-radius: 5px; text-align: left; line-height: 1.15; letter-spacing: normal; box-shadow: inset 0 -2px 0 rgb(14 160 130 / 0.6); }
 .tr-line span { display: block; flex: none; white-space: nowrap; transform-origin: left center; }
 .tr-line.block { align-items: flex-start; }
 .tr-line.block span { white-space: normal; }
 .tr .tr-line { transition: background-color 0.3s, color 0.3s, box-shadow 0.3s, scale 0.2s var(--spring); }
 .tr-line span { transition: opacity 0.25s; }
-.tr .tr-line.mark { background: rgb(122 92 255 / 0.16); border-radius: 8px; box-shadow: none; }
-.tr-line::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px #a993ff, 0 0 16px rgb(122 92 255 / 0.7); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.tr .tr-line.mark { background: rgb(63 240 192 / 0.2); border-radius: 8px; box-shadow: none; }
+.tr-line::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px #3ff0c0, 0 0 16px rgb(63 240 192 / 0.75); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .tr-line.mark::after { animation: tr-line-mark 1.1s ease-in-out infinite alternate; }
 @keyframes tr-line-mark { from { opacity: 0.35; } to { opacity: 1; } }
 .tr .tr-line.orig { background: transparent; }
 .tr-line.orig span { opacity: 0; }
 .tr .tr-line.warn { box-shadow: inset 0 -3px 0 #f0892b; }
-.tr .tr-line.tap, .tr .tr-line.saying { z-index: 2; background: #5a43cf !important; color: #fff !important; box-shadow: 0 0 0 3px #fff, 0 8px 20px rgb(60 40 160 / 0.45); }
-.tr .tr-line.orig.tap, .tr .tr-line.orig.saying { background: rgb(90 67 207 / 0.3) !important; }
+.tr .tr-line.tap, .tr .tr-line.saying { z-index: 2; background: #07665a !important; color: #fff !important; box-shadow: 0 0 0 3px #fff, 0 8px 20px rgb(4 90 70 / 0.5); }
+.tr .tr-line.orig.tap, .tr .tr-line.orig.saying { background: rgb(7 102 90 / 0.3) !important; }
+
+/* The streak of light that swaps the words into the other language (camera.js). */
+.tr-streak-box { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.tr-streak { position: absolute; left: 0; right: 0; top: 0; height: 90px; background: linear-gradient(transparent, rgb(63 240 192 / 0.2) 55%, rgb(63 240 192 / 0.55) 90%, rgb(225 255 244 / 0.98) 96%, rgb(63 240 192 / 0.4) 98%, transparent); }
 
 .tr-nocam { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px; text-align: center; }
 .tr-nocam p { margin: 0; max-width: 30ch; font-size: 16px; line-height: 1.45; }
 .tr .tr-nocam .tr-primary { background: #fff; color: #141217; }
-.tr .tr-again { min-height: 40px; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--tint); align-self: center; }
+.tr .tr-again { min-height: 44px; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--tint); align-self: center; }
 .tr .tr-nocam .tr-again { color: #fff; opacity: 0.85; }
 
 /* A low screen (held sideways): the picture left, the rest beside it. */
@@ -141,7 +159,7 @@
 
 /* ------------------------------------------------------------------ text */
 @media (max-height: 520px) { .tr-thumb-box { display: none; } }
-.tr .tr-cam > .tr-text { position: absolute; inset: 0; z-index: 3; color: var(--label); background: var(--bg); }
+.tr .tr-cam > .tr-text { position: absolute; inset: 0; z-index: 3; color: var(--label); background: linear-gradient(rgb(var(--veil) / 0.1), var(--bg) 46%); }
 .tr-text .tr-scroll { padding-bottom: 8px; }
 .tr-thumb-box { display: flex; justify-content: center; padding: 8px 0 6px; }
 .tr-thumb { display: block; max-width: 72%; max-height: 190px; width: auto; height: auto; border-radius: 8px; rotate: -1.6deg; box-shadow: 0 18px 34px rgb(20 8 50 / 0.35); }
@@ -158,7 +176,7 @@
 .tr .tr-asks .tr-icon { width: 18px; height: 18px; }
 .tr-text .tr-textview-tools { flex: none; padding: 8px 20px calc(env(safe-area-inset-bottom) + 14px); }
 .tr-textview-tools .tr-cam-side { color: var(--secondary) !important; background: var(--fill) !important; }
-.tr .tr-mainbutton { display: grid; place-items: center; width: 74px; height: 74px; flex: none; padding: 0; border-radius: 50%; color: #fff; background: linear-gradient(160deg, #86309f, #3c1c7a); }
+.tr .tr-mainbutton { display: grid; place-items: center; width: 74px; height: 74px; flex: none; padding: 0; border-radius: 50%; color: #fff; background: var(--tr-go); box-shadow: var(--tr-glow); }
 .tr .tr-mainbutton .tr-icon { width: 30px; height: 30px; }
 
 .tr-answerbox { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
@@ -182,7 +200,7 @@
 .tr-order small { color: var(--secondary); font-size: 13px; }
 .tr-order > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
 .tr-order p { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 500; }
-.tr .tr-order .tr-order-say { width: 44px; height: 44px; background: #5a43cf; color: #fff; }
+.tr .tr-order .tr-order-say { width: 44px; height: 44px; background: #0b7f72; color: #fff; }
 .tr-dish-name { margin: 0; color: var(--secondary); font-size: 16px; }
 .tr-show { margin: 0; padding: 20px; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); font-size: 30px; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .tr-show-own { margin: 0; padding: 0 4px; color: var(--secondary); font-size: 14px; line-height: 1.4; }

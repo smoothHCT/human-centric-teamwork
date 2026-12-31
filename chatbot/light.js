@@ -14,6 +14,7 @@ const PLACES = {
   learn: ['#e8336d', '#ff9a3d', '#8b3bff'],
   translate: ['#0b8f86', '#3ff0c0', '#2560ff'],
   research: ['#4b22e8', '#c052ff', '#1f7bff'],
+  notebook: ['#d6246e', '#ff6ab0', '#8a2be2'],
 };
 const FRAME = 1000 / 30;
 const RESTING_FRAME = 1000 / 24; // it only breathes then

@@ -5,7 +5,8 @@ import { h, icon } from '../translate/ui.js';
 import { inCrisis, neverSearched } from '../reply.js';
 import { byWords, candidates, choosePrompt, CHOOSE, files, readChoice, stationsOf, SUBJECTS } from './learn.js';
 import { cleanPage, hostOf, PAGE, proposal, QUERIES, readQueries } from './web.js';
-import { Nothing, reportSource, research } from '../research/research.js';
+import { MIN_WORDS, Nothing, reportSource, research, wordCount } from '../research/research.js';
+import { createCounter } from '../research/live.js';
 import { createPeek } from '../peek.js';
 import { MAX, tidyText } from './store.js';
 
@@ -211,12 +212,14 @@ export function createGather(ctx) {
         researchSheet(bookId, typed);
       }), form.lastChild);
       body.append(h('p', { class: 'nb-hint' }, 'Gesucht wird in Wikipedia (Texte unter CC BY-SA 4.0). Dein Thema geht dorthin.'), form);
-    }, { keep: true });
+    }, { keep: true, cls: 'nb-violet' });
   }
 
   // A search or a research with the live preview of what is being read.
   // With `careful`, leaving has to be said twice: hours of reading would be gone.
-  function watching(title, note, { more = [], careful = false } = {}) {
+  // With `topic` it fills the screen: the question on top, and below it the
+  // count of what has been read.
+  function watching(title, note, { more = [], careful = false, topic = '' } = {}) {
     const control = new AbortController();
     const peek = createPeek();
     let sure = 0;
@@ -231,11 +234,20 @@ export function createGather(ctx) {
       }, 5000);
       return undefined;
     };
+    let counter = null;
     const el = ctx.sheet(title, (body) => {
+      if (topic) {
+        counter = createCounter({ host: body.parentElement, landed: (x, y) => ctx.app.flash?.(x, y) });
+        body.parentElement.classList.add('rs-live');
+        body.parentElement.querySelector('h2').textContent = topic;
+        body.before(h('small', { class: 'rs-place' }, title));
+        body.parentElement.querySelector('h2').after(counter.el);
+      }
       body.append(peek.el, ...(note ? [h('p', { class: 'nb-hint' }, note)] : []), ...more, quit);
       body.tabIndex = -1;
       body.autofocus = true;
-    }, { onclose: () => control.abort(), keep: true });
+    }, { onclose: () => control.abort(), keep: true, cls: 'nb-violet' });
+    if (topic) el.querySelector('.tr-grab').after(el.querySelector('.rs-place'));
     if (careful) {
       el.holdBack = leave; // Android's back button asks here (see app.js)
       el.addEventListener('cancel', (event) => {
@@ -243,7 +255,7 @@ export function createGather(ctx) {
         leave();
       });
     }
-    return { signal: control.signal, peek, close: () => el.close() };
+    return { signal: control.signal, peek, counter, close: () => el.close() };
   }
 
   async function gatherWeb(bookId, topic) {
@@ -320,7 +332,7 @@ export function createGather(ctx) {
       form.querySelector('[type=submit]').textContent = 'Recherche starten';
       form.querySelector('input').value = topic.slice(0, 100);
       body.append(form);
-    }, { keep: true });
+    }, { keep: true, cls: 'nb-violet rs-start' });
     return undefined;
   }
 
@@ -333,8 +345,15 @@ export function createGather(ctx) {
       write.textContent = 'Sie schreibt gleich …';
     });
     write.hidden = true; // nothing to write from yet
-    const view = watching('Deep Research', 'Lass die App offen. Wenn du abbrichst, ist die Recherche weg.', { more: [write], careful: true });
-    const { peek, signal } = view;
+    const view = watching('Deep Research', 'Lass die App offen. Wenn du abbrichst, ist die Recherche weg.', { more: [write], careful: true, topic });
+    const { peek, signal, counter } = view;
+    // The article whose last part has not been read yet (when she is told to
+    // write early, it counts all the same).
+    let unfinished = '';
+    const counted = (name) => {
+      unfinished = '';
+      counter.add(name, peek.el.querySelector('.peek-title'));
+    };
     const began = performance.now();
     let done = 0; // articles read, in parts of one
     let place = '';
@@ -356,6 +375,7 @@ export function createGather(ctx) {
       }
       if (event.step === 'note' && event.note) write.hidden = enough;
       if (event.step === 'write') {
+        if (unfinished) counted(unfinished);
         write.hidden = true;
         peek.writing('', `Schreibt Abschnitt ${event.i + 1} von ${event.n} …`);
       }
@@ -363,6 +383,8 @@ export function createGather(ctx) {
       if (event.step === 'frame') peek.writing('', 'Einleitung und offene Fragen …');
       if (event.step !== 'note') return undefined;
       peek.note(event.title, event.note);
+      if (event.last) counted(event.title);
+      else unfinished = event.title;
       return rest(700, signal);
     };
     ctx.app.awake(true);
@@ -384,7 +406,10 @@ export function createGather(ctx) {
         },
       });
       view.close();
-      return keep(bookId, topic, result);
+      const kept = keep(bookId, topic, result);
+      // A short tick: a long report is done.
+      if (kept && wordCount(result.report) >= MIN_WORDS) ctx.app.haptic?.('report');
+      return kept;
     } catch (error) {
       if (signal.aborted) return undefined;
       if (!(error instanceof Nothing)) console.error(error);
@@ -418,7 +443,7 @@ export function createGather(ctx) {
     ctx.go({ name: 'book', id: bookId, tab: 'quellen' });
     ctx.openSource(bookId, written.id);
     ctx.notice(`Der Bericht ist da. Gelesen: ${count} Artikel${read ? `; die Anfänge von ${read} liegen als Quellen dabei` : ''}.`);
-    return undefined;
+    return true;
   }
 
   // ------------------------------------------------------------------- PDF

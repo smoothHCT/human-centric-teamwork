@@ -99,6 +99,14 @@ function words(sentence) {
   return out;
 }
 
+// Text that says where a source comes from, not what it is about: web
+// addresses (their „B%C3%B6lker“ would read as „B6lker“) and the fixed head and
+// article list of a research report.
+const about = (text) => text
+  .replace(/^Diesen Bericht hat eine KI[^\n]*/u, '')
+  .replace(/\n\nArtikel dazu \(Wikipedia[\s\S]*$/u, '')
+  .replace(/\b(?:https?:\/\/|www\.)\S+/gu, ' ');
+
 // Which terms the sources talk about.
 //   terms   Map key → { key, forms, sources, mentions: [{ source, sentence }], score }
 //   links   Map pair → { a, b, evidence: [{ source, sentence }] }
@@ -108,7 +116,7 @@ export function read(sources) {
   const seen = new Map(); // word → { middle, initial, told }
   const phrases = new Map(); // „Französisch Revolution“ → Set of the forms read
   for (const source of sources) {
-    for (const sentence of sentences(source.text ?? '')) {
+    for (const sentence of sentences(about(source.text ?? ''))) {
       const list = words(sentence);
       const found = [];
       for (let i = 0; i < list.length; i++) {

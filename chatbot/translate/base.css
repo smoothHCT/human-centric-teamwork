@@ -126,3 +126,49 @@
 
 .tr.calm, .tr.calm::before, .tr.calm *, .tr.calm *::before, .tr.calm *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-motion: reduce) { .tr, .tr::before, .tr *, .tr *::before, .tr *::after { animation: none !important; transition: none !important; } }
+
+/* ------------------------------------------------- the translator's own look
+   Lebendiges Licht (theme.css): green light behind, its typefaces, matte cards
+   and buttons. (Not for the notebooks, which share the pieces above.) */
+.tr:not(.nb) {
+  --tint: #7bf5d0;              /* words and icons one can tap */
+  --tint-fill: #7bf5d0;         /* what is chosen, behind dark words */
+  --tr-go: linear-gradient(100deg, #0b7f72, #1b68d6); /* behind white words */
+  --tr-glow: 0 8px 24px rgb(22 150 160 / 0.32);
+  font-family: var(--font-text);
+}
+.tr:not(.nb) :is(.tr-head b, .tr-title h1, .tr-lang span, .tr-hello h1, .tr-dish-big, .tr-show, .tr-note-first b, .tr-p-question, .tr-tile b, .tr-out, .tr-poster h1) { font-family: var(--font-display); }
+.tr:not(.nb) .tr-title h1 { font-weight: 650; letter-spacing: -0.025em; }
+
+.tr:not(.nb) .tr-round { width: 44px; height: 44px; background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.tr.asking:not(.nb) .tr-ask .tr-round { background: none; box-shadow: none; }
+.tr:not(.nb) .tr-head { gap: 6px; padding-inline: 14px; }
+.tr:not(.nb) .tr-head > div { gap: 6px; min-width: 44px; }
+/* Where one is, beside the menu; "Neues Gespräch" takes its place. */
+.tr:not(.nb) .tr-topbar b { display: grid; align-items: center; overflow: visible; }
+.tr:not(.nb) .tr-topbar b > * { grid-area: 1 / 1; min-width: 0; }
+.tr:not(.nb) .tr-place { justify-self: start; padding-left: 4px; font-size: 17px; font-weight: 650; letter-spacing: -0.015em; transition: opacity 0.2s; }
+.tr:not(.nb) .tr-speak[data-view="talk"] .tr-place { opacity: 0; visibility: hidden; }
+
+.tr:not(.nb) .tr-card { border-radius: var(--radius-card); background: linear-gradient(180deg, #1d1d25, #15151b); }
+.tr:not(.nb) .tr-primary { background: var(--tr-go); color: #fff; box-shadow: var(--tr-glow); }
+.tr:not(.nb) .tr-primary:disabled { opacity: 0.5; }
+.tr:not(.nb) .tr-quiet { background: var(--fill); box-shadow: none; }
+.tr:not(.nb) .tr-switch:checked { background: #0e8f7c; }
+.tr:not(.nb) .tr-chips button { min-height: 44px; }
+.tr:not(.nb) .tr-chips button.on { background: var(--tint-fill); color: #04231d; }
+.tr:not(.nb) .tr-field:focus-visible { outline: 2px solid var(--tint); outline-offset: 0; }
+.tr:not(.nb) .tr-ico { background: rgb(63 240 192 / 0.12); }
+
+/* The bar below: dark as the app's pill, the chosen tab in the green of here. */
+.tr:not(.nb) :is(.tr-tabs, .tr-tabs-ghost) { background: rgb(18 18 25 / 0.92); box-shadow: var(--shadow), inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.tr:not(.nb) :is(.tr-tabs, .tr-tabs-ghost) > i { background: var(--tr-go); box-shadow: var(--tr-glow); }
+.tr:not(.nb) :is(.tr-tabs, .tr-tabs-ghost) button[aria-current="true"] { color: #fff; }
+.tr.asking:not(.nb) .tr-tabs > i { background: var(--grad-button); box-shadow: none; }
+/* ("Fragen" is talking: its drop of light is blue.) */
+.tr:not(.nb) .tr-orb { background: radial-gradient(circle at 34% 28%, #fff, #9fe8ff 30%, #4a62ff 66%, #8a45ff); }
+.tr:not(.nb) .tr-note-first > div { background: linear-gradient(180deg, #1d1d25, #101015); box-shadow: var(--shadow); }
+
+/* A translation is put into the pocket (ui.js, keeping). */
+.tr .tr-keep { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.tr:not(.nb) button.tr-keep:disabled { opacity: 1; cursor: default; background: rgb(63 240 192 / 0.14); box-shadow: inset 0 0 0 1px rgb(123 245 208 / 0.4); color: var(--tint); }

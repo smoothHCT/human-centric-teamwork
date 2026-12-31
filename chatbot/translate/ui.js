@@ -1,4 +1,6 @@
 // What every screen of /Übersetzen is made of.
+import { createStore } from '../pocket.js';
+
 const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   menu: '<path d="M4 8.500h16M4 15.500h10"/>',
@@ -116,8 +118,29 @@ export function head({ left = 'x', leftLabel = 'Schließen', onleft, title = '',
 export function topBar(ctx, { center = null } = {}) {
   return h('header', { class: 'tr-head tr-topbar' },
     iconButton('menu', 'Menü', () => ctx.panel('menu')),
-    h('b', {}, center),
+    h('b', {}, h('span', { class: 'tr-place' }, 'Übersetzen'), center),
     h('div', {}, iconButton('cube', 'Pakete', () => ctx.panel('packs')), iconButton('clock', 'Verlauf', () => ctx.panel('history'))));
+}
+
+/**
+ * „Behalten“: the translation `text()` goes into the pocket (pocket.js), where
+ * it can be read, copied and deleted. The button then says that it is in.
+ */
+export function keeping(ctx, text, cls) {
+  const button = h('button', { type: 'button', class: `${cls} tr-keep`, 'data-do': 'keep' });
+  const mark = (done) => {
+    button.disabled = done;
+    button.replaceChildren(...(done ? [icon('check', 17), 'In der Tasche'] : ['Behalten']));
+  };
+  const kept = () => Boolean(text()) && createStore().has(text());
+  button.refresh = () => mark(kept());
+  button.addEventListener('click', () => {
+    document.dispatchEvent(new CustomEvent('pocket:keep', { detail: { text: text(), from: 'translate', source: still(button) ? null : button } })); // (no flight where nothing is to move)
+    if (kept()) mark(true);
+    else ctx.notice('Die Karte ließ sich nicht behalten: Die Tasche oder der Speicher ist voll.');
+  });
+  button.refresh();
+  return button;
 }
 
 /** The colours behind a screen: 'blue', 'violet' or 'ember', `height` in px. */

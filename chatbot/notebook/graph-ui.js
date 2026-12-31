@@ -18,7 +18,7 @@ import {
 
 export const COLOURS = ['#3f8fe8', '#d9694a', '#1f9e78', '#c4942f', '#a86bd1', '#d1568c', '#3aa9bd', '#86953c'];
 const GREY = '#8d87a0';
-const VIOLET = '#cdbfff';
+const VIOLET = '#ffb8da';
 const SUGGESTIONS = ['ist Teil von', 'führt zu', 'weil'];
 const SVG = 'http://www.w3.org/2000/svg';
 const FONT = '"Inter", system-ui, sans-serif';
@@ -115,7 +115,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const svg = s('svg', { class: 'net-svg', role: 'img' });
   const defs = s('defs');
   const halo = s('radialGradient', { id: `${uid}-halo` });
-  halo.append(s('stop', { offset: '0.25', 'stop-color': '#b3a3ff', 'stop-opacity': '0.75' }), s('stop', { offset: '1', 'stop-color': '#8d6cf5', 'stop-opacity': '0' }));
+  halo.append(s('stop', { offset: '0.25', 'stop-color': '#ff8fc4', 'stop-opacity': '0.8' }), s('stop', { offset: '1', 'stop-color': '#9a3ae0', 'stop-opacity': '0' }));
   defs.append(halo);
   const layer = { edges: s('g'), nodes: s('g'), names: s('g') };
   const rubber = s('line', { class: 'net-rubber', stroke: VIOLET, 'stroke-width': '2.4', 'stroke-dasharray': '2 7', 'stroke-linecap': 'round', visibility: 'hidden' });
@@ -311,7 +311,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
         // A term from several sources wears all their colours.
         const angle = (n) => (n / parts.length) * 2 * Math.PI - Math.PI / 2;
         const point = (n) => `${(r * Math.cos(angle(n))).toFixed(2)} ${(r * Math.sin(angle(n))).toFixed(2)}`;
-        group.append(s('path', { d: `M0 0L${point(i)}A${r} ${r} 0 0 1 ${point(i + 1)}Z`, fill: colourOf(id), stroke: '#141021', 'stroke-width': '1.2' }));
+        group.append(s('path', { d: `M0 0L${point(i)}A${r} ${r} 0 0 1 ${point(i + 1)}Z`, fill: colourOf(id), stroke: '#1a0d1f', 'stroke-width': '1.2' }));
       });
       if (st.pinned.includes(key)) group.append(s('circle', { class: 'net-pinned', r: r + 3.5, fill: 'none', stroke: '#fff', 'stroke-width': '1.4' }));
       const chosen = s('circle', { r: r + 3, fill: 'none', stroke: '#fff', 'stroke-width': '2', visibility: 'hidden' });

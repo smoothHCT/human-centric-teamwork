@@ -379,7 +379,7 @@ function phone() {
   check('and goes on from there', await view(page) === 'fragen' && await nb(page, '.nb-entry').count() > 3);
   await nb(page, '[data-tab=netz]').click(); await wait(page, 600);
   check('the net has its place', await view(page) === 'netz' && await nb(page, '.nb-netroot').isVisible() && (await nb(page, '.nb-netroot').boundingBox()).height > 400);
-  check('dark above and below the net, the tabs stand on their card', await page.evaluate(() => /28, 13, 61.*14, 12, 20/.test(getComputedStyle(document.querySelector('.nb'), '::before').backgroundImage) && !document.querySelector('.nb .tr-sky') && getComputedStyle(document.querySelector('.nb-tabs')).backgroundColor === 'rgb(28, 28, 36)'));
+  check('dark above and below the net, the tabs stand on their card', await page.evaluate(() => /42, 12, 43.*13, 10, 17/.test(getComputedStyle(document.querySelector('.nb'), '::before').backgroundImage) && !document.querySelector('.nb .tr-sky') && getComputedStyle(document.querySelector('.nb-tabs')).backgroundColor === 'rgb(28, 28, 36)'));
   await shot(page, 'netz');
 
   // ---------------------------------------------------------- after restart

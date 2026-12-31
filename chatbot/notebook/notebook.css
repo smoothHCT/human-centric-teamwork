@@ -1,15 +1,35 @@
-/* The notebooks. Ground, heads, cards, tabs and sheets come from
-   translate/base.css: this is the same world as /Übersetzen. */
-.nb { --lit: #3b3173; }
+/* The notebooks, in Lebendiges Licht: pink light behind, matte cards in front.
+   Ground, heads, tabs and sheets come from translate/base.css; colours, type
+   and curves from theme.css. Where research is, violet takes over
+   (research/research.css). */
+body[data-place="notebook"] { --place-1: #d6246e; --place-2: #ff6ab0; --place-3: #8a2be2; }
+.nb { --lit: #5a2250; --nb-gradient: linear-gradient(100deg, #c4246f, #8a2be2); }
+.nb.tr.night { --tint: #ff9ecb; --tint-fill: #a8307f; }
+.nb.tr.night[data-view="source"]:has(.rs-report), .nb.tr.night dialog.nb-violet { --tint: #c9a8ff; --tint-fill: #5a33d6; --nb-gradient: linear-gradient(100deg, #2f6bef, #7a2ee6); --lit: #3b2f7a; }
+.nb h1, .nb.tr dialog h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.025em; }
 .nb .nb-screen { overflow: visible; }
 .nb .tr-head { flex: none; }
 /* 44 px to hit, though the round button is drawn a little smaller. */
 .nb .tr-head .tr-round { position: relative; }
 .nb .tr-head .tr-round::after { content: ""; position: absolute; inset: -4px; }
 .nb .tr-title { flex: none; padding: 4px 24px 16px; }
-.nb .tr-title h1 { line-height: 1.12; }
+.nb .tr-title h1 { font-size: 33px; font-weight: 700; line-height: 1.12; text-shadow: 0 2px 18px rgb(8 8 11 / 0.55); }
 .nb .tr-title p { margin-top: 4px; font-size: 15px; opacity: 1; }
 .nb .tr-scroll { padding: 4px 16px 16px; gap: 10px; }
+/* Cards are matte: no light behind words one reads. */
+.nb .tr-card { background: linear-gradient(180deg, #1e1d26, #17161e); }
+/* One after the other they come up. */
+.nb-fresh .nb-screen .tr-scroll:not(.rs-report) > * { animation: nb-up 0.5s var(--bounce) backwards; }
+.nb-fresh .nb-screen .tr-scroll > :nth-child(2) { animation-delay: 0.05s; }
+.nb-fresh .nb-screen .tr-scroll > :nth-child(3) { animation-delay: 0.1s; }
+.nb-fresh .nb-screen .tr-scroll > :nth-child(4) { animation-delay: 0.15s; }
+.nb-fresh .nb-screen .tr-scroll > :nth-child(n + 5) { animation-delay: 0.2s; }
+@keyframes nb-up { from { opacity: 0; translate: 0 22px; scale: 0.97; } }
+
+/* The one thing to do wears the place's gradient. */
+.nb.tr .tr-primary { min-height: 52px; background: var(--nb-gradient); color: #fff; box-shadow: 0 8px 24px color-mix(in srgb, var(--tint-fill) 55%, transparent); }
+.nb.tr .tr-primary.nb-destroy { background: var(--danger); color: #1b0605; box-shadow: none; }
+.nb.tr .tr-quiet { background: var(--fill); }
 .nb h2, .nb p { margin: 0; }
 
 /* A passing word comes in above the foot (ui.js sets how far up), never over
@@ -31,23 +51,26 @@
 .nb .nb-soft { display: flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 46px; padding: 8px 20px; border-radius: 999px; background: var(--fill); color: var(--tint); font-weight: 600; font-size: 15px; box-shadow: none; }
 .nb .nb-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--tint); font-weight: 600; font-size: 14px; }
 .nb .nb-pill { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); color: var(--tint); font-size: 14px; font-weight: 600; }
-.nb .nb-destroy { background: var(--danger); color: #fff; }
 .nb-hint { color: var(--secondary); font-size: 14px; line-height: 1.45; }
-.nb-empty { gap: 12px; padding: 20px; font-size: 16px; line-height: 1.5; }
-.nb-num { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--tint); color: var(--bg); font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: 0.05em; }
+.nb-empty { gap: 12px; padding: 22px 20px; font-size: 16px; line-height: 1.5; }
+.nb-num { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--tint); color: #170a14; font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: 0.05em; }
 
 /* ----------------------------------------------------------- notebooks */
 
 .nb .nb-open { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 84px; padding: 12px 14px; text-align: left; }
-.nb-open > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.nb-open b { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; overflow-wrap: anywhere; }
-.nb-open small { color: var(--secondary); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.nb-open > .tr-icon { color: var(--secondary); }
-/* A notebook's cover is one of the app's three skies. */
-.nb-cover { flex: none; width: 46px; height: 58px; border-radius: 6px 12px 12px 6px; box-shadow: inset 5px 0 0 rgb(255 255 255 / 0.28), 0 5px 12px rgb(75 60 140 / 0.2); }
-.nb-cover.blue { background: linear-gradient(#173a8c, #2268c8 34%, #59a6ea 70%, #cfe5fb); }
-.nb-cover.violet { background: linear-gradient(#3c1c7a, #86309f 36%, #dc6c9e 72%, #f8c6da); }
-.nb-cover.ember { background: linear-gradient(#962616, #d24a20 40%, #f68a52 74%, #fcceb4); }
+/* (.nb first: the page's <body> wears "nb-open" too while the notebooks are open.) */
+.nb .nb-open > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nb .nb-open b { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; overflow-wrap: anywhere; }
+.nb .nb-open small { color: var(--secondary); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.nb .nb-open > .tr-icon { color: var(--secondary); }
+/* A notebook's cover is a field of colour with a shape that keeps changing. */
+.nb-cover { position: relative; flex: none; width: 52px; height: 60px; overflow: hidden; border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+.nb-cover::after { content: ""; position: absolute; width: 46px; height: 46px; right: -12px; top: -8px; border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; background: rgb(255 255 255 / 0.28); animation: nb-morph 9s ease-in-out infinite alternate; }
+@keyframes nb-morph { 50% { border-radius: 62% 38% 35% 65% / 58% 62% 38% 42%; } to { rotate: 160deg; border-radius: 37% 63% 55% 45% / 38% 46% 54% 62%; } }
+.nb-cover.blue { background: linear-gradient(140deg, #ff5fa2, #8a2be2); }
+.nb-cover.violet { background: linear-gradient(140deg, #b14cff, #3b22c8); }
+.nb-cover.ember { background: linear-gradient(140deg, #ffb347, #e8336d 70%, #a12a9e); }
+.nb .nb-book { position: relative; }
 .nb-last { display: flex; flex-direction: column; gap: 4px; margin: 0 16px; padding: 10px 0 14px; border-top: 1px solid var(--separator); font-size: 15px; line-height: 1.4; }
 .nb-last small { color: var(--secondary); font-size: 13px; }
 .nb-last p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -56,13 +79,13 @@
 /* ------------------------------------------------------------- sources */
 
 .nb .nb-source { flex-direction: row; align-items: center; }
-.nb-thumb { display: grid; place-items: center; flex: none; width: 46px; height: 58px; border-radius: 10px; background: var(--fill); color: var(--tint); font-style: normal; }
+.nb-thumb { display: grid; place-items: center; flex: none; width: 46px; height: 58px; border-radius: 14px; background: color-mix(in srgb, var(--tint) 17%, transparent); color: var(--tint); font-style: normal; }
 .nb .nb-check { display: grid; place-items: center; flex: none; width: 52px; height: 52px; margin-right: 4px; padding: 0; }
-.nb-check i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8f85ad; color: transparent; font-style: normal; }
-.nb-check[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: var(--bg); }
+.nb-check i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px #9b90a8; color: transparent; font-style: normal; transition: background-color 0.2s, scale 0.25s var(--bounce); }
+.nb-check[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: #170a14; scale: 1.08; }
 .nb-check .tr-icon { width: 17px; height: 17px; stroke-width: 2.8; }
 /* (On a small white tab: the sky behind it may be dark or light.) */
-.nb .nb-addhead { align-self: flex-start; margin: 2px 0 0 4px; padding: 4px 12px; border-radius: 999px; background: var(--card); color: var(--label); }
+.nb .nb-addhead { align-self: flex-start; margin: 2px 0 0 4px; padding: 5px 13px; border-radius: 999px; background: var(--card); color: var(--label); }
 .nb .nb-add { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .nb .nb-add button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 80px; padding: 8px 4px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); font-size: 15px; font-weight: 600; }
 .nb-add .tr-icon { width: 24px; height: 24px; color: var(--tint); }
@@ -72,10 +95,10 @@
 .nb-wide .tr-icon { flex: none; width: 24px; height: 24px; color: var(--tint); }
 
 /* The progress of something that takes a while. */
-.nb-step { min-height: 2.8em; padding: 0 8px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.nb-step { min-height: 2.8em; font-family: var(--font-display); font-weight: 600; padding: 0 8px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .nb-progress { flex: none; width: calc(100% - 16px); height: 10px; margin: 0 8px 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--fill); color: var(--tint); -webkit-appearance: none; appearance: none; }
 .nb-progress::-webkit-progress-bar { background: var(--fill); }
-.nb-progress::-webkit-progress-value { background: var(--tint); border-radius: 99px; transition: width 0.25s var(--ease, ease); }
+.nb-progress::-webkit-progress-value { background: linear-gradient(90deg, var(--tint-fill), var(--tint)); border-radius: 99px; transition: width 0.25s var(--ease, ease); }
 .nb-progress::-moz-progress-bar { background: var(--tint); }
 .nb-progress:indeterminate { background: linear-gradient(90deg, var(--fill) 30%, var(--tint) 50%, var(--fill) 70%) 0 0 / 200% 100%; animation: nb-run 1.3s linear infinite; }
 .nb-progress:indeterminate::-webkit-progress-bar { background: transparent; }
@@ -85,7 +108,7 @@
 .nb-picks { display: flex; flex-direction: column; gap: 8px; }
 .nb .nb-pick { display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 56px; padding: 10px 12px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--separator); text-align: left; }
 .nb-pick i { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8f85ad; color: transparent; font-style: normal; }
-.nb-pick[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: var(--bg); }
+.nb-pick[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: #170a14; }
 .nb-pick .tr-icon { width: 17px; height: 17px; stroke-width: 2.8; }
 .nb-pick > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .nb-pick b { font-size: 16px; font-weight: 600; line-height: 1.3; }
@@ -110,30 +133,30 @@
 
 .nb .nb-thread { padding-top: 6px; }
 .nb-entry { display: flex; flex-direction: column; gap: 10px; }
-.nb-question { align-self: flex-end; max-width: 84%; padding: 9px 15px; border-radius: 18px 18px 6px 18px; background: var(--fill); color: var(--label); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.nb-question { align-self: flex-end; max-width: 84%; padding: 10px 16px; border-radius: 22px 22px 6px 22px; background: rgb(255 255 255 / 0.11); color: var(--label); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 /* The source is paper, the AI is a voice. */
-.nb .nb-passage { padding: 4px 18px 16px; border-radius: 20px; }
+.nb .nb-passage { padding: 4px 18px 16px; border-radius: var(--radius-card); box-shadow: inset 3px 0 0 var(--tint), var(--shadow); }
 .nb-passage header { position: static; display: flex; align-items: center; gap: 2px; min-height: 44px; pointer-events: auto; color: var(--secondary); font-size: 13px; font-weight: 600; }
 .nb-passage header > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nb-passage header em { font-style: normal; color: var(--tint); }
 .nb-passage p { font-size: 16px; line-height: 1.55; color: var(--secondary); overflow-wrap: anywhere; }
-.nb mark { color: var(--label); background: var(--lit); border-radius: 5px; padding: 1px 3px; margin: 0 -1px; box-shadow: 0 0 0 1px var(--lit), 0 0 14px 2px rgb(141 108 245 / 0.28); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nb mark { color: var(--label); background: var(--lit); border-radius: 5px; padding: 1px 3px; margin: 0 -1px; box-shadow: 0 0 0 1px var(--lit), 0 0 14px 2px color-mix(in srgb, var(--tint) 28%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .nb-answer { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; padding: 0 4px; }
-.nb-answer > .tr-orb { width: 28px; height: 28px; margin-top: 1px; }
+.nb-answer > .tr-orb { width: 28px; height: 28px; margin-top: 1px; background: radial-gradient(circle at 34% 28%, #fff, #ffc2df 26%, #ff5fa2 56%, #7a2ee6); box-shadow: 0 0 16px 2px color-mix(in srgb, var(--tint) 45%, transparent); }
 .nb-answer > .tr-orb::before, .nb-answer > .tr-orb::after { top: 12px; left: 10px; }
 .nb-answer > .tr-orb::after { left: 16px; }
 .nb-answer p { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; padding-top: 3px; }
 .nb-answer .nb-say { font-size: 19px; font-weight: 450; line-height: 26px; letter-spacing: -0.02em; }
 .nb-say .nb-num { margin: 0 0 0 2px; }
-.nb-wait { color: var(--secondary); animation: nb-wait 1.4s ease-in-out infinite; }
-@keyframes nb-wait { 50% { opacity: 0.45; } }
+.nb-answer p.nb-wait { background: linear-gradient(100deg, var(--secondary) 35%, #fff 50%, var(--secondary) 65%) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: nb-wait 1.6s linear infinite; }
+@keyframes nb-wait { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 .nb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .nb .nb-help { gap: 10px; padding: 18px 20px; }
 .nb-help p, .nb-help-text { white-space: pre-line; font-size: 17px; line-height: 1.45; }
 .nb .nb-composer { flex: none; display: flex; align-items: center; gap: 6px; margin: 4px 14px 6px; padding: 4px 4px 4px 18px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--separator), var(--shadow); }
 .nb-composer:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 30%, transparent), var(--shadow); }
 .nb-input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--label); font: inherit; font-size: 16px; }
-.nb .nb-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--grad-action); color: #fff; }
+.nb .nb-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--nb-gradient); color: #fff; }
 
 /* -------------------------------------------------------- one source */
 
@@ -145,12 +168,12 @@
 .nb-s.noted { text-decoration: underline solid var(--tint) 2px; text-underline-offset: 4px; }
 .nb-s.keep { background: var(--lit); box-shadow: 0 0 0 1px var(--lit); }
 .nb-s.unclear { text-decoration: underline dotted var(--tint) 2px; text-underline-offset: 4px; }
-.nb-s.picked { background: #cfc4fb; box-shadow: 0 0 0 2px #cfc4fb; }
-.nb-s.lit { background: var(--lit); box-shadow: 0 0 0 2px var(--lit), 0 0 16px 4px rgb(141 108 245 / 0.42); }
-.nb .nb-bar { display: flex; border-radius: 16px; background: #231e31; box-shadow: 0 10px 24px rgb(40 30 90 / 0.28); overflow: hidden; }
+.nb-s.picked { background: #ffd3e8; color: #1d0a16; box-shadow: 0 0 0 2px #ffd3e8; }
+.nb-s.lit { background: var(--lit); box-shadow: 0 0 0 2px var(--lit), 0 0 16px 4px color-mix(in srgb, var(--tint) 40%, transparent); }
+.nb .nb-bar { display: flex; border-radius: 999px; background: #262230; box-shadow: var(--shadow); overflow: hidden; }
 .nb .nb-bar button { flex: 1; min-width: 0; min-height: 50px; padding: 0 4px; border-radius: 0; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.2; }
 .nb .nb-bar button + button { border-left: 1px solid rgb(255 255 255 / 0.16); }
-.nb .nb-bar button[aria-pressed="true"] { background: var(--tint); }
+.nb .nb-bar button[aria-pressed="true"] { background: var(--tint-fill); }
 .nb .nb-note { display: flex; flex-direction: column; margin-left: 12px; padding: 7px 12px; border-left: 3px solid var(--tint); border-radius: 0 10px 10px 0; background: var(--fill); text-align: left; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .nb-note small { color: var(--secondary); font-size: 12px; font-weight: 600; }
 .nb-text + .tr-note { font-size: 13px; }
@@ -176,12 +199,13 @@
 .nb-netroot { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .nb[data-view="netz"] .nb-screen { flex: none; }
 /* The net is a night: dark above it and below it too, the tabs stay bright. */
-.nb[data-view="netz"]::before { background: linear-gradient(#1c0d3d 50%, #0e0c14 50%); }
+.nb[data-view="netz"]::before { background: linear-gradient(#2a0c2b 50%, #0d0a11 50%); }
 .nb-net > .nb-hint { padding: 20px; color: #a9a3bb; }
 
 /* -------------------------------------------------------------- sheets */
 
-.nb dialog.nb-sheet h2 { margin: 0 8px 12px; font-size: 19px; }
+.nb dialog.nb-sheet h2 { margin: 0 8px 14px; font-size: 23px; }
+.nb dialog.nb-sheet:not(.rs-live) { background: #121117; box-shadow: 0 -1px 0 color-mix(in srgb, var(--tint) 45%, transparent), 0 -18px 60px color-mix(in srgb, var(--tint-fill) 30%, transparent); }
 .nb-sheet .tr-sheet-body:focus { outline: 0; }
 .nb-form { display: flex; flex-direction: column; gap: 10px; }
 .nb-form > button { flex: none; }
@@ -191,7 +215,7 @@
 .nb dialog.nb-sheet p.nb-hint { padding: 0 8px; }
 .nb-quote { display: block; max-height: 6.2em; overflow-y: auto; padding: 10px 14px; border-radius: 14px; background: var(--fill); font-size: 15px; line-height: 1.45; flex: none; }
 .nb .tr-chips button { min-height: 44px; }
-.nb .tr-chips button[aria-pressed="true"] { background: var(--tint-fill); color: var(--bg); }
+.nb .tr-chips button[aria-pressed="true"] { background: var(--nb-gradient); color: #fff; }
 .nb .tr-primary:disabled { opacity: 0.4; }
 .nb .tr-row { min-height: 56px; }
 
@@ -216,10 +240,18 @@
   .nb .nb-screen > .tr-sky { left: calc(50% - 50vw); right: calc(50% - 50vw); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nb-wait, .nb-progress:indeterminate { animation: none; }
+  .nb-answer p.nb-wait, .nb-progress:indeterminate, .nb-cover::after, .nb-fresh .nb-screen .tr-scroll > * { animation: none; }
+  .nb-answer p.nb-wait { color: var(--secondary); background: none; }
   .nb-progress::-webkit-progress-value { transition: none; }
 }
 .nb .nb-webref { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; font-size: 15px; line-height: 1.5; }
 .nb .nb-text p.nb-h { font-weight: 650; font-size: 18px; margin-top: 8px; }
 .nb .nb-text .nb-listed { text-align: left; font-size: 15px; line-height: 1.4; }
 .nb .nb-source .nb-open b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* The tabs: the chosen one in the place's colour. */
+.nb.tr :is(.tr-tabs, .tr-tabs-ghost) button[aria-current="true"] { color: #fff; }
+.nb :is(.tr-tabs, .tr-tabs-ghost) > i { background: var(--nb-gradient); box-shadow: 0 6px 18px color-mix(in srgb, var(--tint-fill) 50%, transparent); }
+.nb .nb-tabs .tr-orb { background: radial-gradient(circle at 34% 28%, #fff, #ffc2df 28%, #ff5fa2 62%, #5a2ee6); }
+/* 44 px to hit. */
+.nb .tr-chips button, .nb .nb-pill, .nb .nb-soft, .nb .nb-link { min-height: 44px; }

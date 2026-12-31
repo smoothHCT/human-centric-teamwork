@@ -6,17 +6,17 @@
 const FRAME = { half: 68.10, ends: 1.366, base: 6.625, falloff: 0.600, tips: 3.408 };
 const RIBBONS = [
   { offset: -10.311, swing: 6.060, waves: 1.113, phase: -0.491, speed: -0.651, thick: 4.570, low: 1.190, ripple: 0.338, rippleWaves: 0.924, ripplePhase: -2.567, rippleSpeed: 0.789,
-    tint: [0.264, 0.536, 0.982] },
+    tint: [0.110, 0.560, 0.970] },
   { offset: -10.959, swing: 9.266, waves: 0.855, phase: 0.228, speed: 0.460, thick: 6.561, low: 0.931, ripple: 0.328, rippleWaves: 1.182, ripplePhase: -2.971, rippleSpeed: -0.429,
-    tint: [2.234, 1.524, 0.610] },
+    tint: [0.720, 2.180, 1.280] },
   { offset: 2.773, swing: 5.413, waves: 1.123, phase: 6.413, speed: 0.668, thick: 4.422, low: 1.002, ripple: 0.281, rippleWaves: 0.980, ripplePhase: -1.995, rippleSpeed: -1.752,
-    tint: [0.373, 1.008, 1.628] },
+    tint: [0.200, 1.050, 1.550] },
   { offset: 0.885, swing: 9.630, waves: 0.904, phase: -3.636, speed: 0.535, thick: 2.647, low: 0.841, ripple: 0.297, rippleWaves: 1.521, ripplePhase: -1.045, rippleSpeed: 0.870,
-    tint: [0.800, 0.830, 0.561] },
+    tint: [0.780, 0.960, 0.800] },
   { offset: 1.044, swing: 11.938, waves: 0.750, phase: 2.183, speed: 0.383, thick: 4.334, low: 1.318, ripple: 0.368, rippleWaves: 1.533, ripplePhase: 0.389, rippleSpeed: 0.891,
-    tint: [0.102, 0.630, 1.193] },
+    tint: [0.060, 0.930, 0.850] },
   { offset: 10.606, swing: 8.874, waves: 0.869, phase: 0.586, speed: 0.453, thick: 7.388, low: 0.752, ripple: 0.292, rippleWaves: 1.258, ripplePhase: -1.906, rippleSpeed: -1.531,
-    tint: [0.080, 0.247, 0.853] },
+    tint: [0.060, 0.280, 0.900] },
 ];
 
 const VERTEX = 'attribute vec2 spot; void main() { gl_Position = vec4(spot, 0.0, 1.0); }';
@@ -121,7 +121,7 @@ function plain(canvas) {
     canvas.width = width;
     canvas.height = height;
     const down = brush.createLinearGradient(0, height * 0.3, 0, height * 0.85);
-    ['#8a6b3000', '#e9d3a8', '#f4f8ff', '#6fd4f6', '#27489000'].forEach((colour, i) => down.addColorStop(i / 4, colour));
+    ['#1f8a6a00', '#8ff5cf', '#f2fffb', '#45d6d0', '#2560ff00'].forEach((colour, i) => down.addColorStop(i / 4, colour));
     brush.fillStyle = down;
     brush.beginPath();
     brush.moveTo(width * 0.09, height * 0.58);
@@ -131,7 +131,7 @@ function plain(canvas) {
   };
 }
 
-/** `canvas` lies in the button, `halo` is the warm light around it while it listens. */
+/** `canvas` lies in the button, `halo` is the green light around it while it listens. */
 export function createWave(canvas, halo) {
   let paint = null;
   let frame = 0;

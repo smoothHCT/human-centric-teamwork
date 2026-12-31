@@ -12,6 +12,7 @@ import { createStore, MAX, newId, tidyText } from './store.js';
 import { pick } from './search.js';
 import { NOT_IN, SYSTEM, buildPrompt, quotesAreReal, readAnswer } from './ask.js';
 import { check, choices, cloze, kindOf, pool, terms } from './quiz.js';
+import { PREFIX, layout, pocketText } from '../research/report.js';
 
 const COVERS = ['blue', 'violet', 'ember'];
 const PHOTO_SIDE = 2560; // px, the longest side that is read (as the camera of "Lesen")
@@ -49,7 +50,9 @@ const paragraphsOf = (text) => text.split('\n').map((line) => line.trim()).filte
 /**
  * `app` is what the chat lends: bridge (translate/bridge.js), ask(system, text,
  * signal) → the model's words, ready(), group(), online(), notice(), onOpen(),
- * onClose(), web() → {allowed, possible, key}, search(query, signal), open(url).
+ * onClose(), web() → {allowed, possible, key}, search(query, signal), open(url),
+ * placed() (the colour of the place may have changed), flash(x, y), haptic(kind),
+ * keep(text, element) and kept(text) for the pocket.
  */
 export function createNotebooks(app) {
   let store = null;
@@ -132,9 +135,9 @@ export function createNotebooks(app) {
   }
 
   /** A sheet from below (a <dialog>, so that Android's back button closes it). */
-  function sheet(title, fill, { onclose, keep = false } = {}) {
+  function sheet(title, fill, { onclose, keep = false, cls = '' } = {}) {
     const body = h('div', { class: 'tr-sheet-body' });
-    const el = h('dialog', { class: 'tr-sheet nb-sheet', 'aria-label': title },
+    const el = h('dialog', { class: `tr-sheet nb-sheet ${cls}`.trim(), 'aria-label': title },
       h('div', { class: 'tr-grab' }), h('h2', {}, title), body);
     el.addEventListener('click', (event) => {
       if (!keep && event.target === el && event.clientY < el.getBoundingClientRect().top) el.close();
@@ -142,11 +145,13 @@ export function createNotebooks(app) {
     el.addEventListener('close', () => {
       setTimeout(() => el.remove(), still(root) ? 0 : 360);
       onclose?.();
+      app.placed?.();
     });
     root.querySelectorAll('dialog:not([open])').forEach((old) => old.remove());
     root.append(el);
     fill(body, () => el.close());
     el.showModal();
+    app.placed?.();
     return el;
   }
   const closeSheets = () => root.querySelectorAll('dialog[open]').forEach((el) => el.close());
@@ -209,6 +214,7 @@ export function createNotebooks(app) {
     }[view.name]().filter(Boolean));
     const tab = view.name === 'book' ? view.tab : '';
     root.dataset.view = tab || view.name;
+    root.classList.toggle('nb-fresh', fresh); // (what is new on the screen may come in)
     if (typing && !fresh) screen.querySelector('.nb-input')?.focus();
     tabs.hidden = view.name !== 'book';
     if (tab) {
@@ -221,6 +227,7 @@ export function createNotebooks(app) {
     if (scroll) scroll.scrollTop = scrolled;
     if (fresh) screen.querySelectorAll('.tr-head ~ *:not(.tr-sky)').forEach((part) => enter(part, { y: 10, time: 260 }));
     placeNotice();
+    app.placed?.();
   }
 
   // ------------------------------------------------------------- notebooks
@@ -246,7 +253,7 @@ export function createNotebooks(app) {
         'Alle löschen', () => { stopAsking(); forget(); done(store.removeAll()); render(true); })]]) : null),
       h('div', { class: 'tr-title' }, h('h1', {}, 'Notizbücher'), h('p', {}, privacy())),
       h('div', { class: 'tr-scroll' },
-        books.map((book) => h('div', { class: 'tr-card nb-book' },
+        books.map((book) => h('div', { class: `tr-card nb-book${book === recent ? ' ui-rim' : ''}` },
           h('button', { type: 'button', class: 'nb-open', onclick: () => go({ name: 'book', id: book.id, tab: 'quellen' }) },
             h('i', { class: `nb-cover ${coverOf(book.id)}`, 'aria-hidden': 'true' }),
             h('span', {}, h('b', {}, book.name), h('small', {}, about(book))),
@@ -810,34 +817,36 @@ export function createNotebooks(app) {
     const all = paragraphs.flatMap((each) => each.sentences);
     // (A net may hand over a little more or less than one sentence.)
     const lit = view.at && (all.find((each) => each === view.at) ?? all.find((each) => each.includes(view.at) || view.at.includes(each)));
-    let index = 0;
+    // Sentences are numbered through the whole source, wherever they are shown.
+    const starts = [];
+    paragraphs.reduce((sum, each) => { starts.push(sum); return sum + each.sentences.length; }, 0);
     let bar = null;
-    const content = [];
     const report = source.kind === 'report';
-    for (const paragraph of paragraphs) {
+
+    // One line of the source: its sentences to tap, and the notes under it.
+    function line(at, cls = '') {
+      const paragraph = paragraphs[at];
       // A page in the report's list: tapped, it opens in the browser.
       const listed = report && paragraph.text.match(/^\[(\d+)\] (.+) – (https?:\/\/\S+)$/);
       if (listed) {
-        index += paragraph.sentences.length;
         const [, number, title, url] = listed;
-        content.push(h('p', {}, action(`[${number}] ${title} · ${hostOf(url)}`, () => app.open(url), 'nb-link nb-listed', { title: url })));
-        continue;
+        return [h('p', {}, action(`[${number}] ${title} · ${hostOf(url)}`, () => app.open(url), 'nb-link nb-listed', { title: url }))];
       }
-      const heading = report && paragraph.text.length <= 80 && !/[.!?:…\]]$/.test(paragraph.text) && !/^[•\[]/.test(paragraph.text);
-      const p = h('p', heading ? { class: 'nb-h' } : {});
+      const p = h('p', cls ? { class: cls } : {});
       const notes = [];
       let from = 0;
+      let index = starts[at];
       for (const sentence of paragraph.sentences) {
-        const at = paragraph.text.indexOf(sentence, from);
-        p.append(paragraph.text.slice(from, at));
-        from = at + sentence.length;
+        const found = paragraph.text.indexOf(sentence, from);
+        p.append(paragraph.text.slice(from, found));
+        from = found + sentence.length;
         const i = index++;
         const mark = marks.get(sentence);
         const span = h('span', {
           class: ['nb-s', mark?.kind, mark?.note && 'noted', view.picked === i && 'picked', sentence === lit && 'lit'].filter(Boolean).join(' '),
           role: 'button', tabindex: '0', 'data-i': String(i), 'aria-expanded': String(view.picked === i),
           'aria-description': mark ? MARKS[mark.kind] : null,
-        }, sentence);
+        }, report ? footnoted(sentence) : sentence);
         const pickIt = (event) => {
           event.preventDefault();
           const shown = view.picked != null;
@@ -859,11 +868,15 @@ export function createNotebooks(app) {
         }
       }
       p.append(paragraph.text.slice(from));
-      content.push(p, ...notes);
+      return [p, ...notes];
     }
+
+    // The lines that hold the sentence pointed at or picked.
+    const holds = (at) => paragraphs[at].sentences.some((sentence, i) => sentence === lit || view.picked === starts[at] + i);
+    const content = report ? reportBody(book, source, paragraphs, line, holds) : h('div', { class: 'tr-card nb-text' }, paragraphs.flatMap((_, at) => line(at)));
     return [
       sky('violet', 190),
-      header(source.title, () => menu(source.title, [
+      header(report ? 'Recherche' : source.title, () => menu(source.title, [
         ['Umbenennen', () => nameSheet('Umbenennen', source.title, (title) => {
           const ok = done(store.renameSource(book.id, source.id, title));
           render();
@@ -877,9 +890,9 @@ export function createNotebooks(app) {
           }
         })],
       ])),
-      h('div', { class: 'tr-scroll' },
+      h('div', { class: `tr-scroll${report ? ' rs-report' : ''}` },
         source.url && h('div', { class: 'tr-card nb-address' }, h('p', {}, source.url), origin(source)),
-        h('div', { class: 'tr-card nb-text' }, content),
+        content,
         h('p', { class: 'tr-note' }, 'Tippe auf einen Satz: markieren, Notiz, Lücke oder ins Netz.')),
       // The bar of a picked sentence takes the foot's place: the text stays put.
       bar ? h('div', { class: 'nb-foot' }, bar) : h('div', { class: 'nb-foot nb-pair' },
@@ -887,6 +900,61 @@ export function createNotebooks(app) {
         action('Lückentext', () => startCloze(book.id, { source: source.id }))),
     ];
   }
+
+  // The numbers of a report's sources stand small above the line.
+  const footnoted = (sentence) => sentence.split(/(\[\d+\])/).map((part) => (/^\[\d+\]$/.test(part) ? h('sup', { class: 'rs-ref' }, part) : part));
+
+  // A report: the question large, how much was read, then a card with the short
+  // conclusion on top and the sections to open.
+  function reportBody(book, source, paragraphs, line, holds) {
+    const texts = paragraphs.map((each) => each.text);
+    const plan = layout(texts);
+    // Which sections stand open; kept while this report is on screen.
+    if (!view.open) view.open = new Set(!plan.short.length && !plan.lead.length && plan.sections.length ? [plan.sections[0].head] : []);
+    const open = view.open;
+    const section = ({ head, lines }) => {
+      if (holds(head) || lines.some(holds)) open.add(head);
+      const body = h('div', { class: 'rs-body', hidden: !open.has(head) },
+        lines.flatMap((at) => line(at, isSub(texts[at]) ? 'nb-h' : /^•/.test(texts[at]) ? 'rs-point' : '')));
+      const button = h('button', { type: 'button', class: 'rs-head', 'aria-expanded': String(open.has(head)), onclick: () => {
+        const show = body.hidden;
+        if (show) open.add(head);
+        else open.delete(head);
+        body.hidden = !show;
+        button.setAttribute('aria-expanded', String(show));
+        if (show && !still(root) && body.animate) {
+          body.animate([{ height: '0px', opacity: 0 }, { height: `${body.offsetHeight}px`, opacity: 1 }], { duration: 360, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+        }
+      } }, h('span', {}, texts[head].replace(/:$/, '')), icon('right', 18));
+      return h('section', { class: 'rs-sec' }, button, body);
+    };
+    const kept = pocketText(source.title.replace(PREFIX, ''), texts);
+    const keepButton = app.keep && action(app.kept(kept) ? 'In der Tasche' : 'Behalten', (event) => {
+      const button = event.currentTarget;
+      if (app.kept(kept)) return notice('Der Bericht liegt schon in deiner Tasche.');
+      app.keep(kept, button);
+      if (!app.kept(kept)) return notice('Die Tasche ist voll. Lösche zuerst ein paar Karten.');
+      button.textContent = 'In der Tasche';
+      return notice('Liegt jetzt in deiner Tasche.');
+    }, 'rs-keep');
+    return [
+      h('h1', { class: 'rs-question' }, source.title.replace(PREFIX, '')),
+      plan.read > 0 && h('p', { class: 'rs-count' }, h('b', { class: 'rs-num' }, h('span', {}, String(plan.read))), h('span', { class: 'rs-unit' }, plan.read === 1 ? 'Quelle gelesen' : 'Quellen gelesen')),
+      h('div', { class: 'rs-stack' }, h('article', { class: 'rs-card' },
+        plan.short.length > 0 && h('div', { class: 'rs-short' }, h('h2', { class: 'ui-grad' }, 'Kurz gesagt'), plan.short.flatMap((at) => line(at))),
+        plan.lead.length > 0 && h('div', { class: 'rs-lead' }, plan.lead.flatMap((at) => line(at))),
+        plan.sections.map(section),
+        plan.articles && section(plan.articles),
+        h('div', { class: 'rs-actions' }, keepButton,
+          book.sources.some((each) => each.on) && action('Frag dazu …', () => {
+            go({ name: 'book', id: book.id, tab: 'fragen' });
+            screen.querySelector('.nb-input')?.focus();
+          }, 'rs-ask')),
+        plan.note >= 0 && h('div', { class: 'rs-note' }, line(plan.note)))),
+    ].filter(Boolean);
+  }
+
+  const isSub = (text) => text.length <= 80 && !/[.!?:…\]]$/.test(text) && !/^[•\[]/.test(text);
 
   function markBar(book, source, sentence, mark) {
     const set = (patch) => {
@@ -1175,5 +1243,12 @@ export function createNotebooks(app) {
     if (root && !root.hidden) gather.researchSheet(null, topic);
   }
 
-  return { open, close, back, research, active: () => Boolean(root) && !root.hidden };
+  // Violet where research is: its sheets and its reports.
+  function violet() {
+    if (!root || root.hidden) return false;
+    if (root.querySelector('dialog[open].nb-violet')) return true;
+    return view.name === 'source' && store.book(view.book)?.sources.find((each) => each.id === view.source)?.kind === 'report';
+  }
+
+  return { open, close, back, research, violet, active: () => Boolean(root) && !root.hidden };
 }

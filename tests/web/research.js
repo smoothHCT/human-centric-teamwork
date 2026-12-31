@@ -6,6 +6,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.RS_PORT || 8784);
+const wordCount = (text) => (text.replace(/\[\d+\]/g, '').match(/[\p{L}\p{N}]+(?:[-'’.,][\p{L}\p{N}]+)*/gu) ?? []).length;
+// The report's own words, without the list of its articles.
+const book0 = (stored) => stored.books[0].sources[0].text.split('Artikel dazu')[0].split('\n').slice(1).join('\n');
 const APP = process.env.APP || path.join(__dirname, '../../chatbot');
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary' };
 // A server of its own: it must not be answered by anyone else's old files.
@@ -70,7 +73,7 @@ function phone() {
       const soon = (answer) => setTimeout(() => answerWith(m.id, answer), slow());
       if (/Du planst eine/.test(m.system)) return soon('Lava\nMagmakammer\nWas ist das?');
       if (/Du fasst Stichpunkte/.test(m.system)) return soon('- Kurz zusammengefasst.');
-      if (/Du rahmst/.test(m.system)) return soon('Vulkane bringen Gestein nach oben.\n\nOffene Fragen\n- Wann der nächste Ausbruch kommt.');
+      if (/Du rahmst/.test(m.system)) if (localStorage.getItem('headed')) return soon('Das Wichtigste in Kürze\nVulkane bringen Gestein nach oben. Lava ist sehr heiß.\n\nOffene Fragen\n- Wann der nächste Ausbruch kommt.'); else return soon('Vulkane bringen Gestein nach oben.\n\nOffene Fragen\n- Wann der nächste Ausbruch kommt.');
       if (/Du liest einen Teil/.test(m.system)) return soon(/„Kuchen“/.test(m.text) ? 'NICHTS' : /„Lava“/.test(m.text) ? '- Lava ist bis zu 1200 Grad heiß.' : '- Am Gipfel liegt der Krater.');
       if (/Du schreibst aus Notizen/.test(m.system)) return soon('# Vulkane\n\n## Aufbau\nEin Vulkan stößt **Lava** aus, die bis zu 1200 Grad heiß ist [1].\n\n- Am Gipfel liegt der Krater [2].\n\n## Offene Fragen\nWann der nächste Ausbruch kommt, steht nicht in den Notizen.\n\n## Quellen\n1. https://evil.example.org');
       const number = (end) => m.text.split('\n').find((line) => line.endsWith(end))?.match(/^\[(\d+)\]/)?.[1];
@@ -123,20 +126,30 @@ function phone() {
   await command(page, '/DeepResearch Vulkane');
   check('/DeepResearch opens with the topic filled in', await page.locator('.nb dialog[open] input').inputValue() === 'Vulkane');
   const sheet = await page.textContent('.nb dialog[open]');
+  check('its sheet is lit violet', await page.getAttribute('body', 'data-place') === 'research');
   check('and says what will happen, without a key', /Wikipedia/.test(sheet) && /20 Artikel/.test(sheet) && !/Tavily|Schlüssel|Punkte/.test(sheet), sheet);
   await shot(page, 'start');
   await page.evaluate(() => { localStorage.setItem('searchMs', '300'); localStorage.setItem('readMs', '120'); });
   await page.click('.nb dialog[open] button[type=submit]');
   const peek = () => page.evaluate(() => { const p = document.querySelector('.nb dialog[open] .peek'); return p ? { state: p.dataset.state, text: p.textContent } : null; });
   const states = new Set();
+  const counts = []; // the number on the screen, as it changes
   let sawRead = null;
+  let question = '';
   for (let i = 0; i < 1500; i++) {
     const now = await peek();
     if (now) states.add(now.state);
+    const count = await page.evaluate(() => {
+      const live = document.querySelector('.nb dialog.rs-live[open]');
+      return live && { shown: Number(live.querySelector('.rs-num').lastElementChild.textContent), read: window.__sent.filter((m) => m.type === 'article').length, question: live.querySelector('h2').textContent };
+    });
+    if (count) { counts.push(count); question = count.question; }
     if (now?.state === 'read' && !sawRead) { sawRead = now.text; await wait(page, 100); await shot(page, 'liest'); }
     if (await page.evaluate(() => document.querySelector('.nb')?.dataset.view === 'source')) break;
     await wait(page, 100);
   }
+  check('the question stands large while it runs', question === 'Vulkane', question);
+  check('the count of sources goes up as they are read, never ahead of it', counts.every((c, i) => c.shown <= c.read && (!i || c.shown >= counts[i - 1].shown)) && counts.at(-1).shown >= 15 && new Set(counts.map((c) => c.shown)).size > 5, counts.filter((_, i) => i % 40 === 0));
   check('the preview shows searching, reading, notes and writing', ['search', 'read', 'note', 'write'].every((each) => states.has(each)), [...states]);
   check('and what is being read, of how many', /Liest/.test(sawRead) && /Lava ist flüssiges Gestein/.test(sawRead) && /Artikel 1 von 20/.test(sawRead) && /Teil 1\//.test(sawRead), sawRead);
   await wait(page, 900);
@@ -153,6 +166,17 @@ function phone() {
   const shown = await page.textContent('.nb .nb-screen');
   check('the report is shown, said to be from an AI', /hat eine KI/.test(shown) && /20 Artikel/.test(shown) && /1200 Grad heiß ist \[1\]/.test(shown) && /Offene Fragen/.test(shown) && !/\*\*|##|evil/.test(shown), shown.slice(0, 400));
   check('and lists its articles', /\[\d+\] Krater · de\.wikipedia/.test(shown) && !/javascript:/.test(shown), shown.slice(shown.indexOf('Artikel dazu'), shown.indexOf('Artikel dazu') + 400));
+  check('the question on top, the number read from the report itself', await page.textContent('.nb .rs-question') === 'Vulkane' && await page.textContent('.nb .rs-report > .rs-count') === '20Quellen gelesen');
+  check('no short conclusion where the report has none of that name', !(await page.locator('.nb .rs-short').count()));
+  check('the sections are shut until tapped', await page.locator('.nb .rs-head[aria-expanded="false"]').count() >= 2 && !(await page.locator('.nb .rs-body:not([hidden])').count()));
+  await page.locator('.nb .rs-head').first().click(); await wait(page, 600);
+  check('and open', await page.locator('.nb .rs-body').first().isVisible());
+  const touch = await page.$$eval('.nb .rs-report button', (all) => all.filter((el) => el.getClientRects().length).map((el) => Math.round(el.getBoundingClientRect().height)));
+  check('every button of the report is large enough to tap', touch.every((height) => height >= 44), touch);
+  await page.locator('.nb .rs-keep').click(); await wait(page, 900);
+  const pocket = await page.evaluate(() => JSON.parse(localStorage.getItem('pocket')));
+  check('„Behalten“ puts it into the pocket, with the warning', pocket?.length === 1 && pocket[0].from === 'research' && /^Vulkane\nVon einer KI/.test(pocket[0].text) && /Prüfe Wichtiges/.test(pocket[0].text) && await page.textContent('.nb .rs-keep') === 'In der Tasche', pocket);
+  check('a long report done is felt, once', (await sent(page, 'haptic')).filter((m) => m.kind === 'report').length === (wordCount(book0(await stored(page))) >= 500 ? 1 : 0), await sent(page, 'haptic'));
   check('markup in an article stays text', !(await page.evaluate(() => window.__hacked)));
   await shot(page, 'bericht');
   let book = (await stored(page)).books[0];
@@ -172,6 +196,17 @@ function phone() {
   await page.waitForFunction(() => document.querySelector('.nb')?.dataset.view === 'source', null, { timeout: 30000 });
   const read = (await sent(page, 'article')).length;
   check('„Jetzt Bericht schreiben“ stops reading and writes', read >= 1 && read < 20 && /hat eine KI/.test(await page.textContent('.nb .nb-screen')), read);
+  await page.context().close();
+
+  // ------------------------------------ a report with its own conclusion
+  page = await open({ before: { headed: '1' } });
+  await command(page, '/deepresearch Vulkane');
+  await page.click('.nb dialog[open] button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('.nb')?.dataset.view === 'source', null, { timeout: 60000 });
+  await wait(page, 1200);
+  check('its conclusion stands on top as „Kurz gesagt“', await page.textContent('.nb .rs-short h2') === 'Kurz gesagt' && /^Vulkane bringen Gestein nach oben\. Lava ist sehr heiß\.$/.test((await page.textContent('.nb .rs-short p')).trim()), await page.textContent('.nb .rs-card'));
+  await page.setViewportSize({ width: 360, height: 640 }); await wait(page, 500);
+  check('fits a small phone', !(await page.evaluate(() => [...document.querySelectorAll('.nb .rs-report *')].some((el) => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1))));
   await page.context().close();
 
   // ------------------------------------------------ stopping, and no result

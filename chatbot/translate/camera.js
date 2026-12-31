@@ -1,7 +1,7 @@
 // The camera of "Lesen": point it at a menu or a letter, take the picture, and
 // the translation stands where the words were. Google's translator on the phone
 // does the translating; the AI only explains, and says that it is the one speaking.
-import { after, EASE, enter, still, h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
+import { after, EASE, enter, still, h, icon, iconButton, head, sheet, sky, badge, keeping } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
 
@@ -67,6 +67,10 @@ const QUESTIONS = 'Du nennst auf Deutsch drei bis fünf kurze Fragen, die man be
 const wrap = (text) => `<text>\n${text.replace(/<\/?text>/gi, '').slice(0, 6000)}\n</text>`;
 const night = () => Boolean(document.querySelector('.tr.night'));
 const HINT = 'Text in den Rahmen halten';
+// The streak of light: how long it takes down the photo, ms, and how tall it is.
+const SWEEP = 900;
+const SWEEP_AGAIN = 550; // to the original and back
+const STREAK = 90; // px
 
 // ---------------------------------------------------- coming and going softly
 
@@ -168,10 +172,12 @@ export function createCamera(ctx, { onleave }) {
   const cancel = h('button', { type: 'button', class: 'tr-quiet', 'data-do': 'cancel', onclick: () => live() }, 'Abbrechen');
   const actions = h('div', { class: 'tr-cam-actions' }, sound, asText, cancel, newPhoto);
   const badgeSlot = h('div', { class: 'tr-badge-slot' });
+  const keep = keeping(ctx, () => (found && texts.length ? everything(texts) : ''), 'tr-primary');
+  const keepRow = h('div', { class: 'tr-cam-keep', hidden: true }, keep);
   const sheetCard = h('div', { class: 'tr-cam-sheet', hidden: true },
     h('button', { type: 'button', class: 'tr-cam-grab', 'aria-label': 'Neues Foto', tabindex: '-1', onclick: () => live() }, h('i')),
     h('div', { class: 'tr-cam-status' }, icon('lock', 15), pill),
-    progress, actions, badgeSlot);
+    progress, keepRow, actions, badgeSlot);
 
   const low = h('div', { class: 'tr-cam-low' }, controls, sheetCard);
   const main = h('div', { class: 'tr-cam-main' }, bar, stage, low, file);
@@ -202,6 +208,11 @@ export function createCamera(ctx, { onleave }) {
     else vanish(fallback);
     // What the card offers. While it leaves, it stays as it was.
     if (sheetOn) {
+      if (next === 'result') {
+        keep.refresh();
+        if (changed) enter(keepRow, { y: 10, delay: 200 });
+      }
+      keepRow.hidden = next !== 'result';
       const buttons = [[sound, next === 'result'], [asText, next === 'result'], [cancel, next === 'busy'], [newPhoto, next === 'result' || next === 'failed']];
       // On a card that is there already, what goes fades where it was.
       const standing = before === 'busy' || before === 'result' || before === 'failed';
@@ -596,6 +607,11 @@ export function createCamera(ctx, { onleave }) {
     const canvas = canvasFor(bitmap, 0, 0, bitmap.width, bitmap.height);
     bitmap.close();
     read(canvas);
+    // It tips in and comes to lie flat.
+    if (!still(el) && canvas.animate) {
+      canvas.animate([{ transform: 'perspective(900px) translateY(70px) rotateX(34deg) rotateZ(-7deg) scale(0.82)' }, { transform: 'none' }],
+        { duration: 520, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)' });
+    }
   }
 
   // ---------------------------------------------------------------- reading
@@ -700,6 +716,33 @@ export function createCamera(ctx, { onleave }) {
     return { sx: box.w / width, sy: box.h / height, fx: photo.width / width, fy: photo.height / height };
   }
 
+  // A streak of light goes down the photo. → when it passes the height `y`, ms
+  // (0 where nothing is to move).
+  function streak(time) {
+    const height = parseFloat(layer.style.height);
+    layer.querySelector('.tr-streak-box')?.remove();
+    if (still(el) || !height || !layer.animate) return () => 0;
+    const light = h('i', { class: 'tr-streak' });
+    const box = h('span', { class: 'tr-streak-box', 'aria-hidden': 'true' }, light);
+    layer.append(box);
+    light.animate([
+      { transform: `translateY(${-STREAK}px)`, opacity: 0 },
+      { opacity: 1, offset: 0.08 },
+      { opacity: 1, offset: 0.86 },
+      { transform: `translateY(${height}px)`, opacity: 0 },
+    ], { duration: time, easing: 'linear', fill: 'both' }).finished.then(() => box.remove(), () => {});
+    return (y) => (Math.max(0, y) / (height + STREAK)) * time;
+  }
+
+  // The translated line takes the place of the photo's own words, there, as the
+  // streak passes: until then the line is not to be seen.
+  function swap(line, span, delay) {
+    if (still(el) || !line.animate) return;
+    line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay, easing: 'ease-out', fill: 'backwards' });
+    span.animate([{ translate: '0px 5px' }, { translate: '0px 0px' }], { duration: 320, delay, easing: EASE, fill: 'backwards' });
+    line.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 750, delay, pseudoElement: '::after' });
+  }
+
   // A line keeps its element from the mark to the translation, so that the one
   // turns softly into the other. `moved` after the stage changed its size.
   function drawLines(moved = false) {
@@ -711,6 +754,8 @@ export function createCamera(ctx, { onleave }) {
       const pixels = photo.getContext('2d').getImageData(0, 0, photo.width, photo.height);
       colours = found.units.map(({ box: [x, y, w, height], angle }) => coloursOf(pixels, [x * fx, y * fy, w * fx, height * fy], angle || 0));
     }
+    // The first time the translation is drawn: the streak brings it.
+    const passes = done && !lines[0]?.firstElementChild ? streak(SWEEP) : null;
     found.units.forEach((unit, i) => {
       const [x, y, w, height] = unit.box;
       const pad = Math.min(height * sy * 0.16, 6);
@@ -739,7 +784,7 @@ export function createCamera(ctx, { onleave }) {
         span.removeAttribute('style');
         fit(line);
       }
-      if (arrived) enter(span, { y: 0, delay: late, time: 320 });
+      if (arrived) swap(line, span, passes?.((y + height / 2) * sy) ?? 0);
     });
   }
 
@@ -775,12 +820,24 @@ export function createCamera(ctx, { onleave }) {
     if (need < 0.6) Object.assign(span.style, { scale: 'none', maxWidth: `${width}px`, overflow: 'hidden', textOverflow: 'ellipsis' });
   }
 
+  let settled = 0; // the timer that lets the lines change at once again
   function setOriginal(value) {
     if (view !== 'result') return;
     original = value;
     quiet();
     header();
+    // To the original and back the streak goes over the photo once more.
+    const passes = streak(SWEEP_AGAIN);
+    const parts = (line) => [line, line.firstElementChild].filter(Boolean);
+    const scale = parseFloat(layer.style.height) / found.height;
+    lines.forEach((line, i) => {
+      const [, y, , height] = found.units[i].box;
+      const delay = `${passes((y + height / 2) * scale)}ms`;
+      for (const part of parts(line)) part.style.transitionDelay = delay;
+    });
     drawLines();
+    clearTimeout(settled);
+    settled = setTimeout(() => lines.flatMap(parts).forEach((part) => { part.style.transitionDelay = ''; }), SWEEP_AGAIN + 400);
   }
 
   // ----------------------------------------------------------------- aloud
@@ -907,6 +964,7 @@ export function createCamera(ctx, { onleave }) {
       ...(used[i] ?? []).filter((use) => !use.kept).map((use) => h('p', { class: 'tr-allergy-note' }, `Dein Fachwort „${use.target}“ kam hier nicht an.`)),
       h('div', { class: 'tr-chips tr-asks' },
         h('button', { type: 'button', 'data-do': 'say', onclick: () => aloud(unit.text, from) }, icon('sound', 18), 'Vorlesen'),
+        keeping(ctx, () => `${translated}${unit.price ? `  ${unit.price}` : ''}\n${unit.text}`, 'tr-kept-line'),
         ctx.ask && h('button', {
           type: 'button', 'data-do': 'what',
           onclick: () => ask(answer, menu ? 'Von der KI, nicht von der Karte' : 'Von der KI, kann falsch sein', menu ? DISH : WORD,

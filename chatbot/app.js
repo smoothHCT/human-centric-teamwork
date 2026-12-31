@@ -144,11 +144,12 @@ function setMood(mood) {
 }
 
 // Where one is: each place has its colour (theme.css and light.js).
-const PLACES = { talk: 'Reden', learn: 'Lernen', translate: 'Übersetzen', research: 'Recherche' };
+const PLACES = { talk: 'Reden', learn: 'Lernen', translate: 'Übersetzen', research: 'Recherche', notebook: 'Notizbücher' };
 function place() {
   if (document.body.classList.contains('translating') && !onFragen()) return 'translate';
   if (lesson.active()) return 'learn';
-  if (researching || notebooks.active()) return 'research';
+  if (researching || notebooks.violet()) return 'research';
+  if (notebooks.active()) return 'notebook';
   return 'talk';
 }
 
@@ -220,7 +221,8 @@ function tellAboutSpeech() {
 
 // Where the finger was last: the ring of light goes out from there.
 let touched = null;
-document.addEventListener('pointerdown', ({ clientX, clientY }) => { touched = { x: clientX, y: clientY, at: performance.now() }; }, true);
+// (A screen that stops a scroll sends one without a place: that is no finger.)
+document.addEventListener('pointerdown', ({ clientX, clientY }) => { if (clientX !== undefined) touched = { x: clientX, y: clientY, at: performance.now() }; }, true);
 function ring() {
   if (touched && performance.now() - touched.at < 1500) return light.ring(touched.x, touched.y);
   // Without a tap (hands-free, or back from a sheet) it starts at the microphone.
@@ -1746,6 +1748,12 @@ const notebooks = createNotebooks({
     updateControls();
   },
   open: (url) => backend.open(url),
+  placed: () => queueMicrotask(updateControls),
+  // A source has been read: a spark where it lands.
+  flash: (x, y) => light.burst(x, y, 70),
+  haptic: (kind) => backend.haptic(kind),
+  keep: (text, source) => pocket.keep(text, { from: 'research', source }),
+  kept: (text) => pocket.has(text),
   ask(system, text, signal) {
     controller?.abort(); // one answer at a time
     hush();
@@ -1786,12 +1794,14 @@ function sheetItems() {
   return {
     photo: may().photo && ready,
     tiles: [
-      { id: 'learn', tone: 'learn', title: 'Lernen', hint: lesson.active() ? 'Läuft gerade · antippen beendet' : group === 'kid' ? 'Dein Lernpfad' : 'Englisch, Physik, Mathe' },
+      { id: 'learn', tone: 'learn', title: 'Lernen', hint: lesson.active() ? 'Läuft gerade · zurück dorthin' : group === 'kid' ? 'Dein Lernpfad' : 'Englisch, Physik, Mathe' },
       group !== 'kid' && { id: 'translate', tone: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte' },
       may().online && { id: 'research', tone: 'research', title: 'Recherche', hint: 'Gründlich, mit Quellen' },
       group !== 'kid' && { id: 'notebook', tone: 'notebook', title: 'Notizbücher', hint: 'Deine Quellen befragen' },
     ].filter(Boolean),
     rows: [
+      // Ending has a control of its own; the field „Lernen“ leads back.
+      lesson.active() && { id: 'quit', title: 'Lernen beenden', hint: chat ? 'Zurück zum Chat' : 'Zum Anfang', icon: 'quit' },
       chat && { id: 'fresh', title: 'Neuer Chat', icon: 'fresh' },
       chat && { id: 'chats', title: 'Frühere Gespräche', icon: 'chats' },
       chat && { id: 'persona', title: 'Persönlichkeit', hint: persona.name, icon: 'persona' },
@@ -1810,13 +1820,16 @@ function choosePlace(id) {
   if (id === 'age') return askForAge({ confirm: true });
   if (id === 'pocket') return pocket.open();
   if (id === 'fresh') return newChat();
+  // A running lesson is still there behind the sheet: nothing is stopped.
+  if (id === 'learn' && lesson.active()) return updateControls();
   conversing = false;
   controller?.abort(); // one thing at a time
   hush();
   if (listening) stopListening();
   runCommand({
     friend: memory.friend().on ? '/freund aus' : '/freund',
-    learn: lesson.active() ? '/lernen aus' : '/lernen',
+    learn: '/lernen',
+    quit: '/lernen aus',
     translate: '/übersetzen',
     research: '/deepresearch',
     notebook: '/notizbuch',

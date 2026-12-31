@@ -6,7 +6,7 @@
 
 import { LEVELS, TURNS, SCENES, addCards, correct, dueCards, englishReplies, nextScene, review, scenePrompt, summary, usedPhrases, spokenEnglish } from './learn.js';
 import { ENOUGH_ENGLISH, ageGroup, cardsFor, doneSentence, levelsFor, mark } from './course.js';
-import { button, createCourse, make } from './course-ui.js';
+import { bubbles, button, createCourse, make, phraseCard, waitingCards } from './course-ui.js';
 import { createStations } from './station-ui.js';
 import { PHYSICS } from './physics.js';
 import { MATHS } from './math.js';
@@ -239,6 +239,12 @@ export function createLesson(app) {
       bubble.after(make('div', { className: 'correction' },
         make('b', { textContent: mistake.right }), make('span', { textContent: mistake.why })));
     }
+    // A sentence of the scene that was in it: its words fill up.
+    const inIt = usedPhrases(scene, [text]);
+    if (inIt.length) {
+      (mistake ? bubble.nextElementSibling : bubble).after(make('div', { className: 'said', ariaHidden: 'true' },
+        ...inIt.map(({ en }) => bubbles(en, text).element)));
+    }
 
     const turn = app.begin();
     const reply = line('assistant pending', '');
@@ -327,16 +333,27 @@ export function createLesson(app) {
     const result = replies >= ENOUGH_ENGLISH
       ? course.reward({ kind: 'scene', scene: scene.id }, doneSentence('scene', scene, { used }))
       : null;
-    card(
+    const look = card(
       make('h3', { textContent: result ? 'Geschafft' : 'Rückblick' }),
       make('p', { textContent: good }),
       ...(tip ? [make('p', {}, 'Zum Ausprobieren: ', make('b', { textContent: tip.right }), ` – ${tip.why}`)] : []),
-      ...(cards.length ? [make('p', { className: 'small', textContent: `Morgen zum Wiederholen: ${cards.map((each) => each.en).join(' · ')}` })] : []),
+      ...waitingCards(cards, group()),
       make('p', { textContent: 'Sag heute einen Satz laut, ohne nachzuschauen.' }),
       ...(result ? course.praise(result) : []),
     );
     course.ending(result?.rest);
+    readFromTop(look);
     return result?.sentence ?? null;
+  }
+
+  // A look back that is taller than the screen is read from its top. (Once the
+  // height of the buttons below is known.)
+  function readFromTop(element) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!element.isConnected || element.offsetHeight <= messages.clientHeight - 24) return;
+      messages.dispatchEvent(new Event('pointerdown')); // ends a scroll on its way
+      messages.scrollTop += element.getBoundingClientRect().top - messages.getBoundingClientRect().top - 12;
+    }));
   }
 
   function end() {
@@ -368,10 +385,16 @@ export function createLesson(app) {
       make('p', { textContent: 'Wie sagst du das auf Englisch?' }),
       make('h3', { textContent: current.de }),
     );
+    shown.classList.add('ask');
     reveal = (attempt = '') => {
       reveal = () => {};
-      shown.append(make('p', {}, ...(attempt ? [make('span', { textContent: `Du: ${attempt} → ` })] : []),
-        make('b', { textContent: current.en })));
+      const { element, missing } = bubbles(current.en, attempt);
+      const all = attempt && !missing.length;
+      shown.append(
+        make('p', { className: 'answered' }, ...(attempt ? [make('span', { textContent: `Du: ${attempt} → ` })] : []), element),
+        ...(all ? [make('p', { className: 'heard-all', role: 'status', textContent: 'Alle Wörter verstanden.' }), phraseCard(current, group() !== 'kid')] : []),
+        ...(attempt && !all ? [make('p', { className: 'small', textContent: `Noch nicht dabei: ${missing.join(', ')}` })] : []),
+      );
       course.steps(course.step('Wusste ich', () => rate(true), true), course.step('Noch nicht', () => rate(false)), course.done());
       app.glide();
       say(current.en, 0.85);

@@ -20,6 +20,7 @@ const ICONS = {
   pocket: ['M5 6h14v7a7 6 0 0 1-14 0z', 'M5 10h14'],
   age: ['M5 6.500h14a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18V8A1.500 1.500 0 0 1 5 6.500z', 'M8 4v5M16 4v5M3.500 11h17'],
   close: ['M7 7l10 10M17 7 7 17'],
+  quit: ['M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4', 'M10 8l-4 4 4 4M6 12h9'],
 };
 
 // The soft shape in each field keeps turning into another one.

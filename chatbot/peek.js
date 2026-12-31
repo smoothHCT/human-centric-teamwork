@@ -81,6 +81,9 @@ export function createPeek() {
       count.textContent = place;
       body(words);
       requestAnimationFrame(drift);
+      // The article being read stays in sight among the others.
+      const now = chips.querySelector('.now');
+      if (now) chips.scrollTo({ left: now.offsetLeft - chips.offsetLeft - 8, top: now.offsetTop - chips.offsetTop - 8 });
     },
     note(name, words) {
       const item = chip(name);
