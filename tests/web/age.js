@@ -145,6 +145,8 @@ const used = () => {
     const t = await open();
     const { page, wait } = t;
     await page.click('#age [data-age=teen]'); await wait(1500);
+    // (It fades out in real time, which the faked clock does not move.)
+    await page.locator('#age').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
     let asked = 0;
     const count = async () => { if (await t.seen('#age')) asked++; };
     await t.command('/lernen'); await count();
