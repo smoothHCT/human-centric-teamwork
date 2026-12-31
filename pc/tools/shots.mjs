@@ -39,7 +39,18 @@ function browser({ url, heading, body, width = 1920, left = 0 }) {
 }
 const page = (inner) => `<body style="margin:0;background:#151c2b;width:1920px;height:1080px;overflow:hidden">${inner}${taskbar}</body>`;
 
+const user = (who) => `${span('#8ae234', who)}:${span('#729fcf', '~')}$ `;
+// A plain user's prompt ends in "$", which reading tends to mistake.
+const dollar = (name, who, font, size) => {
+  const steps = [['whoami', [who.split('@')[0]]], ['pwd', ['/home/x']], ['ls -la', ['drwxr-xr-x  2 x x 4096 Dokumente', '-rw-r--r--  1 x x   38 notiz.txt']],
+    ['cat notiz.txt', ['Viel Erfolg beim Lernen!']], ['grep "Erfolg" notiz.txt', ['Viel Erfolg beim Lernen!']], ['cd Dokumente'], ['ls'], ['cd ..'], ['cat notiz.txt']];
+  return { name, html: terminal({ prompt: user(who), font, size, steps, title: `${who}: ~` }), commands: steps.map(([cmd]) => cmd) };
+};
+
 export const SCENES = [
+  dollar('dollar-dejavu-14', 'user@uebung', 'DejaVu Sans Mono', 14),
+  dollar('dollar-jetbrains-16', 'tryhackme@linux1', 'JetBrains Mono', 16),
+  dollar('dollar-liberation-15', 'karen@wade7363', 'Liberation Mono', 15),
   {
     name: 'kali-dejavu-15',
     html: terminal({

@@ -69,6 +69,8 @@ for (const [read, meant] of [
   ['nc -1vnp 4444', 'nc -lvnp 4444'],
   ['$ netstat -tu1pn', '$ netstat -tulpn'],
   ['user@host:~S find / -narne flag.txt', 'user@host:~$ find / -name flag.txt'],
+  ['karen@wade7363:~$% cat notiz.txt', 'karen@wade7363:~$ cat notiz.txt'],
+  ['karen@wade7363:~% cd ..', 'karen@wade7363:~$ cd ..'],
   ['L$ g0buster d1r -u http: //10.10.1.1 -w / usr/share/wordlists /dirb/common.txt', '└─$ gobuster dir -u http://10.10.1.1 -w /usr/share/wordlists/dirb/common.txt'],
   ['$ Is', '$ ls'],
   ['ssh -P 22 bob@1.2.3.4', 'ssh -p 22 bob@1.2.3.4'],

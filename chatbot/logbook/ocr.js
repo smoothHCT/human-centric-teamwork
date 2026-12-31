@@ -76,9 +76,9 @@ function repairOption(name, word) {
   return out === option ? null : out + value;
 }
 
-// Prompts whose "$" was read as S or 5, and Kali's "└─$" as "L$".
+// Prompts whose "$" was read as S, 5, % or "$%", and Kali's "└─$" as "L$".
 const mendPrompt = (line) => line
-  .replace(/^([\w.-]+@[\w.-]+:\s?~[^\s$#]{0,100}?)\s?[S5](?=\s)/, '$1$')
+  .replace(/^([\w.-]+@[\w.-]+:\s?~[^\s$#%]{0,100}?)\s?(?:\$?%|\$?[S5]|\$\$)(?=\s)/, '$1$')
   .replace(/^\s*[L|]\s?[-—–_]{0,3}\s?\$(?=\s)/, '└─$');
 
 const ROOTS = 'usr|etc|var|home|opt|tmp|root|bin|dev|proc';
