@@ -83,7 +83,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   // ------------------------------------------------------------- „Was jetzt?“
   const names = () => page.locator('.now-root :is(.now-tile-name, .now-name)').allTextContents();
   await page.click('#title'); await page.waitForTimeout(800);
-  check('the sheet holds everything', (await names()).join() === 'Foto hinzufügen,Lernen,Übersetzen,Recherche,Notizbücher,Neuer Chat,Frühere Gespräche,Persönlichkeit,Freund-Modus,Über dich,Einstellungen,Tasche,Altersgruppe', await names());
+  check('the sheet holds everything', (await names()).join() === 'Foto hinzufügen,Lernen,Übersetzen,Recherche,Notizbücher,Logbuch,Neuer Chat,Frühere Gespräche,Persönlichkeit,Freund-Modus,Über dich,Einstellungen,Tasche,Altersgruppe', await names());
   await page.screenshot({ path: `${out}/shell-sheet.png` });
   check('the Android back key closes it', await page.evaluate(() => window.appBack()) === true);
   await page.waitForTimeout(700);

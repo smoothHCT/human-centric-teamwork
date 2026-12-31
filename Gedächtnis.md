@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **23.3** (versionCode 69). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **24.0** (versionCode 70). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -113,6 +113,17 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 - Wikipedia auch für 13–17? (Prüfer: sinnvoll, erst nach rechtlicher Klärung.)
 - Endgültiger App-Name.
 
+## Logbuch (seit 24.0)
+
+- `/Logbuch` oder die Kachel in „Was jetzt?“ (nicht für Kinder): TryHackMe-Räume dokumentieren,
+  mit den Reitern Tage, Befehle, Wissen. Der Besitzer ist Anfänger und übt am PC; die App läuft
+  am Handy, darum ist das Foto vom Bildschirm der Hauptweg (Tippen und Einfügen gehen auch).
+- Befehle erkennt und erklärt `chatbot/logbook/` ohne das Modell, aus einem von Hand
+  geschriebenen Wörterbuch (`dictionary.js`). Nur was dort nicht steht, erklärt das Modell, und
+  es ist als „von der KI, bitte prüfen“ markiert. Neue Einträge dort nur geprüft.
+- Die App greift nicht auf TryHackMe zu; alles bleibt auf dem Gerät, Export als Text.
+- Ungeprüft: Texterkennung an echten Bildschirmfotos, Antworten des echten Modells.
+
 ## Redesign
 
 - Seit 23.0 gilt **Idee 3 „Lebendiges Licht“** (`docs/design/idee-3-lebendiges-licht/`), vom
@@ -131,6 +142,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   gescrollt, gewischt oder geschoben wird, steht das Licht (`busy` in `light.js`); sein Rauschen
   kommt aus einem vorberechneten Bild (`clouds`); die App bittet um die höchste Bildrate
   (`fastestScreen`). Auch das ist noch auf keinem Handy geprüft.
+- Seit 23.3: Licht steht beim Berühren und Scrollen, keine Masken oder Unschärfe, das Netz der
+  Notizbücher ist ein `canvas`, Blätter lassen sich wegwischen (`swipe.js`).
 - Nicht gewählt: Idee 1 „Stimmschrift“, Idee 2 „Faltung“ (liegen in `docs/design/`).
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
   durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.

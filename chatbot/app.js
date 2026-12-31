@@ -6,6 +6,7 @@ import { createPeek } from './peek.js';
 import { createScan } from './scan.js';
 import { createNow } from './now.js';
 import { createPocket } from './pocket.js';
+import { createLogbook } from './logbook/ui.js';
 import { createLight } from './light.js';
 import { drawTogether, wordsInField, wordsOf } from './gathering.js';
 import { createMeter, createWave } from './wave.js';
@@ -173,12 +174,13 @@ function setMood(mood) {
 }
 
 // Where one is: each place has its colour (theme.css and light.js).
-const PLACES = { talk: 'Reden', learn: 'Lernen', translate: 'Übersetzen', research: 'Recherche', notebook: 'Notizbücher' };
+const PLACES = { talk: 'Reden', learn: 'Lernen', translate: 'Übersetzen', research: 'Recherche', notebook: 'Notizbücher', logbook: 'Logbuch' };
 function place() {
   if (document.body.classList.contains('translating') && !onFragen()) return 'translate';
   if (lesson.active()) return 'learn';
   if (researching || notebooks.violet()) return 'research';
   if (notebooks.active()) return 'notebook';
+  if (logbook.active()) return 'logbook';
   return 'talk';
 }
 
@@ -1536,6 +1538,7 @@ async function askForAge({ confirm = false } = {}) {
   age.set(group);
   translator.close(); // it may not be offered any more
   notebooks.close();
+  logbook.close();
   // What the app held back until now was no choice of the person's: getting it
   // back must not count as having just chosen an online service.
   if (first) keysKnown = false;
@@ -1615,7 +1618,7 @@ function celebrate(sentence) {
 function askBack() {
   const friend = memory.friend();
   if (!may().friend || !friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
-    || document.querySelector('dialog[open]') || notebooks.active() || scan.active() || now.active()) return;
+    || document.querySelector('dialog[open]') || notebooks.active() || logbook.active() || scan.active() || now.active()) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
   // Not a cheerful question right after someone was in danger.
@@ -1652,7 +1655,7 @@ async function choosePhoto(file) {
   if (!may().photo) return;
   setPhoto({ url, base64: url.slice(url.indexOf(',') + 1) });
   // What is written on it is read at once, on the phone.
-  if (!sharp || lesson.active() || translator.active() || notebooks.active()) return;
+  if (!sharp || lesson.active() || translator.active() || notebooks.active() || logbook.active()) return;
   document.querySelector('dialog[open]')?.close();
   input.blur();
   stopListening();
@@ -1728,6 +1731,7 @@ const translator = createTranslator({
   // Whatever the chat was doing stops: her answer, her voice, the microphone.
   onOpen() {
     notebooks.close();
+    logbook.close();
     stopListening();
     controller?.abort();
     hush();
@@ -1853,6 +1857,7 @@ const notebooks = createNotebooks({
   notice: (text) => showNotice(text),
   onOpen() {
     translator.close();
+    logbook.close();
     stopListening();
     controller?.abort();
     hush();
@@ -1865,13 +1870,44 @@ const notebooks = createNotebooks({
     queueMicrotask(updateControls);
   },
 });
+// The Logbuch lies over the chat in the same way.
+const logbook = createLogbook({
+  bridge: translator.bridge,
+  ready: () => ready,
+  group: () => age.group(),
+  online: () => Boolean(online()),
+  ask(system, text, signal) {
+    controller?.abort(); // one answer at a time
+    hush();
+    const rules = may().minor ? `${system}${YOUTH_RULES}` : system;
+    return backend.stream([{ role: 'system', content: rules }, { role: 'user', content: text }], signal);
+  },
+  copy: (text) => backend.copy(text),
+  share: backend.share && ((text) => backend.share(text)),
+  notice: (text) => showNotice(text),
+  placed: () => queueMicrotask(updateControls),
+  onOpen() {
+    translator.close();
+    notebooks.close();
+    stopListening();
+    controller?.abort();
+    hush();
+    input.blur();
+    document.querySelector('main').inert = true;
+    queueMicrotask(updateControls); // (it is open only after this)
+  },
+  onClose() {
+    document.querySelector('main').inert = false;
+    queueMicrotask(updateControls);
+  },
+});
 // Android's back button asks here first (see MainActivity).
 window.appBack = () => {
   if (scan.back() || now.back()) return true; // they lie on top
   const sheet = [...document.querySelectorAll('dialog[open]')].pop();
   if (sheet?.holdBack) return sheet.holdBack() || true; // a long research asks first
   if (sheet) return false; // sheets close first
-  return translator.back() || notebooks.back() || lesson.back();
+  return translator.back() || notebooks.back() || logbook.back() || lesson.back();
 };
 
 // ------------------------------------------------------------- „Was jetzt?“
@@ -1888,6 +1924,7 @@ function sheetItems() {
       group !== 'kid' && { id: 'translate', tone: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte' },
       may().online && { id: 'research', tone: 'research', title: 'Recherche', hint: 'Gründlich, mit Quellen' },
       group !== 'kid' && { id: 'notebook', tone: 'notebook', title: 'Notizbücher', hint: 'Deine Quellen befragen' },
+      group !== 'kid' && { id: 'logbook', tone: 'logbook', title: 'Logbuch', hint: 'Räume, Befehle, Gelerntes' },
     ].filter(Boolean),
     rows: [
       // Ending has a control of its own; the field „Lernen“ leads back.
@@ -1923,6 +1960,7 @@ function choosePlace(id) {
     translate: '/übersetzen',
     research: '/deepresearch',
     notebook: '/notizbuch',
+    logbook: '/logbuch',
   }[id]);
   updateControls();
 }
@@ -1974,13 +2012,18 @@ function runCommand(text) {
     else notebooks.close();
     return true;
   }
+  if (['logbuch', 'logbook'].includes(name.toLowerCase())) {
+    if (on) logbook.open();
+    else logbook.close();
+    return true;
+  }
   if (name.toLowerCase() === 'lernen') {
     if (on) startLesson();
     else lesson.leave();
     return true;
   }
   if (name.toLowerCase() !== 'freund') {
-    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}${age.group() === 'kid' ? '/lernen' : '/lernen, /übersetzen und /notizbuch'}.`);
+    showNotice(`„/${name}“ kenne ich nicht. Es gibt ${may().friend ? '/freund, ' : ''}${age.group() === 'kid' ? '/lernen' : '/lernen, /übersetzen, /notizbuch und /logbuch'}.`);
     return true;
   }
   if (!may().friend) {
@@ -2200,6 +2243,7 @@ new MutationObserver(updateControls).observe($('lesson-bar'), { attributes: true
 async function takeShared({ text, image }) {
   if (!may().share) return showNotice('Teilen in die App geht hier nicht.');
   notebooks.close();
+  logbook.close();
   document.querySelector('dialog[open]')?.close();
   lesson.leave(); // else it would wait out of sight
   if (text) {

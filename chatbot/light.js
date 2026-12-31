@@ -21,6 +21,7 @@ const PLACES = {
   translate: ['#0b8f86', '#3ff0c0', '#2560ff'],
   research: ['#4b22e8', '#c052ff', '#1f7bff'],
   notebook: ['#d6246e', '#ff6ab0', '#8a2be2'],
+  logbook: ['#2f8f2f', '#b8f264', '#0e7c6b'],
 };
 // The time between two pictures, ms.
 const FRAME = 1000 / 30; // something quick: her voice, listening, a ring, a flash

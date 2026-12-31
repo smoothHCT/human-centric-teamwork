@@ -1,0 +1,109 @@
+/* The Logbuch, in Lebendiges Licht: green light like a terminal's behind, matte
+   cards in front. Ground, head, title, tabs, cards and sheets come from
+   translate/base.css; colours, type and curves from theme.css. Nothing here
+   loops, blurs or shadows a long list: it has to scroll on a weak phone. */
+body[data-place="logbook"] { --place-1: #2f8f2f; --place-2: #b8f264; --place-3: #0e7c6b; }
+body.lb-shown main { opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0s 0.12s; }
+
+.lb.tr.night { --tint: #b8f28a; --tint-fill: #b8f28a; --lb-go: linear-gradient(100deg, #2c7a30, #0f766e); --lb-mono: ui-monospace, "Roboto Mono", "DejaVu Sans Mono", monospace; }
+.lb.tr h1, .lb.tr h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.025em; }
+.lb h2, .lb p, .lb ul { margin: 0; }
+.lb .tr-head { flex: none; }
+.lb .tr-title { flex: none; padding: 4px 24px 14px; }
+.lb .tr-title h1 { font-size: 32px; line-height: 1.12; text-shadow: 0 2px 18px rgb(8 8 11 / 0.55); }
+.lb .tr-title p { margin-top: 4px; font-size: 15px; opacity: 1; color: var(--secondary); }
+.lb .tr-scroll { padding: 4px 16px 16px; gap: 10px; }
+.lb.tr .tr-card { border-radius: var(--radius-card); background: linear-gradient(180deg, #1d1d25, #15151b); box-shadow: inset 0 0 0 1px var(--separator); }
+.lb code { font-family: var(--lb-mono); font-size: 0.93em; overflow-wrap: anywhere; }
+
+/* One thing to do at the foot of a screen. */
+.lb-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 6px 16px calc(env(safe-area-inset-bottom) + 12px); }
+.lb-foot.lb-pair { flex-direction: row; }
+.lb-foot.lb-pair > button { flex: 1; min-width: 0; padding-inline: 10px; }
+.lb[data-view="days"] .lb-foot { padding-bottom: 8px; }
+.lb.tr .tr-primary { min-height: 52px; background: var(--lb-go); color: #fff; }
+.lb.tr .tr-primary:disabled, .lb.tr .tr-quiet:disabled { opacity: 0.5; }
+.lb.tr .tr-quiet { min-height: 52px; background: var(--fill); box-shadow: none; }
+.lb.tr .tr-primary.lb-destroy { background: var(--danger); color: #1b0605; }
+.lb.tr .lb-link { align-self: center; min-height: 44px; padding: 0 12px; color: var(--tint); font-weight: 600; font-size: 15px; }
+.lb.tr .lb-drop { color: var(--secondary); }
+.lb-hint { color: var(--secondary); font-size: 14px; line-height: 1.45; }
+.lb-empty, .lb-note { gap: 10px; padding: 18px 20px; line-height: 1.5; }
+.lb-note { padding-block: 14px; font-size: 15px; }
+.lb-ai { display: inline-block; align-self: flex-start; padding: 1px 8px; border-radius: 999px; background: rgb(255 196 92 / 0.14); color: #ffd08a; font-size: 11px; font-weight: 600; line-height: 1.6; letter-spacing: 0; white-space: nowrap; }
+.lb li .lb-ai, .lb-flags .lb-ai, .lb-flag .lb-ai { margin-left: 6px; }
+
+/* The tabs' bright pill. */
+.lb.tr .tr-tabs > i { background: var(--lb-go); box-shadow: none; }
+.lb .tr-tabs[data-on="commands"] > i { translate: 100% 0; }
+.lb .tr-tabs[data-on="knowledge"] > i { translate: 200% 0; }
+.lb .tr-tabs button .tr-icon { width: 24px; height: 24px; }
+
+/* A room of a day. */
+.lb.tr .lb-room { align-items: flex-start; gap: 6px; width: 100%; padding: 14px 18px 16px; text-align: left; }
+.lb-room b { font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.lb-point { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--secondary); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.lb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.lb-chips > * { padding: 3px 9px; border-radius: 8px; background: var(--fill); font-size: 13px; }
+.lb-chips code { color: var(--tint); }
+
+/* Commands. */
+.lb-searchbar { flex: none; padding: 0 16px 8px; }
+.lb.tr .tr-field { border-radius: var(--radius-field); background: var(--card); box-shadow: inset 0 0 0 1px var(--separator); }
+.lb.tr .tr-field:focus-visible { outline: 2px solid var(--tint); outline-offset: 0; }
+.lb.tr .lb-command { align-items: center; }
+.lb-command > span { gap: 3px; align-items: flex-start; }
+.lb-command code { color: var(--tint); font-weight: 700; font-size: 16px; }
+.lb-command small { line-height: 1.4; }
+.lb-command > .tr-icon { color: var(--secondary); }
+.lb-what { font-size: 16px; line-height: 1.45; }
+.lb.tr .lb-sheet h2 { font-size: 24px; overflow-wrap: anywhere; }
+.lb.tr .lb-command-sheet h2 { font-family: var(--lb-mono); color: var(--tint); letter-spacing: 0; }
+.lb-flags { padding: 4px 16px; }
+.lb-flags > div { display: grid; grid-template-columns: minmax(56px, max-content) 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--separator); font-size: 14px; line-height: 1.45; }
+.lb-flags > div:last-child { border-bottom: 0; }
+.lb-flags code { color: var(--tint); font-weight: 700; max-width: 40vw; }
+.lb.tr .lb-example { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 10px 14px; border-radius: 14px; background: #0b0b10; box-shadow: inset 0 0 0 1px var(--separator); text-align: left; font-size: 13px; }
+.lb-example .tr-icon { color: var(--secondary); }
+.lb.tr .tr-chips button { min-height: 44px; }
+
+/* Cards on how things work. */
+.lb.tr .lb-concept { align-items: flex-start; gap: 6px; width: 100%; padding: 14px 18px 16px; text-align: left; line-height: 1.45; }
+.lb-concept b { font-size: 17px; }
+.lb-concept span { font-size: 15px; overflow-wrap: anywhere; }
+.lb-concept small { color: var(--secondary); font-size: 13px; }
+
+/* One entry. */
+.lb-learned { padding: 14px 18px; }
+.lb-learned ul { display: flex; flex-direction: column; gap: 10px; padding-left: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.lb-raw { padding: 0 16px; }
+.lb-raw summary { min-height: 48px; display: flex; align-items: center; color: var(--secondary); font-weight: 600; font-size: 14px; cursor: pointer; }
+.lb-raw pre { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--lb-mono); }
+.lb-raw textarea { margin-bottom: 14px; }
+
+/* New entry and preview. */
+.lb-roomname { flex: none; font-weight: 600; }
+.lb .lb-notes { min-height: 190px; resize: vertical; font: 14px/1.5 var(--lb-mono); }
+.lb .lb-learned-field { min-height: 130px; resize: vertical; line-height: 1.45; font-size: 15px; }
+.lb .lb-explain, .lb .lb-card { resize: vertical; font-size: 14px; line-height: 1.4; padding: 10px 12px; }
+.lb .lb-card { min-height: 80px; }
+.lb .lb-title { padding: 10px 12px; font-weight: 600; min-width: 0; flex: 1; }
+.lb-fixed { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--secondary); }
+.lb-fix { padding: 2px 8px; border-radius: 8px; background: var(--fill); color: var(--label); overflow-wrap: anywhere; }
+.lb-doubts { display: flex; flex-direction: column; flex: none; gap: 8px; padding: 14px 18px; border-radius: var(--radius-card); background: rgb(255 196 92 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 196 92 / 0.35); font-size: 14px; line-height: 1.4; }
+.lb-doubts > b { color: #ffd08a; }
+.lb-doubts p { display: flex; flex-direction: column; gap: 3px; }
+.lb-commands, .lb-concepts { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.lb-items { padding: 0 14px; }
+.lb-item { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
+.lb-items > .lb-item { padding: 10px 0 12px; border-bottom: 1px solid var(--separator); }
+.lb-items > .lb-item:last-child { border-bottom: 0; }
+.lb-concepts .lb-item { padding: 10px 12px 12px; }
+.lb-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lb-item-head > code { color: var(--tint); font-weight: 700; font-size: 16px; min-width: 0; }
+.lb.tr .lb-remove { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -8px; padding: 0; border-radius: 50%; color: var(--secondary); }
+.lb-flag code { color: var(--tint); }
+.lb .lb-line { display: block; padding: 6px 10px; border-radius: 10px; background: #0b0b10; font-size: 12px; white-space: pre-wrap; }
+.lb-help { white-space: pre-wrap; line-height: 1.5; }
+/* A word about what happened stands above the button, not on it. */
+.lb.tr[data-view="days"] > .tr-notice { bottom: calc(env(safe-area-inset-bottom) + 168px); }
