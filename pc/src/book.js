@@ -106,13 +106,20 @@ export function roomName(book, name) {
   return rooms(book).find((each) => roomKey(each) === key) ?? name;
 }
 
+// A TryHackMe task read without a command and with the address out of sight is
+// the room's content all the same: its summary is written from it. One sure
+// phrase, or two weaker signs, so that other windows stay out.
+const TASK_SURE = /answer the questions? below|no answer needed/i;
+const TASK_SIGNS = [/\btask ?\d{1,2}\b/i, /room progress/i, /try ?hack ?me/i, /correct answer/i];
+export const isTaskPage = (words) => TASK_SURE.test(words) || TASK_SIGNS.filter((sign) => sign.test(words)).length >= 2;
+
 /**
  * Files one screenshot. `found` is what read() made of it. → {shot, moved}:
  * `moved` is the room chosen before, if this one changed it.
  */
 export function file(book, { found, hash, name, date }) {
   const address = found.room ? roomName(book, found.room) : '';
-  const usable = Boolean(address) || found.commands.length > 0;
+  const usable = Boolean(address) || found.commands.length > 0 || isTaskPage(found.text);
   const shot = cleanShot({
     hash,
     file: name,
