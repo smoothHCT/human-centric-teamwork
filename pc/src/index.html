@@ -11,9 +11,9 @@
 <header class="top">
   <div class="inner">
     <div class="line">
-      <h1>Logbuch</h1>
+      <h1><span class="lb-grad">Logbuch</span></h1>
       <label class="room-field">Raum
-        <input id="room" list="rooms" maxlength="60" autocomplete="off" placeholder="Welchen Raum machst du?">
+        <span id="room-halo"><input id="room" list="rooms" maxlength="60" autocomplete="off" placeholder="Welchen Raum machst du?"></span>
       </label>
       <datalist id="rooms"></datalist>
       <button type="button" id="phone">Handy verbinden</button>
@@ -22,11 +22,18 @@
     <p id="status" role="status"></p>
     <div class="line">
       <nav aria-label="Ansichten">
-        <button type="button" data-tab="days"></button>
+        <i class="pill" aria-hidden="true"><b></b></i>
+        <button type="button" data-tab="rooms"></button>
         <button type="button" data-tab="commands"></button>
         <button type="button" data-tab="knowledge"></button>
       </nav>
       <input id="search" type="search" placeholder="Suchen: nmap, Ports, Raum …" aria-label="Suchen" autocomplete="off">
+      <!-- While a screenshot is read: the drops of light merge above these words. -->
+      <div id="stage" role="status" hidden>
+        <i class="orb" aria-hidden="true"></i>
+        <p class="lb-grad">Lese deinen Screenshot …</p>
+        <p id="stage-count" class="hint"></p>
+      </div>
     </div>
   </div>
 </header>

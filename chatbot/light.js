@@ -301,7 +301,7 @@ function createDust(canvas) {
  * anchor(): where the drops belong while an answer is waited for, or null.
  * calm(): whether less motion is asked for.
  */
-export function createLight(canvas, { dust = null, level = () => 0, pill = () => null, anchor = () => null, calm = () => false } = {}) {
+export function createLight(canvas, { dust = null, level = () => 0, pill = () => null, anchor = () => null, calm = () => false, finest = 0.5, pixels = MAX_PIXELS } = {}) {
   const root = document.documentElement;
   let gl = null;
   const dots = dust && createDust(dust);
@@ -328,6 +328,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   let touching = 0; // when a finger that is down was last heard of; 0: none
   let lifted = -1e9;
   let scrolled = -1e9;
+  let held = 0; // until when it was asked to hold still
 
   function compile() {
     const make = (type, source) => {
@@ -372,14 +373,15 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   function wanted(loud) {
     const listening = state === 'listening';
     const thinking = state === 'thinking';
+    const working = state === 'working'; // busy with something: brighter, and flowing
     const speaking = state === 'speaking';
     const breath = calm() ? 0 : Math.sin(clock * 1.9);
     return {
-      top: (state === 'offline' ? 0.42 : 0.8 + 0.035 * breath) * (listening ? 0.55 : 1) * (thinking ? 0.55 : 1) + (speaking ? 0.3 * loud : 0),
-      topH: 0.34 + (speaking ? 0.05 + 0.08 * loud : 0) + 0.008 * breath,
-      bot: listening ? 0.46 + 0.5 * loud : thinking ? 0.1 : 0.19 + 0.05 * breath,
-      botH: listening ? 120 + 320 * loud : thinking ? 120 : 80 + (speaking ? 60 * loud : 0),
-      edge: listening ? 0.66 : speaking ? 0.4 + 0.3 * loud : 0.28 + 0.03 * breath,
+      top: (state === 'offline' ? 0.42 : 0.8 + 0.035 * breath) * (listening ? 0.55 : 1) * (thinking ? 0.55 : 1) + (speaking ? 0.3 * loud : 0) + (working ? 0.22 : 0),
+      topH: 0.34 + (speaking ? 0.05 + 0.08 * loud : 0) + (working ? 0.1 : 0) + 0.008 * breath,
+      bot: listening ? 0.46 + 0.5 * loud : thinking ? 0.1 : working ? 0.5 + 0.1 * breath : 0.19 + 0.05 * breath,
+      botH: listening ? 120 + 320 * loud : thinking ? 120 : working ? 210 : 80 + (speaking ? 60 * loud : 0),
+      edge: listening ? 0.66 : speaking ? 0.4 + 0.3 * loud : working ? 0.62 : 0.28 + 0.03 * breath,
     };
   }
 
@@ -414,7 +416,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   function draw(frozen = !moving(), slow = false) {
     if (!gl || gl.isContextLost()) return;
     const { width, height, box, spot } = places(performance.now());
-    const scale = Math.min(0.5, Math.sqrt(MAX_PIXELS / Math.max(1, width * height)));
+    const scale = Math.min(finest, Math.sqrt(pixels / Math.max(1, width * height)));
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
     if (canvas.width !== w || canvas.height !== h) {
@@ -497,7 +499,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   // How long until the next picture: only as often as there is something to see.
   function pace(time) {
     // (The two drops that turn while the answer is waited for are watched.)
-    if (state === 'listening' || state === 'thinking' || drops.since || rings.length || flash) return FRAME;
+    if (state === 'listening' || state === 'thinking' || state === 'working' || drops.since || rings.length || flash) return FRAME;
     if (state === 'speaking') return now.loud > 0.03 ? FRAME : QUIET_FRAME;
     if (bumped > 0.02) return RESTING_FRAME;
     return time - acted > IDLE_AFTER ? IDLE_FRAME : RESTING_FRAME;
@@ -515,7 +517,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   // the motion. Scrolling always stops it; a finger or something sliding does
   // only while the light has nothing of its own to show.
   function busy(time) {
-    if (time - scrolled < SETTLE) return true;
+    if (time - scrolled < SETTLE || time < held) return true;
     if (state === 'listening' || state === 'thinking' || drops.since || rings.length || flash) return false;
     // (A lift that was never reported does not hold it for good.)
     if ((touching && time - touching < 6000) || time - lifted < SETTLE) return true;
@@ -531,7 +533,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     if (time - drawn < gap - 8) return next(gap - (time - drawn));
     const dt = Math.min(0.1, (time - drawn) / 1000);
     drawn = time;
-    clock += dt;
+    clock += state === 'working' ? dt * 2.4 : dt;
     step(dt);
     draw(false, gap === QUIET_FRAME || gap === IDLE_FRAME || state === 'thinking');
     next(pace(time) - (performance.now() - time));
@@ -633,8 +635,9 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
       laid = null;
       wake();
       const time = performance.now() / 1000;
-      if (state === 'thinking' && was !== 'thinking') Object.assign(drops, { since: time, until: 0 });
-      else if (state !== 'thinking' && drops.since && !drops.until) {
+      const merging = state === 'thinking' || state === 'working';
+      if (merging && was !== state) Object.assign(drops, { since: time, until: 0 });
+      else if (!merging && drops.since && !drops.until) {
         // (Without moving pictures they simply go.)
         if (calm()) drops.since = 0;
         else {
@@ -659,6 +662,8 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     },
     // A short brightening, for words that arrive without a voice.
     pulse(strength = 0.5) { bumped = Math.min(1, Math.max(bumped, strength * 0.5)); },
+    // Something is being typed: it holds its picture for a moment.
+    hold(ms = 400) { held = performance.now() + ms; },
     // Covered (by a sheet, say): it stops until every reason is gone again.
     pause(reason, on) {
       if (on === paused.has(reason)) return;

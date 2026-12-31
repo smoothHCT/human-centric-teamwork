@@ -322,6 +322,29 @@ function world() {
   same('a deleted entry stays deleted', [w.entry('B'), w.pcEntry('B')], [undefined, undefined]);
 }
 
+// Quizzes are no facts.
+{
+  same('left out of a piece', summary.parsePart('- Port 22 ist SSH.\n- Angreifer verteidigen (Antwort: Falsch)'), ['Port 22 ist SSH.']);
+  same('and of the summary', summary.parseWhole('WORUM:\nEs ging um Ports.\nGELERNT:\n- Port 22 ist SSH.\n- HTTP ist sicher. (Frage war falsch)').learned, ['Port 22 ist SSH.']);
+}
+
+// A room known by its address gets its name from the PC's text, with no model.
+{
+  const w = world();
+  w.shot('defensivesecurityintro', 'TryHackMe\nDefensive Security Intro\nroot@box:~# nmap -sV 10.10.1.5', ['nmap']);
+  w.sync();
+  await w.write();
+  same('found', Object.values(w.phone.names()).map((each) => each.name), ['Defensive Security Intro']);
+  same('what is stored keeps its name', [w.entry('defensivesecurityintro')?.room, w.book.shots[0].room], ['defensivesecurityintro', 'defensivesecurityintro']);
+  w.sync();
+  same('both still agree', w.phone.outgoing().sum, pc.sumOf(w.book, tick()));
+  const fetched = w.fetched.length;
+  const asked = w.asked.length;
+  await w.write();
+  same('not looked for again', [w.fetched.length, w.asked.length], [fetched, asked]);
+  same('one request, the entry’s summary: the name needs no model', asked, 1);
+}
+
 // Hostile input from the other side.
 {
   const key = sync.roomRecordKey('R');

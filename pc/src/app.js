@@ -1,27 +1,34 @@
-// The window: waits for the program to say there is a new screenshot, reads it
-// here in the page (text recognition on this PC) and files it. It also answers
+// The window: the logbook room by room, as on the phone. It waits for the
+// program to say there is a new screenshot, reads it here in the page (text
+// recognition on this PC) and files it. It also answers
 // when the paired phone brings its logbook. Everything taken from a picture, a
 // file or the phone is put on the screen as text, never as HTML.
 
 import { GROUPS } from '../../chatbot/logbook/dictionary.js';
-import { AI_MARK, commandsOf, dayName, explained } from '../../chatbot/logbook/store.js';
-import { importantCommands, sameRoom, writer } from '../../chatbot/logbook/summary.js';
+import { commandsOf, dayName, explained } from '../../chatbot/logbook/store.js';
+import { writer } from '../../chatbot/logbook/summary.js';
+import { datesOf, knowledgeOf, roomId, roomsOf } from '../../chatbot/logbook/rooms.js';
+import { aiMark, commandFold, guessed, headline, knowledgeParts, morph, roomItem, section } from '../../chatbot/logbook/view.js';
+import { roomRecordKey } from '../../chatbot/logbook/sync.js';
+import { enter, icon } from '../../chatbot/translate/ui.js';
 import { prepare } from './prep.js';
 import { read, roomKey } from './read.js';
 import * as books from './book.js';
 
-const TABS = { days: 'Tage', commands: 'Befehle', knowledge: 'Wissen' };
+const TABS = { rooms: 'Räume', commands: 'Befehle', knowledge: 'Wissen' };
 const SLOW = 90_000; // ms one picture may take
 
 let book = books.emptyBook();
 let status = { folders: [], pending: [], auto: true };
 let client = 0;
-let tab = 'days';
+let tab = 'rooms';
+let opened = ''; // the room on the screen, by its key
+let listTop = 0; // where the list of rooms was left
 let query = '';
 let loaded = false;
 let busy = null; // {done, total}
 let trouble = ''; // what stands in the way, in words
-const open = new Set(); // the folded parts that stay open
+const folded = new Map(); // which parts are open: they stay so
 const fields = new Map(); // textareas, kept so that typing is never torn apart
 let fromPhone = false; // while what the phone changed is drawn, also into the field in use
 let answering = 0; // the phone's question being answered
@@ -42,6 +49,9 @@ const button = (label, onclick, cls = '', more = {}) => h('button', { type: 'but
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const clock = (when) => new Date(when).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const $ = (id) => document.getElementById(id);
+// What happens is shown by the light (licht.js); the page works without it.
+const shine = (detail) => document.dispatchEvent(new CustomEvent('logbuch:licht', { detail }));
+const wide = matchMedia('(min-width: 1180px)');
 
 // ------------------------------------------------------------------ the program
 
@@ -129,13 +139,16 @@ async function refresh() {
   drawPhone();
   if (!loaded) return;
   if (status.phone?.ask && status.phone.ask !== answering) answerPhone().catch(console.error);
-  if (tab === 'days' && !book.shots.length) render();
+  if (tab === 'rooms' && !book.shots.length) render();
   for (const shot of status.pending) {
     if (!queued.has(shot.id)) enqueue({ id: shot.id, name: shot.name, date: shot.mtime, hash: shot.hash });
   }
 }
 
 // ------------------------------------------------------------------ the phone
+
+// Which summaries there are, to notice a new one.
+const summaries = () => Object.values(book.rooms).map((room) => room.sum?.time ?? '').sort().join();
 
 // The program passes on what the paired phone asks; the logbook is here.
 async function answerPhone() {
@@ -146,6 +159,7 @@ async function answerPhone() {
   try {
     if (question.body.t === 'sum') answer = { same: question.body.sum === books.sumOf(book) };
     else {
+      const before = summaries();
       const result = books.syncWith(book, question.body.records, Date.now(), question.body.want);
       if (result.changed) {
         await save();
@@ -153,6 +167,7 @@ async function answerPhone() {
         fromPhone = true;
         render();
         fromPhone = false;
+        if (summaries() !== before) shine({ kind: 'done' });
       }
       answer = { records: result.records };
     }
@@ -274,6 +289,8 @@ async function work() {
   working = true;
   busy = { done: 0, total: queue.length };
   batch = [];
+  drawStatus();
+  shine({ kind: 'read', on: true });
   while (queue.length && client) {
     const job = queue.shift();
     drawStatus();
@@ -291,6 +308,7 @@ async function work() {
   working = false;
   busy = null;
   drawStatus();
+  shine({ kind: 'read', on: false });
 }
 
 async function handle(job) {
@@ -336,9 +354,11 @@ function tell() {
   const mine = batch.map((each) => book.shots.find((shot) => shot.id === each.id)).filter(Boolean);
   if (!mine.length) return;
   const names = [...new Set(mine.flatMap((shot) => shot.commands.map((command) => command.name)))];
-  const where = [...new Set(mine.map((shot) => shot.room))].join(', ');
+  const name = shownNames();
+  const where = [...new Set(mine.map((shot) => name(shot.room)))].join(', ');
   const what = `${mine.length > 1 ? `${mine.length} Bilder · ` : ''}${where} · ${names.length ? count(names.length, 'Befehl', 'Befehle') : 'Raum erkannt'}`;
   const taken = batch;
+  shine({ kind: 'filed' });
   notice(`Eingetragen: ${what}`, {
     label: 'Rückgängig',
     run: async () => {
@@ -382,9 +402,10 @@ const matches = (...parts) => {
   return words().every((word) => hay.includes(word));
 };
 
-const fold = (key, summary, ...body) => {
-  const el = h('details', { class: 'fold', 'data-key': key, open: open.has(key) }, h('summary', {}, summary), h('div', { class: 'fold-body' }, body));
-  el.addEventListener('toggle', () => (el.open ? open.add(key) : open.delete(key)));
+const fold = (key, label, ...body) => {
+  const summary = h('summary', {}, label);
+  const el = h('details', { class: 'fold', 'data-key': key, open: folded.get(key) ?? false }, summary, h('div', { class: 'fold-body' }, body));
+  summary.addEventListener('click', () => folded.set(key, !el.open));
   return el;
 };
 
@@ -397,20 +418,24 @@ async function copy(value) {
   }
 }
 
-const aiMark = () => h('span', { class: 'ai' }, AI_MARK);
-// The entry's cards, with those a model made from the screenshots.
-const cardsOf = (entry) => [...entry.concepts, ...(entry.auto?.concepts ?? []).map((each) => ({ ...each, ai: true }))];
 // Said wherever the phone's summaries are spoken of.
 const SENDS = 'Die Zusammenfassungen schreibt die KI, die am Handy eingestellt ist. Ist das eine Online-KI, geht dafür der gelesene Text deiner Screenshots (nie die Bilder) an diesen Dienst.';
-const concept = (each) => h('p', {}, h('strong', {}, `${each.title}: `), each.text, each.ai && aiMark());
 
-function commandRow(key, command, extra = []) {
-  return fold(`${key}|${command.name}`,
-    [h('code', {}, command.name), h('span', { class: 'what' }, command.what || 'Noch keine Erklärung.', command.byAi && aiMark())],
-    command.flags.length > 0 && h('dl', {}, command.flags.map(({ flag, meaning, ai }) => [h('dt', {}, h('code', {}, flag)), h('dd', {}, meaning || 'Noch keine Erklärung.', ai && aiMark())])),
-    command.examples.map((example) => h('div', { class: 'example' }, h('code', {}, example), button('Kopieren', () => copy(example), 'link'))),
-    extra);
+// An entry for a day there is nothing on yet.
+const blank = (room) => ({ id: `${books.dayOf(Date.now())}|${roomKey(room)}`, day: books.dayOf(Date.now()), room, date: Date.now(), note: '', ai: [], shots: [], commands: [], learned: [], concepts: [], raw: '' });
+const current = (room) => Boolean(book.room) && roomKey(book.room) === roomKey(room);
+
+// All rooms; the one chosen at the top is there even with nothing in it.
+function roomList() {
+  const all = books.entries(book);
+  if (book.room && !all.some((entry) => roomKey(entry.room) === roomKey(book.room))) all.unshift(blank(book.room));
+  return roomsOf(all, { finished: Object.values(book.rooms) });
 }
+function shownNames() {
+  const names = new Map(roomList().map((room) => [room.key, room.name]));
+  return (name) => names.get(roomId(name)) ?? name;
+}
+const sizeOf = (know) => know.own.length + know.ai.length + know.concepts.length + know.aiConcepts.length;
 
 function area(key, value, onchange, label, placeholder) {
   let el = fields.get(key);
@@ -440,7 +465,7 @@ function grow(el) {
 
 function shotRow(shot, buttons) {
   return h('li', {},
-    h('div', { class: 'shot' }, h('span', {}, `${clock(shot.date)} · ${shot.file}`, shot.status === 'unread' && ' · nicht lesbar'), ...buttons),
+    h('div', { class: 'shot' }, h('span', {}, `${dayName(shot.date) === 'Heute' ? '' : `${dayName(shot.date)}, `}${clock(shot.date)} · ${shot.file}`, shot.status === 'unread' && ' · nicht lesbar'), ...buttons),
     shot.text && fold(`text|${shot.id}`, 'Gelesener Text', h('pre', {}, shot.text)));
 }
 
@@ -450,92 +475,161 @@ async function change(fn) {
   render();
 }
 
-// What the phone's model wrote about the screenshots of one card.
-function entrySummary(entry) {
-  const points = entry.auto?.points ?? [];
-  const due = paired() && entry.of && entry.auto?.of !== entry.of;
-  if (!points.length && !due) return false;
-  return h('section', { class: 'summary' },
-    points.length > 0 && [h('h4', {}, 'Zusammenfassung vom Handy'), h('ul', {}, points.map((each) => h('li', {}, each))), h('p', {}, aiMark(), ` Geschrieben ${writer(entry.auto.by)}.`)],
-    due && h('p', { class: 'hint' }, 'Die Zusammenfassung kommt vom Handy, sobald beide sich getroffen haben.'));
+const heading = (name, about) => h('div', { class: 'head' }, headline(name), about && h('p', {}, about));
+
+function openRoom(key, tapped) {
+  const box = tapped?.getBoundingClientRect();
+  if (tab === 'rooms' && !opened) listTop = window.scrollY;
+  tab = 'rooms';
+  opened = key;
+  query = '';
+  $('search').value = '';
+  render(true);
+  morph(box, $('content').querySelector('.lb-sec'), document.body);
 }
 
-function roomSummary(name) {
-  const { sum } = books.roomState(book, name);
+function closeRoom() {
+  opened = '';
+  render(true);
+  window.scrollTo(0, listTop);
+}
+
+// „Raum abgeschlossen“, with a little light where it was pressed.
+function finish(room, over, event) {
+  change(() => books.finishRoom(book, room, over));
+  if (over) shine({ kind: 'done', x: event?.clientX || undefined, y: event?.clientY || undefined });
+}
+
+// „Inhalt“: what the room was about, and the pictures it comes from.
+function contentPart(room, part) {
+  const name = room.stored;
+  const record = books.roomState(book, name);
+  const sum = record?.sum;
+  const done = Boolean(record?.done);
   const due = books.summaryDue(book, name);
   const some = Boolean(sum && (sum.about || sum.learned.length));
-  const commands = importantCommands(books.entries(book).filter((each) => sameRoom(each.room, name)));
+  const shots = room.entries.flatMap((entry) => entry.shots).sort((a, b) => a.date - b.date);
+  // (Nothing to finish while nothing is in it.)
+  const real = name !== books.NO_ROOM && room.entries.some((entry) => entry.shots.length > 0 || entry.note.trim() || entry.commands.length > 0 || entry.raw);
   const waiting = !paired() ? 'Die Zusammenfassung schreibt die KI am Handy. Verbinde dazu dein Handy.'
     : sum ? 'Es gibt Neues. Dein Handy schreibt sie neu, sobald beide sich getroffen haben.'
       : 'Die Zusammenfassung schreibt dein Handy. Sie kommt, sobald beide sich getroffen haben.';
-  return h('section', { class: 'summary room' },
-    h('h4', {}, 'Zusammenfassung des Raums'),
-    due && h('p', { class: 'hint' }, waiting),
-    sum?.about && [h('h5', {}, 'Worum ging es'), h('p', {}, sum.about)],
-    sum?.learned.length > 0 && [h('h5', {}, 'Das habe ich gelernt'), h('ul', {}, sum.learned.map((each) => h('li', {}, each)))],
+  return part('content', 'Inhalt', { cls: `lb-sum${due && paired() ? ' lb-working' : ''}` },
+    due && h('p', { class: 'hint', role: 'status' }, waiting),
+    sum?.about && h('p', { class: 'lb-about' }, sum.about),
+    some && !sum.about && h('p', { class: 'hint' }, 'Das Gelernte steht unter „Wissen“.'),
     sum && !some && !due && h('p', { class: 'hint' }, 'Dafür steht noch zu wenig da.'),
-    some && h('p', {}, aiMark(), ` Geschrieben ${writer(sum.by)}.`),
+    !sum && !done && h('p', { class: 'hint' }, name === books.NO_ROOM ? 'Gib dem Raum oben rechts unter „⋯“ einen Namen.'
+      : real ? 'Noch keine Zusammenfassung. Sie entsteht, wenn du den Raum abschließt.'
+        : 'Noch nichts festgehalten. Mach einen Screenshot von diesem Raum oder schreib unter „Wissen“.'),
+    some && aiMark(`Geschrieben ${writer(sum.by)}.`),
     some && sum.left > 0 && h('p', { class: 'hint' }, `Der Raum ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
-    commands.length > 0 && [h('h5', {}, 'Wichtige Befehle'), h('ul', { class: 'plain' }, commands.map((each) => h('li', {}, h('code', {}, each.name), each.what && ` ${each.what}`)))],
-    !due && button('Neu schreiben', () => change(() => books.finishRoom(book, name)), 'link'));
+    real && !done && button('Raum abgeschlossen', (event) => finish(name, true, event), 'primary', { 'data-do': 'finish' }),
+    done && !due && button('Neu schreiben', (event) => finish(name, true, event), 'link', { 'data-do': 'rewrite' }),
+    shots.length > 0 && fold(`shots|${room.key}`, count(shots.length, 'Bild', 'Bilder'),
+      h('ul', {}, shots.map((shot) => shotRow(shot, [
+        button('Entfernen', () => change(() => books.removeShot(book, shot.id)), 'link danger'),
+      ])))));
 }
 
-// `real`: the card has something in it; `first`: the newest one of its room.
-function roomCard(entry, first) {
-  const real = entry.room !== books.NO_ROOM && (entry.shots.length > 0 || entry.note.trim() || entry.commands.length > 0 || entry.raw);
-  const done = Boolean(books.roomState(book, entry.room)?.done);
-  const commands = entry.commands.map(explained);
-  const rename = () => ask('Raum umbenennen', entry.room === books.NO_ROOM ? '' : entry.room, (name) => change(() => books.rename(book, entry.day, entry.room, name)));
-  const drop = () => confirm('Raum löschen?', `„${entry.room}“ vom ${dayName(entry.date)} wird gelöscht${paired() ? ', beim nächsten Abgleich auch am Handy' : ''}.`, 'Löschen', () => change(() => {
-    books.removeEntry(book, entry.day, entry.room);
-    if (book.room && roomKey(book.room) === roomKey(entry.room)) book.room = '';
-  }));
-  const ai = entry.learned.filter((each) => each.ai);
-  return h('article', { class: 'card', 'data-room': entry.room },
-    h('header', {}, h('h3', {}, entry.room, done && h('span', { class: 'done' }, 'abgeschlossen')), h('div', {},
-      first && (real || done) && button(done ? 'Wieder öffnen' : 'Raum abgeschlossen', () => change(() => books.finishRoom(book, entry.room, !done)), 'link'),
-      button(entry.room === books.NO_ROOM ? 'Raum benennen' : 'Umbenennen', rename, 'link'),
-      button('Löschen', drop, 'link danger', { 'aria-label': `${entry.room} löschen` }))),
-    first && done && roomSummary(entry.room),
-    // What stands beside the commands on a wide screen.
-    h('div', { class: 'mine' },
-      h('label', {}, 'Was ich gelernt habe'),
+// „Wissen“: one's own words first, to write in, then the cards and the rest.
+function knowledgePart(room, part) {
+  const sum = books.roomState(book, room.stored)?.sum;
+  const days = [...room.entries];
+  // (The room worked on can be written into today.)
+  if (current(room.stored) && !days.some((entry) => entry.day === books.dayOf(Date.now()))) days.unshift(blank(book.room));
+  const written = days.filter((entry, i) => i === 0 || entry.note.trim());
+  const know = knowledgeOf(room.entries, sum);
+  const mine = new Set(written.flatMap((entry) => entry.learned.map((each) => each.text)));
+  const ai = know.ai.filter((text) => !mine.has(text));
+  const rest = { own: [], ai, concepts: know.concepts, aiConcepts: know.aiConcepts };
+  const waiting = paired() && !sum?.learned.length && room.entries.some((entry) => entry.of && entry.auto?.of !== entry.of);
+  const raws = days.filter((entry) => entry.raw).map((entry) => fold(`raw|${entry.id}`, days.length > 1 ? `Notizen vom Handy · ${dayName(entry.date)}` : 'Notizen vom Handy', h('pre', {}, entry.raw)));
+  return part('know', 'Wissen', { count: mine.size + sizeOf(rest) },
+    written.map((entry, i) => h('div', { class: 'mine' },
+      h('label', {}, written.length > 1 || entry.day !== books.dayOf(Date.now()) ? `Was ich gelernt habe · ${dayName(entry.date)}` : 'Was ich gelernt habe'),
       area(`note|${entry.id}`, entry.note, (value) => {
         books.setNote(book, entry.day, entry.room, value);
         save();
-      }, `Was ich gelernt habe: ${entry.room}`, 'Schreib es in deinen Worten auf …'),
-      ai.length > 0 && h('p', { class: 'hint' }, aiMark(), ' ', ai.map((each) => `„${each.text}“`).join(' ')),
-      entrySummary(entry),
-      entry.shots.length > 0 && fold(`shots|${entry.id}`, count(entry.shots.length, 'Bild', 'Bilder'),
-        h('ul', {}, [...entry.shots].sort((a, b) => a.date - b.date).map((shot) => shotRow(shot, [
-          button('Entfernen', () => change(() => books.removeShot(book, shot.id)), 'link danger'),
-        ])))),
-      cardsOf(entry).length > 0 && fold(`concepts|${entry.id}`, count(cardsOf(entry).length, 'Wissenskarte', 'Wissenskarten'), cardsOf(entry).map(concept)),
-      entry.raw && fold(`raw|${entry.id}`, 'Notizen vom Handy', h('pre', {}, entry.raw))),
-    commands.length > 0 && h('div', { class: 'commands' }, commands.map((command) => commandRow(entry.id, command))));
+      }, i === 0 ? `Was ich gelernt habe: ${room.name}` : `Was ich gelernt habe: ${room.name}, ${dayName(entry.date)}`, 'Schreib es in deinen Worten auf …'))),
+    knowledgeParts(rest, raws),
+    // (A line the phone's model wrote may stand in the note itself.)
+    !ai.length && !know.aiConcepts.length && written.some((entry) => entry.learned.some((each) => each.ai)) && aiMark('Zeilen in deiner Notiz'),
+    waiting && h('p', { class: 'hint' }, 'Die Zusammenfassung kommt vom Handy, sobald beide sich getroffen haben.'));
 }
 
-function drawDays() {
-  const all = books.entries(book);
-  const today = books.dayOf(Date.now());
-  // The room chosen at the top has its card today, so that one can write at once.
-  if (book.room && !all.some((entry) => entry.day === today && roomKey(entry.room) === roomKey(book.room))) {
-    all.unshift({ id: `${today}|${roomKey(book.room)}`, day: today, room: book.room, date: Date.now(), note: '', shots: [], commands: [], learned: [], concepts: [], raw: '' });
-  }
-  const found = all.filter((entry) => matches(entry.room, entry.note, entry.commands.map((command) => [command.name, explained(command).what, command.examples]), entry.shots.map((shot) => shot.text), entry.raw, entry.auto?.points, cardsOf(entry).map((each) => [each.title, each.text])));
-  const out = [];
-  let day = '';
-  for (const entry of found) {
-    if (entry.day !== day) {
-      day = entry.day;
-      out.push(h('h2', {}, dayName(entry.date)));
-    }
-    out.push(roomCard(entry, found.find((each) => sameRoom(each.room, entry.room)) === entry));
-  }
+// Renaming and deleting, quietly behind „⋯“; a day of its own where there are several.
+function roomMenu(room) {
+  const name = room.stored;
+  const done = Boolean(books.roomState(book, name)?.done);
+  const rename = (entries, shown) => ask(name === books.NO_ROOM ? 'Raum benennen' : 'Raum umbenennen', name === books.NO_ROOM ? '' : shown, (value) => {
+    if (!value || value === shown) return;
+    // (All days of a room: it stays on the screen under its new name.)
+    if (entries.length === room.entries.length) opened = roomId(value);
+    change(() => {
+      for (const entry of entries) books.rename(book, entry.day, entry.room, value);
+      if (!books.entries(book).length && current(name)) book.room = value;
+    });
+  });
+  const drop = (entry) => confirm('Raum löschen?', `„${room.name}“ vom ${dayName(entry.date)} wird gelöscht${paired() ? ', beim nächsten Abgleich auch am Handy' : ''}.`, 'Löschen', () => change(() => {
+    books.removeEntry(book, entry.day, entry.room);
+    if (current(entry.room)) book.room = '';
+  }));
+  const real = name !== books.NO_ROOM;
+  const only = room.entries.length === 1 && room.entries[0];
+  dialog(room.name, (close) => {
+    const act = (label, run, cls = '', more = {}) => button(label, (event) => { close(); run(event); }, cls, more);
+    return h('div', { class: 'menu' },
+      real && act(done ? 'Wieder öffnen' : 'Raum abgeschlossen', (event) => finish(name, !done, event)),
+      act(real ? 'Umbenennen' : 'Raum benennen', () => rename(room.entries, room.name)),
+      only && act('Löschen', () => drop(only), 'danger', { 'aria-label': `${room.name} löschen` }),
+      !only && [h('h3', {}, 'Einzelne Tage'), room.entries.map((entry) => h('div', { class: 'day' },
+        h('span', {}, dayName(entry.date)),
+        act('Umbenennen', () => rename([entry], room.name), 'link', { 'aria-label': `${room.name} vom ${dayName(entry.date)} umbenennen` }),
+        act('Löschen', () => drop(entry), 'link danger', { 'aria-label': `${room.name} vom ${dayName(entry.date)} löschen` })))],
+      h('div', { class: 'row end' }, button('Fertig', close, 'primary')));
+  });
+}
+
+function drawRoom(room) {
+  const record = books.roomState(book, room.stored);
+  const commands = commandsOf(room.entries);
+  const part = (id, name, more, ...body) => section({ state: folded, key: `${room.key}|${id}`, id, title: name, open: wide.matches || id === 'content', ...more }, ...body);
+  const back = button('Räume', closeRoom, 'back');
+  back.prepend(icon('back', 18));
+  const more = button('', () => roomMenu(room), 'more', { 'aria-label': 'Mehr', title: 'Mehr' });
+  more.append(icon('dots', 20));
+  return [h('article', { class: 'lb-view', 'data-room': room.stored },
+    h('header', {},
+      h('div', { class: 'row between' }, back, more),
+      h('div', { class: 'head' }, headline(room.name),
+        h('p', {}, h('span', {}, datesOf(room)), record?.done && h('span', { class: 'lb-done' }, 'Abgeschlossen')))),
+    h('div', { class: 'col' }, contentPart(room, part), knowledgePart(room, part)),
+    commands.length > 0 && h('div', { class: 'col' }, part('commands', 'Befehle', { count: commands.length },
+      h('div', { class: 'lb-cmds' }, commands.map((command) => commandFold({ state: folded, key: `${room.key}|${command.name}`, command, copy }))),
+      guessed(commands))))];
+}
+
+function drawRooms() {
+  const all = roomList();
+  const room = opened && all.find((each) => each.key === opened);
+  if (room) return drawRoom(room);
+  opened = '';
+  const found = all.filter((each) => matches(each.name, each.stored, books.roomState(book, each.stored)?.sum?.about, books.roomState(book, each.stored)?.sum?.learned,
+    each.entries.map((entry) => [entry.note, entry.commands.map((command) => [command.name, explained(command).what, command.examples]), entry.shots.map((shot) => shot.text), entry.raw, entry.auto?.points, entry.concepts.map((card) => [card.title, card.text]), entry.auto?.concepts.map((card) => [card.title, card.text])])));
+  const commands = commandsOf(books.entries(book)).length;
+  const out = [heading('Deine Räume', all.length ? `${count(all.length, 'Raum', 'Räume')}, ${count(commands, 'Befehl', 'Befehle')}` : 'Was du in welchem Raum gelernt hast.')];
   if (!book.shots.length && !query) {
-    out.unshift(h('div', { class: 'card empty' },
+    out.push(h('div', { class: 'card empty' },
       h('p', {}, h('strong', {}, 'So geht’s:'), ' Drück ', h('kbd', {}, 'Windows'), ' + ', h('kbd', {}, 'Druck'), ', während ein Raum oder dein Terminal zu sehen ist. Den Rest macht das Logbuch, solange dieses Fenster offen ist (minimiert reicht).'),
       h('p', { class: 'hint' }, 'Tipp: Mach zuerst ein Bild, auf dem die Adresse des Raums zu sehen ist. Dann weiß das Logbuch, in welchem Raum du bist.')));
+  }
+  if (found.length) {
+    out.push(h('div', { class: 'rooms' }, found.map((each, i) => roomItem(each, {
+      done: Boolean(books.roomState(book, each.stored)?.done),
+      hero: i === 0 && !query,
+      onclick: (event) => openRoom(each.key, event.currentTarget),
+    }))));
   }
   if (query && !found.length) out.push(h('p', { class: 'hint' }, 'Dazu habe ich nichts.'));
   const unused = book.shots.filter((shot) => shot.status !== 'filed').filter((shot) => matches(shot.file, shot.text));
@@ -552,22 +646,25 @@ function drawDays() {
 
 function drawCommands() {
   const all = commandsOf(books.entries(book));
-  const found = all.filter((command) => matches(command.name, command.what, command.flags.map((each) => [each.flag, each.meaning]), command.rooms.map((room) => room.room), command.examples));
-  if (!all.length) return [h('div', { class: 'card empty' }, h('p', {}, 'Noch keine Befehle. Sie kommen aus deinen Screenshots.'))];
-  if (!found.length) return [h('p', { class: 'hint' }, 'Dazu habe ich nichts.')];
-  return GROUPS.flatMap(([id, name]) => {
+  const name = shownNames();
+  const found = all.filter((command) => matches(command.name, command.what, command.flags.map((each) => [each.flag, each.meaning]), command.rooms.map((room) => name(room.room)), command.examples));
+  const top = heading('Befehle', all.length ? `${all.length} verschiedene, aus allen Räumen.` : '');
+  if (!all.length) return [top, h('div', { class: 'card empty' }, h('p', {}, 'Noch keine Befehle. Sie kommen aus deinen Screenshots.'))];
+  if (!found.length) return [top, h('p', { class: 'hint' }, 'Dazu habe ich nichts.')];
+  return [top, ...GROUPS.flatMap(([id, title]) => {
     const group = found.filter((command) => command.group === id);
-    return group.length ? [h('h2', {}, name), h('div', { class: 'card commands' }, group.map((command) => commandRow('all', command, [
-      h('p', { class: 'hint' }, `Aus: ${command.rooms.map((room) => room.room).join(', ')}`),
+    return group.length ? [h('h2', {}, title), h('div', { class: 'card commands' }, group.map((command) => commandFold({ state: folded, key: `all|${command.name}`, command, copy, extra: [
+      (command.byAi || command.flags.some((flag) => flag.ai)) && aiMark(),
+      h('p', { class: 'hint' }, `Aus: ${command.rooms.map((room) => name(room.room)).join(', ')}`),
       button('Falsch gelesen? Befehl entfernen', () => confirm(`„${command.name}“ entfernen?`, 'Er verschwindet aus allen Räumen.', 'Entfernen', () => change(() => books.removeCommand(book, command.name))), 'link danger'),
-    ])))] : [];
-  });
+    ] })))] : [];
+  })];
 }
 
 function drawKnowledge() {
   const cards = book.cards.filter((card) => matches(card.title, card.text));
-  const learned = books.entries(book).filter((entry) => entry.note.trim() && matches(entry.room, entry.note));
-  const found = books.entries(book).flatMap((entry) => cardsOf(entry).filter((each) => matches(each.title, each.text, entry.room)).map((each) => ({ ...each, room: entry.room })));
+  const rooms = roomList().map((room) => ({ room, know: knowledgeOf(room.entries, books.roomState(book, room.stored)?.sum) }))
+    .filter(({ room, know }) => sizeOf(know) && matches(room.name, know.own, know.ai, [...know.concepts, ...know.aiConcepts].map((each) => [each.title, each.text])));
   const add = () => {
     const card = { id: books.newId(), title: '', text: '', time: Date.now() };
     query = '';
@@ -578,6 +675,7 @@ function drawKnowledge() {
     document.querySelector(`[data-key="title|${card.id}"]`)?.focus();
   };
   return [
+    heading('Wissen', 'Was du weißt, Raum für Raum, und deine eigenen Karten.'),
     h('div', { class: 'row' }, h('h2', {}, 'Wie etwas funktioniert'), button('Neue Karte', add, 'primary', { id: 'new-card' })),
     ...cards.map((card) => {
       let title = fields.get(`title|${card.id}`);
@@ -595,22 +693,29 @@ function drawKnowledge() {
         h('div', { class: 'row end' }, button('Karte löschen', () => confirm('Karte löschen?', card.title || 'Diese Karte', 'Löschen', () => change(() => { book.cards = book.cards.filter((each) => each !== card); })), 'link danger')));
     }),
     !book.cards.length && h('p', { class: 'hint' }, 'Hier schreibst du eigene Karten: was ein Port ist, wie SSH funktioniert …'),
-    found.length > 0 && h('h2', {}, 'Aus deinen Einträgen'),
-    ...found.map((each) => h('article', { class: 'card' }, concept(each), h('p', { class: 'hint' }, `aus: ${each.room}`))),
-    learned.length > 0 && h('h2', {}, 'Gelernt, nach Räumen'),
-    ...learned.map((entry) => h('article', { class: 'card' }, h('header', {}, h('h3', {}, entry.room), h('span', { class: 'hint' }, dayName(entry.date))), h('p', { class: 'learned' }, entry.note))),
+    rooms.length > 0 && h('h2', {}, 'Nach Räumen'),
+    ...rooms.map(({ room, know }, i) => section({ state: folded, key: `know|${room.key}`, title: room.name, count: sizeOf(know), open: i === 0 || Boolean(query) },
+      knowledgeParts(know),
+      button('Zum Raum', (event) => openRoom(room.key, event.currentTarget), 'link', { 'data-do': 'room' }))),
   ];
 }
 
-function render() {
+// `moved`: somewhere else was chosen. Otherwise what is being read stays put.
+function render(moved = false) {
   if (!loaded || !$('content')) return; // (another window has taken over)
   const active = document.activeElement;
   const content = $('content');
-  content.replaceChildren(...{ days: drawDays, commands: drawCommands, knowledge: drawKnowledge }[tab]().flat().filter(Boolean));
+  const at = window.scrollY;
+  content.replaceChildren(...{ rooms: drawRooms, commands: drawCommands, knowledge: drawKnowledge }[tab]().flat().filter(Boolean));
+  content.dataset.view = tab === 'rooms' && opened ? 'room' : tab;
   content.querySelectorAll('textarea').forEach(grow);
   if (active && active !== document.activeElement && content.contains(active)) active.focus({ preventScroll: true });
-  if (document.activeElement !== $('room')) $('room').value = book.room;
-  $('rooms').replaceChildren(...books.rooms(book).map((room) => h('option', { value: room })));
+  window.scrollTo(0, moved ? 0 : at);
+  // What is new on the screen springs in; a redraw of the same stays quiet.
+  if (moved) [...content.querySelectorAll('.lb-room, .lb-sec')].slice(0, 6).forEach((part, i) => enter(part, { y: 18, delay: i * 40, time: 300 }));
+  const name = shownNames();
+  if (document.activeElement !== $('room')) $('room').value = book.room ? name(book.room) : '';
+  $('rooms').replaceChildren(...books.rooms(book).map((room) => h('option', { value: name(room) })));
   for (const each of document.querySelectorAll('nav button')) each.setAttribute('aria-current', String(each.dataset.tab === tab));
 }
 
@@ -628,6 +733,10 @@ function drawStatus() {
   if (phone?.paired && !trouble) message += phone.last ? ` · Handy abgeglichen ${synced(phone.last)}` : ' · Handy noch nicht abgeglichen';
   line.className = trouble ? 'bad' : busy ? 'busy' : '';
   line.textContent = message;
+  // While a picture is read there is room for the light to work in.
+  $('stage').hidden = !busy;
+  $('stage-count').textContent = busy?.total > 1 ? `Bild ${Math.min(busy.done + 1, busy.total)} von ${busy.total}` : '';
+  $('room-halo').classList.toggle('lb-working', Boolean(busy));
   const link = $('phone');
   if (link) link.textContent = phone?.paired || phone?.code ? 'Handy' : 'Handy verbinden';
   line.title = status.folders.map((folder) => folder.path).join('\n');
@@ -733,20 +842,23 @@ async function settings() {
 
 function build() {
   const room = $('room');
-  room.addEventListener('change', () => change(() => {
+  room.addEventListener('change', async () => {
     const name = room.value.trim();
-    book.room = name ? books.roomName(book, name) : '';
-  }));
+    await change(() => { book.room = name ? books.roomName(book, name) : ''; });
+    // What was chosen is what is shown.
+    if (book.room) openRoom(roomId(book.room));
+  });
   room.addEventListener('keydown', (event) => { if (event.key === 'Enter') room.blur(); });
   $('search').addEventListener('input', (event) => {
     query = event.target.value;
+    opened = ''; // the search looks through all rooms
     render();
   });
   for (const each of document.querySelectorAll('nav button')) {
     each.addEventListener('click', () => {
       tab = each.dataset.tab;
-      render();
-      window.scrollTo(0, 0);
+      opened = '';
+      render(true);
     });
     each.textContent = TABS[each.dataset.tab];
   }
@@ -764,6 +876,10 @@ function build() {
     take(files).catch(console.error);
   });
   // Keeps the browser from putting a minimised window to sleep.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && opened && tab === 'rooms' && !document.querySelector('dialog[open]')) closeRoom();
+  });
+  wide.addEventListener('change', () => render());
   navigator.locks?.request('logbuch-wach', () => new Promise(() => {}));
   drawStatus();
   connect();

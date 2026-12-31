@@ -1,11 +1,13 @@
 // The phone has the summaries written, one at a time: of what the PC's
-// screenshots showed in an entry, and of a finished room. It uses whichever
+// screenshots showed in an entry, and of a finished room. (It also looks in that
+// text for the proper name of a room known only by its address; no model there.) It uses whichever
 // model is selected in the app, only while the app is in front and nothing else
 // is being generated, and it gives way at once. A request that fails is tried
 // again later, a few times; an answer with nothing in it is not asked again
 // until there is new text.
 
 import { analyze } from './analyze.js';
+import { properName, roomsOf, slugLike } from './rooms.js';
 import { unknownIn } from './store.js';
 import { roomRecordKey } from './sync.js';
 import { SIZES, materialOf, pieces, sameRoom, stale, summarise } from './summary.js';
@@ -61,6 +63,14 @@ export function createWriter({ store, ask, free, online, allowed, fetch, onState
       if (!of || auto?.of === of) continue;
       // (Written once already: wait until no more screenshots come.)
       out.push({ id: `${record.k} ${of}`, kind: 'entry', key: record.k, room: record.v.room, record, from: auto ? record.date + QUIET : 0 });
+    }
+    // Rooms still shown as their address spells them: is the name in the text?
+    const names = store().names();
+    const finished = records.filter((each) => each.k.startsWith('r|')).map((each) => each.v);
+    for (const room of roomsOf(entries.map((each) => ({ ...each.v, date: each.date })), { finished, names })) {
+      if (!slugLike(room.name)) continue;
+      const unread = entries.filter((each) => sameRoom(each.v.room, room.name) && each.v.of && !names[room.key]?.of.includes(each.v.of));
+      if (unread.length) out.push({ id: `name ${room.key} ${unread.map((each) => each.v.of).join(' ')}`, kind: 'name', key: room.key, room: room.name, entries: unread });
     }
     return out;
   }
@@ -119,9 +129,13 @@ export function createWriter({ store, ask, free, online, allowed, fetch, onState
     if (!result.ok && result.error !== 'Das gibt es nicht mehr.') throw new Error(result.error);
   }
 
+  function writeName(job, texts) {
+    store().learnName(job.key, properName(job.room, [...texts.values()]), job.entries.map((each) => each.v.of));
+  }
+
   // The PC's text for a job, or null: then it waits for the next sync.
   async function textsFor(job) {
-    const wanted = (job.kind === 'room' ? job.entries : [job.record]).filter((each) => each.v.of);
+    const wanted = (job.kind === 'entry' ? [job.record] : job.entries).filter((each) => each.v.of);
     const texts = new Map();
     texts.cut = new Map(); // of → characters the PC had to leave out
     if (!wanted.length) return texts;
@@ -164,7 +178,7 @@ export function createWriter({ store, ask, free, online, allowed, fetch, onState
         writing = job.kind === 'room' ? job.key : '';
         onState();
         try {
-          await (job.kind === 'room' ? writeRoom(job, texts) : writeEntry(job, texts));
+          await ({ room: writeRoom, entry: writeEntry, name: writeName })[job.kind](job, texts);
           failed.delete(job.id);
         } catch (error) {
           if (!(error instanceof Interrupted)) {

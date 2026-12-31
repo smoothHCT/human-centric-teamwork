@@ -4,6 +4,7 @@
 // model is asked, how its answer is read, and what stands beside it from the
 // dictionary. Only text goes to the model, never a picture.
 
+import { FACTS, isQuiz } from './analyze.js';
 import { describe, explainFlag, promptOf } from './commands.js';
 import { ALIASES } from './dictionary.js';
 import { fingerprint, roomKey } from './sync.js';
@@ -91,7 +92,7 @@ Nimm nur, was im Text steht. Ergänze nichts aus eigenem Wissen über den Raum o
 Antworte auf Deutsch in einfachen Worten.`;
 
 export const PART = `${RULES}
-Schreibe höchstens 5 kurze Stichpunkte, jeder beginnt mit "- ": was in diesem Teil gemacht wurde und was dabei herauskam. \
+Schreibe höchstens 5 kurze Stichpunkte, jeder beginnt mit "- ": was in diesem Teil gemacht wurde und was dabei herauskam. ${FACTS} \
 Steht nichts Brauchbares da, schreibe nur: NICHTS`;
 
 export const WHOLE = `${RULES}
@@ -101,7 +102,7 @@ ein bis drei Sätze: welches Ziel es gab und was geübt wurde
 GELERNT:
 - ein kurzer Satz: was man herausgefunden oder erreicht hat und womit
 Höchstens 6 Zeilen unter GELERNT, das Wichtigste aus dem ganzen Text, auch vom Ende. \
-Zähle nicht nur Befehle auf. Steht zu wenig da, lass den Teil leer.`;
+Zähle nicht nur Befehle auf. ${FACTS} Steht zu wenig da, lass den Teil leer.`;
 
 const EMPTY = /^(?:-+|–|—|keine?[sn]?\.?|nichts\.?|\(leer\)|leer|n\/a)$/i;
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
@@ -115,7 +116,7 @@ export function parsePart(answer) {
     const line = bare(raw);
     if (!LISTED.test(line)) continue;
     const point = clip(line.replace(LISTED, '').trim(), MAX.point);
-    if (point && !EMPTY.test(point) && out.length < MAX.notes && !out.includes(point)) out.push(point);
+    if (point && !EMPTY.test(point) && !isQuiz(point) && out.length < MAX.notes && !out.includes(point)) out.push(point);
   }
   return out;
 }
@@ -135,6 +136,7 @@ export function parseWhole(answer) {
     if (!line || /^`{3}/.test(line)) continue;
     const point = line.replace(LISTED, '').trim();
     if (!point || EMPTY.test(point)) continue;
+    if (isQuiz(point) && part === 'learned') continue;
     if (part === 'about') about.push(point);
     else if (part === 'learned' && learned.length < MAX.learned && !learned.includes(clip(point, MAX.point))) learned.push(clip(point, MAX.point));
   }

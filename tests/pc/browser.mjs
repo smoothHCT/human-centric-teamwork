@@ -1,6 +1,6 @@
 // The PC program end to end: its Linux build watches a temporary folder, the
 // page runs in Chromium, the screenshots are rendered here. Build first:
-//   (cd pc && npm install && node build.mjs) && node tests/pc/browser.mjs [folder for two pictures of the page]
+//   (cd pc && npm install && node build.mjs) && node tests/pc/browser.mjs [folder for pictures of the page]
 
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -89,6 +89,20 @@ try {
   let url = await app.url;
   let page = await window_(url);
   check(await page.locator('.empty').isVisible(), 'erster Start: die Anleitung steht da');
+  const card = (room) => page.locator(`.lb-room[data-room="${room}"]`);
+  const tab = (name) => page.locator(`nav [data-tab="${name}"]`);
+  const sec = (id) => page.locator(`.lb-sec[data-sec="${id}"]`);
+  const openRoom = async (room) => {
+    await tab('rooms').click();
+    await card(room).click();
+    await page.locator(`article[data-room="${room}"]`).waitFor();
+  };
+  const tidy = async (name) => {
+    await page.mouse.move(1, 1);
+    await sleep(900);
+    await page.screenshot({ path: join(shotsOut, name) });
+  };
+  check((await page.locator('nav button').allInnerTexts()).map((each) => each.trim()).join() === 'Räume,Befehle,Wissen', 'drei Ansichten: Räume, Befehle, Wissen');
 
   // ---- the app's look: its two typefaces, its green, the living light
   const look = await page.evaluate(async () => {
@@ -127,8 +141,10 @@ try {
   check(await until(() => shot('Screenshot (1).png').length === 1), `neues Bild wird eingetragen (${((Date.now() - began) / 1000).toFixed(1)} s samt Start der Texterkennung)`);
   check(shot('Screenshot (1).png')[0]?.room === 'linuxfundamentalspart1', 'Raum aus der Adresse');
   await page.waitForSelector('#toast:not([hidden])');
-  check(/Eingetragen: linuxfundamentalspart1/.test(await page.locator('#toast').innerText()), 'Hinweis sagt, was dazukam');
-  check(await page.locator('#room').inputValue() === 'linuxfundamentalspart1', 'der Raum oben folgt der Adresse');
+  check(/Eingetragen: Linux Fundamentals Part 1/.test(await page.locator('#toast').innerText()), 'Hinweis sagt, was dazukam');
+  check(await page.locator('#room').inputValue() === 'Linux Fundamentals Part 1', 'der Raum oben folgt der Adresse, lesbar geschrieben wie auf der Seite');
+  check((await card('linuxfundamentalspart1').locator('b').innerText()) === 'Linux Fundamentals Part 1' && (await card('linuxfundamentalspart1').locator('.tr-icon').count()) === 2, 'die Liste zeigt den Raum, gespeichert bleibt die Schreibweise der Adresse');
+  check(/Heute[\s\S]*Offen/.test(await card('linuxfundamentalspart1').innerText()), 'mit Datum und ob er fertig ist');
 
   // ---- half written
   const whole = readFileSync(pictures['attackbox-jetbrains-14']);
@@ -137,6 +153,13 @@ try {
   check(shot('Screenshot (2).png').length === 0, 'halb geschriebene Datei wartet');
   writeFileSync(join(folder, 'Screenshot (2).png'), whole);
   const second = Date.now();
+  await page.locator('#stage:not([hidden])').waitFor();
+  check(/Lese deinen Screenshot/.test(await page.locator('#stage').innerText()) && (await page.locator('#room-halo.lb-working').count()) === 1, 'während gelesen wird, sagt und zeigt es das');
+  if (shotsOut) {
+    mkdirSync(shotsOut, { recursive: true });
+    await sleep(700);
+    await page.screenshot({ path: join(shotsOut, 'logbuch-lesen.png') });
+  }
   check(await until(() => shot('Screenshot (2).png').length === 1), `dann wird sie eingetragen (${((Date.now() - second) / 1000).toFixed(1)} s)`);
   const names = shot('Screenshot (2).png')[0]?.commands.map((each) => each.name) ?? [];
   check(['ls', 'sudo', 'find', 'hydra', 'nc'].every((name) => names.includes(name)) && !names.includes('passwd'), `Befehle: ${names.join(', ')}`);
@@ -154,20 +177,32 @@ try {
   await page.locator('#toast button').click();
   check(await until(() => shot('Screenshot (3).png').length === 0), '„Rückgängig“ nimmt es zurück');
   await page.waitForFunction(() => document.querySelector('#toast').innerText.includes('Zurückgenommen'));
-  check(await page.locator('article[data-room="nmap01"]').count() === 0 && await page.locator('#room').inputValue() === 'linuxfundamentalspart1', 'Karte weg, Raum wie vorher');
+  check(await card('nmap01').count() === 0 && await page.locator('#room').inputValue() === 'Linux Fundamentals Part 1', 'Karte weg, Raum wie vorher');
+  check(await page.locator('#stage').isHidden(), 'danach ist die Anzeige fürs Lesen wieder weg');
 
   // ---- nothing usable
   add('nothing', 'Screenshot (4).png');
   check(await until(() => shot('Screenshot (4).png')[0]?.status === 'nothing'), 'Bild ohne Fund wird nur gemerkt');
   await page.waitForSelector('[data-key="unused"]');
 
+  // ---- a room opened
+  await openRoom('linuxfundamentalspart1');
+  check((await page.locator('.lb-sec > summary > span').allTextContents()).join() === 'Inhalt,Wissen,Befehle' && (await page.locator('.lb-sec[open]').count()) === 3, 'ein Raum: Inhalt, Wissen, Befehle, am breiten Schirm offen');
+  check((await page.locator('.lb-view h1').innerText()) === 'Linux Fundamentals Part 1', 'mit lesbarer Überschrift');
+  check(/Noch keine Zusammenfassung/.test(await sec('content').innerText()) && (await sec('content').locator('[data-do="finish"]').count()) === 1, 'ohne Zusammenfassung: ein ehrlicher Satz und „Raum abgeschlossen“');
+  const once = await page.locator('.lb-cmd-head code').allTextContents();
+  check(once.length >= 5 && new Set(once).size === once.length, `jeder Befehl einmal (${once.join(', ')})`);
+  check((await page.locator('.lb-view > header button').count()) === 2, 'oben nur Zurück und „⋯“, keine Knopfreihe');
+
   // ---- what the user writes
-  const note = page.locator('textarea[aria-label="Was ich gelernt habe: linuxfundamentalspart1"]');
+  const note = page.locator('textarea[aria-label="Was ich gelernt habe: Linux Fundamentals Part 1"]');
   await note.fill('ls zeigt Dateien.\nMit sudo -l sehe ich meine Rechte.');
   await until(() => Object.values(state().notes).some((each) => each.text.includes('meine Rechte')), 5000);
   await page.reload();
-  await page.waitForSelector('article');
+  await page.waitForSelector('.lb-room');
+  await openRoom('linuxfundamentalspart1');
   check((await note.inputValue()).includes('meine Rechte'), 'nach dem Neuladen noch da');
+  await sec('content').locator(':scope > summary').click();
   await settle();
   check(state().shots.length === 3, 'nach dem Neuladen nichts doppelt, Zurückgenommenes bleibt weg');
 
@@ -179,14 +214,12 @@ try {
   }, [...readFileSync(pictures['powershell-liberation-16'])]);
   check(await until(() => shot('gezogen.png').length === 1), 'ein hineingezogenes Bild geht auch');
   await page.waitForFunction(() => document.querySelector('#content').innerText.includes('netstat'));
-
-  if (shotsOut) {
-    mkdirSync(shotsOut, { recursive: true });
-    await page.locator('[data-key$="|sudo"] > summary').first().click();
-  }
+  check(!(await sec('content').evaluate((el) => el.open)) && await sec('commands').evaluate((el) => el.open), 'was zu oder offen war, bleibt so, wenn Neues kommt');
+  await sec('content').locator(':scope > summary').click();
 
   // ---- another name for a room: later pictures of it follow
-  await page.getByRole('button', { name: 'Umbenennen' }).click();
+  await page.locator('.lb-view [aria-label="Mehr"]').click();
+  await page.getByRole('button', { name: 'Umbenennen', exact: true }).click();
   await page.locator('dialog input').fill('Linux Grundlagen 1');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await until(() => shot('Screenshot (1).png')[0]?.room === 'Linux Grundlagen 1', 5000);
@@ -198,13 +231,17 @@ try {
     document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
   }, [...readFileSync(address)]);
   check(await until(() => shot('nochmal.png')[0]?.room === 'Linux Grundlagen 1'), 'umbenannter Raum: auch Eingefügtes landet dort');
+  check((await page.locator('.lb-view h1').innerText()) === 'Linux Grundlagen 1', 'der Raum bleibt unter neuem Namen offen');
   if (shotsOut) {
-    await sleep(500);
-    await page.screenshot({ path: join(shotsOut, 'logbuch-tage.png') });
+    await page.locator('.lb-cmd[data-key$="|sudo"] > summary').click();
+    await tidy('logbuch-raum.png');
   }
+  await page.keyboard.press('Escape');
+  check(await card('Linux Grundlagen 1').count() === 1 && await page.locator('.lb-view').count() === 0, 'Esc führt zurück zur Liste');
+  if (shotsOut) await tidy('logbuch-raeume.png');
 
   // ---- commands, knowledge, search
-  await page.getByRole('button', { name: 'Befehle' }).click();
+  await tab('commands').click();
   check((await page.locator('#content').innerText()).includes('Netzwerk'), 'Befehle nach Gruppen');
   if (shotsOut) {
     await page.locator('[data-key="all|find"] > summary').click();
@@ -213,12 +250,14 @@ try {
   await page.locator('#search').fill('hydra');
   check(await page.locator('#content .commands > details').count() === 1, 'Suche findet genau hydra');
   await page.locator('#search').fill('');
-  await page.getByRole('button', { name: 'Wissen' }).click();
+  await tab('knowledge').click();
   await page.locator('#new-card').click();
   await page.locator('.card-title').fill('Port');
   await page.locator('textarea[aria-label="So funktioniert es"]').pressSequentially('Eine Tür in einen Rechner.');
   await until(() => state().cards[0]?.text.includes('Rechner'), 5000);
   check(state().cards[0]?.title === 'Port', 'eigene Wissenskarte gespeichert');
+  check(/Linux Grundlagen 1/.test(await page.locator('.lb-sec > summary').first().innerText()), 'Wissen ist nach Räumen gruppiert');
+  if (shotsOut) await tidy('logbuch-wissen.png');
 
   // ---- export and backup
   const fetch_ = async (button) => {
@@ -258,6 +297,34 @@ try {
   await settle();
   check(state().shots.length === 6, `sonst nichts Neues (${state().shots.length} Bilder)`);
   check(readdirSync(data).includes('logbuch.json.bak'), 'die Fassung davor liegt daneben');
+  await page.close();
+  await app.ended;
+
+  // ---- one room over two days
+  const stored = state();
+  const one = stored.shots.find((each) => each.file === 'Screenshot (1).png');
+  stored.shots.push({ ...one, id: 'frueher', hash: 'frueher', file: 'frueher.png', date: one.date - 2 * 86_400_000 });
+  writeFileSync(join(data, 'logbuch.json'), JSON.stringify(stored));
+  app = start();
+  url = await app.url;
+  page = await window_(url);
+  const room = 'Linux Grundlagen 1';
+  check(await card(room).count() === 1 && /– Heute/.test(await card(room).innerText()), 'zwei Tage, ein Raum');
+  await openRoom(room);
+  const commands = await page.locator('.lb-cmd-head code').allTextContents();
+  check(new Set(commands).size === commands.length, 'auch über zwei Tage jeder Befehl einmal');
+  if (shotsOut) await tidy('logbuch-raum-tage.png');
+  await page.locator('.lb-view [aria-label="Mehr"]').click();
+  check(await page.locator('dialog .day').count() === 2, 'jeder Tag lässt sich einzeln umbenennen oder löschen');
+  if (shotsOut) await tidy('logbuch-menue.png');
+  await page.locator('dialog').getByRole('button', { name: 'Umbenennen', exact: true }).click();
+  await page.locator('dialog input').fill('Linux Anfang');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  check(await until(() => ['frueher.png', 'Screenshot (1).png'].every((name) => shot(name)[0]?.room === 'Linux Anfang'), 5000) && await page.locator('article[data-room="Linux Anfang"]').waitFor({ timeout: 5000 }).then(() => true, () => false), 'Umbenennen gilt für alle Tage, der Raum bleibt offen');
+  await page.locator('.lb-view [aria-label="Mehr"]').click();
+  await page.getByRole('button', { name: /vom .* löschen$/ }).last().click();
+  await page.locator('dialog').getByRole('button', { name: 'Löschen', exact: true }).click();
+  check(await until(() => shot('frueher.png').length === 0, 5000) && shot('Screenshot (1).png').length === 1, 'ein Tag geht, der Rest bleibt');
   await page.close();
   await app.ended;
 

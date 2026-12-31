@@ -1874,6 +1874,7 @@ const notebooks = createNotebooks({
 const logbook = createLogbook({
   bridge: translator.bridge,
   pc: backend.pc ?? null,
+  burst: () => light.burst(window.innerWidth / 2, window.innerHeight * 0.22, 240),
   // For the summaries nobody waits for: only while she is not at it.
   quiet: {
     free: () => ready && controller === null && backend.idle() && !document.hidden,

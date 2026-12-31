@@ -1,6 +1,7 @@
 // The Logbuch inside the app, with a stand-in for the phone (text recognition
 // and model): several photos of a PC screen, their reading mistakes, preview,
-// saving, the three tabs, export, a model that fails, typing, the age rule.
+// saving, the three tabs, a room with its three parts (what stays open, days,
+// readable names, nothing twice), export, a model that fails, typing, the age rule.
 // Brings its own server on port 8797 (LB_PORT). SHOTS=dir keeps phone pictures.
 const { chromium } = require('playwright');
 const { sheet } = require('../nav');
@@ -108,6 +109,20 @@ function phone(photos, answer) {
     open?.close();
     return Boolean(open);
   });
+  const part = (id) => lb.locator(`.lb-sec[data-sec="${id}"]`);
+  const openPart = async (id) => {
+    if (!(await part(id).evaluate((el) => el.open))) await part(id).locator(':scope > summary').click();
+    await wait(300);
+  };
+  const openRoom = async (name) => { await lb.locator('.lb-room', { hasText: name }).click(); await wait(450); };
+  const menu = async (label) => {
+    await lb.locator('[aria-label="Mehr"]').click();
+    await wait(400);
+    if (label) {
+      await lb.locator('dialog[open] button', { hasText: label }).first().click();
+      await wait(400);
+    }
+  };
   const picture = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; c.getContext('2d').fillRect(0, 0, 1200, 800); return c.toDataURL('image/png').split(',')[1]; });
   const photo = async () => {
     await page.setInputFiles('.lb input[data-pick="logbook"]', { name: 'screen.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') });
@@ -118,7 +133,7 @@ function phone(photos, answer) {
   await wait(600);
   check('the field in „Was jetzt?“ opens the Logbuch', await lb.isVisible());
   check('the place is green', await page.evaluate(() => document.body.dataset.place) === 'logbook');
-  check('three tabs', (await lb.locator('.lb-tabs button').allTextContents()).join() === 'Tage,Befehle,Wissen');
+  check('three tabs', (await lb.locator('.lb-tabs button').allTextContents()).join() === 'Räume,Befehle,Wissen');
   check('one thing to do: a new entry', (await lb.locator('.lb-foot button').allTextContents()).join() === 'Neuer Eintrag');
 
   await tap('[data-do="new"]');
@@ -182,7 +197,8 @@ function phone(photos, answer) {
   check('only the unchanged point stays the model’s', stored.length === 1 && stored[0].learned[0].ai && !stored[0].learned[1].ai, stored[0]?.learned);
   check('the draft is gone', !(await page.evaluate(() => localStorage.getItem('logbook.draft'))));
   check('foreign text stays text', !(await page.evaluate(() => window.__hacked)) && !(await page.locator('.lb img').count()));
-  await shot('logbuch-3-tage');
+  await shot('logbuch-3-raeume');
+  check('the list has the room with its date, not finished, and a chevron', (await lb.locator('.lb-room').count()) === 1 && /Basic Pentesting[\s\S]*Heute[\s\S]*Offen/.test(await lb.locator('.lb-room').innerText()) && (await lb.locator('.lb-room > .tr-icon').count()) === 1, await lb.locator('.lb-room').innerText());
 
   await tap('.lb-tabs [data-tab="commands"]');
   const names = await lb.locator('.lb-command code').allTextContents();
@@ -201,8 +217,9 @@ function phone(photos, answer) {
   check('back closes the sheet first', await back() && (await wait(500), !(await lb.locator('dialog[open]').count())));
   await tap('.lb-tabs [data-tab="knowledge"]');
   check('cards on how things work, marked', /SUID/.test(await lb.innerText()) && /von der KI/.test(await lb.innerText()));
+  check('knowledge is grouped by room, the mark said once', (await lb.locator('.lb-sec > summary').first().innerText()).includes('Basic Pentesting') && (await lb.locator('.lb-sec .lb-ai').count()) === 1, await lb.innerText());
 
-  await tap('.lb-tabs [data-tab="days"]');
+  await tap('.lb-tabs [data-tab="rooms"]');
   await lb.locator('[aria-label="Mehr"]').click();
   await wait(400);
   await lb.getByRole('button', { name: 'Alles als Text kopieren' }).click();
@@ -211,21 +228,35 @@ function phone(photos, answer) {
   check('the export is Markdown with everything', /^# Logbuch/.test(copied) && copied.includes('### Basic Pentesting') && copied.includes('- `nmap`') && copied.includes('von der KI, bitte prüfen'), copied);
 
   // A finished room gets a summary, written from the text that was kept.
-  await lb.locator('.lb-room', { hasText: 'Basic Pentesting' }).click();
-  await wait(400);
+  await openRoom('Basic Pentesting');
+  check('a room has three parts, in this order', (await lb.locator('.lb-sec > summary > span').allTextContents()).join() === 'Inhalt,Wissen,Befehle', await lb.locator('.lb-sec > summary > span').allTextContents());
+  check('only „Inhalt“ is open at first', (await lb.locator('.lb-sec').evaluateAll((els) => els.map((el) => el.open).join())) === 'true,false,false');
+  check('before there is a summary: it says so, with the action', /Noch keine Zusammenfassung/.test(await part('content').innerText()) && (await part('content').locator('[data-do="finish"]').count()) === 1, await part('content').innerText());
+  check('no row of buttons around the room', !(await lb.locator('.lb-foot').count()) && !(await lb.locator('[data-do="edit"]').count()));
+  await openPart('commands');
+  const inRoom = await lb.locator('.lb-cmd code').evaluateAll((els) => els.filter((el) => el.closest('.lb-cmd-head')).map((el) => el.textContent));
+  check('every command once in the room', inRoom.length > 3 && new Set(inRoom).size === inRoom.length, inRoom);
+  await lb.locator('.lb-cmd[data-key$="|nmap"] > summary').click();
+  await wait(300);
+  check('a command opens to its options and where it stood', /-sV/.test(await lb.locator('.lb-cmd[data-key$="|nmap"]').innerText()) && (await lb.locator('.lb-cmd[data-key$="|nmap"] .lb-example').count()) === 1, await lb.locator('.lb-cmd[data-key$="|nmap"]').innerText());
   const before = await page.evaluate(() => window.__sent.filter((m) => m.type === 'generate').length);
   await tap('[data-do="finish"]');
   await wait(2500);
+  check('what was open stays open when the room is drawn anew', (await lb.locator('.lb-sec').evaluateAll((els) => els.map((el) => el.open).join())) === 'true,false,true' && await lb.locator('.lb-cmd[data-key$="|nmap"]').evaluate((el) => el.open));
   const sum = await lb.locator('.lb-sum').innerText();
-  check('„Raum abgeschlossen“ brings a summary, marked', sum.includes('Es ging darum, offene Ports zu finden.') && sum.includes('Mit nmap findet man offene Ports.') && sum.includes('von der KI, bitte prüfen') && sum.includes('von der KI am Handy'), sum);
-  check('what the notes do not name is left out', !sum.includes('metasploit'), sum);
-  check('with the commands from the dictionary', /Wichtige Befehle/.test(sum) && /nmap\s+Scannt/.test(sum), sum);
+  check('„Raum abgeschlossen“ brings a summary, marked', sum.includes('Es ging darum, offene Ports zu finden.') && sum.includes('von der KI, bitte prüfen') && sum.includes('von der KI am Handy'), sum);
+  await openPart('know');
+  const know = await part('know').innerText();
+  check('what was learned stands under „Wissen“, nothing twice', know.split('Mit nmap findet man offene Ports.').length === 2 && know.includes('Ich kann jetzt selbst scannen.') && know.includes('SUID'), know);
+  check('the model’s part is marked once, after the person’s own', (await part('know').locator('.lb-ai').count()) === 1 && know.indexOf('Ich kann jetzt selbst scannen.') < know.indexOf('von der KI'), know);
+  check('what the notes do not name is left out', !(await lb.innerText()).includes('metasploit'), await lb.innerText());
+  check('with the commands from the dictionary', /nmap\s+Scannt/.test(await part('commands').innerText()), await part('commands').innerText());
   const request = await page.evaluate(() => window.__sent.filter((m) => m.type === 'generate').at(-1));
   check('only text goes to the model, not the room’s name', !request.image && !request.text.includes('Basic Pentesting') && request.text.includes('rustscan') && await page.evaluate((n) => window.__sent.filter((m) => m.type === 'generate').length === n + 1, before), request.text.slice(0, 200));
   await shot('logbuch-6-abgeschlossen');
   await back();
   await wait(400);
-  check('the day list says so', /Raum abgeschlossen/.test(await lb.innerText()));
+  check('the room list says so', /Abgeschlossen/.test(await lb.locator('.lb-room', { hasText: 'Basic Pentesting' }).innerText()));
 
   // The model fails: the entry is saved all the same.
   await page.evaluate(() => { window.__modelFails = true; window.__slow = false; });
@@ -250,9 +281,58 @@ function phone(photos, answer) {
   await tap('[data-do="save"]');
   const merged = await page.evaluate(() => JSON.parse(localStorage.getItem('logbook')).entries.filter((e) => e.room === 'Linux Fundamentals'));
   check('the same room on the same day is one entry', merged.length === 1 && merged[0].commands.some((c) => c.name === 'pwd') && merged[0].commands.some((c) => c.name === 'ls'), merged);
-  await lb.locator('.lb-room', { hasText: 'Linux Fundamentals' }).click();
+  await openRoom('Linux Fundamentals');
+  await openPart('commands');
+  check('a room opens with its commands', /chmod/.test(await part('commands').innerText()));
+  await menu();
+  check('editing and deleting are one tap away, quietly', await lb.locator('dialog[open] [data-do="edit"]').count() === 1 && /Eintrag löschen/.test(await lb.locator('dialog[open]').innerText()) && /Raum als Text kopieren/.test(await lb.locator('dialog[open]').innerText()), await lb.locator('dialog[open]').innerText());
+  await back();
   await wait(400);
-  check('an entry opens with its commands', /chmod/.test(await lb.innerText()) && await lb.locator('[data-do="edit"]').count() === 1);
+  await back();
+  await wait(300);
+
+  // A room known by its address, over two days, with a summary of the PC's.
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('logbook'));
+    const entry = (id, days, more) => ({ id, room: 'defensivesecurityintro', date: Date.now() - days * 86_400_000, learned: [], commands: [], concepts: [], raw: '', ...more });
+    data.entries.push(
+      entry('d1', 2, { raw: 'TryHackMe | Defensive Security Intro\ntryhackme.com/room/defensivesecurityintro', learned: [{ text: 'Eine Firewall filtert Verkehr.', ai: true }], commands: [{ name: 'ping', flags: [], examples: [] }] }),
+      entry('d2', 0, { learned: [{ text: 'Meine Notiz dazu.', ai: false }], commands: [{ name: 'ping', flags: [], examples: [] }] }),
+    );
+    data.rooms.push({ room: 'defensivesecurityintro', done: true, mark: 2, asked: 1, sum: { about: 'Es ging ums Verteidigen.', learned: ['Ein SOC überwacht Netze.'], of: 'x', asked: 1, by: 'online', left: 0, time: 1 } });
+    localStorage.setItem('logbook', JSON.stringify(data));
+    window.__modelSilent = true;
+  });
+  await page.reload();
+  await wait(1500);
+  await page.evaluate(() => { window.__modelSilent = true; });
+  await sheet(page, 'logbook');
+  await wait(700);
+  check('the address name is shown as the page wrote it', (await lb.locator('.lb-room b').allTextContents()).includes('Defensive Security Intro'), await lb.locator('.lb-room b').allTextContents());
+  check('one room for both days, the newest first', (await lb.locator('.lb-room[data-room="defensivesecurityintro"]').count()) === 1 && (await lb.locator('.lb-room').first().getAttribute('data-room')) === 'defensivesecurityintro' && /–/.test(await lb.locator('.lb-room').first().innerText()), await lb.locator('.lb-room').first().innerText());
+  await openRoom('Defensive Security Intro');
+  await openPart('know');
+  await openPart('commands');
+  const own = await part('know').innerText();
+  check('with a summary, the model’s points on single days are not repeated', own.includes('Ein SOC überwacht Netze.') && own.includes('Meine Notiz dazu.') && !own.includes('Eine Firewall filtert') && !/Zum PC-Text/.test(await lb.innerText()), own);
+  check('a command of two days stands once', (await lb.locator('.lb-cmd-head code').allTextContents()).join() === 'ping', await lb.locator('.lb-cmd-head code').allTextContents());
+  await shot('logbuch-7-raum');
+  await menu('Einträge nach Tagen');
+  check('each day can be edited or deleted', (await lb.locator('dialog[open] .lb-day').count()) === 2 && (await lb.locator('dialog[open] [data-do="edit"]').count()) === 2);
+  await lb.locator('dialog[open] [data-do="edit"]').first().click();
+  await wait(400);
+  check('editing shows the readable name', await lb.locator('.lb-roomname').inputValue() === 'Defensive Security Intro');
+  await lb.locator('.lb-learned-field').fill('Meine Notiz dazu.\nUnd noch eine.');
+  await tap('[data-do="save"]');
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('logbook')).entries.filter((e) => e.id === 'd2' || e.id === 'd1').map((e) => e.room));
+  check('saving leaves the stored name as it was', kept.join() === 'defensivesecurityintro,defensivesecurityintro' && (await lb.locator('.tr-title h1').innerText()) === 'Defensive Security Intro', kept);
+  check('and leads back to the room, as it was left', (await lb.locator('.lb-sec').evaluateAll((els) => els.map((el) => el.open).join())) === 'true,true,true');
+  await menu('Einträge nach Tagen');
+  await lb.locator('dialog[open] [data-do="drop"]').last().click();
+  await wait(400);
+  await lb.locator('dialog[open] button', { hasText: /^Löschen$/ }).click();
+  await wait(500);
+  check('one day goes, the room stays', (await page.evaluate(() => JSON.parse(localStorage.getItem('logbook')).entries.filter((e) => e.room === 'defensivesecurityintro').map((e) => e.id).join())) === 'd2' && /Defensive|defensive/.test(await lb.locator('.tr-title h1').innerText()));
   await back();
   await wait(300);
   await back();

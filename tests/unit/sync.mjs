@@ -55,6 +55,20 @@ const command = (name, flags = []) => ({ name, flags });
 const entry = (room, learned = [], commands = []) => ({ room, learned: learned.map((t) => point(t)), commands: commands.map((c) => command(c)), concepts: [], raw: '' });
 const byRoom = (side, room) => side.phone.entries().find((e) => sync.roomKey(e.room) === sync.roomKey(room));
 
+// ------------------------------------------------- the phone renames a PC room
+{
+  const side = pair();
+  side.shot('uebungsraum', ['ls', 'sudo']);
+  ok('rename: first sync works', exchange(side).ok);
+  const mine = byRoom(side, 'uebungsraum');
+  side.phone.update(mine.id, { ...mine, room: 'Linux Grundlagen' });
+  ok('rename: sync works', exchange(side).ok);
+  agreed('renamed on the phone', side);
+  const there = pc.entries(side.book);
+  same('the screenshot moves with the room', there.map((e) => [e.room, e.shots.length]), [['Linux Grundlagen', 1]]);
+  ok('and with it what it said', Boolean(there[0].of) && pc.seenText(there[0].shots).includes('sudo'));
+}
+
 // ------------------------------------------------------------- both directions
 {
   const side = pair();

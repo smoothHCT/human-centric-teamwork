@@ -16,5 +16,15 @@ same('another window', filed('Urlaubsfotos\nSommer am Meer, drei Bilder ausgewä
 same('a to-do list with one "Task"', filed('Task 3: Müll rausbringen'), 'nothing');
 same('a page that only names the site', filed('TryHackMe ist eine Lernseite.'), 'nothing');
 
+{
+  const { toMarkdown, entries } = await import(new URL('../../pc/src/book.js', import.meta.url));
+  const book = emptyBook();
+  book.room = 'defensivesecurityintro';
+  file(book, { found: { room: '', text: 'Defensive Security Intro\n$ ping 10.10.1.5', commands: [{ name: 'ping' }] }, hash: 'n', name: 'n.png', date: 1_800_000_000_000 });
+  const text = toMarkdown(book);
+  same('the export names the room properly', /### Defensive Security Intro/.test(text), true);
+  same('the stored name stays', entries(book)[0].room, 'defensivesecurityintro');
+}
+
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

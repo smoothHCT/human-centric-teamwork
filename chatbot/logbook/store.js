@@ -10,6 +10,7 @@ import { importantCommands, sameRoom, writer } from './summary.js';
 
 export const KEY = 'logbook';
 export const DRAFT = 'logbook.draft'; // an entry not yet saved
+export const NAMES = 'logbook.names'; // rooms' names written properly, only for showing
 export const LIMIT = 800_000; // characters of everything together, as stored
 export const ROOM = 200_000; // characters that stay free for the chats
 export const FULL = 'Für das Logbuch ist der Platz voll. Kopiere es dir und lösche alte Einträge.';
@@ -20,7 +21,6 @@ export { MAX, cleanEntry, merge };
 const object = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
 const unique = (values) => [...new Set(values)];
-const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const dayKey = (time) => new Date(time).toDateString();
 
@@ -60,7 +60,7 @@ export function commandsOf(entries) {
       each.examples = unique([...each.examples, ...command.examples]);
       each.ai ||= command.ai; // (the newest entry comes first)
       for (const [flag, meaning] of Object.entries(command.aiFlags)) if (!Object.hasOwn(each.aiFlags, flag)) each.aiFlags[flag] = meaning;
-      if (!each.rooms.some((room) => same(room.room, entry.room))) each.rooms.push({ id: entry.id, room: entry.room });
+      if (!each.rooms.some((room) => sameRoom(room.room, entry.room))) each.rooms.push({ id: entry.id, room: entry.room });
     }
   }
   const order = GROUPS.map(([id]) => id);
@@ -103,7 +103,7 @@ export function conceptsOf(entries) {
       const key = concept.title.toLowerCase();
       if (!all.has(key)) all.set(key, { ...concept, rooms: [] });
       const rooms = all.get(key).rooms;
-      if (!rooms.some((room) => same(room.room, entry.room))) rooms.push({ id: entry.id, room: entry.room });
+      if (!rooms.some((room) => sameRoom(room.room, entry.room))) rooms.push({ id: entry.id, room: entry.room });
     }
   }
   return [...all.values()];
@@ -266,7 +266,7 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
     add(value) {
       const entry = cleanEntry({ ...value, id: '', date: clock() });
       if (!entry) return done('Wie heißt der Raum?');
-      const old = data.find((each) => same(each.room, entry.room) && dayKey(each.date) === dayKey(entry.date));
+      const old = data.find((each) => sameRoom(each.room, entry.room) && dayKey(each.date) === dayKey(entry.date));
       if (old) {
         const both = { ...merge(old, entry), date: entry.date };
         return done(write(data.map((each) => (each === old ? both : each))), old.id);
@@ -336,6 +336,7 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
       const result = done(write([], [], structuredClone(ledger), []));
       try {
         storage?.removeItem(`${KEY}.broken`);
+        storage?.removeItem(NAMES);
       } catch (error) {
         console.error(error);
       }
@@ -394,6 +395,31 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
       quiet = true;
       write(data, cards, next);
       quiet = false;
+    },
+
+    // ------------------------------------------------------------- shown names
+
+    /**
+     * Proper names found in the PC's screenshot text, {room key: {name, of}};
+     * `of` are the texts that were looked through. Only for showing: what is
+     * stored and synced keeps the name it has.
+     */
+    names() {
+      try {
+        const names = JSON.parse(storage?.getItem(NAMES));
+        return object(names) ? names : {};
+      } catch {
+        return {};
+      }
+    },
+    learnName(key, name, of = []) {
+      const names = this.names();
+      names[key] = { name: name || names[key]?.name || '', of: unique([...list(names[key]?.of), ...of]).slice(-40) };
+      try {
+        storage?.setItem(NAMES, JSON.stringify(names));
+      } catch (error) {
+        console.error(error); // full: looked for again another time
+      }
     },
 
     // The entry being written survives the app being closed for the camera.

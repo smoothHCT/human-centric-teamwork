@@ -7,6 +7,7 @@
 import { MAX, cleanEntry, markdown, merge } from '../../chatbot/logbook/store.js';
 import { LIMITS, cardKey, cleanLedger, cleanRoom, cleanValue, dateOn, dayOf, digest, entryKey, fingerprint, observe, readRecords, reconcile, recordsOf, roomKey, roomRecordKey } from '../../chatbot/logbook/sync.js';
 import { materialOf, sameRoom, stale } from '../../chatbot/logbook/summary.js';
+import { roomId, roomsOf } from '../../chatbot/logbook/rooms.js';
 
 export { dayOf };
 
@@ -364,6 +365,19 @@ function takeIn(book, change) {
   else delete book.extra[key];
 }
 
+// A room renamed on the phone arrives as one entry gone and another one new,
+// with the same screenshot text. The screenshots move along; otherwise the old
+// entry's deletion would take them out of the book.
+function followRenames(book, changes) {
+  const added = changes.filter((change) => change.k.startsWith('e|') && !change.d && change.v.of);
+  for (const gone of changes.filter((change) => change.k.startsWith('e|') && change.d)) {
+    const mine = entries(book).find((entry) => entryKey(entry.day, entry.room) === gone.k);
+    if (!mine?.of) continue;
+    const moved = added.find((change) => change.v.day === mine.day && change.v.of === mine.of);
+    if (moved) rename(book, mine.day, mine.room, moved.v.room);
+  }
+}
+
 /**
  * The phone's records, merged into the book. → the book's records afterwards,
  * which the phone takes over. Throws, with the book unchanged, on nonsense.
@@ -374,6 +388,7 @@ export function syncWith(book, list, now = Date.now(), want = []) {
   const theirs = readRecords(list);
   stamp(book, now);
   const changes = reconcile(recordsOf(book.sync, current(book)), theirs, (key, record) => record.b);
+  followRenames(book, changes);
   for (const change of changes) takeIn(book, change);
   if (changes.length) stamp(book, now);
   for (const change of changes) if (book.sync[change.k]) book.sync[change.k].t = change.t;
@@ -400,7 +415,11 @@ export function sumOf(book, now = Date.now()) {
 }
 
 export function toMarkdown(book) {
-  let out = markdown(entries(book), { notes: false, rooms: Object.values(book.rooms) });
+  // The rooms by the names they are shown with.
+  const all = entries(book);
+  const names = new Map(roomsOf(all, { finished: Object.values(book.rooms) }).map((room) => [room.key, room.name]));
+  const named = (each) => ({ ...each, room: names.get(roomId(each.room)) ?? each.room });
+  let out = markdown(all.map(named), { notes: false, rooms: Object.values(book.rooms).map(named) });
   if (book.cards.length) {
     out += `\n## Wissen\n\n${book.cards.map((card) => `### ${card.title || 'Ohne Titel'}\n\n${card.text.trim()}`).join('\n\n')}\n`;
   }

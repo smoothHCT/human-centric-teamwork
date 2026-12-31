@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **25.0** (versionCode 71). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **26.0** (versionCode 72). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -116,7 +116,7 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 ## Logbuch (seit 24.0)
 
 - `/Logbuch` oder die Kachel in „Was jetzt?“ (nicht für Kinder): TryHackMe-Räume dokumentieren,
-  mit den Reitern Tage, Befehle, Wissen. Der Besitzer ist Anfänger und übt am PC; die App läuft
+  mit den Reitern Räume, Befehle, Wissen. Der Besitzer ist Anfänger und übt am PC; die App läuft
   am Handy, darum ist das Foto vom Bildschirm der Hauptweg (Tippen und Einfügen gehen auch).
 - Befehle erkennt und erklärt `chatbot/logbook/` ohne das Modell, aus einem von Hand
   geschriebenen Wörterbuch (`dictionary.js`). Nur was dort nicht steht, erklärt das Modell, und
@@ -132,6 +132,13 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   (der Besitzer nutzt OpenRouter) geht dafür der gelesene Text an den Dienst, nie ein Bild. Nur
   im Vordergrund, weicht dem Chat sofort. Eigene Notizen werden nie verändert.
   Hebt man targetSdk über 36, verlangt Android eine eigene Erlaubnis fürs lokale Netz.
+- Nach Räumen geordnet, an Handy und PC gleich (Wunsch des Besitzers: „alles strukturiert“): ein
+  Raum über alle Tage, darin zum Auf- und Zuklappen Inhalt, Wissen, Befehle; Bearbeiten, Löschen,
+  Export hinter „⋯“. Nichts doppelt. Gemeinsam in `rooms.js` (Ordnen, lesbarer Raumname) und
+  `view.js` (Bausteine). Der lesbare Name („Defensive Security Intro“) wird nur angezeigt;
+  gespeichert und abgeglichen bleibt die Schreibweise aus der Adresse.
+- PC im Stil Neural Expressive (Wunsch des Besitzers): Licht und Tropfen beim Lesen eines
+  Screenshots, sanfter Lichtstoß bei Neuem, große Überschriften mit Farbverlauf, Pille wird Karte.
 - Ungeprüft: echtes WLAN (Finden per Rundruf), Windows-Firewall, der Abgleich am echten Handy.
 - Ungeprüft: Texterkennung an echten Bildschirmfotos, Antworten des echten Modells.
 

@@ -200,9 +200,24 @@ const book = () => {
     return { shots: [], notes: {}, cards: [], extra: {} };
   }
 };
-const pcRoom = (room) => pc.locator(`article[data-room="${room}"]`);
+const pcRoom = (room) => pc.locator(`article[data-room="${room}"]`); // opened
+const pcCard = (room) => pc.locator(`.lb-room[data-room="${room}"]`); // in the list
+const pcTab = (name) => pc.locator(`nav [data-tab="${name}"]`);
+const toRoom = async (room) => {
+  if (await pcRoom(room).count()) return;
+  await pcTab('rooms').click();
+  await pcCard(room).click();
+  await pcRoom(room).waitFor();
+};
+const pcSec = (id) => pc.locator(`.lb-sec[data-sec="${id}"]`);
 const pcNote = (room) => pc.locator(`textarea[aria-label="Was ich gelernt habe: ${room}"]`);
 const pcText = () => pc.locator('#content').innerText();
+// (A phone's room opens its menu, then the editor.)
+const editRoom = async (room) => {
+  await lb.locator('.lb-room', { hasText: room }).click();
+  await sleep(400);
+  await menu('Bearbeiten');
+};
 const setRoom = async (room) => {
   await pc.locator('#room').fill(room);
   await pc.locator('#room').press('Enter');
@@ -218,11 +233,11 @@ try {
   const pictures = await render(join(root, 'pictures'), SCENES.filter((scene) => scene.name === 'attackbox-jetbrains-14'));
   copyFileSync(pictures['attackbox-jetbrains-14'], join(folder, 'Screenshot (1).png'));
   check(await until(() => book().shots.length === 1, 60_000), 'PC: ein Screenshot ist eingetragen');
-  await pc.getByRole('button', { name: 'Wissen' }).click();
+  await pcTab('knowledge').click();
   await pc.locator('#new-card').click();
   await pc.locator('.card-title').fill('SSH');
   await pc.locator('textarea[aria-label="So funktioniert es"]').fill('Fernzugriff auf einen Rechner.');
-  await pc.getByRole('button', { name: 'Tage' }).click();
+  await pcTab('rooms').click();
   await openLogbook();
   await newEntry('Nmap Basics', '$ nmap -sV 10.10.10.10');
   check((await phoneRooms()).join() === 'Nmap Basics', 'Handy: ein Eintrag ist gespeichert', await phoneRooms());
@@ -248,7 +263,7 @@ try {
   await tap('[data-do="connect"]');
   check(await until(async () => /Verbunden mit/.test(await lb.locator('dialog[open]').innerText())), 'gekoppelt, der PC wurde von selbst gefunden', await lb.innerText());
   check(await until(async () => (await phoneRooms()).length === 2), 'Handy hat den Raum vom PC', await phoneRooms());
-  check(await until(async () => (await pcRoom('Nmap Basics').count()) === 1), 'PC hat den Raum vom Handy', await pcText());
+  check(await until(async () => (await pcCard('Nmap Basics').count()) === 1), 'PC hat den Raum vom Handy', await pcText());
   check(await until(async () => /Verbunden mit Testhandy/.test(await pc.locator('dialog').innerText()) && /Zuletzt abgeglichen/.test(await pc.locator('dialog').innerText())), 'PC sagt, mit wem und wann');
   if (shotsOut) {
     await pc.screenshot({ path: join(shotsOut, 'pc-verbunden.png') });
@@ -259,20 +274,24 @@ try {
   const fromPc = await phoneEntry('Linux Grundlagen');
   check(fromPc.learned.map((each) => each.text).join('|') === 'ls zeigt Dateien.|sudo -l zeigt meine Rechte.' && fromPc.commands.some((each) => each.name === 'hydra'), 'mit Gelerntem und den Befehlen vom Screenshot', fromPc);
   check((await phoneStore()).cards[0]?.title === 'SSH', 'die Wissenskarte vom PC ist am Handy');
+  await toRoom('Nmap Basics');
   const nmap = pcRoom('Nmap Basics');
   check((await pcNote('Nmap Basics').inputValue()) === 'Mit nmap findet man offene Ports.' && /von der KI, bitte prüfen/.test(await nmap.innerText()), 'PC zeigt, was die KI am Handy schrieb, als solches');
-  check(/Ports offen|Netzwerk|Rechner/i.test(await nmap.locator('.commands').innerText()), 'PC erklärt den Befehl aus dem Wörterbuch', await nmap.locator('.commands').innerText());
+  check(/Ports offen|Netzwerk|Rechner/i.test(await nmap.locator('.lb-cmds').innerText()), 'PC erklärt den Befehl aus dem Wörterbuch', await nmap.locator('.lb-cmds').innerText());
   check(/Mit dem PC abgeglichen/.test(await lb.locator('.lb-sync').innerText()), 'Handy: eine Zeile sagt, wann');
   if (shotsOut) {
-    await phone.screenshot({ path: join(shotsOut, 'handy-tage.png') });
-    await pc.screenshot({ path: join(shotsOut, 'pc-tage.png') });
+    await phone.screenshot({ path: join(shotsOut, 'handy-raeume.png') });
+    await pcTab('rooms').click();
+    await sleep(500);
+    await pc.screenshot({ path: join(shotsOut, 'pc-raeume.png') });
   }
 
   // ---- the phone's model summarises what was made on the PC
+  await toRoom('Linux Grundlagen');
   const linuxNote = await pcNote('Linux Grundlagen').inputValue();
   const linuxCard = pcRoom('Linux Grundlagen');
-  check(await until(async () => /Zusammenfassung vom Handy/.test(await linuxCard.innerText()), 20_000), 'der PC-Eintrag hat eine Zusammenfassung vom Handy', await linuxCard.innerText());
-  check(/von der KI, bitte prüfen/.test(await linuxCard.innerText()) && /von der KI am Handy/.test(await linuxCard.innerText()), 'markiert, mit Art der KI');
+  check(await until(async () => /Mit nmap findet man offene Ports\./.test(await pcSec('know').innerText()), 20_000), 'der PC-Eintrag hat eine Zusammenfassung vom Handy', await linuxCard.innerText());
+  check((await pcSec('know').locator('.lb-ai').count()) === 1, 'markiert, einmal für den ganzen Teil', await pcSec('know').innerText());
   check((await pcNote('Linux Grundlagen').inputValue()) === linuxNote, '„Was ich gelernt habe“ bleibt unberührt');
   const about = prompts.find((each) => each.text.includes('hydra'));
   check(about && !about.image && /NOTIZEN:/.test(about.text), 'an das Modell ging der gelesene Text, kein Bild', about?.text.slice(0, 200));
@@ -282,15 +301,23 @@ try {
   check(await until(async () => /Die Zusammenfassung schreibt dein Handy/.test(await linuxCard.innerText())), 'PC: die Zusammenfassung schreibt das Handy', await linuxCard.innerText());
   await syncNow();
   check(await until(async () => /Es ging um die Grundlagen von Linux\./.test(await linuxCard.innerText()), 20_000), 'nach dem Treffen steht sie am PC', await linuxCard.innerText());
-  const finished = await linuxCard.locator('.summary.room').innerText();
-  check(/Worum ging es/.test(finished) && /Das habe ich gelernt/.test(finished) && /Wichtige Befehle/.test(finished) && /hydra Probiert/.test(finished) && /von der KI am Handy/.test(finished), 'mit Worum, Gelerntem und Befehlen aus dem Wörterbuch', finished);
+  const finished = [await pcSec('content').innerText(), await pcSec('know').innerText(), await pcSec('commands').innerText()];
+  check(/Es ging um die Grundlagen/.test(finished[0]) && /Man sieht sich mit ls in Ordnern um\./.test(finished[1]) && /hydra\s+Probiert/.test(finished[2]) && /von der KI am Handy/.test(finished[0]), 'mit Worum, Gelerntem und Befehlen aus dem Wörterbuch', finished);
+  check(!/Mit nmap findet man/.test(finished[1]), 'mit Zusammenfassung des Raums steht die des Eintrags nicht daneben', finished[1]);
   check(book().rooms && Object.values(book().rooms)[0]?.done === true, 'gespeichert am PC');
   await lb.locator('.lb-room', { hasText: 'Linux Grundlagen' }).click();
   await sleep(400);
-  check(/Es ging um die Grundlagen von Linux\./.test(await lb.innerText()) && /Raum wieder öffnen/.test(await lb.innerText()), 'und am Handy', await lb.innerText());
+  const onPhone = await lb.innerText();
+  await tap('.tr-head [aria-label="Mehr"]');
+  const offered = await lb.locator('dialog[open]').innerText();
+  await shut();
+  check(/Es ging um die Grundlagen von Linux\./.test(onPhone) && /Abgeschlossen/.test(onPhone) && /Raum wieder öffnen/.test(offered), 'und am Handy', [onPhone, offered]);
   if (shotsOut) {
     await phone.screenshot({ path: join(shotsOut, 'handy-raum.png') });
-    await pc.screenshot({ path: join(shotsOut, 'pc-raum.png'), fullPage: true });
+    await pc.setViewportSize({ width: 1440, height: 900 });
+    await sleep(900);
+    await pc.screenshot({ path: join(shotsOut, 'pc-raum.png') });
+    await pc.setViewportSize({ width: 1280, height: 900 });
   }
 
   // ---- with an online model it is said, on both
@@ -301,14 +328,14 @@ try {
   await phone.evaluate(() => window.appBack());
   await sleep(400);
   await syncNow();
-  check(await until(async () => /von einer Online-KI/.test(await linuxCard.locator('.summary.room').innerText()), 20_000), 'der PC sagt, dass eine Online-KI schrieb');
+  check(await until(async () => /von einer Online-KI/.test(await pcSec('content').innerText()), 20_000), 'der PC sagt, dass eine Online-KI schrieb');
   await phone.evaluate(() => window.GemmaNative.onmessage({ data: JSON.stringify({ type: 'keys', wikipedia: false, elevenlabs: false, deepseek: false, openrouter: false, provider: 'gemma', openrouterModel: '' }) }));
 
   // ---- a change on the phone arrives by itself
-  await lb.locator('.lb-room', { hasText: 'Nmap Basics' }).click();
-  await tap('[data-do="edit"]');
+  await editRoom('Nmap Basics');
   await lb.locator('.lb-learned-field').fill('Mit nmap findet man offene Ports.\nAm Handy ergänzt.');
   await tap('[data-do="save"]');
+  await toRoom('Nmap Basics');
   check(await until(async () => (await pcNote('Nmap Basics').inputValue()).includes('Am Handy ergänzt.'), 10_000), 'Änderung am Handy kommt von selbst am PC an');
 
   // ---- a change on the PC arrives when the Logbuch opens
@@ -318,13 +345,11 @@ try {
   await sleep(500);
   await openLogbook();
   check(await until(async () => (await phoneEntry('Nmap Basics')).learned.length === 3, 10_000), 'Änderung am PC kommt beim Öffnen am Handy an');
-  if (await lb.locator('[data-do="edit"]').count()) await phone.evaluate(() => window.appBack());
-
   // ---- both change the same
+  await toRoom('Linux Grundlagen');
   await pcNote('Linux Grundlagen').fill('ls zeigt Dateien.\nVom PC.');
   const linux = await phoneEntry('Linux Grundlagen');
-  await lb.locator('.lb-room', { hasText: 'Linux Grundlagen' }).click();
-  await tap('[data-do="edit"]');
+  await editRoom('Linux Grundlagen');
   await lb.locator('.lb-learned-field').fill(`${linux.learned.map((each) => each.text).join('\n')}\nVom Handy.`);
   await tap('[data-do="save"]');
   check(await until(async () => {
@@ -336,8 +361,8 @@ try {
   await sleep(400);
 
   // ---- the PC changes an entry that is open for editing on the phone
-  await lb.locator('.lb-room', { hasText: 'Nmap Basics' }).click();
-  await tap('[data-do="edit"]');
+  await editRoom('Nmap Basics');
+  await toRoom('Nmap Basics');
   const open = await lb.locator('.lb-learned-field').inputValue();
   await lb.locator('.lb-learned-field').fill(`${open}\nBeim Bearbeiten getippt.`);
   await pcNote('Nmap Basics').fill(`${await pcNote('Nmap Basics').inputValue()}\nZwischendurch am PC.`);
@@ -354,16 +379,18 @@ try {
   await sleep(400);
 
   // ---- deleted stays deleted
-  await pcRoom('Linux Grundlagen').getByRole('button', { name: 'Linux Grundlagen löschen' }).click();
+  await toRoom('Linux Grundlagen');
+  await pcRoom('Linux Grundlagen').locator('[aria-label="Mehr"]').click();
+  await pc.getByRole('button', { name: 'Linux Grundlagen löschen' }).click();
   await pc.locator('dialog button', { hasText: 'Löschen' }).click();
   await syncNow();
   check(await until(async () => (await phoneRooms()).join() === 'Nmap Basics'), 'am PC gelöscht: auch am Handy weg', await phoneRooms());
   await newEntry('Wegwerfraum', '$ ls -la');
-  check(await until(async () => (await pcRoom('Wegwerfraum').count()) === 1), 'neuer Eintrag kommt an');
+  check(await until(async () => (await pcCard('Wegwerfraum').count()) === 1), 'neuer Eintrag kommt an');
   await lb.locator('.lb-room', { hasText: 'Wegwerfraum' }).click();
   await menu('Eintrag löschen');
   await lb.locator('dialog[open] button', { hasText: /^Löschen$/ }).click();
-  check(await until(async () => (await pcRoom('Wegwerfraum').count()) === 0), 'am Handy gelöscht: auch am PC weg');
+  check(await until(async () => (await pcCard('Wegwerfraum').count()) === 0), 'am Handy gelöscht: auch am PC weg');
   await syncNow();
   await syncNow();
   check((await phoneRooms()).join() === 'Nmap Basics' && !(await pcText()).includes('Wegwerfraum') && !(await pcText()).includes('Linux Grundlagen ls'), 'nichts kommt wieder');
@@ -387,10 +414,11 @@ try {
   app = start();
   await pcWindow();
   await syncNow();
-  check(await until(async () => (await pcRoom('Unterwegs').count()) === 1), 'später nachgeholt, ohne neuen Code');
+  check(await until(async () => (await pcCard('Unterwegs').count()) === 1), 'später nachgeholt, ohne neuen Code');
   check(await until(async () => /Mit dem PC abgeglichen/.test(await lb.locator('.lb-sync').innerText())), 'und der Grund ist wieder weg');
 
   // ---- at the start of the app, and when it comes back, without the Logbuch
+  await toRoom('Unterwegs');
   await pcNote('Unterwegs').fill('Beim App-Start abgeholt.');
   await sleep(500);
   await phone.reload();
@@ -426,7 +454,8 @@ try {
   await menu('PC-Verbindung');
   await tap('dialog[open] [data-do="sync"]');
   check(await until(async () => /PC nicht gefunden/.test(await lb.locator('dialog[open]').innerText())), 'das Handy sagt, dass es den PC nicht findet');
-  check((await phoneRooms()).length === 2 && (await pcRoom('Nmap Basics').count()) <= 1, 'auch danach nichts verloren');
+  await pcTab('rooms').click();
+  check((await phoneRooms()).length === 2 && (await pcCard('Nmap Basics').count()) === 1, 'auch danach nichts verloren');
 
   check(outside.length === 0, 'PC-Seite: keine Anfrage nach draußen', outside.slice(0, 3));
   check(problems.length === 0, 'keine Fehler in den Seiten', problems.slice(0, 4));

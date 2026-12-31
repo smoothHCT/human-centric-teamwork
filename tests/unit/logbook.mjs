@@ -183,5 +183,52 @@ broken.setItem(store.KEY, '{nonsense');
 ok('broken storage starts empty and keeps the old', store.createStore(broken).entries().length === 0 && broken.getItem(`${store.KEY}.broken`) === '{nonsense');
 console.error = quiet;
 
+
+// ------------------------------------------------------------- room by room
+
+{
+  const { properName, slugLike, roomsOf, knowledgeOf, datesOf } = await at('rooms');
+  const { isQuiz } = await at('analyze');
+  const page = 'TryHackMe | Defensive Security Intro\ntryhackme.com/room/defensivesecurityintro\nTask 1';
+  same('the address name as the page writes it', properName('defensivesecurityintro', [page]), 'Defensive Security Intro');
+  same('the best of several writings', properName('defensivesecurityintro', ['DEFENSIVE SECURITY INTRO', 'Room: Defensive security intro', '› Defensive Security Intro ›']), 'Defensive Security Intro');
+  same('with digits and hyphens', properName('linux-fundamentals-part1', ['Linux Fundamentals Part 1']), 'Linux Fundamentals Part 1');
+  same('only the very same name', [properName('defensivesecurityintro', ['Defensive Security', 'Intro to Defensive Security', 'https://x/defensivesecurityintro']), properName('nmap01', ['Nmap Live Host Discovery'])], ['', '']);
+  same('what is a name from an address', ['defensivesecurityintro', 'nmap01', 'linux-fundamentals', 'Linux', 'nmap basics'].map(slugLike), [true, true, true, false, false]);
+
+  const day = (n) => new Date(2026, 11, n, 12).getTime();
+  const entry = (room, date, more = {}) => ({ id: `${room}${date}`, room, date, learned: [], commands: [], concepts: [], raw: '', ...more });
+  const entries = [entry('defensivesecurityintro', day(27), { raw: page }), entry('Nmap', day(28)), entry('defensivesecurityintro', day(29))];
+  const rooms = roomsOf(entries);
+  same('one room per name, all days, the newest first', rooms.map((each) => [each.name, each.stored, each.entries.length]), [['Defensive Security Intro', 'defensivesecurityintro', 2], ['Nmap', 'Nmap', 1]]);
+  same('nothing stored is renamed', entries.map((each) => each.room), ['defensivesecurityintro', 'Nmap', 'defensivesecurityintro']);
+  same('a spelling someone wrote wins', roomsOf([...entries, entry('Defensive Security intro', day(20))])[0].name, 'Defensive Security intro');
+  same('a name found before is used', roomsOf([entry('defensivesecurityintro', day(1))], { names: { [roomsOf(entries)[0].key]: { name: 'Defensive Security Intro' } } })[0].name, 'Defensive Security Intro');
+  same('its days', datesOf(rooms[0], day(29)), '27. Dezember – Heute');
+
+  const learned = (text, ai) => ({ text, ai });
+  const many = [
+    entry('r', day(1), { learned: [learned('Mein Satz.', false), learned('Die KI sagt A.', true)], auto: { points: ['die KI sagt a', 'B.'], concepts: [{ title: 'Port', text: 'x', ai: true }] } }),
+    entry('r', day(2), { learned: [learned('Mein Satz', false)], concepts: [{ title: 'port', text: 'y', ai: true }] }),
+  ];
+  const without = knowledgeOf(many);
+  same('nothing twice', [without.own, without.ai, without.aiConcepts.length], [['Mein Satz.'], ['Die KI sagt A.', 'B.'], 1]);
+  const withSum = knowledgeOf(many, { learned: ['Zusammengefasst.', 'Mein Satz.'] });
+  same('with a summary, its points stand instead of the entries’', [withSum.own, withSum.ai], [['Mein Satz.'], ['Zusammengefasst.']]);
+
+  for (const point of ['Ein SOC greift an. (Antwort: Falsch)', 'Firewalls sind Software (Frage war falsch)', 'Die Frage war richtig.', 'Antwort: Richtig']) ok(`a quiz is no fact: ${point}`, isQuiz(point));
+  for (const point of ['Blue Teams verteidigen Systeme.', 'Der Server gibt eine Antwort auf Port 80.', 'Ein falsches Passwort wird abgelehnt.', 'Mit ping sieht man, ob eine Antwort kommt.']) ok(`a fact stays: ${point}`, !isQuiz(point));
+  same('such points are left out of a new answer', parseAnswer('GELERNT:\n- SOC heißt Security Operations Center.\n- Angreifer verteidigen. (Antwort: Falsch)\n\nWISSEN:\nSOC: Ein Team (Frage war falsch)\nSIEM: Sammelt Meldungen.'), { learned: ['SOC heißt Security Operations Center.'], concepts: [{ title: 'SIEM', text: 'Sammelt Meldungen.' }], explained: {} });
+  ok('and asked for as facts', /nie Quizfragen oder Antworten/.test((await at('analyze')).SYSTEM));
+
+  const storage = memory();
+  const log = store.createStore(storage);
+  log.learnName('abc', 'Abc Def', ['1']);
+  log.learnName('abc', '', ['2']);
+  same('found names are kept beside the logbook', [log.names(), log.outgoing().records.length], [{ abc: { name: 'Abc Def', of: ['1', '2'] } }, 0]);
+  log.removeAll();
+  same('and go with it', log.names(), {});
+}
+
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);
