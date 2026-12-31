@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **23.2** (versionCode 68). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **23.3** (versionCode 69). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 

@@ -166,8 +166,19 @@ const server = http.createServer((request, response) => {
     check('then the net stands still', stood === await picture(page));
     const endless = await page.evaluate(() => document.getAnimations().filter((each) => each.effect.getTiming().iterations === Infinity).map((each) => each.animationName));
     check('nothing on it moves for ever', !endless.length, endless);
-    check('your own lines glow and point', (await page.evaluate(() => window.net.probe().edges.filter((e) => e.own).map((e) => e.own.head))).length === 4);
+    const glow = await page.evaluate(() => {
+      const shine = document.querySelector('.net-shine');
+      const pixels = shine.getContext('2d').getImageData(0, 0, shine.width, shine.height).data;
+      let violet = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 40 && pixels[i + 2] > 200) violet++;
+      return { own: window.net.probe().edges.filter((e) => e.own && e.own.head).length, violet, moves: shine.getAnimations().map((each) => each.animationName) };
+    });
+    check('your own lines glow and point', glow.own === 4 && glow.violet > 1000 && glow.moves.join() === 'net-shine', glow);
     await page.screenshot({ path: `${out}/net-gesamt.png` });
+    // Once it has swelled a few times the glow rests and gives its memory back.
+    await page.evaluate(() => document.getAnimations().forEach((each) => each.finish()));
+    await wait(page, 100);
+    check('then everything rests', await page.evaluate(() => !document.querySelector('.net-shine').width && !window.net.probe().shining && document.getAnimations().every((each) => each.playState !== 'running')));
 
     // A tap near a point focuses it.
     const [x, y] = await at(page, 'Brennpunkt');
@@ -313,6 +324,23 @@ const server = http.createServer((request, response) => {
     const mine = (await nodes(page)).length;
     check('only my lines', mine > 0 && mine <= 10 && await page.evaluate(() => window.net.probe().edges.every((e) => e.own)), mine);
     await page.click('.net-row[role="switch"] >> text=Nur meine Linien');
+    await page.click('.net-sheet .net-main >> text=Fertig');
+    await wait(page);
+
+    // Wiped down, the sheet goes like every other.
+    await page.click('.net-to-filter');
+    await wait(page);
+    const sheetBox = await page.locator('.net-sheet').boundingBox();
+    const [fx, fy] = [sheetBox.x + 40, sheetBox.y + 24];
+    await touch('touchStart', [[fx, fy]]);
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', [[fx, fy + i * 30]]); await wait(page, 16); }
+    await touch('touchEnd', []);
+    await wait(page, 900);
+    check('a wipe down closes the filter sheet', !(await page.locator('.net-sheet').isVisible()));
+    await page.click('.net-to-filter');
+    await wait(page);
+    const again = await page.locator('.net-sheet').boundingBox();
+    check('and it opens again where it belongs', Math.abs(again.y - sheetBox.y) < 2, [again.y, sheetBox.y]);
     await page.click('.net-sheet .net-main >> text=Fertig');
     await wait(page);
 

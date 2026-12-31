@@ -181,6 +181,11 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; lette
 #heard .cursor { display: inline-block; width: 3px; height: 0.95em; margin-left: 3px; vertical-align: -0.14em; border-radius: 3px; background: linear-gradient(#3ff0c0, #ff6fae, #8d6cf5); animation: pulse 1.1s ease-in-out infinite; }
 #messages, #greeting { transition: opacity 0.2s; }
 #messages:empty { visibility: hidden; } /* it would lie over the suggestions */
+/* What scrolls up fades away under the head: a still strip laid over it, which
+   costs next to nothing (a mask on the list was painted at every picture). */
+/* (Soft on both sides, or its own edge would show against the light.) */
+#topfade { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--head) - 26px); height: 58px; pointer-events: none; background: linear-gradient(transparent, rgb(var(--veil) / 0.28) 16px, rgb(var(--veil) / 0.62) 27px, rgb(var(--veil) / 0.3) 40px, transparent); }
+#messages:empty + #topfade, .chat:has(#composer[data-mode="listen"]) #topfade { display: none; }
 /* While she listens, the words have the screen. */
 .chat:has(#composer[data-mode="listen"]) :is(#messages, #greeting) { opacity: 0; pointer-events: none; }
 .chat:has(#composer[data-mode="listen"]) #greeting { visibility: hidden; transition: none; }

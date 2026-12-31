@@ -16,6 +16,7 @@
 //
 // A line without a sentence („meine Vermutung“) has source null and sentence ''.
 // What the net is made of is in graph.js; its look in net.css.
+import { swipeClose } from '../swipe.js';
 import {
   read, tidy, view, edgesAmong, adjacency, near, radius, arrange, placeNames, pairKey,
   withLine, withoutLine, withRemoved, withPinned, withName,
@@ -165,6 +166,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   const foot = h('div', { class: 'net-foot' }, legend, fitButton);
   const empty = h('div', { class: 'net-empty', hidden: true });
   const panel = h('div', { class: 'net-sheet', role: 'dialog', hidden: true });
+  swipeClose(panel, () => closeSheet()); // wiped down, like every sheet
   const veil = h('div', { class: 'net-veil', hidden: true });
   const toast = h('div', { class: 'net-toast', role: 'status', hidden: true });
   const live = h('p', { class: 'net-live', 'aria-live': 'polite' });
@@ -373,15 +375,26 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     scene.order = [...[...scene.nodes.values()].filter((node) => !lifted.has(node)), ...up];
   }
 
-  // The glow of your own lines swells a few times and then rests.
+  // The glow of your own lines swells a few times and then rests. Its canvas
+  // only takes memory while it does.
   let shineFor = '[]';
   function glimmer() {
-    shine.hidden = true;
+    hush();
     if (still.matches || !scene.edges.some((edge) => edge.own)) return;
     void shine.offsetWidth; // so that the swelling starts from the beginning
     shine.hidden = false;
+    sizeShine();
   }
-  shine.addEventListener('animationend', () => { shine.hidden = true; });
+  function hush() {
+    shine.hidden = true;
+    shine.width = shine.height = 0;
+  }
+  function sizeShine() {
+    if (shine.hidden) return;
+    shine.width = Math.round(size.w * dpr);
+    shine.height = Math.round(size.h * dpr);
+  }
+  shine.addEventListener('animationend', hush);
 
   // Where the neighbours of the focus go: in a ring around it, each in the
   // direction it had before.
@@ -581,18 +594,16 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     ink.drawImage(made.image, x, y, (made.image.width * res) / dpr, (made.image.height * res) / dpr);
   }
 
-  // Gives the canvases their size: the screen, or wider and a little less sharp
+  // Gives the canvas its size: the screen, or wider and a little less sharp
   // (about as many pixels) while a finger moves the net.
   function stretch(beyond) {
     margin = beyond;
     res = beyond ? Math.min(2, dpr) : dpr;
-    for (const each of [canvas, shine]) {
-      each.width = Math.round((size.w + margin * 2) * res);
-      each.height = Math.round((size.h + margin * 2) * res);
-      Object.assign(each.style, margin
-        ? { left: `${-margin}px`, top: `${-margin}px`, width: `${size.w + margin * 2}px`, height: `${size.h + margin * 2}px`, transform: '' }
-        : { left: '', top: '', width: '', height: '', transform: '' });
-    }
+    canvas.width = Math.round((size.w + margin * 2) * res);
+    canvas.height = Math.round((size.h + margin * 2) * res);
+    Object.assign(canvas.style, margin
+      ? { left: `${-margin}px`, top: `${-margin}px`, width: `${size.w + margin * 2}px`, height: `${size.h + margin * 2}px`, transform: '' }
+      : { left: '', top: '', width: '', height: '', transform: '' });
   }
 
   // Moving and stretching: the painted picture is moved as it is, which costs
@@ -611,7 +622,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
       }
     } else {
       stretch(WIDE);
-      shine.hidden = true;
+      hush();
     }
     wide = now;
     canvas.style.transform = '';
@@ -682,14 +693,21 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
   function draw() {
     if (!size.w || listMode) return;
     painted += 1;
-    const glowing = !shine.hidden;
+    // While points are still travelling the wide glow waits (one canvas is
+    // enough to paint then).
+    const resting = !trail && !margin && (!focus || ringMix === 1);
+    const glowing = !shine.hidden && resting;
+    shine.style.visibility = resting ? '' : 'hidden';
     // Painted while wide: this is now where the finger's moving starts from.
     if (wide) { wide = moving(); canvas.style.transform = ''; }
-    for (const c of glowing ? [ink, shineInk] : [ink]) {
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, canvas.width, canvas.height);
-      c.setTransform(res, 0, 0, res, margin * res, margin * res);
-      c.lineCap = 'round';
+    ink.setTransform(1, 0, 0, 1, 0, 0);
+    ink.clearRect(0, 0, canvas.width, canvas.height);
+    ink.setTransform(res, 0, 0, res, margin * res, margin * res);
+    if (glowing) {
+      shineInk.setTransform(1, 0, 0, 1, 0, 0);
+      shineInk.clearRect(0, 0, shine.width, shine.height);
+      shineInk.setTransform(dpr, 0, 0, dpr, 0, 0);
+      shineInk.lineCap = 'round';
     }
     // The pale lines, all of one kind in a row (they come first in the list).
     let kind = '';
@@ -1449,6 +1467,7 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     if (sharp !== dpr) { dpr = sharp; sprites.clear(); }
     wide = null;
     stretch(0);
+    sizeShine();
     // A new width needs a new order; the keyboard only takes height.
     if (layoutWidth && Math.abs(w - layoutWidth) > 24) { places.clear(); cam = { k: 1, x: 0, y: 0 }; }
     refresh();
