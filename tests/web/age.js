@@ -131,6 +131,8 @@ const used = () => {
 
     await t.forget();
     await page.click('#age [data-age=adult]'); await wait(2000);
+    // (It slides away in real time, which the made-up clock does not move.)
+    await page.locator('#age').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
     check('answered, it is stored and gone', await t.age() === 'adult' && !(await t.seen('#age')));
     check('and everything opens', (await t.sent('restrict')).at(-1)?.minor === false && await t.seen('.ideas') && await t.seen('#composer'));
     await t.say('Hallo du');
