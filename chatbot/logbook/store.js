@@ -4,83 +4,23 @@
 
 import { describe, entryOf, explainFlag } from './commands.js';
 import { GROUPS } from './dictionary.js';
+import { MAX, cleanEntry, merge, newId } from './entry.js';
+import { applyToPhone, cardKey, cleanLedger, cleanRoom, cleanValue, dayOf, digest, entryKey, observe, phoneRecords, readRecords, reconcile, recordsOf } from './sync.js';
+import { importantCommands, sameRoom, writer } from './summary.js';
 
 export const KEY = 'logbook';
 export const DRAFT = 'logbook.draft'; // an entry not yet saved
 export const LIMIT = 800_000; // characters of everything together, as stored
 export const ROOM = 200_000; // characters that stay free for the chats
-export const MAX = { entries: 500, room: 60, raw: 40_000, learned: 30, point: 200, commands: 80, flags: 30, examples: 5, line: 200, concepts: 20, title: 40, card: 300, explanation: 160 };
 export const FULL = 'Für das Logbuch ist der Platz voll. Kopiere es dir und lösche alte Einträge.';
 export const NO_ROOM = 'Der Speicher ist fast voll. Lösche alte Chats oder Einträge, dann geht es wieder.';
 export const AI_MARK = 'von der KI, bitte prüfen';
+export { MAX, cleanEntry, merge };
 
-const list = (value) => (Array.isArray(value) ? value : []);
-const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
-const line = (value, max) => text(value, max * 2).replace(/\s+/g, ' ').trim().slice(0, max);
 const object = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const list = (value) => (Array.isArray(value) ? value : []);
 const unique = (values) => [...new Set(values)];
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-let count = 0;
-const newId = () => `${Date.now().toString(36)}-${(count += 1).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-
-function cleanCommand(value) {
-  const name = object(value) ? line(value.name, 41) : '';
-  if (!name) return null;
-  const aiFlags = [];
-  for (const [flag, meaning] of Object.entries(object(value.aiFlags) ? value.aiFlags : {}).slice(0, MAX.flags)) {
-    if (flag !== '__proto__' && flag.length <= 40 && line(meaning, MAX.explanation)) aiFlags.push([flag, line(meaning, MAX.explanation)]);
-  }
-  return {
-    name,
-    flags: unique(list(value.flags).map((flag) => line(flag, 40)).filter(Boolean)).slice(0, MAX.flags),
-    examples: unique(list(value.examples).map((each) => line(each, MAX.line)).filter(Boolean)).slice(0, MAX.examples),
-    ai: line(value.ai, MAX.explanation), // the model's sentence on a command the dictionary lacks
-    aiFlags: Object.fromEntries(aiFlags),
-  };
-}
-
-export function cleanEntry(value) {
-  if (!object(value)) return null;
-  const room = line(value.room, MAX.room);
-  if (!room) return null;
-  return {
-    id: text(value.id, 60) || newId(),
-    room,
-    date: Number.isFinite(value.date) ? value.date : 0,
-    learned: list(value.learned).map((each) => ({ text: line(each?.text, MAX.point), ai: Boolean(each?.ai) })).filter((each) => each.text).slice(0, MAX.learned),
-    commands: list(value.commands).map(cleanCommand).filter(Boolean).slice(0, MAX.commands),
-    concepts: list(value.concepts).map((each) => ({ title: line(each?.title, MAX.title), text: line(each?.text, MAX.card), ai: Boolean(each?.ai) }))
-      .filter((each) => each.title && each.text).slice(0, MAX.concepts),
-    raw: text(value.raw, MAX.raw).trim(),
-  };
-}
-
-/** The same room on the same day, told twice, is one entry. */
-export function merge(old, more) {
-  const learned = [...old.learned];
-  for (const point of more.learned) if (!learned.some((each) => same(each.text, point.text))) learned.push(point);
-  const commands = old.commands.map((each) => ({ ...each }));
-  for (const command of more.commands) {
-    const known = commands.find((each) => each.name === command.name);
-    if (!known) commands.push(command);
-    else {
-      known.flags = unique([...known.flags, ...command.flags]);
-      known.examples = unique([...known.examples, ...command.examples]);
-      known.ai = command.ai || known.ai;
-      known.aiFlags = { ...known.aiFlags, ...command.aiFlags };
-    }
-  }
-  const concepts = old.concepts.filter((each) => !more.concepts.some((other) => same(other.title, each.title)));
-  const raw = [old.raw, more.raw].filter(Boolean).join('\n\n');
-  return cleanEntry({
-    ...old,
-    learned,
-    commands,
-    concepts: [...concepts, ...more.concepts],
-    raw: raw.length > MAX.raw ? raw.slice(raw.length - MAX.raw) : raw,
-  });
-}
 
 const dayKey = (time) => new Date(time).toDateString();
 
@@ -159,7 +99,7 @@ export function unknownIn(commands) {
 export function conceptsOf(entries) {
   const all = new Map();
   for (const entry of entries) {
-    for (const concept of entry.concepts) {
+    for (const concept of [...entry.concepts, ...(entry.auto?.concepts ?? []).map((each) => ({ ...each, ai: true }))]) {
       const key = concept.title.toLowerCase();
       if (!all.has(key)) all.set(key, { ...concept, rooms: [] });
       const rooms = all.get(key).rooms;
@@ -179,7 +119,8 @@ const tick = (value) => {
 
 function entryText(entry, notes) {
   const out = [`### ${entry.room}`, ''];
-  if (entry.learned.length) out.push('**Gelernt**', ...entry.learned.map((each) => `- ${each.text}${marked(each.ai)}`), '');
+  const learned = [...entry.learned, ...(entry.auto?.points ?? []).map((text) => ({ text, ai: true }))];
+  if (learned.length) out.push('**Gelernt**', ...learned.map((each) => `- ${each.text}${marked(each.ai)}`), '');
   if (entry.commands.length) {
     out.push('**Befehle**');
     for (const command of entry.commands.map(explained)) {
@@ -189,30 +130,62 @@ function entryText(entry, notes) {
     }
     out.push('');
   }
-  if (entry.concepts.length) out.push('**Wissen**', ...entry.concepts.map((each) => `- **${each.title}:** ${each.text}${marked(each.ai)}`), '');
+  const concepts = [...entry.concepts, ...(entry.auto?.concepts ?? []).map((each) => ({ ...each, ai: true }))];
+  if (concepts.length) out.push('**Wissen**', ...concepts.map((each) => `- **${each.title}:** ${each.text}${marked(each.ai)}`), '');
   if (notes && entry.raw) out.push('**Notizen**', '', '~~~~text', entry.raw.replaceAll('~~~~', '~~~'), '~~~~', '');
   return out;
 }
 
+// A finished room: the model's summary, and the commands from the dictionary.
+function roomText(room, entries) {
+  const out = [`### ${room.room}`, ''];
+  const sum = room.sum;
+  if (sum?.about) out.push('**Worum ging es**', '', sum.about, '');
+  if (sum?.learned.length) out.push('**Das habe ich gelernt**', ...sum.learned.map((each) => `- ${each}`), '');
+  if (sum && (sum.about || sum.learned.length)) {
+    out.push(`_${writer(sum.by)}, bitte prüfen${sum.left ? ` · etwa ${sum.left} % des Textes wurden nicht gelesen` : ''}_`, '');
+  }
+  const commands = importantCommands(entries.filter((entry) => sameRoom(entry.room, room.room)));
+  if (commands.length) out.push('**Wichtige Befehle**', ...commands.map((each) => `- ${tick(each.name)}${each.what ? ` – ${each.what}` : ''}`), '');
+  return out;
+}
+
 /** Entries (newest first) as Markdown. Without `notes` it stays short. */
-export function markdown(entries, { notes = true } = {}) {
+export function markdown(entries, { notes = true, cards = [], rooms = [] } = {}) {
   const out = ['# Logbuch', ''];
+  const finished = rooms.filter((room) => room.done);
+  if (finished.length) out.push('## Abgeschlossene Räume', '', ...finished.flatMap((room) => roomText(room, entries)));
   for (const day of byDay(entries, 0)) {
     out.push(`## ${new Date(day.entries[0].date).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, '');
     for (const entry of day.entries) out.push(...entryText(entry, notes));
   }
+  if (cards.length) out.push('## Wissen', '', ...cards.flatMap((card) => [`### ${card.title || 'Ohne Titel'}`, '', card.text.trim(), '']));
   return `${out.join('\n').trimEnd()}\n`;
 }
 
 // ------------------------------------------------------------------ the store
 
+const cleanCard = (value) => {
+  const clean = object(value) && typeof value.id === 'string' && cleanValue(cardKey(value.id), value);
+  return clean ? { id: value.id, ...clean, time: Number.isFinite(value.time) ? value.time : 0 } : null;
+};
+
 /** Every change returns { ok, error?, id? }: a change that does not fit is not made. */
 export function createStore(storage = globalThis.localStorage, clock = Date.now) {
   let data = [];
+  let cards = []; // written on the PC; they come with the sync
+  let rooms = []; // finished ones, with their summaries
+  let ledger = {}; // for the sync, see sync.js
   let stored = null;
   try {
     stored = storage?.getItem(KEY) ?? null;
-    if (stored !== null) data = list(JSON.parse(stored)?.entries).map(cleanEntry).filter(Boolean).slice(0, MAX.entries);
+    if (stored !== null) {
+      const saved = JSON.parse(stored);
+      data = list(saved?.entries).map(cleanEntry).filter(Boolean).slice(0, MAX.entries);
+      cards = list(saved?.cards).map(cleanCard).filter(Boolean);
+      rooms = list(saved?.rooms).map(cleanRoom).filter(Boolean);
+      ledger = cleanLedger(saved?.sync);
+    }
   } catch (error) {
     console.error(error);
     try {
@@ -222,8 +195,13 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
     }
   }
 
-  function write(entries) {
-    const json = JSON.stringify({ v: 1, entries });
+  observe(ledger, phoneRecords(data, cards, rooms), clock()); // so that deleting it is noticed
+
+  // Everything is stored as one, the ledger with what it speaks of: lost
+  // entries can then never look like deleted ones.
+  function write(entries, nextCards = cards, nextLedger = structuredClone(ledger), nextRooms = rooms) {
+    observe(nextLedger, phoneRecords(entries, nextCards, nextRooms), clock());
+    const json = JSON.stringify({ v: 1, entries, cards: nextCards, rooms: nextRooms, sync: nextLedger });
     const before = storage?.getItem(KEY) ?? null;
     const grows = json.length > (before?.length ?? 0);
     // (What makes it smaller is always allowed.)
@@ -235,6 +213,11 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
         storage?.removeItem(`${KEY}.room`);
       }
       data = entries;
+      cards = nextCards;
+      rooms = nextRooms;
+      ledger = nextLedger;
+      snapshot = null;
+      changed();
       return '';
     } catch (error) {
       console.error(error);
@@ -250,10 +233,35 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
   }
 
   const done = (error, id) => (error ? { ok: false, error } : { ok: true, id });
+  const listeners = new Set();
+  let snapshot = null; // outgoing(), kept while nothing changes: the rounds cost little
+  let quiet = false; // while the other device's changes are written
+  const changed = () => {
+    if (!quiet) listeners.forEach((listener) => listener());
+  };
+
+  /** What there is now, as records for the other side. */
+  function records() {
+    const current = phoneRecords(data, cards, rooms);
+    observe(ledger, current, clock()); // what was kept before there was a sync
+    return recordsOf(ledger, current);
+  }
+
+  // Both sides have `record` now: that is what later changes are measured from.
+  function agree(next, key, record) {
+    if (!next[key]) return;
+    if (record.d) delete next[key].b;
+    else next[key].b = record.h;
+  }
 
   return {
     entries: () => structuredClone(data).sort((a, b) => b.date - a.date),
+    cards: () => structuredClone(cards).sort((a, b) => b.time - a.time),
     get: (id) => structuredClone(data.find((entry) => entry.id === id) ?? null),
+    /** Told after every change made here (not after one from the other side). */
+    watch(listener) {
+      listeners.add(listener);
+    },
 
     add(value) {
       const entry = cleanEntry({ ...value, id: '', date: clock() });
@@ -268,19 +276,124 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
     },
     update(id, value) {
       const old = data.find((entry) => entry.id === id);
-      const entry = old && cleanEntry({ ...value, id, date: old.date });
+      const entry = old && cleanEntry({ of: old.of, auto: old.auto, ...value, id, date: old.date });
       if (!entry) return done(old ? 'Wie heißt der Raum?' : 'Das gibt es nicht mehr.');
-      return done(write(data.map((each) => (each === old ? entry : each))), id);
+      const next = data.map((each) => (each === old ? entry : each));
+      // A room that got another name takes its summary along.
+      const moved = sameRoom(old.room, entry.room) || next.some((each) => sameRoom(each.room, old.room)) ? rooms
+        : rooms.map((each) => (sameRoom(each.room, old.room) ? { ...each, room: entry.room } : each));
+      return done(write(next, cards, structuredClone(ledger), moved), id);
     },
-    remove: (id) => done(write(data.filter((entry) => entry.id !== id))),
+
+    // ------------------------------------------------------------- finished rooms
+
+    rooms: () => structuredClone(rooms),
+    room: (name) => structuredClone(rooms.find((each) => sameRoom(each.room, name)) ?? null),
+    /** „Raum abgeschlossen“, and back: closing it again asks for a new summary. */
+    finish(name, over = true) {
+      const old = rooms.find((each) => sameRoom(each.room, name));
+      const room = cleanRoom({ sum: null, asked: 0, ...old, room: old?.room ?? name, done: over, mark: clock(), ...(over ? { asked: clock() } : {}) });
+      if (!room) return done('Wie heißt der Raum?');
+      return done(write(data, cards, structuredClone(ledger), [...rooms.filter((each) => each !== old), room]));
+    },
+    setSummary(name, sum) {
+      const old = rooms.find((each) => sameRoom(each.room, name));
+      if (!old) return done('Das gibt es nicht mehr.');
+      const room = cleanRoom({ ...old, sum: { time: clock(), ...sum } });
+      return done(write(data, cards, structuredClone(ledger), rooms.map((each) => (each === old ? room : each))));
+    },
+    /**
+     * What a model wrote about the screenshot text of the entry with this
+     * record key; `explained` are its words on commands the dictionary lacks.
+     * Nothing of the person's is touched.
+     */
+    setAuto(key, auto, explained = {}) {
+      const mine = data.filter((each) => entryKey(dayOf(each.date), each.room) === key);
+      if (!mine.some((each) => each.of === auto.of)) return done('Das gibt es nicht mehr.');
+      const next = data.map((each) => {
+        if (!mine.includes(each)) return each;
+        const commands = each.commands.map((command) => {
+          const flags = command.flags.map((flag) => [flag, explained[`${command.name} ${flag}`]]).filter(([, meaning]) => meaning);
+          return { ...command, ai: explained[command.name] || command.ai, aiFlags: { ...command.aiFlags, ...Object.fromEntries(flags) } };
+        });
+        return cleanEntry({ ...each, commands, auto });
+      });
+      return done(write(next));
+    },
+    remove(id) {
+      const next = data.filter((entry) => entry.id !== id);
+      // With a room's last entry goes what was written about the room.
+      const left = rooms.filter((room) => next.some((entry) => sameRoom(entry.room, room.room)));
+      return done(write(next, cards, structuredClone(ledger), left));
+    },
+    updateCard(id, value) {
+      const card = cleanCard({ ...value, id, time: clock() });
+      if (!card) return done('Die Karte ist leer.');
+      return done(write(data, [...cards.filter((each) => each.id !== id), card]), id);
+    },
+    removeCard: (id) => done(write(data, cards.filter((each) => each.id !== id))),
     removeAll() {
-      const result = done(write([]));
+      const result = done(write([], [], structuredClone(ledger), []));
       try {
         storage?.removeItem(`${KEY}.broken`);
       } catch (error) {
         console.error(error);
       }
       return result;
+    },
+
+    // ------------------------------------------------------------- the sync
+
+    /** → {records, sum}: what goes to the PC. */
+    outgoing() {
+      if (!snapshot) {
+        const all = records();
+        snapshot = { records: [...all.values()], sum: digest(all) };
+      }
+      return snapshot;
+    },
+    /** The PC has exactly what was sent. */
+    same(sent) {
+      const next = structuredClone(ledger);
+      for (const record of sent) agree(next, record.k, record);
+      if (JSON.stringify(next) === JSON.stringify(ledger)) return done('');
+      quiet = true;
+      const error = write(data, cards, next);
+      quiet = false;
+      return done(error);
+    },
+    /**
+     * The PC's answer to `sent`. All of it is taken in or nothing.
+     * → {ok, error?, changed: whether anything looks different now}
+     */
+    receive(answer, sent) {
+      let theirs;
+      try {
+        theirs = readRecords(answer);
+      } catch (error) {
+        return { ok: false, error: error.message };
+      }
+      const gone = new Map(sent.map((each) => [each.k, each.d ? 'dead' : each.h]));
+      const changes = reconcile(records(), theirs, (key) => gone.get(key));
+      const next = applyToPhone(data, cards, changes, rooms);
+      if (next.entries.length > MAX.entries) return { ok: false, error: FULL };
+      const marks = structuredClone(ledger);
+      observe(marks, phoneRecords(next.entries, next.cards, next.rooms), clock());
+      for (const change of changes) if (marks[change.k]) marks[change.k].t = change.t; // when it was really made
+      for (const [key, record] of theirs) agree(marks, key, record);
+      if (!changes.length && JSON.stringify(marks) === JSON.stringify(ledger)) return { ok: true, changed: false };
+      quiet = true;
+      const error = write(next.entries, next.cards, marks, next.rooms);
+      quiet = false;
+      return error ? { ok: false, error } : { ok: true, changed: changes.length > 0 };
+    },
+    /** A new or removed pairing: nothing is agreed any more. */
+    unpair() {
+      const next = structuredClone(ledger);
+      for (const each of Object.values(next)) delete each.b;
+      quiet = true;
+      write(data, cards, next);
+      quiet = false;
     },
 
     // The entry being written survives the app being closed for the camera.

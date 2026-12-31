@@ -10,7 +10,10 @@ import { GROUPS } from './dictionary.js';
 import { findCommands } from './commands.js';
 import { doubts, linesFrom, repair } from './ocr.js';
 import { analyze } from './analyze.js';
-import { AI_MARK, MAX, byDay, commandsOf, conceptsOf, createStore, dayName, explained, markdown, unknownIn } from './store.js';
+import { createPcSync } from './pc.js';
+import { importantCommands, materialOf, sameRoom, stale, writer as whoWrote } from './summary.js';
+import { createWriter } from './writer.js';
+import { AI_MARK, MAX, byDay, cleanEntry, commandsOf, conceptsOf, createStore, dayName, explained, markdown, merge, unknownIn } from './store.js';
 
 const PHOTO_SIDE = 2560; // px, the longest side that is read: terminal letters are small
 const PATIENCE = 150_000; // ms the model gets before the entry goes on without it
@@ -25,7 +28,9 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * `app` is what the chat lends: bridge (translate/bridge.js, for reading photos),
- * ask(system, text, signal) → the model's words, ready(), group(), online(),
+ * pc (backend.pc, the way to the PC, or null),
+ * ask(system, text, signal) → the model's words, quiet ({ask, free()}: the same
+ * for work nobody waits for, or nothing), ready(), group(), online(),
  * copy(text), share(text) or null, onOpen(), onClose(), notice() and placed().
  */
 export function createLogbook(app) {
@@ -39,9 +44,119 @@ export function createLogbook(app) {
   let reading = null; // AbortController of the photo being read
   let prepared = null; // the last preview, kept while nothing before it changes
   let query = ''; // the search among the commands
+  let pcSheet = null; // the open sheet about the PC: {el, fill}
+
+  // One for the screen and the sync: it is there also before the first opening.
+  function theStore() {
+    if (!store) {
+      store = createStore(globalThis.localStorage);
+      store.watch(() => {
+        pc.changed();
+        summaries?.kick();
+      });
+    }
+    return store;
+  }
+  const allowed = () => ['teen', 'adult'].includes(app.group());
+  const pc = createPcSync({ link: app.pc, store: theStore, allowed, onData: fromPc, onState: pcState, onAgreed: () => summaries?.kick() });
+  // The summaries of what the PC saw and of finished rooms (writer.js).
+  const summaries = app.quiet ? createWriter({
+    store: theStore,
+    ask: (system, text, signal) => app.quiet.ask(system, text, signal),
+    free: () => app.quiet.free() && !running && !reading,
+    online: () => app.online(),
+    allowed,
+    fetch: (keys) => pc.fetch(keys),
+    onState: () => fromPc(),
+  }) : null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') summaries?.stop();
+    else summaries?.kick(2000);
+  });
+
+  // What came from the PC is shown, but never under the fingers.
+  function fromPc() {
+    if (!root || root.hidden || !['days', 'commands', 'knowledge', 'entry'].includes(view.name)) return;
+    if (root.querySelector('dialog[open]') || screen.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    render();
+  }
+
+  function pcState(message) {
+    if (!root || root.hidden) return;
+    screen.querySelector('.lb-sync')?.replaceWith(syncLine());
+    if (pcSheet?.el.open) pcSheet.fill(message);
+  }
+
+  const when = (time) => `${dayName(time) === 'Heute' ? '' : `${dayName(time)}, `}${new Date(time).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+
+  // Under the title, only once paired: when, or that something is in the way.
+  function syncLine() {
+    const { paired, last, error } = pc.state();
+    if (!paired) return h('span', { class: 'lb-sync', hidden: true });
+    const text = error
+      ? `Kein Abgleich mit dem PC${last ? ` seit ${when(last)}` : ''} · Warum?`
+      : last ? `Mit dem PC abgeglichen: ${when(last)}` : 'Mit dem PC noch nicht abgeglichen';
+    return h('button', { type: 'button', class: `lb-sync${error ? ' lb-trouble' : ''}`, onclick: pairSheet }, text);
+  }
+
+  function pairSheet() {
+    let code = '';
+    let address = '';
+    let typeAddress = false;
+    sheet('Handy und PC', (body, close) => {
+      const fill = () => {
+        const { paired, pairing, name, last, error, busy } = pc.state();
+        if (paired) {
+          body.replaceChildren(...[
+            h('p', { class: 'lb-what' }, `Verbunden mit ${name}.`),
+            h('p', {}, last ? `Zuletzt abgeglichen: ${when(last)}` : 'Noch nicht abgeglichen.'),
+            error && h('p', { class: 'lb-error', role: 'status' }, error),
+            h('p', { class: 'lb-hint' }, 'Von selbst, solange beide im selben WLAN sind und das Logbuch am PC offen ist.'),
+            summaries && h('p', { class: 'lb-hint' }, `Die KI fasst auch zusammen, was am PC entstanden ist.${sends()}`),
+            action(busy ? 'Gleiche ab …' : 'Jetzt abgleichen', () => { pc.now(); fill(); }, 'tr-primary', { disabled: busy, 'data-do': 'sync' }),
+            action('Trennen', () => {
+              close();
+              confirmSheet('Vom PC trennen?', 'Beide behalten ihre Einträge. Wähle auch am PC „Trennen“.', 'Trennen', () => { pc.forget(); render(); });
+            }, 'tr-quiet tr-danger', { 'data-do': 'forget' }),
+          ].filter(Boolean));
+          return;
+        }
+        const codeField = h('input', { class: 'tr-field lb-code', maxlength: '20', placeholder: 'XXXX-XXXX-XXXX', 'aria-label': 'Code vom PC', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go' });
+        codeField.value = code;
+        codeField.addEventListener('input', () => { code = codeField.value; });
+        const addressField = h('input', { class: 'tr-field', maxlength: '21', placeholder: 'Adresse vom PC, z. B. 192.168.1.20', 'aria-label': 'Adresse vom PC', autocomplete: 'off', inputmode: 'decimal', enterkeyhint: 'go' });
+        addressField.value = address;
+        addressField.addEventListener('input', () => { address = addressField.value.replace(/,/g, '.'); });
+        const go = () => {
+          if (!code.trim()) return notice('Tippe den Code vom PC ein.');
+          pc.pair(code, typeAddress ? address.trim() : '');
+          fill();
+        };
+        for (const field of [codeField, addressField]) field.addEventListener('keydown', (event) => { if (event.key === 'Enter') go(); });
+        body.replaceChildren(...[
+          h('p', { class: 'lb-hint' }, 'Am PC: Logbuch öffnen und „Handy verbinden“ wählen. Dann den Code hier eintippen. Beide im selben WLAN.'),
+          summaries && h('p', { class: 'lb-hint' }, `Danach fasst die KI auch zusammen, was am PC entsteht.${sends()}`),
+          codeField,
+          typeAddress ? addressField : action('PC-Adresse eintippen', () => { typeAddress = true; fill(); }, 'lb-link', { 'data-do': 'address' }),
+          error && h('p', { class: 'lb-error', role: 'status' }, error),
+          action(pairing ? 'Suche den PC …' : 'Verbinden', go, 'tr-primary', { disabled: pairing, 'data-do': 'connect' }),
+        ].filter(Boolean));
+      };
+      pcSheet = {
+        el: body.closest('dialog'),
+        fill(message) {
+          if (message?.ok === false && message.code === 'notfound') typeAddress = true;
+          // (Not anew while the code is being typed.)
+          if (!message && !pc.state().paired && body.contains(document.activeElement)) return;
+          fill();
+        },
+      };
+      fill();
+    });
+  }
 
   function build() {
-    store = createStore(globalThis.localStorage);
+    theStore();
     draft = { ...emptyDraft(), ...store.draft() };
     root = h('div', { class: 'tr lb night', hidden: true, role: 'dialog', 'aria-label': 'Logbuch' });
     screen = h('div', { class: 'tr-screen lb-screen' });
@@ -107,11 +222,12 @@ export function createLogbook(app) {
   }
 
   // Copy and share, as Markdown.
-  const exports = (entries, what) => {
-    let text = markdown(entries);
-    if (text.length > SHARE_LIMIT) text = markdown(entries, { notes: false });
+  const exports = (entries, what, cards = []) => {
+    const rooms = store.rooms().filter((room) => entries.some((entry) => sameRoom(entry.room, room.room)));
+    let text = markdown(entries, { cards, rooms });
+    if (text.length > SHARE_LIMIT) text = markdown(entries, { notes: false, cards, rooms });
     return [
-      [`${what} als Text kopieren`, () => copy(markdown(entries))],
+      [`${what} als Text kopieren`, () => copy(markdown(entries, { cards, rooms }))],
       app.share && [`${what} teilen`, () => app.share(text)],
     ];
   };
@@ -156,36 +272,51 @@ export function createLogbook(app) {
     commands.slice(0, max).map((command) => h('code', {}, command.name)),
     commands.length > max && h('span', {}, `+${commands.length - max}`));
 
-  function roomCard(entry) {
-    const lines = entry.learned.length ? entry.learned.slice(0, 3).map((each) => each.text) : [entry.raw.split('\n').find((each) => each.trim()) ?? ''];
+  // What was learned: the person's and the phone's points, then what a model
+  // wrote about the PC's screenshots.
+  const pointsOf = (entry) => [...entry.learned, ...(entry.auto?.points ?? []).map((text) => ({ text, ai: true }))];
+
+  function roomCard(entry, first) {
+    const points = pointsOf(entry);
+    const lines = points.length ? points.slice(0, 3).map((each) => each.text) : [entry.raw.split('\n').find((each) => each.trim()) ?? ''];
     return h('button', { type: 'button', class: 'tr-card lb-room', onclick: () => go({ name: 'entry', id: entry.id, from: 'days' }) },
       h('b', {}, entry.room),
+      first && store.room(entry.room)?.done && h('span', { class: 'lb-done' }, icon('check', 14), 'Raum abgeschlossen'),
       lines.filter(Boolean).map((text) => h('span', { class: 'lb-point' }, text)),
-      entry.learned.some((each) => each.ai) && mark(),
+      points.slice(0, 3).some((each) => each.ai) && mark(),
       chips(entry.commands));
   }
 
+  // Said before something is deleted that the PC has too.
+  const alsoThere = () => (pc.state().paired ? ' Beim nächsten Abgleich auch am PC.' : '');
+
   function drawDays() {
     const entries = store.entries();
+    const cards = store.cards();
     const commands = commandsOf(entries).length;
+    const some = entries.length + cards.length > 0;
+    // (Put together when the menu opens: a pairing may have come meanwhile.)
+    const items = () => [
+      ...(some ? exports(entries, 'Alles', cards) : []),
+      app.pc && [pc.state().paired ? 'PC-Verbindung' : 'Mit dem PC verbinden', pairSheet],
+      some && ['Alle Einträge löschen', () => confirmSheet('Alles löschen?', `Das ganze Logbuch wird gelöscht. Das lässt sich nicht zurückholen.${alsoThere()}`, 'Alles löschen', () => {
+        const result = store.removeAll();
+        if (!result.ok) notice(result.error);
+        render(true);
+      }), 'tr-quiet tr-danger'],
+    ].filter(Boolean);
     return [
       header('', {
         leave: close,
         label: 'Schließen',
-        more: entries.length ? () => menu('Logbuch', [
-          ...exports(entries, 'Alles'),
-          ['Alle Einträge löschen', () => confirmSheet('Alles löschen?', 'Das ganze Logbuch wird gelöscht. Das lässt sich nicht zurückholen.', 'Alles löschen', () => {
-            const result = store.removeAll();
-            if (!result.ok) notice(result.error);
-            render(true);
-          }), 'tr-quiet tr-danger'],
-        ]) : null,
+        more: some || app.pc ? () => menu('Logbuch', items()) : null,
       }),
       title('Logbuch', entries.length
         ? `${count(entries.length, 'Eintrag', 'Einträge')}, ${count(commands, 'Befehl', 'Befehle')}`
         : 'Was du in welchem Raum gelernt hast.'),
+      app.pc && syncLine(),
       h('div', { class: 'tr-scroll' },
-        byDay(entries).map((day) => [h('h4', {}, day.name), day.entries.map(roomCard)]).flat(2),
+        byDay(entries).map((day) => [h('h4', {}, day.name), day.entries.map((entry) => roomCard(entry, entries.find((each) => sameRoom(each.room, entry.room)) === entry))]).flat(2),
         !entries.length && card('lb-empty',
           h('p', {}, 'Nach einem Raum: Fotografiere am PC das Terminal oder die Aufgabe. Das Logbuch findet die Befehle und erklärt sie.'),
           h('p', { class: 'lb-hint' }, privacy()))),
@@ -195,8 +326,8 @@ export function createLogbook(app) {
 
   // Said only where it is true.
   const privacy = () => (app.online()
-    ? 'Gespeichert nur hier. Zum Sortieren geht der Text an dein Online-Modell.'
-    : `Alles bleibt auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.`);
+    ? `Gespeichert ${pc.state().paired ? 'auf deinem Handy und deinem PC' : 'nur hier'}. Zum Sortieren und Zusammenfassen geht der Text an dein Online-Modell.`
+    : pc.state().paired ? 'Alles bleibt auf deinem Handy und deinem PC.' : `Alles bleibt auf dem ${app.bridge.available ? 'Handy' : 'Gerät'}.`);
 
   // --------------------------------------------------------------- commands
 
@@ -271,14 +402,41 @@ export function createLogbook(app) {
     concept.rooms && h('small', {}, `aus: ${concept.rooms.map((room) => room.room).join(', ')}`),
     concept.ai && mark());
 
+  // A card written on the PC can be changed here too.
+  function cardSheet(one) {
+    sheet('Karte', (body, close) => {
+      const name = h('input', { class: 'tr-field', maxlength: '80', 'aria-label': 'Begriff', autocomplete: 'off' });
+      name.value = one.title;
+      const words = h('textarea', { class: 'tr-field lb-learned-field', maxlength: '20000', 'aria-label': 'Erklärung' });
+      words.value = one.text;
+      body.append(name, words,
+        action('Speichern', () => {
+          const result = store.updateCard(one.id, { title: name.value, text: words.value });
+          if (!result.ok) return notice(result.error);
+          close();
+          render();
+        }, 'tr-primary'),
+        action('Karte löschen', () => {
+          close();
+          confirmSheet('Karte löschen?', `${one.title || 'Diese Karte'} wird gelöscht.${alsoThere()}`, 'Löschen', () => {
+            const result = store.removeCard(one.id);
+            if (!result.ok) notice(result.error);
+            render();
+          });
+        }, 'tr-quiet tr-danger'));
+    });
+  }
+
   function drawKnowledge() {
     const concepts = conceptsOf(store.entries());
+    const cards = store.cards();
     return [
       header('', { leave: back }),
       title('Wissen', 'Kurze Karten, wie etwas funktioniert.'),
       h('div', { class: 'tr-scroll' },
+        cards.map((one) => conceptCard({ title: one.title || 'Ohne Titel', text: one.text }, () => cardSheet(one))),
         concepts.map((concept) => conceptCard(concept, () => go({ name: 'entry', id: concept.rooms[0].id, from: 'knowledge' }))),
-        !concepts.length && card('lb-empty', h('p', {}, 'Noch keine Karten. Die KI schreibt sie aus dem Text deiner Einträge.'))),
+        !concepts.length && !cards.length && card('lb-empty', h('p', {}, 'Noch keine Karten. Die KI schreibt sie aus dem Text deiner Einträge.'))),
     ];
   }
 
@@ -291,11 +449,15 @@ export function createLogbook(app) {
       return drawDays();
     }
     const commands = entry.commands.map((command) => ({ ...explained(command), rooms: [] }));
+    const points = pointsOf(entry);
+    const concepts = [...entry.concepts, ...(entry.auto?.concepts ?? []).map((each) => ({ ...each, ai: true }))];
+    const done = Boolean(store.room(entry.room)?.done);
+    const waiting = summaries && entry.of && !entry.auto;
     return [
       header('', {
         more: () => menu(entry.room, [
           ...exports([entry], 'Eintrag'),
-          ['Eintrag löschen', () => confirmSheet('Eintrag löschen?', `„${entry.room}“ vom ${dayName(entry.date)} wird gelöscht.`, 'Löschen', () => {
+          ['Eintrag löschen', () => confirmSheet('Eintrag löschen?', `„${entry.room}“ vom ${dayName(entry.date)} wird gelöscht.${alsoThere()}`, 'Löschen', () => {
             const result = store.remove(entry.id);
             if (!result.ok) return notice(result.error);
             go({ name: 'days' });
@@ -304,15 +466,64 @@ export function createLogbook(app) {
       }),
       title(entry.room, dayName(entry.date)),
       h('div', { class: 'tr-scroll' },
-        entry.learned.length > 0 && h('h4', {}, 'Gelernt'),
-        entry.learned.length > 0 && card('lb-learned', h('ul', {}, entry.learned.map((each) => h('li', {}, each.text, each.ai && mark())))),
+        done && roomSummary(entry.room),
+        points.length > 0 && h('h4', {}, 'Gelernt'),
+        points.length > 0 && card('lb-learned', h('ul', {}, points.map((each) => h('li', {}, each.text, each.ai && mark())))),
+        entry.auto?.points.length > 0 && entry.auto.by === 'online' && h('p', { class: 'lb-hint' }, `Zum PC-Text: ${whoWrote('online')}.`),
+        waiting && h('p', { class: 'lb-hint' }, `Den Text vom PC fasst die KI zusammen, sobald sie frei ist.${sends()}`),
         commands.length > 0 && h('h4', {}, 'Befehle'),
         commands.length > 0 && card('lb-group', commands.map(commandRow)),
-        entry.concepts.length > 0 && h('h4', {}, 'Wissen'),
-        entry.concepts.map((concept) => conceptCard(concept)),
+        concepts.length > 0 && h('h4', {}, 'Wissen'),
+        concepts.map((concept) => conceptCard(concept)),
         entry.raw && h('details', { class: 'tr-card lb-raw' }, h('summary', {}, 'Meine Notizen'), h('pre', {}, entry.raw))),
-      h('div', { class: 'lb-foot' }, action('Bearbeiten', () => edit(entry), 'tr-quiet', { 'data-do': 'edit' })),
+      h('div', { class: 'lb-foot lb-pair' },
+        action('Bearbeiten', () => edit(entry), 'tr-quiet', { 'data-do': 'edit' }),
+        action(done ? 'Raum wieder öffnen' : 'Raum abgeschlossen', () => finish(entry.room, !done), done ? 'tr-quiet' : 'tr-primary', { 'data-do': 'finish' })),
     ];
+  }
+
+  // ------------------------------------------------------------ finished rooms
+
+  // Said wherever a summary is asked for or shown.
+  const sends = () => (app.online() ? ' Dafür geht der gelesene Text (nie die Bilder) an dein Online-Modell.' : '');
+
+  function finish(name, over) {
+    const result = store.finish(name, over);
+    if (!result.ok) return notice(result.error);
+    if (over) summaries?.retry(name);
+    render();
+    if (over) notice(`Abgeschlossen. Die KI fasst den Raum zusammen.${sends()}`);
+  }
+
+  function roomSummary(name) {
+    const room = store.room(name);
+    const values = store.outgoing().records.filter((each) => !each.d && each.k.startsWith('e|') && sameRoom(each.v.room, name)).map((each) => each.v);
+    const due = stale(room, materialOf(values));
+    const { sum } = room;
+    const state = summaries?.state(name);
+    // (Text that only the PC has must come from there first.)
+    const away = values.some((each) => each.of) && (!pc.state().paired || pc.state().error);
+    const status = !due ? ''
+      : state === 'writing' ? 'Die KI schreibt gerade …'
+        : state === 'failed' ? 'Die KI hat nicht geantwortet. Ich versuche es später noch einmal.'
+          : away ? 'Wird geschrieben, sobald der PC erreichbar ist: Dort liegt ein Teil des Textes.'
+            : `Wird geschrieben, sobald die KI frei ist. Die App muss dafür offen sein.`;
+    const commands = importantCommands(store.entries().filter((each) => sameRoom(each.room, name)));
+    const some = Boolean(sum && (sum.about || sum.learned.length));
+    return card('lb-sum',
+      h('h3', {}, 'Zusammenfassung des Raums'),
+      status && h('p', { class: 'lb-hint', role: 'status' }, status),
+      sum?.about && h('h4', {}, 'Worum ging es'),
+      sum?.about && h('p', {}, sum.about),
+      sum?.learned.length > 0 && h('h4', {}, 'Das habe ich gelernt'),
+      sum?.learned.length > 0 && h('ul', {}, sum.learned.map((each) => h('li', {}, each))),
+      sum && !some && !due && h('p', { class: 'lb-hint' }, 'Dafür steht noch zu wenig da.'),
+      some && h('p', {}, mark(), h('span', { class: 'lb-hint' }, ` ${whoWrote(sum.by)}`)),
+      some && sum.left > 0 && h('p', { class: 'lb-hint' }, `Der Raum ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
+      commands.length > 0 && h('h4', {}, 'Wichtige Befehle'),
+      commands.length > 0 && h('ul', { class: 'lb-commands' }, commands.map((each) => h('li', {}, h('code', {}, each.name), each.what && ` ${each.what}`))),
+      summaries && h('p', { class: 'lb-hint' }, sends().trim()),
+      summaries && !due && action('Neu schreiben', () => finish(name, true), 'lb-link', { 'data-do': 'rewrite' }));
   }
 
   // ------------------------------------------------------------- new entry
@@ -516,6 +727,7 @@ export function createLogbook(app) {
       name: 'preview',
       result: previewOf({
         editing: entry.id,
+        before: own(entry),
         room: entry.room,
         raw: entry.raw,
         learned: entry.learned.map((each) => each.text).join('\n'),
@@ -629,11 +841,30 @@ export function createLogbook(app) {
       concepts: result.concepts.map((each) => ({ title: each.title, text: each.text, ai: each.ai && `${each.title}\n${each.text}` === each.was })),
     };
     if (!entry.room.trim()) return notice('Wie heißt der Raum?');
-    const saved = result.editing ? store.update(result.editing, entry) : store.add(entry);
+    // While it was being edited the PC may have changed or deleted it.
+    const now = result.editing ? store.get(result.editing) : null;
+    const changed = now && own(now) !== result.before;
+    let saved;
+    if (!result.editing || !now) saved = store.add(entry);
+    else saved = store.update(result.editing, changed ? bothOf(now, entry) : { ...entry, commands: keepAdded(entry.commands, now) });
     if (!saved.ok) return notice(saved.error);
     if (!result.editing) discard();
-    go(result.editing ? { name: 'entry', id: result.editing, from: 'days' } : { name: 'days' });
-    notice('Gespeichert.');
+    go(result.editing ? { name: 'entry', id: saved.id, from: 'days' } : { name: 'days' });
+    notice(changed ? 'Gespeichert. Am PC gab es inzwischen Änderungen: Beides steht drin.' : 'Gespeichert.');
+  }
+
+  // An entry without what a model may add while it is being edited.
+  const own = ({ auto, ...entry }) => JSON.stringify({ ...entry, commands: entry.commands.map(({ ai, aiFlags, ...command }) => command) });
+
+  const keepAdded = (commands, old) => commands.map((command) => {
+    const there = old.commands.find((each) => each.name === command.name);
+    return there ? { ...command, ai: command.ai || there.ai, aiFlags: { ...there.aiFlags, ...command.aiFlags } } : command;
+  });
+
+  function bothOf(theirs, mine) {
+    const written = cleanEntry({ ...mine, id: theirs.id });
+    const raw = theirs.raw.includes(written.raw) ? theirs.raw : written.raw.includes(theirs.raw) ? written.raw : `${theirs.raw}\n\n${written.raw}`;
+    return { ...merge(theirs, { ...written, raw: '' }), room: written.room, raw };
   }
 
   // --------------------------------------------------------------- open, shut
@@ -649,6 +880,7 @@ export function createLogbook(app) {
     root.hidden = false;
     document.body.classList.add('lb-shown');
     render(true);
+    pc.shown(true);
   }
 
   function close() {
@@ -659,6 +891,7 @@ export function createLogbook(app) {
     closeSheets();
     if (view.name === 'busy') view = { name: 'new' };
     root.hidden = true;
+    pc.shown(false);
     document.body.classList.remove('lb-shown');
     app.onClose?.();
   }
@@ -682,6 +915,9 @@ export function createLogbook(app) {
     }
     return true;
   }
+
+  pc.start(); // at the start of the app
+  summaries?.kick(3000);
 
   return { open, close, back, active: () => Boolean(root) && !root.hidden };
 }

@@ -1873,6 +1873,15 @@ const notebooks = createNotebooks({
 // The Logbuch lies over the chat in the same way.
 const logbook = createLogbook({
   bridge: translator.bridge,
+  pc: backend.pc ?? null,
+  // For the summaries nobody waits for: only while she is not at it.
+  quiet: {
+    free: () => ready && controller === null && backend.idle() && !document.hidden,
+    ask(system, text, signal) {
+      const rules = may().minor ? `${system}${YOUTH_RULES}` : system;
+      return backend.quietStream([{ role: 'system', content: rules }, { role: 'user', content: text }], signal);
+    },
+  },
   ready: () => ready,
   group: () => age.group(),
   online: () => Boolean(online()),

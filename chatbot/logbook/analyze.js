@@ -23,12 +23,12 @@ Befehl = ein kurzer Satz, was er tut
 nur für die Befehle, die unter ERKLÄRE stehen. Kennst du einen nicht sicher, lass ihn weg.`;
 
 /** → {system, text, cut} for the model. `unknown`: ["enum4linux", "ls -Z"] */
-export function request(room, notes, unknown = []) {
+export function request(room, notes, unknown = [], limit = TEXT_LIMIT) {
   const asked = unknown.slice(0, MAX.unknown);
   return {
     system: asked.length ? SYSTEM + EXPLAIN : SYSTEM,
-    text: `RAUM: ${room}\nNOTIZEN:\n${notes.slice(0, TEXT_LIMIT)}${asked.length ? `\n\nERKLÄRE: ${asked.join(', ')}` : ''}`,
-    cut: notes.length > TEXT_LIMIT,
+    text: `RAUM: ${room}\nNOTIZEN:\n${notes.slice(0, limit)}${asked.length ? `\n\nERKLÄRE: ${asked.join(', ')}` : ''}`,
+    cut: notes.length > limit,
   };
 }
 
@@ -81,8 +81,8 @@ export function parseAnswer(answer, unknown = []) {
 }
 
 /** Collects the model's stream. `ask(system, text, signal)` as in the notebooks. */
-export async function analyze(ask, { room, notes, unknown = [], signal }) {
-  const { system, text, cut } = request(room, notes, unknown);
+export async function analyze(ask, { room, notes, unknown = [], signal, limit }) {
+  const { system, text, cut } = request(room, notes, unknown, limit);
   let answer = '';
   for await (const piece of ask(system, text, signal)) {
     answer += piece;

@@ -133,6 +133,7 @@ function ollamaBackend() {
     keys: null,
     search: null,
     restrict: null, // nothing here talks to another computer
+    pc: null, // only the phone can find the PC
     haptic() {}, // only the phone can be felt
     open: (url) => window.open(url, '_blank', 'noopener'),
     copy: (text) => navigator.clipboard?.writeText(text),
@@ -218,10 +219,12 @@ function nativeBackend(bridge) {
 
   let onShared = null; // for what other apps hand over
   let onTranslate = null; // /Übersetzen (translate/bridge.js)
+  let onPc = null; // the Logbuch's sync with the PC (logbook/pc.js)
 
   bridge.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.type.startsWith('tr.')) return onTranslate?.(message);
+    if (message.type.startsWith('pc.')) return onPc?.(message);
     if (message.type === 'status') return report(nativeStatus(message));
     if (message.type === 'voice') return voice?.state(message);
     if (message.type === 'sound') return voice?.sound(message); // how loud the voice is
@@ -273,6 +276,10 @@ function nativeBackend(bridge) {
     tr: {
       post,
       listen(listener) { onTranslate = listener; },
+    },
+    pc: {
+      post,
+      listen(listener) { onPc = listener; },
     },
     ears: {
       watch(callbacks) { ears = callbacks; },
@@ -353,5 +360,38 @@ function nativeBackend(bridge) {
   };
 }
 
+// What nobody is waiting for (the Logbuch's summaries) is generated only while
+// nothing else is, and gives way to every other request at once.
+export function sharing(backend) {
+  const stream = backend.stream;
+  let waiting = 0; // requests someone waits for
+  let quiet = null; // AbortController of the other kind
+  backend.stream = async function* (messages, signal) {
+    quiet?.abort();
+    waiting += 1;
+    try {
+      yield* stream(messages, signal);
+    } finally {
+      waiting -= 1;
+    }
+  };
+  backend.idle = () => !waiting && !quiet;
+  backend.quietStream = async function* (messages, signal) {
+    if (waiting || quiet || signal.aborted) throw new DOMException('Besetzt', 'AbortError');
+    const mine = new AbortController();
+    const stop = () => mine.abort();
+    signal.addEventListener('abort', stop, { once: true });
+    quiet = mine;
+    try {
+      yield* stream(messages, mine.signal);
+      if (mine.signal.aborted) throw new DOMException('Abgebrochen', 'AbortError');
+    } finally {
+      signal.removeEventListener('abort', stop);
+      if (quiet === mine) quiet = null;
+    }
+  };
+  return backend;
+}
+
 export const createBackend = () =>
-  window.GemmaNative ? nativeBackend(window.GemmaNative) : ollamaBackend();
+  sharing(window.GemmaNative ? nativeBackend(window.GemmaNative) : ollamaBackend());

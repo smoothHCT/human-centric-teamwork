@@ -42,7 +42,8 @@ function start() {
 }
 
 const { chromium } = loadPlaywright();
-const browser = await chromium.launch();
+// (WebGL in software, so that the living light runs here as it does on a PC.)
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const outside = [];
 const problems = [];
@@ -88,6 +89,35 @@ try {
   let url = await app.url;
   let page = await window_(url);
   check(await page.locator('.empty').isVisible(), 'erster Start: die Anleitung steht da');
+
+  // ---- the app's look: its two typefaces, its green, the living light
+  const look = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return {
+      fonts: [...document.fonts].filter((each) => each.status === 'loaded').map((each) => each.family.replaceAll('"', '')).sort().join(),
+      tint: getComputedStyle(document.body).getPropertyValue('--tint').trim(),
+      light: document.documentElement.dataset.light,
+    };
+  });
+  check(look.fonts === 'Bricolage,Inter' && look.tint === '#b8f28a', `Schriften und Grün der App (${look.fonts}; ${look.tint})`);
+  const pictures_ = () => page.evaluate(async () => {
+    const draw = WebGLRenderingContext.prototype.drawArrays;
+    let drawn = 0;
+    WebGLRenderingContext.prototype.drawArrays = function (...args) { drawn += 1; return draw.apply(this, args); };
+    await new Promise((done) => setTimeout(done, 800));
+    WebGLRenderingContext.prototype.drawArrays = draw;
+    return drawn;
+  });
+  const hidden = (value) => page.evaluate((on) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, value);
+  const shown = await pictures_();
+  await hidden(true);
+  await sleep(300);
+  const resting = await pictures_();
+  await hidden(false);
+  check(look.light === 'gl' && shown > 0 && resting === 0 && await pictures_() > 0, `das Licht lebt und ruht bei verstecktem Fenster (${shown} Bilder gezeichnet, versteckt ${resting})`);
   await settle();
   check(state().shots.length === 0, 'was vorher im Ordner lag, bleibt liegen');
 

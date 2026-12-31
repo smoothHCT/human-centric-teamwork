@@ -23,9 +23,39 @@ for (const name of readdirSync(at('web'))) if (name !== '.keep') rmSync(at('web'
 mkdirSync(at('web', 'ocr'), { recursive: true });
 mkdirSync(at('dist'), { recursive: true });
 
-await require('esbuild').build({ entryPoints: [at('src', 'app.js')], outfile: at('web', 'app.js'), bundle: true, format: 'iife', target: 'chrome109', charset: 'utf8', logLevel: 'warning' });
-for (const name of ['index.html', 'app.css', 'icon.svg']) copyFileSync(at('src', name), at('web', name));
-copyFileSync(at('..', 'chatbot', 'fonts', 'inter.woff2'), at('web', 'inter.woff2'));
+for (const name of ['app.js', 'licht.js']) {
+  await require('esbuild').build({ entryPoints: [at('src', name)], outfile: at('web', name), bundle: true, format: 'iife', target: 'chrome109', charset: 'utf8', logLevel: 'warning' });
+}
+for (const name of ['index.html', 'icon.svg']) copyFileSync(at('src', name), at('web', name));
+
+// The style sheet: the phone app's own (colours, type, the still light, the
+// Logbuch), then what a wide screen needs. Where the phone's look of a block is
+// wanted on an element of this page, its rule is given that selector as well;
+// a rule that is gone or renamed stops the build.
+const app = (...parts) => readFileSync(at('..', 'chatbot', ...parts), 'utf8');
+const also = (css, selector, more) => {
+  if (!css.includes(`\n${selector} {`)) throw new Error(`style rule not found: ${selector}`);
+  return css.replace(`\n${selector} {`, `\n${selector}, ${more} {`);
+};
+const section = (css, from, to) => {
+  const start = css.indexOf(from);
+  const end = css.indexOf(to, start);
+  if (start < 0 || end < 0) throw new Error(`style section not found: ${from}`);
+  return css.slice(start, end);
+};
+let theme = app('theme.css').replaceAll('url("fonts/', 'url("');
+theme = also(theme, '.ui-card', '.card');
+theme = also(theme, '.ui-rim::before', '.card.empty::before');
+let logbook = app('logbook', 'logbook.css');
+logbook = also(logbook, '.lb.tr .tr-card', '.lb.tr .card');
+logbook = also(logbook, '.lb.tr .tr-primary', '.lb.tr button.primary');
+logbook = also(logbook, '.lb.tr .tr-primary.lb-destroy', '.lb.tr button.primary.destroy');
+logbook = also(logbook, '.lb.tr .tr-field', '.lb.tr input:not([type="checkbox"]):not([type="file"]), .lb.tr textarea');
+logbook = also(logbook, '.lb.tr .lb-example', '.lb.tr .example');
+logbook = also(logbook, '.lb-command code', '.lb .commands summary code');
+const light = section(app('style.css'), '#light {', '\nmain {');
+writeFileSync(at('web', 'app.css'), [theme, light, logbook, readFileSync(at('src', 'app.css'), 'utf8')].join('\n'));
+for (const name of ['inter.woff2', 'bricolage.woff2']) copyFileSync(at('..', 'chatbot', 'fonts', name), at('web', name));
 for (const [from, to] of [
   [['tesseract.js', 'dist', 'tesseract.min.js'], 'tesseract.min.js'],
   [['tesseract.js', 'dist', 'worker.min.js'], 'worker.min.js'],
@@ -64,6 +94,7 @@ const parts = [
   ...[['bmp-js', 'LICENSE'], ['is-url', 'LICENSE-MIT'], ['regenerator-runtime', 'LICENSE'], ['wasm-feature-detect', 'LICENSE'], ['zlibjs', 'LICENSE']]
     .map(([name, licence]) => [name, read(modules(name, licence))]),
   ['Schrift Inter (SIL Open Font License)', read(at('..', 'chatbot', 'fonts', 'LICENSE-Inter.txt'))],
+  ['Schrift Bricolage Grotesque (SIL Open Font License)', read(at('..', 'chatbot', 'fonts', 'LICENSE-Bricolage.txt'))],
   ['Go (BSD), mit dem das Programm gebaut ist', read(join(goRoot, 'LICENSE'))],
 ];
 const licences = `Lizenzen der Bausteine in Logbuch.exe\n\n${parts.map(([name, body]) => `${'='.repeat(72)}\n${name}\n${'='.repeat(72)}\n\n${body}\n`).join('\n')}`;

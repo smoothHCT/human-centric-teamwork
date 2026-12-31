@@ -1,6 +1,7 @@
 // Logbuch for Windows: a small program that serves its own page to itself, opens
 // it as a window, and tells it about new screenshots. The page reads them (text
-// recognition, on this computer) and keeps the logbook.
+// recognition, on this computer) and keeps the logbook. A paired phone on the
+// same network can bring its logbook and the PC's together (phone.go).
 package main
 
 import (
@@ -33,15 +34,16 @@ func main() {
 	printURL := flag.Bool("print-url", false, "print the page's address")
 	grace := flag.Duration("grace", 8*time.Second, "end this long after the window is closed")
 	every := flag.Duration("every", time.Second, "how often the folders are looked at")
+	port := flag.Int("sync-port", syncPort, "port for the phone (0 = any)")
 	flag.Parse()
-	if err := run(*data, *folder, *noBrowser, *printURL, *grace, *every); err != nil {
+	if err := run(*data, *folder, *noBrowser, *printURL, *grace, *every, *port); err != nil {
 		log.Print(err)
 		showError("Das Logbuch konnte nicht starten:\n\n" + err.Error())
 		os.Exit(1)
 	}
 }
 
-func run(data, folder string, noBrowser, printURL bool, grace, every time.Duration) error {
+func run(data, folder string, noBrowser, printURL bool, grace, every time.Duration, port int) error {
 	if data == "" {
 		base, err := os.UserConfigDir() // %APPDATA% on Windows
 		if err != nil {
@@ -99,6 +101,9 @@ func run(data, folder string, noBrowser, printURL bool, grace, every time.Durati
 	}
 	defer os.Remove(running)
 
+	app.phone.port = port
+	app.phone.Start() // only if a phone is paired
+	defer app.phone.Stop()
 	app.Scan() // before the window: what was made while closed
 	server := &http.Server{Handler: app, ReadHeaderTimeout: 10 * time.Second}
 	failed := make(chan error, 1)
@@ -116,6 +121,7 @@ func run(data, folder string, noBrowser, printURL bool, grace, every time.Durati
 			return err
 		case <-tick.C:
 			app.Scan()
+			app.phone.Tick()
 			idle, ever := app.Idle()
 			// The first window may take long to come up.
 			limit := grace

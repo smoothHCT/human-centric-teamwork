@@ -1,15 +1,20 @@
 // The logbook on the PC. What is kept: the screenshots read (with the room and
-// the commands found on each), what the user wrote per room and day, and their
-// own cards. Days and rooms are put together from that, so that taking one
-// screenshot out again takes out exactly what it brought.
+// the commands found on each), what the user wrote per room and day, their own
+// cards, and what came from the phone and is on no screenshot (`extra`). Days
+// and rooms are put together from that, so that taking one screenshot out again
+// takes out exactly what it brought.
 
 import { MAX, cleanEntry, markdown, merge } from '../../chatbot/logbook/store.js';
-import { roomKey } from './read.js';
+import { LIMITS, cardKey, cleanLedger, cleanRoom, cleanValue, dateOn, dayOf, digest, entryKey, fingerprint, observe, readRecords, reconcile, recordsOf, roomKey, roomRecordKey } from '../../chatbot/logbook/sync.js';
+import { materialOf, sameRoom, stale } from '../../chatbot/logbook/summary.js';
+
+export { dayOf };
 
 export const NO_ROOM = 'Ohne Raum';
 const TEXT = 8000; // characters kept of what a screenshot said
-const NOTE = 8000;
+const NOTE = 40_000;
 const UNUSED = 100; // screenshots without a find that stay listed
+const SEEN = 200_000; // characters of one room's screenshot text of a day that go to the phone
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
@@ -18,13 +23,7 @@ const time = (value) => (Number.isFinite(value) && value > 0 ? value : Date.now(
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export function dayOf(when) {
-  const date = new Date(when);
-  const two = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-}
-
-export const emptyBook = () => ({ v: 1, room: '', shots: [], notes: {}, cards: [], aliases: {} });
+export const emptyBook = () => ({ v: 1, room: '', shots: [], notes: {}, cards: [], aliases: {}, extra: {}, rooms: {}, sync: {} });
 
 const commandsOf = (value) => cleanEntry({ room: 'x', commands: value })?.commands ?? [];
 
@@ -45,6 +44,23 @@ export function cleanShot(value) {
 
 const noteKey = (day, room) => `${day}|${roomKey(room)}`;
 
+// What the phone brought for one room and day.
+function cleanExtra(value) {
+  const day = line(value?.day, 10);
+  const entry = /^\d{4}-\d\d-\d\d$/.test(day) && cleanEntry({ ...value, learned: [], of: value.auto?.of, id: 'x' });
+  if (!entry) return null;
+  return {
+    day,
+    room: entry.room,
+    date: dateOn(day, value.date),
+    commands: entry.commands,
+    concepts: entry.concepts,
+    raw: entry.raw,
+    ...(entry.auto ? { auto: entry.auto } : {}), // the phone's summary of the screenshots
+    ai: list(value.ai).map((each) => line(each, MAX.lineLength)).filter(Boolean).slice(0, MAX.lines), // lines the model wrote
+  };
+}
+
 /** Whatever was stored or loaded → a book that can be worked with. */
 export function cleanBook(value) {
   const book = emptyBook();
@@ -58,8 +74,15 @@ export function cleanBook(value) {
       book.notes[noteKey(day, room)] = { day, room, text: text(note.text, NOTE), time: time(note.time) };
     }
   }
-  book.cards = list(value.cards).map((card) => ({ id: line(card?.id, 60) || newId(), title: line(card?.title, 80), text: text(card?.text, 4000), time: time(card?.time) }))
+  book.cards = list(value.cards).map((card) => ({ id: line(card?.id, 60) || newId(), title: line(card?.title, LIMITS.title), text: text(card?.text, LIMITS.card), time: time(card?.time) }))
     .filter((card) => card.title || card.text);
+  for (const extra of Object.values(value.extra && typeof value.extra === 'object' ? value.extra : {}).map(cleanExtra).filter(Boolean)) {
+    book.extra[noteKey(extra.day, extra.room)] = extra;
+  }
+  for (const room of Object.values(value.rooms && typeof value.rooms === 'object' ? value.rooms : {}).map(cleanRoom).filter(Boolean)) {
+    book.rooms[roomRecordKey(room.room)] = room;
+  }
+  book.sync = cleanLedger(value.sync);
   for (const [from, to] of Object.entries(value.aliases && typeof value.aliases === 'object' ? value.aliases : {})) {
     if (from !== '__proto__' && line(to, MAX.room)) book.aliases[from] = line(to, MAX.room);
   }
@@ -71,6 +94,7 @@ export function rooms(book) {
   const out = new Map();
   for (const shot of book.shots) if (shot.status === 'filed') out.set(roomKey(shot.room), shot.room);
   for (const note of Object.values(book.notes)) out.set(roomKey(note.room), note.room);
+  for (const extra of Object.values(book.extra)) out.set(roomKey(extra.room), extra.room);
   return [...out.values()].filter((room) => room !== NO_ROOM).sort((a, b) => a.localeCompare(b, 'de'));
 }
 
@@ -117,7 +141,22 @@ export function fileAnyway(book, id) {
 }
 
 export function removeShot(book, id) {
+  const gone = book.shots.find((each) => each.id === id);
   book.shots = book.shots.filter((each) => each.id !== id);
+  if (!gone || gone.status !== 'filed') return;
+  // With the last picture goes what was written from the pictures.
+  const day = dayOf(gone.date);
+  const extra = book.extra[noteKey(day, gone.room)];
+  if (extra && !shotsOf(book, day, gone.room).length) {
+    delete extra.auto;
+    if (!extra.commands.length && !extra.concepts.length && !extra.raw && !extra.ai.length) delete book.extra[noteKey(day, gone.room)];
+  }
+  dropRoom(book, gone.room);
+}
+
+// The room's summary goes when nothing of the room is left.
+function dropRoom(book, name) {
+  if (!entries(book).some((entry) => sameRoom(entry.room, name))) delete book.rooms[roomRecordKey(name)];
 }
 
 export function setNote(book, day, room, value) {
@@ -129,6 +168,18 @@ export function setNote(book, day, room, value) {
 /** Takes a command off every screenshot: it was read wrongly, or is not wanted. */
 export function removeCommand(book, name) {
   for (const shot of book.shots) shot.commands = shot.commands.filter((each) => each.name !== name);
+  for (const extra of Object.values(book.extra)) extra.commands = extra.commands.filter((each) => each.name !== name);
+}
+
+const shotsOf = (book, day, room) => book.shots.filter((shot) => shot.status === 'filed' && roomKey(shot.room) === roomKey(room) && dayOf(shot.date) === day);
+
+/** One room of one day goes, with everything in it. */
+export function removeEntry(book, day, room) {
+  const gone = new Set(shotsOf(book, day, room));
+  book.shots = book.shots.filter((shot) => !gone.has(shot));
+  delete book.notes[noteKey(day, room)];
+  delete book.extra[noteKey(day, room)];
+  dropRoom(book, room);
 }
 
 /** One room of one day gets another name; later screenshots of it follow. */
@@ -145,9 +196,48 @@ export function rename(book, day, from, to) {
     const there = book.notes[noteKey(day, name)];
     setNote(book, day, name, [there?.text, old.text].filter(Boolean).join('\n'));
   }
+  const extra = book.extra[noteKey(day, from)];
+  if (extra) {
+    delete book.extra[noteKey(day, from)];
+    const there = book.extra[noteKey(day, name)];
+    const sum = there ? merge({ ...there, learned: [] }, { ...extra, learned: [] }) : extra;
+    book.extra[noteKey(day, name)] = cleanExtra({ ...extra, ...sum, day, room: name, ai: [...(there?.ai ?? []), ...extra.ai] });
+  }
+  const done = book.rooms[roomRecordKey(from)];
+  if (done && !sameRoom(from, name) && !entries(book).some((entry) => sameRoom(entry.room, from))) {
+    delete book.rooms[roomRecordKey(from)];
+    book.rooms[roomRecordKey(name)] ??= { ...done, room: name };
+  }
   if (from !== NO_ROOM) book.aliases[key] = name;
   delete book.aliases[roomKey(name)];
   if (roomKey(book.room) === key) book.room = name;
+}
+
+// The lines of a note, as points.
+const points = (note) => note.split('\n').map((each) => each.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean);
+
+// What the screenshots of one room and day said, each line once.
+export function seenText(shots, max = SEEN) {
+  const lines = new Set([...shots].sort((a, b) => a.date - b.date).flatMap((shot) => shot.text.split('\n').map((each) => each.trim())));
+  lines.delete('');
+  return [...lines].join('\n').slice(max === Infinity ? 0 : -max);
+}
+
+// ------------------------------------------------------------ finished rooms
+
+export const roomState = (book, name) => book.rooms[roomRecordKey(name)] ?? null;
+
+/** „Raum abgeschlossen“, and back: closing it again asks for a new summary. */
+export function finishRoom(book, name, over = true, now = Date.now()) {
+  const old = roomState(book, name);
+  const room = cleanRoom({ sum: null, asked: 0, ...old, room: old?.room ?? name, done: over, mark: now, ...(over ? { asked: now } : {}) });
+  if (room) book.rooms[roomRecordKey(name)] = room;
+}
+
+/** Whether the phone still has to write the room's summary. */
+export function summaryDue(book, name) {
+  const values = [...current(book)].filter(([key, { v }]) => key.startsWith('e|') && sameRoom(v.room, name)).map(([, { v }]) => v);
+  return stale(roomState(book, name), materialOf(values));
 }
 
 /** Rooms by day, newest first, in the shape the phone's logbook uses. */
@@ -155,29 +245,155 @@ export function entries(book) {
   const all = new Map();
   const at = (day, room, date) => {
     const key = noteKey(day, room);
-    if (!all.has(key)) all.set(key, { id: key, day, room, date, note: '', shots: [], commands: [], learned: [], concepts: [], raw: '' });
+    if (!all.has(key)) all.set(key, { id: key, day, room, date, note: '', ai: [], shots: [], commands: [], learned: [], concepts: [], raw: '' });
     const entry = all.get(key);
     entry.date = Math.max(entry.date, date);
     return entry;
+  };
+  const add = (entry, commands) => {
+    entry.commands = merge({ ...entry, learned: [], concepts: [], raw: '' }, { learned: [], commands, concepts: [], raw: '' }).commands;
   };
   for (const shot of book.shots) {
     if (shot.status !== 'filed') continue;
     const entry = at(dayOf(shot.date), shot.room, shot.date);
     entry.shots.push(shot);
-    const sum = merge({ ...entry, commands: entry.commands }, { learned: [], commands: shot.commands, concepts: [], raw: '' });
-    entry.commands = sum.commands;
+    add(entry, shot.commands);
   }
   for (const note of Object.values(book.notes)) {
     const [year, month, date] = note.day.split('-').map(Number);
-    const entry = at(note.day, note.room, new Date(year, month - 1, date).getTime());
-    entry.note = note.text;
-    entry.learned = note.text.split('\n').map((each) => each.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean).map((each) => ({ text: each, ai: false }));
+    at(note.day, note.room, new Date(year, month - 1, date).getTime()).note = note.text;
   }
+  for (const extra of Object.values(book.extra)) {
+    const entry = at(extra.day, extra.room, extra.date);
+    add(entry, extra.commands);
+    Object.assign(entry, { concepts: extra.concepts, raw: extra.raw, ai: extra.ai, auto: extra.auto });
+  }
+  for (const entry of all.values()) {
+    const seen = seenText(entry.shots, Infinity);
+    if (seen) entry.of = fingerprint(seen);
+    else delete entry.auto;
+  }
+  for (const entry of all.values()) entry.learned = points(entry.note).map((each) => ({ text: each, ai: entry.ai.includes(each) }));
   return [...all.values()].sort((a, b) => (a.day === b.day ? b.date - a.date : b.day.localeCompare(a.day)));
 }
 
+// ------------------------------------------------------------------ the phone
+
+/** The book as records for the sync: Map key → {v, date}. */
+export function current(book) {
+  const out = new Map();
+  for (const entry of entries(book)) {
+    const key = entryKey(entry.day, entry.room);
+    const value = cleanValue(key, entry);
+    if (value) out.set(key, { v: value, date: entry.date });
+  }
+  for (const card of book.cards) {
+    const value = cleanValue(cardKey(card.id), card);
+    if (value) out.set(cardKey(card.id), { v: value, date: card.time });
+  }
+  for (const [key, room] of Object.entries(book.rooms)) {
+    const value = cleanValue(key, room);
+    if (value) out.set(key, { v: value, date: value.mark });
+  }
+  return out;
+}
+
+/** Notes when what changed, and what was deleted. Before every save. */
+export function stamp(book, now = Date.now()) {
+  observe(book.sync, current(book), now);
+}
+
+// One change from the phone, made to the book.
+function takeIn(book, change) {
+  if (change.k.startsWith('r|')) {
+    if (change.d) delete book.rooms[change.k];
+    else book.rooms[change.k] = change.v;
+    return;
+  }
+  if (change.k.startsWith('c|')) {
+    const id = change.k.slice(2);
+    const at = book.cards.findIndex((each) => each.id === id);
+    if (change.d) book.cards = book.cards.filter((each) => each.id !== id);
+    else if (at < 0) book.cards.push({ id, ...change.v, time: change.t });
+    else Object.assign(book.cards[at], change.v, { time: change.t });
+    return;
+  }
+  const mine = entries(book).find((entry) => entryKey(entry.day, entry.room) === change.k);
+  if (change.d) {
+    if (mine) removeEntry(book, mine.day, mine.room);
+    return;
+  }
+  const value = change.v;
+  const { day, room } = value;
+  const shots = shotsOf(book, day, room);
+  for (const shot of shots) {
+    shot.room = room;
+    // What the phone no longer has of a screenshot goes.
+    shot.commands = shot.commands.flatMap((command) => {
+      const there = value.commands.find((each) => each.name === command.name);
+      if (!there) return [];
+      return [{ ...command, flags: command.flags.filter((flag) => there.flags.includes(flag)), examples: command.examples.filter((example) => there.examples.includes(example)) }];
+    });
+  }
+  const key = noteKey(day, room);
+  const written = value.learned.map((each) => each.text);
+  const note = book.notes[key];
+  if (points(note?.text ?? '').join('\n') !== written.join('\n')) {
+    delete book.notes[key];
+    setNote(book, day, room, written.join('\n'));
+    if (book.notes[key]) book.notes[key].time = change.t;
+  } else if (note) note.room = room;
+  // Kept beside the screenshots: only what they do not say themselves.
+  const seen = shots.reduce((sum, shot) => merge(sum, { learned: [], commands: shot.commands, concepts: [], raw: '' }),
+    { room, learned: [], commands: [], concepts: [], raw: '' }).commands;
+  const more = value.commands.filter((command) => {
+    const known = seen.find((each) => each.name === command.name);
+    return !known || command.ai !== known.ai || Object.keys(command.aiFlags).length > 0
+      || command.flags.some((flag) => !known.flags.includes(flag)) || command.examples.some((example) => !known.examples.includes(example));
+  });
+  const extra = cleanExtra({ day, room, date: change.date, commands: more, concepts: value.concepts, raw: value.raw, auto: value.auto, ai: value.learned.filter((each) => each.ai).map((each) => each.text) });
+  const needed = extra.commands.length || extra.concepts.length || extra.raw || extra.ai.length || extra.auto || (!shots.length && !book.notes[key]);
+  if (needed) book.extra[key] = extra;
+  else delete book.extra[key];
+}
+
+/**
+ * The phone's records, merged into the book. → the book's records afterwards,
+ * which the phone takes over. Throws, with the book unchanged, on nonsense.
+ * `want`: keys of entries whose screenshot text the phone asks for, to
+ * summarise it; only the text goes, never a picture.
+ */
+export function syncWith(book, list, now = Date.now(), want = []) {
+  const theirs = readRecords(list);
+  stamp(book, now);
+  const changes = reconcile(recordsOf(book.sync, current(book)), theirs, (key, record) => record.b);
+  for (const change of changes) takeIn(book, change);
+  if (changes.length) stamp(book, now);
+  for (const change of changes) if (book.sync[change.k]) book.sync[change.k].t = change.t;
+  const records = [...recordsOf(book.sync, current(book)).values()];
+  const wanted = new Set(Array.isArray(want) ? want.slice(0, 200) : []);
+  if (wanted.size) {
+    const all = entries(book);
+    for (const record of records) {
+      if (record.d || !wanted.has(record.k)) continue;
+      const entry = all.find((each) => entryKey(each.day, each.room) === record.k);
+      const whole = entry && seenText(entry.shots, Infinity);
+      if (!whole) continue;
+      record.text = whole.slice(-SEEN);
+      if (whole.length > SEEN) record.cut = whole.length - SEEN;
+    }
+  }
+  return { records, changed: changes.length > 0 };
+}
+
+/** One word for all that is in the book, to compare with the phone's. */
+export function sumOf(book, now = Date.now()) {
+  stamp(book, now);
+  return digest(recordsOf(book.sync, current(book)));
+}
+
 export function toMarkdown(book) {
-  let out = markdown(entries(book), { notes: false });
+  let out = markdown(entries(book), { notes: false, rooms: Object.values(book.rooms) });
   if (book.cards.length) {
     out += `\n## Wissen\n\n${book.cards.map((card) => `### ${card.title || 'Ohne Titel'}\n\n${card.text.trim()}`).join('\n\n')}\n`;
   }
@@ -205,6 +421,16 @@ export function addBackup(book, value) {
   for (const card of other.cards) {
     if (book.cards.some((each) => each.id === card.id || (each.title === card.title && each.text === card.text))) continue;
     book.cards.push(card);
+    added += 1;
+  }
+  for (const [key, extra] of Object.entries(other.extra)) {
+    if (book.extra[key]) continue;
+    book.extra[key] = extra;
+    added += 1;
+  }
+  for (const [key, room] of Object.entries(other.rooms)) {
+    if (book.rooms[key]?.sum || (book.rooms[key] && !room.sum)) continue;
+    book.rooms[key] = room;
     added += 1;
   }
   book.aliases = { ...other.aliases, ...book.aliases };

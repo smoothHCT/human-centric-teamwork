@@ -7,7 +7,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="lb tr night" data-place="logbook">
 <header class="top">
   <div class="inner">
     <div class="line">
@@ -16,6 +16,7 @@
         <input id="room" list="rooms" maxlength="60" autocomplete="off" placeholder="Welchen Raum machst du?">
       </label>
       <datalist id="rooms"></datalist>
+      <button type="button" id="phone">Handy verbinden</button>
       <button type="button" id="settings">Einstellungen</button>
     </div>
     <p id="status" role="status"></p>
@@ -33,5 +34,6 @@
 <div id="toast" role="status" hidden></div>
 <script src="ocr/tesseract.min.js"></script>
 <script src="app.js"></script>
+<script src="licht.js"></script>
 </body>
 </html>

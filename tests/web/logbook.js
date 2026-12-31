@@ -75,7 +75,9 @@ function phone(photos, answer) {
     if (m.type === 'generate') {
       if (window.__modelFails) return later({ type: 'error', id: m.id, message: 'belegt' }, 60);
       if (window.__modelSilent) return undefined;
-      later({ type: 'token', id: m.id, text: answer }, window.__slow ? 1500 : 60);
+      // (The summary of a finished room is asked for in another form.)
+      const room = 'WORUM:\nEs ging darum, offene Ports zu finden.\nGELERNT:\n- Mit nmap findet man offene Ports.\n- Mit metasploit greift man an.';
+      later({ type: 'token', id: m.id, text: m.system.includes('WORUM:') ? room : answer }, window.__slow ? 1500 : 60);
       later({ type: 'done', id: m.id }, window.__slow ? 1600 : 90);
     }
     return undefined;
@@ -207,6 +209,23 @@ function phone(photos, answer) {
   await wait(300);
   const copied = await page.evaluate(() => window.__copied);
   check('the export is Markdown with everything', /^# Logbuch/.test(copied) && copied.includes('### Basic Pentesting') && copied.includes('- `nmap`') && copied.includes('von der KI, bitte prüfen'), copied);
+
+  // A finished room gets a summary, written from the text that was kept.
+  await lb.locator('.lb-room', { hasText: 'Basic Pentesting' }).click();
+  await wait(400);
+  const before = await page.evaluate(() => window.__sent.filter((m) => m.type === 'generate').length);
+  await tap('[data-do="finish"]');
+  await wait(2500);
+  const sum = await lb.locator('.lb-sum').innerText();
+  check('„Raum abgeschlossen“ brings a summary, marked', sum.includes('Es ging darum, offene Ports zu finden.') && sum.includes('Mit nmap findet man offene Ports.') && sum.includes('von der KI, bitte prüfen') && sum.includes('von der KI am Handy'), sum);
+  check('what the notes do not name is left out', !sum.includes('metasploit'), sum);
+  check('with the commands from the dictionary', /Wichtige Befehle/.test(sum) && /nmap\s+Scannt/.test(sum), sum);
+  const request = await page.evaluate(() => window.__sent.filter((m) => m.type === 'generate').at(-1));
+  check('only text goes to the model, not the room’s name', !request.image && !request.text.includes('Basic Pentesting') && request.text.includes('rustscan') && await page.evaluate((n) => window.__sent.filter((m) => m.type === 'generate').length === n + 1, before), request.text.slice(0, 200));
+  await shot('logbuch-6-abgeschlossen');
+  await back();
+  await wait(400);
+  check('the day list says so', /Raum abgeschlossen/.test(await lb.innerText()));
 
   // The model fails: the entry is saved all the same.
   await page.evaluate(() => { window.__modelFails = true; window.__slow = false; });

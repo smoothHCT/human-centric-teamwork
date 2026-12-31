@@ -17,7 +17,56 @@ Logbuch für TryHackMe – so geht's
 5. Ab und zu: Einstellungen → „Sicherung speichern“.
 
 
+Raum abgeschlossen
+
+Bist du mit einem Raum fertig, klick auf seiner Karte auf „Raum abgeschlossen“
+(oder am Handy unten im Eintrag). Die KI am Handy schreibt dann eine
+Zusammenfassung: worum es ging, was du gelernt hast, die wichtigen Befehle.
+Sie kennt nur, was auf deinen Bildern und Fotos stand. „Wieder öffnen“ nimmt
+den Haken zurück. Ohne verbundenes Handy gibt es am PC keine Zusammenfassung.
+
+
+Handy verbinden (einmal, dann geht es von selbst)
+
+1. PC und Handy ins selbe WLAN. Am Handy braucht es die neue App.
+2. Am PC oben auf „Handy verbinden“ und dann noch einmal auf „Handy verbinden“.
+3. Fragt die Windows-Firewall: nur „Private Netzwerke“ ankreuzen und
+   „Zugriff zulassen“.
+4. Am Handy: Logbuch öffnen → oben rechts „…“ → „Mit dem PC verbinden“.
+   Den Code vom PC eintippen → „Verbinden“.
+
+Danach gleichen sich beide ab, sobald du die App oder das Logbuch am Handy
+öffnest und das Logbuch am PC offen ist. Was du unterwegs einträgst, wird
+später nachgeholt. Wurde etwas auf beiden Seiten geändert, bleibt beides stehen.
+Was du auf einer Seite löschst, verschwindet beim nächsten Abgleich auch auf der
+anderen.
+
+Zusammenfassungen: Zu dem, was am PC entsteht, schreibt die KI am Handy kurze
+Punkte und Karten, markiert mit „von der KI, bitte prüfen“. Die App muss dafür
+am Handy offen sein. Deine eigenen Notizen ändert sie nie.
+
+Wichtig: Es schreibt die KI, die am Handy eingestellt ist. Ist das eine
+Online-KI (OpenRouter oder DeepSeek), geht dafür der gelesene Text deiner
+Screenshots an diesen Dienst, nie die Bilder selbst. Darum nur das fotografieren,
+was er lesen darf (keine Passwörter von dir, keine privaten Fenster).
+
+Trennen: am Handy „…“ → „PC-Verbindung“ → „Trennen“. Das gilt dann für beide,
+wenn der PC gerade erreichbar ist. Trennst du am PC, dann trenne auch am Handy.
+Die Einträge bleiben auf beiden.
+
+Handy findet den PC nicht?
+- Ist das Logbuch am PC offen? Sind beide im selben WLAN (kein Gast-WLAN)?
+- Windows muss das WLAN als privat kennen: Einstellungen → Netzwerk und
+  Internet → WLAN → dein Netz → „Privates Netzwerk“.
+- Frage der Firewall weggeklickt? Windows-Sicherheit → Firewall und
+  Netzwerkschutz → „Zugriff von App durch Firewall zulassen“ → bei „logbuch“
+  den Haken bei „Privat“ setzen.
+- Am Handy „PC-Adresse eintippen“: die Adresse steht am PC unter dem Code.
+
+
 Gut zu wissen:
-- Alles bleibt auf deinem PC, nichts geht ins Internet.
+- Das PC-Programm selbst schickt nichts ins Internet. Deine Screenshots bleiben
+  auf dem PC. Verbunden tauschen PC und Handy die Einträge direkt und
+  verschlüsselt im WLAN; mit einer Online-KI am Handy siehe „Zusammenfassungen“.
 - Kommt nichts an? Einstellungen → „Anderen Ordner wählen“.
 - Entfernen: Logbuch.exe löschen. Deine Einträge liegen in %APPDATA%\Logbuch.

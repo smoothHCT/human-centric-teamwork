@@ -5,6 +5,9 @@
 
 import { entryOf, findCommands, nameOf, promptOf } from '../../chatbot/logbook/commands.js';
 import { repair } from '../../chatbot/logbook/ocr.js';
+import { roomKey } from '../../chatbot/logbook/sync.js';
+
+export { roomKey };
 
 // A prompt that stands in the middle of a line: two columns of the screen read
 // as one (a browser beside a terminal).
@@ -68,11 +71,6 @@ export function findRoom(text) {
     .replace(/[-_]+$/, '');
 }
 
-/** Two spellings of one room: "Linux Fundamentals Part 1" and the address's. */
-export const roomKey = (name) => String(name).toLowerCase()
-  .replace(/[^\p{L}\p{N}|]/gu, '')
-  .replace(/[il|]/g, '1')
-  .replace(/o/g, '0');
 
 // "Use the command ls to list files": a task names a command without typing it.
 const NAMED = /\b(?:[Cc]ommands?|Befehle?)\s+[`"'„“]?([a-z][\w-]{0,15})\b/g;

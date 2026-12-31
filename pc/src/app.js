@@ -1,9 +1,11 @@
 // The window: waits for the program to say there is a new screenshot, reads it
-// here in the page (text recognition on this PC) and files it. Everything taken
-// from a picture or a file is put on the screen as text, never as HTML.
+// here in the page (text recognition on this PC) and files it. It also answers
+// when the paired phone brings its logbook. Everything taken from a picture, a
+// file or the phone is put on the screen as text, never as HTML.
 
 import { GROUPS } from '../../chatbot/logbook/dictionary.js';
-import { commandsOf, dayName, explained } from '../../chatbot/logbook/store.js';
+import { AI_MARK, commandsOf, dayName, explained } from '../../chatbot/logbook/store.js';
+import { importantCommands, sameRoom, writer } from '../../chatbot/logbook/summary.js';
 import { prepare } from './prep.js';
 import { read, roomKey } from './read.js';
 import * as books from './book.js';
@@ -21,6 +23,9 @@ let busy = null; // {done, total}
 let trouble = ''; // what stands in the way, in words
 const open = new Set(); // the folded parts that stay open
 const fields = new Map(); // textareas, kept so that typing is never torn apart
+let fromPhone = false; // while what the phone changed is drawn, also into the field in use
+let answering = 0; // the phone's question being answered
+let phoneBox = null; // the open „Handy“ dialog
 
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -55,6 +60,7 @@ function save() {
   saving = saving.then(async () => {
     if (!dirty) return;
     dirty = false;
+    books.stamp(book); // when it changed, for the phone
     try {
       const response = await fetch(`api/state?client=${client}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(book) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Speichern ging nicht.');
@@ -80,6 +86,7 @@ function connect() {
       if (!loaded) {
         const stored = await (await fetch('api/state')).json();
         book = books.cleanBook(stored);
+        books.stamp(book); // what is there now can be noticed as deleted
         loaded = true;
         render();
       } else if (dirty) await save();
@@ -119,11 +126,106 @@ function cover(title, hint) {
 async function refresh() {
   status = await api('status');
   drawStatus();
+  drawPhone();
   if (!loaded) return;
+  if (status.phone?.ask && status.phone.ask !== answering) answerPhone().catch(console.error);
   if (tab === 'days' && !book.shots.length) render();
   for (const shot of status.pending) {
     if (!queued.has(shot.id)) enqueue({ id: shot.id, name: shot.name, date: shot.mtime, hash: shot.hash });
   }
+}
+
+// ------------------------------------------------------------------ the phone
+
+// The program passes on what the paired phone asks; the logbook is here.
+async function answerPhone() {
+  answering = status.phone.ask;
+  const question = await api(`phone/ask?client=${client}`);
+  if (!question) return;
+  let answer;
+  try {
+    if (question.body.t === 'sum') answer = { same: question.body.sum === books.sumOf(book) };
+    else {
+      const result = books.syncWith(book, question.body.records, Date.now(), question.body.want);
+      if (result.changed) {
+        await save();
+        if (dirty) throw new Error('Am PC ging das Speichern nicht.');
+        fromPhone = true;
+        render();
+        fromPhone = false;
+      }
+      answer = { records: result.records };
+    }
+  } catch (error) {
+    console.error(error);
+    answer = { error: error.message };
+  }
+  await fetch(`api/phone/answer?client=${client}&id=${question.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(answer) });
+}
+
+const paired = () => Boolean(status.phone?.paired);
+const synced = (when) => (when ? `${dayName(when) === 'Heute' ? '' : `${dayName(when)}, `}${clock(when)} Uhr` : '');
+
+async function tellPhone(what) {
+  try {
+    status.phone = await api('phone', { do: what });
+  } catch (error) {
+    notice(error.message);
+  }
+  drawStatus();
+  drawPhone();
+}
+
+function phoneParts(phone) {
+  const address = phone.addresses?.length > 0 && h('p', { class: 'hint' }, 'Findet das Handy den PC nicht, tippe dort diese Adresse ein: ', phone.addresses.map((each, i) => [i > 0 && ' oder ', h('code', {}, each)]));
+  const offline = phone.addresses?.length === 0 && 'Der PC ist gerade in keinem Netzwerk. Verbinde ihn mit deinem WLAN.';
+  const trouble = (phone.trouble || offline) && h('p', { class: 'trouble' }, phone.trouble || offline);
+  if (phone.code) {
+    return [
+      h('p', {}, 'Am Handy: Logbuch öffnen → „⋯“ → „Mit dem PC verbinden“ und diesen Code eintippen:'),
+      h('p', { class: 'code' }, phone.code.match(/.{4}/g).join('-')),
+      h('p', { class: 'hint' }, 'Der Code gilt 10 Minuten. Beide müssen im selben WLAN sein.'),
+      status.windows && h('p', { class: 'hint' }, 'Fragt Windows, ob Logbuch ins Netzwerk darf: „Private Netzwerke“ erlauben.'),
+      address, trouble,
+      h('div', { class: 'row end' }, button('Abbrechen', () => tellPhone('cancel'))),
+    ];
+  }
+  if (phone.paired) {
+    return [
+      h('p', {}, h('strong', {}, `Verbunden mit ${phone.name}.`)),
+      h('p', {}, phone.last ? `Zuletzt abgeglichen: ${synced(phone.last)}` : 'Noch nicht abgeglichen.'),
+      h('p', { class: 'hint' }, 'Abgeglichen wird, wenn beide im selben WLAN sind, dieses Fenster offen ist (minimiert reicht) und am Handy die App läuft. Kommt nichts an? Sieh nach, ob die Windows-Firewall Logbuch im privaten Netzwerk erlaubt.'),
+      h('p', { class: 'hint' }, SENDS),
+      address, trouble,
+      h('div', { class: 'row between' },
+        button('Trennen', () => confirm('Handy trennen?', 'Beide behalten ihre Einträge. Tippe auch am Handy auf „Trennen“.', 'Trennen', () => tellPhone('forget')), 'link danger'),
+        button('Fertig', () => phoneBox?.close(), 'primary')),
+    ];
+  }
+  return [
+    h('p', {}, 'Dann haben Handy und PC dasselbe Logbuch: verschlüsselt direkt von Gerät zu Gerät, im selben WLAN, ohne Cloud.'),
+    h('p', { class: 'hint' }, SENDS),
+    h('p', { class: 'hint' }, 'Deine Screenshots selbst bleiben auf dem PC.'),
+    status.windows && h('p', { class: 'hint' }, 'Windows fragt dabei einmal, ob Logbuch ins Netzwerk darf: „Private Netzwerke“ erlauben.'),
+    trouble,
+    h('div', { class: 'row between' }, button('Fertig', () => phoneBox?.close()), button('Handy verbinden', () => tellPhone('pair'), 'primary', { id: 'pair' })),
+  ];
+}
+
+// Drawn anew only when something in it changed.
+function drawPhone() {
+  if (!phoneBox?.isConnected || !status.phone) return;
+  const { left, ask, ...shown } = status.phone;
+  const key = JSON.stringify(shown);
+  if (phoneBox.dataset.shown === key) return;
+  phoneBox.dataset.shown = key;
+  phoneBox.querySelector('.phone').replaceChildren(...phoneParts(status.phone).flat().filter(Boolean));
+}
+
+async function showPhone() {
+  status = await api('status').catch(() => status);
+  phoneBox = dialog('Handy', () => h('div', { class: 'phone' }));
+  drawPhone();
 }
 
 // ------------------------------------------------------------------ reading
@@ -295,10 +397,17 @@ async function copy(value) {
   }
 }
 
+const aiMark = () => h('span', { class: 'ai' }, AI_MARK);
+// The entry's cards, with those a model made from the screenshots.
+const cardsOf = (entry) => [...entry.concepts, ...(entry.auto?.concepts ?? []).map((each) => ({ ...each, ai: true }))];
+// Said wherever the phone's summaries are spoken of.
+const SENDS = 'Die Zusammenfassungen schreibt die KI, die am Handy eingestellt ist. Ist das eine Online-KI, geht dafür der gelesene Text deiner Screenshots (nie die Bilder) an diesen Dienst.';
+const concept = (each) => h('p', {}, h('strong', {}, `${each.title}: `), each.text, each.ai && aiMark());
+
 function commandRow(key, command, extra = []) {
   return fold(`${key}|${command.name}`,
-    [h('code', {}, command.name), h('span', { class: 'what' }, command.what || 'Noch keine Erklärung.')],
-    command.flags.length > 0 && h('dl', {}, command.flags.map(({ flag, meaning }) => [h('dt', {}, h('code', {}, flag)), h('dd', {}, meaning || 'Noch keine Erklärung.')])),
+    [h('code', {}, command.name), h('span', { class: 'what' }, command.what || 'Noch keine Erklärung.', command.byAi && aiMark())],
+    command.flags.length > 0 && h('dl', {}, command.flags.map(({ flag, meaning, ai }) => [h('dt', {}, h('code', {}, flag)), h('dd', {}, meaning || 'Noch keine Erklärung.', ai && aiMark())])),
     command.examples.map((example) => h('div', { class: 'example' }, h('code', {}, example), button('Kopieren', () => copy(example), 'link'))),
     extra);
 }
@@ -314,8 +423,15 @@ function area(key, value, onchange, label, placeholder) {
     fields.set(key, el);
   }
   el.change = onchange;
-  if (el.value !== value && document.activeElement !== el) el.value = value;
+  put(el, value);
   return el;
+}
+// A field in use is left alone, unless the phone changed what is in it.
+function put(el, value) {
+  if (el.value === value || (document.activeElement === el && !fromPhone)) return;
+  const at = el.selectionStart;
+  el.value = value;
+  if (document.activeElement === el) el.setSelectionRange(at, at);
 }
 function grow(el) {
   el.style.height = 'auto';
@@ -334,21 +450,69 @@ async function change(fn) {
   render();
 }
 
-function roomCard(entry) {
+// What the phone's model wrote about the screenshots of one card.
+function entrySummary(entry) {
+  const points = entry.auto?.points ?? [];
+  const due = paired() && entry.of && entry.auto?.of !== entry.of;
+  if (!points.length && !due) return false;
+  return h('section', { class: 'summary' },
+    points.length > 0 && [h('h4', {}, 'Zusammenfassung vom Handy'), h('ul', {}, points.map((each) => h('li', {}, each))), h('p', {}, aiMark(), ` Geschrieben ${writer(entry.auto.by)}.`)],
+    due && h('p', { class: 'hint' }, 'Die Zusammenfassung kommt vom Handy, sobald beide sich getroffen haben.'));
+}
+
+function roomSummary(name) {
+  const { sum } = books.roomState(book, name);
+  const due = books.summaryDue(book, name);
+  const some = Boolean(sum && (sum.about || sum.learned.length));
+  const commands = importantCommands(books.entries(book).filter((each) => sameRoom(each.room, name)));
+  const waiting = !paired() ? 'Die Zusammenfassung schreibt die KI am Handy. Verbinde dazu dein Handy.'
+    : sum ? 'Es gibt Neues. Dein Handy schreibt sie neu, sobald beide sich getroffen haben.'
+      : 'Die Zusammenfassung schreibt dein Handy. Sie kommt, sobald beide sich getroffen haben.';
+  return h('section', { class: 'summary room' },
+    h('h4', {}, 'Zusammenfassung des Raums'),
+    due && h('p', { class: 'hint' }, waiting),
+    sum?.about && [h('h5', {}, 'Worum ging es'), h('p', {}, sum.about)],
+    sum?.learned.length > 0 && [h('h5', {}, 'Das habe ich gelernt'), h('ul', {}, sum.learned.map((each) => h('li', {}, each)))],
+    sum && !some && !due && h('p', { class: 'hint' }, 'Dafür steht noch zu wenig da.'),
+    some && h('p', {}, aiMark(), ` Geschrieben ${writer(sum.by)}.`),
+    some && sum.left > 0 && h('p', { class: 'hint' }, `Der Raum ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
+    commands.length > 0 && [h('h5', {}, 'Wichtige Befehle'), h('ul', { class: 'plain' }, commands.map((each) => h('li', {}, h('code', {}, each.name), each.what && ` ${each.what}`)))],
+    !due && button('Neu schreiben', () => change(() => books.finishRoom(book, name)), 'link'));
+}
+
+// `real`: the card has something in it; `first`: the newest one of its room.
+function roomCard(entry, first) {
+  const real = entry.room !== books.NO_ROOM && (entry.shots.length > 0 || entry.note.trim() || entry.commands.length > 0 || entry.raw);
+  const done = Boolean(books.roomState(book, entry.room)?.done);
   const commands = entry.commands.map(explained);
   const rename = () => ask('Raum umbenennen', entry.room === books.NO_ROOM ? '' : entry.room, (name) => change(() => books.rename(book, entry.day, entry.room, name)));
+  const drop = () => confirm('Raum löschen?', `„${entry.room}“ vom ${dayName(entry.date)} wird gelöscht${paired() ? ', beim nächsten Abgleich auch am Handy' : ''}.`, 'Löschen', () => change(() => {
+    books.removeEntry(book, entry.day, entry.room);
+    if (book.room && roomKey(book.room) === roomKey(entry.room)) book.room = '';
+  }));
+  const ai = entry.learned.filter((each) => each.ai);
   return h('article', { class: 'card', 'data-room': entry.room },
-    h('header', {}, h('h3', {}, entry.room), button(entry.room === books.NO_ROOM ? 'Raum benennen' : 'Umbenennen', rename, 'link')),
-    h('label', {}, 'Was ich gelernt habe'),
-    area(`note|${entry.id}`, entry.note, (value) => {
-      books.setNote(book, entry.day, entry.room, value);
-      save();
-    }, `Was ich gelernt habe: ${entry.room}`, 'Schreib es in deinen Worten auf …'),
-    commands.length > 0 && h('div', { class: 'commands' }, commands.map((command) => commandRow(entry.id, command))),
-    entry.shots.length > 0 && fold(`shots|${entry.id}`, count(entry.shots.length, 'Bild', 'Bilder'),
-      h('ul', {}, [...entry.shots].sort((a, b) => a.date - b.date).map((shot) => shotRow(shot, [
-        button('Entfernen', () => change(() => books.removeShot(book, shot.id)), 'link danger'),
-      ])))));
+    h('header', {}, h('h3', {}, entry.room, done && h('span', { class: 'done' }, 'abgeschlossen')), h('div', {},
+      first && (real || done) && button(done ? 'Wieder öffnen' : 'Raum abgeschlossen', () => change(() => books.finishRoom(book, entry.room, !done)), 'link'),
+      button(entry.room === books.NO_ROOM ? 'Raum benennen' : 'Umbenennen', rename, 'link'),
+      button('Löschen', drop, 'link danger', { 'aria-label': `${entry.room} löschen` }))),
+    first && done && roomSummary(entry.room),
+    // What stands beside the commands on a wide screen.
+    h('div', { class: 'mine' },
+      h('label', {}, 'Was ich gelernt habe'),
+      area(`note|${entry.id}`, entry.note, (value) => {
+        books.setNote(book, entry.day, entry.room, value);
+        save();
+      }, `Was ich gelernt habe: ${entry.room}`, 'Schreib es in deinen Worten auf …'),
+      ai.length > 0 && h('p', { class: 'hint' }, aiMark(), ' ', ai.map((each) => `„${each.text}“`).join(' ')),
+      entrySummary(entry),
+      entry.shots.length > 0 && fold(`shots|${entry.id}`, count(entry.shots.length, 'Bild', 'Bilder'),
+        h('ul', {}, [...entry.shots].sort((a, b) => a.date - b.date).map((shot) => shotRow(shot, [
+          button('Entfernen', () => change(() => books.removeShot(book, shot.id)), 'link danger'),
+        ])))),
+      cardsOf(entry).length > 0 && fold(`concepts|${entry.id}`, count(cardsOf(entry).length, 'Wissenskarte', 'Wissenskarten'), cardsOf(entry).map(concept)),
+      entry.raw && fold(`raw|${entry.id}`, 'Notizen vom Handy', h('pre', {}, entry.raw))),
+    commands.length > 0 && h('div', { class: 'commands' }, commands.map((command) => commandRow(entry.id, command))));
 }
 
 function drawDays() {
@@ -356,9 +520,9 @@ function drawDays() {
   const today = books.dayOf(Date.now());
   // The room chosen at the top has its card today, so that one can write at once.
   if (book.room && !all.some((entry) => entry.day === today && roomKey(entry.room) === roomKey(book.room))) {
-    all.unshift({ id: `${today}|${roomKey(book.room)}`, day: today, room: book.room, date: Date.now(), note: '', shots: [], commands: [] });
+    all.unshift({ id: `${today}|${roomKey(book.room)}`, day: today, room: book.room, date: Date.now(), note: '', shots: [], commands: [], learned: [], concepts: [], raw: '' });
   }
-  const found = all.filter((entry) => matches(entry.room, entry.note, entry.commands.map((command) => [command.name, explained(command).what, command.examples]), entry.shots.map((shot) => shot.text)));
+  const found = all.filter((entry) => matches(entry.room, entry.note, entry.commands.map((command) => [command.name, explained(command).what, command.examples]), entry.shots.map((shot) => shot.text), entry.raw, entry.auto?.points, cardsOf(entry).map((each) => [each.title, each.text])));
   const out = [];
   let day = '';
   for (const entry of found) {
@@ -366,7 +530,7 @@ function drawDays() {
       day = entry.day;
       out.push(h('h2', {}, dayName(entry.date)));
     }
-    out.push(roomCard(entry));
+    out.push(roomCard(entry, found.find((each) => sameRoom(each.room, entry.room)) === entry));
   }
   if (!book.shots.length && !query) {
     out.unshift(h('div', { class: 'card empty' },
@@ -403,6 +567,7 @@ function drawCommands() {
 function drawKnowledge() {
   const cards = book.cards.filter((card) => matches(card.title, card.text));
   const learned = books.entries(book).filter((entry) => entry.note.trim() && matches(entry.room, entry.note));
+  const found = books.entries(book).flatMap((entry) => cardsOf(entry).filter((each) => matches(each.title, each.text, entry.room)).map((each) => ({ ...each, room: entry.room })));
   const add = () => {
     const card = { id: books.newId(), title: '', text: '', time: Date.now() };
     query = '';
@@ -418,18 +583,20 @@ function drawKnowledge() {
       let title = fields.get(`title|${card.id}`);
       if (!title) {
         title = h('input', { 'data-key': `title|${card.id}`, class: 'card-title', placeholder: 'Begriff, zum Beispiel: Port', 'aria-label': 'Begriff' });
-        title.value = card.title;
         title.addEventListener('input', () => {
           title.change(title.value);
         });
         fields.set(`title|${card.id}`, title);
       }
       title.change = (value) => { card.title = value; save(); };
+      put(title, card.title);
       return h('article', { class: 'card' }, title,
         area(`card|${card.id}`, card.text, (value) => { card.text = value; save(); }, 'So funktioniert es', 'So funktioniert es …'),
         h('div', { class: 'row end' }, button('Karte löschen', () => confirm('Karte löschen?', card.title || 'Diese Karte', 'Löschen', () => change(() => { book.cards = book.cards.filter((each) => each !== card); })), 'link danger')));
     }),
     !book.cards.length && h('p', { class: 'hint' }, 'Hier schreibst du eigene Karten: was ein Port ist, wie SSH funktioniert …'),
+    found.length > 0 && h('h2', {}, 'Aus deinen Einträgen'),
+    ...found.map((each) => h('article', { class: 'card' }, concept(each), h('p', { class: 'hint' }, `aus: ${each.room}`))),
     learned.length > 0 && h('h2', {}, 'Gelernt, nach Räumen'),
     ...learned.map((entry) => h('article', { class: 'card' }, h('header', {}, h('h3', {}, entry.room), h('span', { class: 'hint' }, dayName(entry.date))), h('p', { class: 'learned' }, entry.note))),
   ];
@@ -457,8 +624,12 @@ function drawStatus() {
   else if (folders.length) message = `Wartet auf neue Screenshots (Windows + Druck)`;
   else if (status.folders.length) message = 'Bereit. Der Bildschirmfoto-Ordner entsteht mit deinem ersten Screenshot.';
   else message = 'Starte …';
+  const phone = status.phone;
+  if (phone?.paired && !trouble) message += phone.last ? ` · Handy abgeglichen ${synced(phone.last)}` : ' · Handy noch nicht abgeglichen';
   line.className = trouble ? 'bad' : busy ? 'busy' : '';
   line.textContent = message;
+  const link = $('phone');
+  if (link) link.textContent = phone?.paired || phone?.code ? 'Handy' : 'Handy verbinden';
   line.title = status.folders.map((folder) => folder.path).join('\n');
 }
 
@@ -550,9 +721,9 @@ async function settings() {
         button('Als Text speichern (Markdown)', () => download(`Logbuch-${today}.md`, books.toMarkdown(book), 'text/markdown'), '', { id: 'export' }),
         button('Sicherung speichern', () => download(`Logbuch-Sicherung-${today}.json`, JSON.stringify(book, null, 1), 'application/json'), '', { id: 'backup' }),
         button('Sicherung laden …', () => load.click()), load),
-      h('p', { class: 'hint' }, 'Alles bleibt auf diesem PC. ', h('a', { href: 'LIZENZEN.txt', target: '_blank' }, 'Lizenzen')),
+      h('p', { class: 'hint' }, paired() ? `PC und Handy tauschen die Einträge direkt im WLAN. ${SENDS} ` : 'Alles bleibt auf diesem PC. ', h('a', { href: 'LIZENZEN.txt', target: '_blank' }, 'Lizenzen')),
       h('div', { class: 'row between' },
-        button('Alles löschen …', () => confirm('Alles löschen?', 'Das ganze Logbuch wird gelöscht. Mach vorher eine Sicherung, wenn du etwas behalten willst.', 'Alles löschen', () => change(() => { book = books.emptyBook(); })), 'link danger'),
+        button('Alles löschen …', () => confirm('Alles löschen?', `Das ganze Logbuch wird gelöscht${paired() ? ', beim nächsten Abgleich auch am Handy' : ''}. Mach vorher eine Sicherung, wenn du etwas behalten willst.`, 'Alles löschen', () => change(() => { book = { ...books.emptyBook(), sync: book.sync }; })), 'link danger'),
         button('Fertig', close, 'primary')),
     ];
   });
@@ -580,6 +751,7 @@ function build() {
     each.textContent = TABS[each.dataset.tab];
   }
   $('settings').addEventListener('click', () => settings());
+  $('phone').addEventListener('click', () => showPhone());
   document.addEventListener('dragover', (event) => event.preventDefault());
   document.addEventListener('drop', (event) => {
     event.preventDefault();

@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **24.0** (versionCode 70). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **25.0** (versionCode 71). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 
@@ -107,6 +107,10 @@ Kontextgrenze des Modells in der App: 4 096 Token.
   pausiert verdeckt; CSS-Verlauf als Ersatz). Die Wellenform: `wave.js`.
 - **Module:** `now.js` („Was jetzt?“), `pocket.js` (Tasche), `scan.js` (Foto-Scan), `peek.js`
     (Live-Vorschau), `research/research.js` (Deep Research), `gathering.js` (Wörter beim Denken). `logbook/` (TryHackMe-Logbuch: Befehle erkennen und aus eigenem Wörterbuch erklären), `swipe.js` (Blätter wegwischen).
+
+**Logbuch am PC** (`pc/`): Go-Programm (`Logbuch.exe`, nur Standardbibliothek), Oberfläche in HTML/JS,
+Texterkennung mit tesseract.js, gebaut mit esbuild über `node build.mjs`. Abgleich mit dem Handy im
+Heimnetz: TCP/UDP, PBKDF2 und AES-256-GCM (Kotlin: `PcLink.kt`, `PcSync.kt`, `WifiNet.kt`).
 - **Gestaltung:** gemeinsame Variablen und Bausteine in `theme.css`.
 - **Schrift:** Inter und Bricolage Grotesque, mitgeliefert (Lizenzen in `chatbot/fonts/`).
 - **Speicher:** `localStorage` (Chats, Gemerktes, Notizbücher, Lernstand). Schlüssel liegen

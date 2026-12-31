@@ -47,6 +47,14 @@ class MainActivity : Activity() {
     private lateinit var translator: PhoneTranslator // /Übersetzen
     private val clock = PhoneClock(this)
     private val checkIn by lazy { CheckIn(this) }
+    private val pc by lazy { // the Logbuch's sync with the PC
+        val kept = getSharedPreferences("pc", MODE_PRIVATE) // stays on this phone (data_rules.xml)
+        val vault = object : Vault {
+            override fun get() = kept.getString("pairing", null)
+            override fun put(value: String?) = kept.edit().putString("pairing", value).apply()
+        }
+        PcSync(vault, { WifiNet.of(applicationContext) }, Build.MODEL, { runOnUiThread { page?.postMessage(it) } })
+    }
     private var askingToNotify = false
     private var listeningIn = Ears.GERMAN // for after the question about the microphone
     private var page: JavaScriptReplyProxy? = null
@@ -149,6 +157,7 @@ class MainActivity : Activity() {
         val json = runCatching { JSONObject(message) }.getOrNull() ?: return
         deliverShared() // the page is listening now
         if (json.optString("type").startsWith("tr.")) return translator.handle(json)
+        if (json.optString("type").startsWith("pc.")) return pc.handle(json)
         when (json.optString("type")) {
             "listen" -> listen(json.optString("lang").ifEmpty { Ears.GERMAN })
             "unlisten" -> if (json.optBoolean("finish")) ears.finish() else ears.stop()

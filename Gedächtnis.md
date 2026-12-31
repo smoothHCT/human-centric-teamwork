@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **24.0** (versionCode 70). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **25.0** (versionCode 71). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -121,7 +121,18 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 - Befehle erkennt und erklärt `chatbot/logbook/` ohne das Modell, aus einem von Hand
   geschriebenen Wörterbuch (`dictionary.js`). Nur was dort nicht steht, erklärt das Modell, und
   es ist als „von der KI, bitte prüfen“ markiert. Neue Einträge dort nur geprüft.
-- Die App greift nicht auf TryHackMe zu; alles bleibt auf dem Gerät, Export als Text.
+- Die App greift nicht auf TryHackMe zu; alles bleibt auf den eigenen Geräten, Export als Text.
+- PC-Programm (`pc/`, Go, `node build.mjs` baut `Logbuch.exe`) und Abgleich mit dem Handy: am PC
+  „Handy verbinden“, den Code (12 Zeichen) einmal am Handy eintippen; danach von selbst im selben
+  WLAN, solange das PC-Programm offen ist. Direkt und verschlüsselt (Protokoll oben in
+  `pc/phone.go`), zusammengeführt wird in `chatbot/logbook/sync.js` (beide Seiten nutzen es).
+  Screenshots bleiben am PC. Test vom Handy bis zum PC: `node tests/pc/sync.mjs`.
+- Zusammenfassungen (`summary.js`, `writer.js`): zu PC-Einträgen mit gelesenem Text und zu jedem
+  Raum mit „Raum abgeschlossen“. Es schreibt das am Handy gewählte Modell; bei einer Online-KI
+  (der Besitzer nutzt OpenRouter) geht dafür der gelesene Text an den Dienst, nie ein Bild. Nur
+  im Vordergrund, weicht dem Chat sofort. Eigene Notizen werden nie verändert.
+  Hebt man targetSdk über 36, verlangt Android eine eigene Erlaubnis fürs lokale Netz.
+- Ungeprüft: echtes WLAN (Finden per Rundruf), Windows-Firewall, der Abgleich am echten Handy.
 - Ungeprüft: Texterkennung an echten Bildschirmfotos, Antworten des echten Modells.
 
 ## Redesign

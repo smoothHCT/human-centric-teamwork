@@ -1,7 +1,8 @@
 package main
 
 // The page's side: everything lies behind a random token on 127.0.0.1, and only
-// requests from this page itself are answered.
+// requests from this page itself are answered. (What a phone may reach is
+// another listener altogether, in phone.go.)
 
 import (
 	"crypto/rand"
@@ -33,7 +34,8 @@ type App struct {
 	pages      fs.FS
 	tracker    *Tracker
 	candidates func() []string // the screenshot folders of this computer
-	open       func()          // a window
+	phone      *Phone
+	open       func() // a window
 
 	mu       sync.Mutex
 	settings settings
@@ -57,12 +59,27 @@ func newToken() string {
 func NewApp(data string, pages fs.FS, candidates func() []string) *App {
 	a := &App{data: data, token: newToken(), pages: pages, candidates: candidates, open: func() {}, news: make(chan struct{}), lastLive: time.Now()}
 	a.tracker = NewTracker(filepath.Join(data, "bilder.json"))
+	a.phone = NewPhone(data, syncPort, a.announce, a.windowThere)
 	if raw, err := os.ReadFile(filepath.Join(data, "einstellungen.json")); err == nil {
 		if err := json.Unmarshal(raw, &a.settings); err != nil {
 			logf("settings unreadable: %v", err)
 		}
 	}
 	return a
+}
+
+func (a *App) windowThere() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.live > 0
+}
+
+// inCharge: the request comes from the window that holds the logbook.
+func (a *App) inCharge(r *http.Request) bool {
+	client, _ := strconv.Atoi(r.URL.Query().Get("client"))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return client != 0 && client == a.client
 }
 
 // Folders looked at: the one chosen, else every screenshot folder found.
@@ -216,7 +233,7 @@ func (a *App) status() map[string]any {
 	a.mu.Unlock()
 	return map[string]any{
 		"folders": folders, "auto": auto, "pending": a.tracker.Pending(),
-		"autostart": autostartOn(), "windows": isWindows,
+		"autostart": autostartOn(), "windows": isWindows, "phone": a.phone.Status(),
 	}
 }
 
@@ -225,8 +242,10 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, name string) {
 		ID     string `json:"id"`
 		Folder string `json:"folder"`
 		On     bool   `json:"on"`
+		Do     string `json:"do"`
 	}
-	if r.Method == http.MethodPost {
+	// The window's answer to the phone is the one large message.
+	if r.Method == http.MethodPost && name != "phone/answer" {
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil && err != io.EOF {
 			fail(w, http.StatusBadRequest, "bad request")
 			return
@@ -286,6 +305,30 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, name string) {
 			return
 		}
 		reply(w, a.status())
+	case "POST phone":
+		switch body.Do {
+		case "pair":
+			a.phone.Pair()
+		case "cancel":
+			a.phone.Cancel()
+		case "forget":
+			a.phone.Forget()
+		}
+		reply(w, a.phone.Status())
+	case "GET phone/ask":
+		if !a.inCharge(r) {
+			fail(w, http.StatusConflict, "Das Logbuch ist in einem anderen Fenster offen.")
+			return
+		}
+		reply(w, a.phone.Question())
+	case "POST phone/answer":
+		data, err := io.ReadAll(io.LimitReader(r.Body, maxMessage+1))
+		id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+		if !a.inCharge(r) || err != nil || len(data) > maxMessage || !json.Valid(data) {
+			fail(w, http.StatusBadRequest, "Das war zu viel für das Handy.")
+			return
+		}
+		reply(w, map[string]bool{"ok": a.phone.Answer(id, data)})
 	case "POST open":
 		a.open()
 		reply(w, map[string]bool{"ok": true})
