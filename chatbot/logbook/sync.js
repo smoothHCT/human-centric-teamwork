@@ -1,6 +1,7 @@
 // Bringing the phone's logbook and the PC's together. Both sides turn what they
 // keep into "records" (one per room and day, one per card, one per finished
-// room), remember in a ledger when each changed and what was deleted, and
+// room, and since there are Paths one per place: where a room or a module
+// stands), remember in a ledger when each changed and what was deleted, and
 // merge record by record:
 //
 // - changed on one side only since both last agreed: that side wins, whole;
@@ -15,7 +16,9 @@
 // a model added (summaries, explanations) is merged apart, and never brings
 // back what was deleted.
 //
-// Everything from the other device is cleaned here before it is used.
+// Everything from the other device is cleaned here before it is used. A
+// device that does not know a kind of record (version 26.0 and places) leaves
+// it out, and so takes nothing away: only what it sends is merged.
 
 import { MAX, cleanEntry, merge, newId } from './entry.js';
 
@@ -32,6 +35,28 @@ export function dayOf(when) {
   const two = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
+
+// ------------------------------------------------------------------- places
+
+export const placeKey = (room) => `p|r|${roomPrint(room)}`;
+export const moduleKey = (path, module) => `p|m|${fingerprint(`${roomKey(path)}|${roomKey(module)}`)}`;
+const KIND = /^[ecrp]\|/;
+
+/**
+ * Where a room stands, or a module: {room, path, module, no, at}. A room has a
+ * name (the official one) and its path and module, `at` its place in the module;
+ * a module has its number `no`. Or null.
+ */
+export function cleanPlace(value) {
+  if (!object(value)) return null;
+  const count = (n) => (Number.isFinite(n) && n > 0 && n < 100 ? Math.round(n) : 0);
+  const room = line(value.room, MAX.room);
+  const place = { room, path: line(value.path, 80), module: line(value.module, 80), no: room ? 0 : count(value.no), at: room ? count(value.at) : 0 };
+  return (room && (place.path || place.module)) || (!room && place.module && place.no) ? place : null;
+}
+
+/** The record key a place goes by. */
+export const keyOfPlace = (place) => (place.room ? placeKey(place.room) : moduleKey(place.path, place.module));
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const noon = (day) => new Date(`${day}T12:00:00`).getTime();
@@ -97,6 +122,11 @@ export function cleanValue(key, value) {
     const clean = cleanRoom(value);
     return clean && roomRecordKey(clean.room) === key ? clean : null;
   }
+  if (key.startsWith('p|')) {
+    const place = cleanPlace(value);
+    // (A room's key is that of the name it is stored under; its official title may differ.)
+    return place && key.length <= 100 && (place.room ? key.startsWith('p|r|') : keyOfPlace(place) === key) ? place : null;
+  }
   if (key.startsWith('c|')) {
     const title = line(value.title, LIMITS.title);
     const text = string(value.text, LIMITS.card);
@@ -125,6 +155,7 @@ const by = (name) => (a, b) => (a[name] < b[name] ? -1 : a[name] > b[name] ? 1 :
 // The order of commands, options and cards is no difference.
 function canonical(value) {
   if (value.done !== undefined) return [[value.room, value.done, value.mark, value.asked], [value.sum]];
+  if (value.path !== undefined) return [[value.room, value.path, value.module, value.no, value.at], []];
   if (value.day === undefined) return [[value.title, value.text], []];
   const commands = [...value.commands].sort(by('name'));
   return [
@@ -157,7 +188,7 @@ const core = (hash) => String(hash).split('.')[0];
 export function cleanLedger(value) {
   const ledger = {};
   for (const [key, each] of Object.entries(object(value) ? value : {})) {
-    if (!/^[ecr]\|/.test(key) || key.length > 100 || !object(each)) continue;
+    if (!KIND.test(key) || key.length > 100 || !object(each)) continue;
     ledger[key] = {
       h: string(each.h, HASH),
       t: Number.isFinite(each.t) ? each.t : 0,
@@ -206,7 +237,7 @@ export function readRecords(list) {
   if (!Array.isArray(list) || list.length > LIMITS.records + LIMITS.dead) throw new Error('Das war kein Logbuch.');
   const out = new Map();
   for (const each of list) {
-    if (!object(each) || typeof each.k !== 'string' || !/^[ecr]\|/.test(each.k) || each.k.length > 100) continue;
+    if (!object(each) || typeof each.k !== 'string' || !KIND.test(each.k) || each.k.length > 100) continue;
     const base = typeof each.b === 'string' ? { b: each.b.slice(0, HASH) } : {};
     const t = Number.isFinite(each.t) ? each.t : 0;
     if (each.d === true) {
@@ -245,6 +276,10 @@ function combine(key, older, newer) {
   if (key.startsWith('r|')) {
     const user = older.mark > newer.mark ? older : newer;
     return cleanValue(key, withAdded({ ...user }, user === newer ? older : newer));
+  }
+  if (key.startsWith('p|')) {
+    // What one side knows and the other does not is kept; else the newer word.
+    return cleanValue(key, Object.fromEntries(Object.keys(newer).map((field) => [field, newer[field] || older[field]])));
   }
   if (key.startsWith('c|')) {
     const lost = older.title && low(older.title) !== low(newer.title) ? `${older.title}: ` : '';
@@ -315,17 +350,21 @@ export function reconcile(mine, theirs, baseOf) {
   return changes;
 }
 
+const hashes = (records) => [...records.values()].filter((each) => !each.d).map((each) => `${each.k} ${each.h}`).sort();
+
 /** One word for everything that is there: equal on both sides, nothing to do. */
-export function digest(records) {
-  const lines = [];
-  for (const each of records.values()) if (!each.d) lines.push(`${each.k} ${each.h}`);
-  return fingerprint(lines.sort().join('\n'));
-}
+export const digest = (records) => fingerprint(`${hashes(records).join('\n')}\n#places`);
+
+/**
+ * The word of a phone that knows no places (26.0). (The mark above keeps a newer
+ * phone's word apart, so that one without any place yet is still sent them.)
+ */
+export const oldDigest = (records) => fingerprint(hashes(records).filter((each) => !each.startsWith('p|')).join('\n'));
 
 // ------------------------------------------------------------- the phone's side
 
-/** The phone's entries, cards and rooms → Map key → {v, date}. */
-export function phoneRecords(entries, cards, rooms = []) {
+/** The phone's entries, cards, rooms and places ({key: place}) → Map key → {v, date}. */
+export function phoneRecords(entries, cards, rooms = [], places = {}) {
   const groups = new Map();
   for (const entry of [...entries].sort((a, b) => a.date - b.date)) {
     const day = dayOf(entry.date);
@@ -348,15 +387,40 @@ export function phoneRecords(entries, cards, rooms = []) {
     const v = cleanValue(key, room);
     if (v) out.set(key, { v, date: v.mark });
   }
+  addPlaces(out, places);
   return out;
 }
 
-/** The changes, made to the phone's entries, cards and rooms → new lists. */
-export function applyToPhone(entries, cards, changes, rooms = []) {
+/** {key: place} into the records of either side. */
+export function addPlaces(records, places) {
+  for (const [key, place] of Object.entries(places)) {
+    const v = cleanValue(key, place);
+    if (v) records.set(key, { v, date: 1 });
+  }
+}
+
+/** Stored places, cleaned. */
+export function cleanPlaces(value) {
+  const out = {};
+  for (const [key, place] of Object.entries(object(value) ? value : {})) {
+    const v = key.startsWith('p|') && cleanValue(key, place);
+    if (v) out[key] = v;
+  }
+  return out;
+}
+
+/** The changes, made to the phone's entries, cards, rooms and places → new ones. */
+export function applyToPhone(entries, cards, changes, rooms = [], places = {}) {
   let nextEntries = [...entries];
   let nextCards = [...cards];
   let nextRooms = [...rooms];
+  const nextPlaces = { ...places };
   for (const change of changes) {
+    if (change.k.startsWith('p|')) {
+      if (change.d) delete nextPlaces[change.k];
+      else nextPlaces[change.k] = change.v;
+      continue;
+    }
     if (change.k.startsWith('r|')) {
       nextRooms = nextRooms.filter((each) => roomRecordKey(each.room) !== change.k);
       if (!change.d) nextRooms.push(change.v);
@@ -377,5 +441,5 @@ export function applyToPhone(entries, cards, changes, rooms = []) {
     const { day, ...value } = change.v;
     nextEntries.push({ ...value, id: mine[0]?.id ?? newId(), date: mine[0]?.date ?? dateOn(day, change.date) });
   }
-  return { entries: nextEntries, cards: nextCards, rooms: nextRooms };
+  return { entries: nextEntries, cards: nextCards, rooms: nextRooms, places: nextPlaces };
 }

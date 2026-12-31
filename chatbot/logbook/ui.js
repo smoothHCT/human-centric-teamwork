@@ -1,5 +1,5 @@
-// The Logbuch: a view over the chat with three tabs (Räume, Befehle, Wissen),
-// a room with all its days under Inhalt, Wissen and Befehle, and
+// The Logbuch: a view over the chat with three tabs (Paths, Befehle, Wissen),
+// the rooms under Path and Module, a room with all its days under Inhalt, Wissen and Befehle, and
 // the way to a new entry: photos of the PC screen, or typed or pasted text, a
 // preview to correct, save. Everything from a photo, a text or the model is put
 // on the screen as text, never as HTML.
@@ -9,19 +9,20 @@ import { swipeClose } from '../swipe.js';
 import { helpFor, inCrisis } from '../reply.js';
 import { GROUPS } from './dictionary.js';
 import { findCommands } from './commands.js';
-import { doubts, linesFrom, repair } from './ocr.js';
+import { doubts, boxesOf, linesFrom, repair } from './ocr.js';
 import { analyze } from './analyze.js';
 import { createPcSync } from './pc.js';
 import { materialOf, sameRoom, stale, writer as whoWrote } from './summary.js';
 import { createWriter } from './writer.js';
 import { AI_MARK, MAX, cleanEntry, commandsOf, createStore, dayName, explained, markdown, merge, unknownIn } from './store.js';
 import { datesOf, knowledgeOf, roomId, roomsOf } from './rooms.js';
-import { aiMark, commandFold, guessed, headline, knowledgeParts, morph, roomItem, section } from './view.js';
+import { aiMark, commandFold, guessed, headline, knowledgeParts, morph, roomItem, section, treeParts, wayOf } from './view.js';
+import { placeKey, readThm, treeOf } from './thm.js';
 
 const PHOTO_SIDE = 2560; // px, the longest side that is read: terminal letters are small
 const PATIENCE = 150_000; // ms the model gets before the entry goes on without it
 const SHARE_LIMIT = 100_000; // characters; more is shared without the notes
-const TABS = { rooms: 'Räume', commands: 'Befehle', knowledge: 'Wissen' };
+const TABS = { rooms: 'Paths', commands: 'Befehle', knowledge: 'Wissen' };
 
 const emptyDraft = () => ({ room: '', notes: '', photos: 0, fromPhoto: false, fixed: [], typing: false });
 const mark = () => h('span', { class: 'lb-ai' }, AI_MARK);
@@ -228,7 +229,7 @@ export function createLogbook(app) {
   }
 
   // The rooms as they are shown, and the names they go by.
-  const roomList = () => roomsOf(store.entries(), { finished: store.rooms(), names: store.names() });
+  const roomList = () => roomsOf(store.entries(), { finished: store.rooms(), names: store.names(), places: store.places() });
   const shownNames = () => {
     const names = new Map(roomList().map((room) => [room.key, room.name]));
     return (name) => names.get(roomId(name)) ?? name;
@@ -301,6 +302,7 @@ export function createLogbook(app) {
     const entries = store.entries();
     const cards = store.cards();
     const rooms = roomList();
+    const places = store.places();
     const commands = commandsOf(entries).length;
     const some = entries.length + cards.length > 0;
     // (Put together when the menu opens: a pairing may have come meanwhile.)
@@ -320,17 +322,21 @@ export function createLogbook(app) {
         more: some || app.pc ? () => menu('Logbuch', items()) : null,
       }),
       title('Logbuch', rooms.length
-        ? `${count(rooms.length, 'Raum', 'Räume')}, ${count(commands, 'Befehl', 'Befehle')}`
-        : 'Was du in welchem Raum gelernt hast.'),
+        ? `${count(rooms.length, 'Room', 'Rooms')}, ${count(commands, 'Befehl', 'Befehle')}`
+        : 'Was du in welchem Room gelernt hast.'),
       app.pc && syncLine(),
       h('div', { class: 'tr-scroll' },
-        rooms.map((room, i) => roomItem(room, {
-          done: Boolean(store.room(room.stored)?.done),
-          hero: i === 0,
-          onclick: (event) => openRoom(room.key, 'rooms', event.currentTarget),
-        })),
+        // Path, under it its modules, under each the rooms.
+        treeParts(treeOf(rooms, places), {
+          state: folded,
+          rooms: (list, flat) => h('div', { class: 'lb-rooms' }, list.map((room, i) => roomItem(room, {
+            done: Boolean(store.room(room.stored)?.done),
+            hero: flat && i === 0,
+            onclick: (event) => openRoom(room.key, 'rooms', event.currentTarget),
+          }))),
+        }),
         !entries.length && card('lb-empty',
-          h('p', {}, 'Nach einem Raum: Fotografiere am PC das Terminal oder die Aufgabe. Das Logbuch findet die Befehle und erklärt sie.'),
+          h('p', {}, 'Nach einem Room: Fotografiere am PC das Terminal oder die Aufgabe. Das Logbuch findet die Befehle und erklärt sie.'),
           h('p', { class: 'lb-hint' }, privacy()))),
       h('div', { class: 'lb-foot' }, h('button', { type: 'button', class: 'tr-primary', 'data-do': 'new', onclick: startNew }, icon('plus', 20), 'Neuer Eintrag')),
     ];
@@ -364,7 +370,7 @@ export function createLogbook(app) {
         command.examples.length > 0 && h('h4', {}, 'So stand es bei dir'),
         ...command.examples.map((example) => h('button', { type: 'button', class: 'lb-example', 'aria-label': `Kopieren: ${example}`, onclick: () => copy(example) },
           h('code', {}, example), icon('copy', 18))),
-        command.rooms?.length > 0 && h('h4', {}, 'Aus diesen Räumen'),
+        command.rooms?.length > 0 && h('h4', {}, 'Aus diesen Rooms'),
         command.rooms?.length > 0 && h('div', { class: 'tr-chips' }, command.rooms.map((room) => action(name(room.room), () => {
           close();
           go({ name: 'room', key: roomId(room.room), from: 'commands' });
@@ -446,13 +452,13 @@ export function createLogbook(app) {
       .map((each) => ({ ...each, size: sizeOf(each.know) })).filter((each) => each.size);
     return [
       header('', { leave: back }),
-      title('Wissen', 'Was du weißt, Raum für Raum.'),
+      title('Wissen', 'Was du weißt, Room für Room.'),
       h('div', { class: 'tr-scroll' },
         cards.length > 0 && section({ state: folded, key: 'know|cards', title: 'Eigene Karten', count: cards.length, open: true },
           cards.map((one) => conceptCard({ title: one.title || 'Ohne Titel', text: one.text }, () => cardSheet(one)))),
         rooms.map(({ room, know, size }, i) => section({ state: folded, key: `know|${room.key}`, title: room.name, count: size, open: i === 0 },
           knowledgeParts(know),
-          action('Zum Raum', (event) => openRoom(room.key, 'knowledge', event.currentTarget), 'lb-link', { 'data-do': 'room' }))),
+          action('Zum Room', (event) => openRoom(room.key, 'knowledge', event.currentTarget), 'lb-link', { 'data-do': 'room' }))),
         !rooms.length && !cards.length && card('lb-empty', h('p', {}, 'Noch keine Karten. Die KI schreibt sie aus dem Text deiner Einträge.'))),
     ];
   }
@@ -493,9 +499,9 @@ export function createLogbook(app) {
     const done = Boolean(store.room(room.stored)?.done);
     const only = room.entries.length === 1 && room.entries[0];
     menu(room.name, [
-      [done ? 'Raum wieder öffnen' : 'Raum abgeschlossen', () => finish(room.stored, !done), 'tr-quiet', { 'data-do': 'finish' }],
+      [done ? 'Room wieder öffnen' : 'Room abgeschlossen', () => finish(room.stored, !done), 'tr-quiet', { 'data-do': 'finish' }],
       only ? ['Bearbeiten', () => edit(only, room.name), 'tr-quiet', { 'data-do': 'edit' }] : ['Einträge nach Tagen', () => daysSheet(room), 'tr-quiet', { 'data-do': 'days' }],
-      ...exports(room.entries, 'Raum'),
+      ...exports(room.entries, 'Room'),
       only && ['Eintrag löschen', () => dropEntry(only, room.name), 'tr-quiet tr-danger'],
     ]);
   }
@@ -517,6 +523,7 @@ export function createLogbook(app) {
       header('', { more: () => roomMenu(room) }),
       title(room.name, h('span', {}, datesOf(room)), record?.done && h('span', { class: 'lb-done' }, icon('check', 14), 'Abgeschlossen')),
       h('div', { class: 'tr-scroll' },
+        wayOf(store.places()[placeKey(room.stored)], store.places()),
         contentPart(room, record, part),
         part('know', 'Wissen', { count: size },
           knowledgeParts(know, notes),
@@ -541,7 +548,7 @@ export function createLogbook(app) {
     render();
     if (over) {
       app.burst?.();
-      notice(`Abgeschlossen. Die KI fasst den Raum zusammen.${sends()}`);
+      notice(`Abgeschlossen. Die KI fasst den Room zusammen.${sends()}`);
     }
   }
 
@@ -566,11 +573,11 @@ export function createLogbook(app) {
       sum?.about && h('p', { class: 'lb-about' }, sum.about),
       some && !sum.about && h('p', { class: 'lb-hint' }, 'Das Gelernte steht unter „Wissen“.'),
       sum && !some && !due && h('p', { class: 'lb-hint' }, 'Dafür steht noch zu wenig da.'),
-      !sum && !done && h('p', { class: 'lb-hint' }, 'Noch keine Zusammenfassung. Sie entsteht, wenn du den Raum abschließt.'),
+      !sum && !done && h('p', { class: 'lb-hint' }, 'Noch keine Zusammenfassung. Sie entsteht, wenn du den Room abschließt.'),
       some && aiMark(whoWrote(sum.by)),
-      some && sum.left > 0 && h('p', { class: 'lb-hint' }, `Der Raum ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
+      some && sum.left > 0 && h('p', { class: 'lb-hint' }, `Der Room ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
       summaries && sends() && h('p', { class: 'lb-hint' }, sends().trim()),
-      !done && action('Raum abgeschlossen', () => finish(name, true), 'tr-primary', { 'data-do': 'finish' }),
+      !done && action('Room abgeschlossen', () => finish(name, true), 'tr-primary', { 'data-do': 'finish' }),
       summaries && done && !due && action('Neu schreiben', () => finish(name, true), 'lb-link', { 'data-do': 'rewrite' }));
   }
 
@@ -609,7 +616,7 @@ export function createLogbook(app) {
       foot.replaceChildren(...(!camera ? [next()] : some ? [shoot('Noch ein Foto', 'tr-quiet'), next()] : [shoot('Foto vom Bildschirm', 'tr-primary')]));
     };
 
-    const room = h('input', { class: 'tr-field lb-roomname', maxlength: String(MAX.room), placeholder: 'Name des Raums', 'aria-label': 'Name des Raums', autocomplete: 'off', enterkeyhint: 'done' });
+    const room = h('input', { class: 'tr-field lb-roomname', maxlength: String(MAX.room), placeholder: 'Name des Rooms (vom Foto erkannt)', 'aria-label': 'Name des Rooms', autocomplete: 'off', enterkeyhint: 'done' });
     room.value = draft.room;
     room.addEventListener('input', () => { draft.room = room.value; keepDraft(); });
     const notes = h('textarea', { class: 'tr-field lb-notes', maxlength: String(MAX.raw), 'aria-label': 'Text, Befehle oder Stichworte', placeholder: 'Text, Befehle oder ein paar Worte', spellcheck: 'false', autocapitalize: 'off' });
@@ -672,8 +679,23 @@ export function createLogbook(app) {
     const timer = setTimeout(() => control.abort('slow'), 40_000);
     try {
       const image = await jpegOf(file);
-      const found = linesFrom(await app.bridge.scan(image, { signal: control.signal }));
+      const scanned = await app.bridge.scan(image, { signal: control.signal });
+      const found = linesFrom(scanned);
       if (!found.trim()) throw new Error('Auf dem Foto habe ich keinen Text gefunden. Geh näher heran und halte das Handy gerade.');
+      // Path, Module and Room, where the screen shows them.
+      const seen = readThm(found, boxesOf(scanned));
+      if (seen.overview) {
+        // The overview of a path is learned from; it is no entry.
+        const { overview } = seen;
+        const learned = store.learn({ overview });
+        reading = null;
+        if (view.name === 'new') render();
+        return notice(learned.ok ? `Path gelernt: ${overview.path || 'Module'} · ${count(overview.modules.length, 'Module', 'Modules')}` : learned.error);
+      }
+      const shown = seen.crumbs[0]?.room || (seen.address && (store.places()[placeKey(seen.address)]?.room || seen.address)) || seen.header;
+      if (shown && !draft.room.trim()) draft.room = shown;
+      else if (shown && roomId(shown) !== roomId(draft.room)) notice(`Dieses Foto zeigt den Room „${shown}“.`);
+      draft.seen = [...(draft.seen ?? []), ...seen.crumbs].slice(-10);
       const { text, fixed } = repair(found);
       const room = MAX.raw - draft.notes.length - 2;
       if (room <= 0) throw new Error('Der Eintrag ist voll. Speichere ihn und fang einen neuen an.');
@@ -704,7 +726,7 @@ export function createLogbook(app) {
 
   async function proceed() {
     if (!draft.room.trim()) {
-      notice('Wie heißt der Raum?');
+      notice('Wie heißt der Room?');
       screen.querySelector('.lb-roomname')?.focus();
       return;
     }
@@ -714,14 +736,14 @@ export function createLogbook(app) {
     const key = `${draft.room}\n${notes}`;
     if (prepared?.key === key) return go({ name: 'preview', result: prepared.result });
     const commands = findCommands(notes);
-    const result = previewOf({ room: draft.room.trim(), raw: notes, commands, fromPhoto: draft.fromPhoto, fixed: draft.fixed });
+    const result = previewOf({ room: draft.room.trim(), raw: notes, commands, fromPhoto: draft.fromPhoto, fixed: draft.fixed, seen: draft.seen ?? [] });
     // (Only an answered preview is kept: after a failure "Weiter" tries again.)
     const show = (note, answered = false) => {
       result.note = note;
       prepared = answered ? { key, result } : null;
       go({ name: 'preview', result });
     };
-    const without = 'Raum, Text und Befehle kannst du trotzdem speichern.';
+    const without = 'Room, Text und Befehle kannst du trotzdem speichern.';
     if (!app.ready()) return show(`Die KI ist gerade nicht bereit. ${without}`);
     const control = new AbortController();
     running = control;
@@ -844,7 +866,7 @@ export function createLogbook(app) {
       el.addEventListener('input', () => set(el.value));
       return el;
     };
-    const roomname = h('input', { class: 'tr-field lb-roomname', maxlength: String(MAX.room), 'aria-label': 'Name des Raums', autocomplete: 'off' });
+    const roomname = h('input', { class: 'tr-field lb-roomname', maxlength: String(MAX.room), 'aria-label': 'Name des Rooms', autocomplete: 'off' });
     roomname.value = result.room;
     roomname.addEventListener('input', () => { result.room = roomname.value; });
     const raw = field('lb-notes', result.raw, 'Text der Notizen', MAX.raw, (value) => { result.raw = value; });
@@ -894,7 +916,7 @@ export function createLogbook(app) {
       commands: result.commands,
       concepts: result.concepts.map((each) => ({ title: each.title, text: each.text, ai: each.ai && `${each.title}\n${each.text}` === each.was })),
     };
-    if (!entry.room.trim()) return notice('Wie heißt der Raum?');
+    if (!entry.room.trim()) return notice('Wie heißt der Room?');
     // While it was being edited the PC may have changed or deleted it.
     const now = result.editing ? store.get(result.editing) : null;
     const changed = now && own(now) !== result.before;
@@ -902,6 +924,9 @@ export function createLogbook(app) {
     if (!result.editing || !now) saved = store.add(entry);
     else saved = store.update(result.editing, changed ? bothOf(now, entry) : { ...entry, commands: keepAdded(entry.commands, now) });
     if (!saved.ok) return notice(saved.error);
+    // What the photos or the text showed of Path and Module.
+    const seen = readThm(result.raw);
+    store.learn({ crumbs: result.seen?.length ? result.seen : seen.crumbs }, entry.room.trim());
     if (!result.editing) discard();
     go(result.editing ? { name: 'room', key: roomId(entry.room), from: result.from } : { name: 'rooms' });
     app.burst?.();

@@ -5,23 +5,33 @@
 import { ALIASES, COMMANDS } from './dictionary.js';
 import { entryOf, explainFlag, nameOf, promptOf, readText } from './commands.js';
 
-/** The lines the phone found (tr.scanned) → text, row by row as on the screen. */
-export function linesFrom(scan) {
+// The lines the phone found (tr.scanned) with their height and their row. A
+// photo of a monitor is seldom straight: rows are told apart along the tilt.
+function measured(scan) {
   const boxes = (scan?.lines ?? []).filter((line) => line.text && line.quad?.length === 4).map(({ text, quad }) => {
     const [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = quad;
     return {
       text,
       x: (ax + bx + cx + dx) / 4,
       y: (ay + by + cy + dy) / 4,
+      width: Math.hypot(bx - ax, by - ay),
       height: Math.max(1, Math.hypot(dx - ax, dy - ay)),
       slope: bx > ax ? (by - ay) / (bx - ax) : 0,
     };
   });
-  // A photo of a monitor is seldom straight: rows are told apart along the tilt.
   const slopes = boxes.map((box) => box.slope).sort((a, b) => a - b);
   const tilt = slopes[slopes.length >> 1] ?? 0;
   for (const box of boxes) box.row = box.y - tilt * box.x;
-  boxes.sort((a, b) => a.row - b.row);
+  return boxes;
+}
+
+/** The lines and where they stand, the photo held straight: {text, x0, x1, y0, y1}. */
+export const boxesOf = (scan) => measured(scan).map(({ text, x, width, row, height }) => (
+  { text, x0: x - width / 2, x1: x + width / 2, y0: row - height / 2, y1: row + height / 2 }));
+
+/** The lines the phone found (tr.scanned) → text, row by row as on the screen. */
+export function linesFrom(scan) {
+  const boxes = measured(scan).sort((a, b) => a.row - b.row);
   const rows = [];
   for (const box of boxes) {
     const last = rows.at(-1);

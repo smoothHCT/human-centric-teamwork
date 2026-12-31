@@ -3,7 +3,7 @@
 // looking: nothing here changes what is stored or synced.
 
 import { dayName } from './store.js';
-import { roomKey } from './sync.js';
+import { placeKey, roomKey } from './sync.js';
 
 /** One room, however it is spelled. */
 export const roomId = (name) => roomKey(name) || String(name).toLowerCase();
@@ -60,9 +60,10 @@ const textsOf = (entry) => [
  * Entries → the rooms, the one worked in last first: [{key, stored, name,
  * entries (newest first), date, first}]. `stored` is the spelling that is kept,
  * `name` the one that is shown. `finished`: the room records with their
- * summaries, `names`: proper names found before, {key: {name}}.
+ * summaries, `names`: proper names found before, {key: {name}}, `places`: where
+ * the rooms stand, with their official names.
  */
-export function roomsOf(entries, { finished = [], names = {} } = {}) {
+export function roomsOf(entries, { finished = [], names = {}, places = {} } = {}) {
   const all = new Map();
   for (const entry of [...entries].sort((a, b) => b.date - a.date)) {
     const key = roomId(entry.room);
@@ -73,7 +74,10 @@ export function roomsOf(entries, { finished = [], names = {} } = {}) {
   }
   return [...all.values()].map((room) => {
     const stored = room.entries[0].room;
-    let name = room.entries.map((each) => each.room).find((each) => !slugLike(each));
+    const official = places[placeKey(stored)]?.room;
+    let name = official && !slugLike(official) ? official : room.entries.map((each) => each.room).find((each) => !slugLike(each));
+    // (Kept under its old word; shown with the new one.)
+    if (name === 'Ohne Raum') name = 'Ohne Room';
     if (!name) {
       const sum = finished.find((each) => roomId(each.room) === room.key)?.sum;
       const known = names[room.key]?.name;

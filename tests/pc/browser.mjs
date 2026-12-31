@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright } from '../../pc/tools/playwright.mjs';
-import { NOTHING, SCENES, render } from '../../pc/tools/shots.mjs';
+import { NEXT_ROOM, NOTHING, PATH_MAP, ROOM_PAGE, SCENES, TASK, render } from '../../pc/tools/shots.mjs';
 
 const program = fileURLToPath(new URL('../../pc/dist/logbuch-linux', import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'logbuch-test-'));
@@ -17,7 +17,9 @@ const folder = join(root, 'Screenshots');
 mkdirSync(folder);
 const shotsOut = process.argv[2];
 
-const pictures = await render(join(root, 'pictures'), [...SCENES, NOTHING]);
+// Screens with a line of text and nothing else, each another picture.
+const plain = (i) => ({ name: `plain-${i}`, html: `<body style="background:#151c2b;color:#e6e9f0;font:28px sans-serif;width:1920px;height:1080px"><p style="margin:300px 200px">Notizen vom Lernen, Seite ${i}: heute etwas Neues gesehen.</p></body>` });
+const pictures = await render(join(root, 'pictures'), [...SCENES, NOTHING, TASK, ROOM_PAGE, NEXT_ROOM, PATH_MAP, ...[1, 2, 3, 4, 5].map(plain)]);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let failed = 0;
 const check = (ok, what) => {
@@ -26,8 +28,8 @@ const check = (ok, what) => {
 };
 
 const running = new Set();
-function start() {
-  const child = spawn(program, ['-data', data, '-folder', folder, '-no-browser', '-print-url', '-grace', '2s', '-every', '200ms'], { stdio: ['ignore', 'pipe', 'inherit'] });
+function start(store = data, screens = folder) {
+  const child = spawn(program, ['-data', store, '-folder', screens, '-no-browser', '-print-url', '-grace', '2s', '-every', '200ms'], { stdio: ['ignore', 'pipe', 'inherit'] });
   running.add(child);
   child.ended = new Promise((done) => child.on('exit', (code) => { running.delete(child); done(code); }));
   child.url = new Promise((done) => {
@@ -81,6 +83,11 @@ async function until(test, ms = 60_000) {
 const shot = (name) => state().shots.filter((each) => each.file === name);
 const add = (scene, name) => copyFileSync(pictures[scene], join(folder, name));
 const settle = () => sleep(2500);
+const tab_ = async (page, name) => {
+  await page.locator(`nav [data-tab="${name}"]`).click();
+  // (In a room, the tab leads back to the list.)
+  if (await page.locator('.lb-view').count()) await page.locator('.lb-view .back').click();
+};
 
 try {
   // ---- first run
@@ -102,7 +109,7 @@ try {
     await sleep(900);
     await page.screenshot({ path: join(shotsOut, name) });
   };
-  check((await page.locator('nav button').allInnerTexts()).map((each) => each.trim()).join() === 'Räume,Befehle,Wissen', 'drei Ansichten: Räume, Befehle, Wissen');
+  check((await page.locator('nav button').allInnerTexts()).map((each) => each.trim()).join() === 'Paths,Befehle,Wissen', 'drei Ansichten: Paths, Befehle, Wissen');
 
   // ---- the app's look: its two typefaces, its green, the living light
   const look = await page.evaluate(async () => {
@@ -187,12 +194,12 @@ try {
 
   // ---- a room opened
   await openRoom('linuxfundamentalspart1');
-  check((await page.locator('.lb-sec > summary > span').allTextContents()).join() === 'Inhalt,Wissen,Befehle' && (await page.locator('.lb-sec[open]').count()) === 3, 'ein Raum: Inhalt, Wissen, Befehle, am breiten Schirm offen');
+  check((await page.locator('.lb-sec > summary > span').allTextContents()).join() === 'Inhalt,Wissen,Befehle' && (await page.locator('.lb-sec[open]').count()) === 3, 'ein Room: Inhalt, Wissen, Befehle, am breiten Schirm offen');
   check((await page.locator('.lb-view h1').innerText()) === 'Linux Fundamentals Part 1', 'mit lesbarer Überschrift');
   check(/Noch keine Zusammenfassung/.test(await sec('content').innerText()) && (await sec('content').locator('[data-do="finish"]').count()) === 1, 'ohne Zusammenfassung: ein ehrlicher Satz und „Raum abgeschlossen“');
   const once = await page.locator('.lb-cmd-head code').allTextContents();
   check(once.length >= 5 && new Set(once).size === once.length, `jeder Befehl einmal (${once.join(', ')})`);
-  check((await page.locator('.lb-view > header button').count()) === 2, 'oben nur Zurück und „⋯“, keine Knopfreihe');
+  check((await page.locator('.lb-view > header button').count()) === 3 && await page.locator('.lb-view [data-do="continue"]').isVisible(), 'oben Zurück, „⋯“ und „Weiter aufnehmen“, keine Knopfreihe');
 
   // ---- what the user writes
   const note = page.locator('textarea[aria-label="Was ich gelernt habe: Linux Fundamentals Part 1"]');
@@ -327,6 +334,142 @@ try {
   check(await until(() => shot('frueher.png').length === 0, 5000) && shot('Screenshot (1).png').length === 1, 'ein Tag geht, der Rest bleibt');
   await page.close();
   await app.ended;
+
+  // ---- „Neuer Eintrag“, on a logbook of its own
+  {
+    const store = join(root, 'data2');
+    const screens = join(root, 'Screenshots2');
+    mkdirSync(screens);
+    const saved = () => {
+      try {
+        return JSON.parse(readFileSync(join(store, 'logbuch.json'), 'utf8'));
+      } catch {
+        return { shots: [], sessions: [], places: {}, rooms: {} };
+      }
+    };
+    const file = (name) => saved().shots.find((each) => each.file === name);
+    const snap = async (scene, name) => {
+      copyFileSync(pictures[scene], join(screens, name));
+      await until(() => Boolean(file(name)));
+      return file(name);
+    };
+    const launch = async () => {
+      const app = start(store, screens);
+      const page = await window_(await app.url);
+      return { app, page };
+    };
+    let { app, page } = await launch();
+    const panel = () => page.locator('.offen');
+    const panelText = () => panel().innerText();
+    const toast = () => page.locator('#toast').innerText();
+    const click = (what) => page.locator(`[data-do="${what}"]`).first().click();
+    const picture = async (name) => {
+      if (!shotsOut) return;
+      await page.mouse.move(1, 1);
+      await sleep(900);
+      await page.screenshot({ path: join(shotsOut, name) });
+    };
+
+    const empty = await page.locator('#content').innerText();
+    check(await page.locator('.empty [data-do="new"]').isVisible() && /Klick auf „Neuer Eintrag“/.test(empty) && /Tippen musst du nichts/.test(empty), 'leeres Logbuch: der Knopf und zwei Zeilen, was passiert');
+    check(await page.locator('#content input, #content textarea').count() === 0 && await page.locator('#room').isHidden(), 'ohne ein Feld, in das man tippen müsste');
+    await settle();
+    await picture('eintrag-leer.png');
+
+    await click('new');
+    check(await panel().isVisible() && /Eintrag offen: Ohne Room[\s\S]*Drück Windows \+ Druck[\s\S]*Noch kein Bild[\s\S]*nach 3 Stunden ohne neues Bild/.test(await panelText()), 'ein Klick: der Eintrag ist offen, und es steht da, was zu tun ist');
+
+    // ---- as behind the browser: hidden, and no timer and no frame comes
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      window.kept = [window.setTimeout, window.setInterval, window.requestAnimationFrame];
+      window.setTimeout = window.setInterval = window.requestAnimationFrame = () => 0;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const first = await snap('room-crumbs', 'a.png');
+    check(first?.status === 'filed' && first.room === 'searchskills', `versteckt wird gelesen und eingetragen, der Room erkannt (${first?.room})`);
+    const task = await snap('task-page', 'b.png');
+    const nothing = await snap('plain-1', 'c.png');
+    check(task.room === 'searchskills' && nothing.status === 'filed' && nothing.room === 'searchskills', 'Aufgabentext und ein Bild ohne alles gehen in denselben Eintrag');
+    await until(async () => /3 Bilder/.test(await panelText()), 10_000);
+    check(/Eintrag offen: Search Skills/.test(await panelText()) && /3 Bilder/.test(await panelText()) && await panel().locator('.arrived li').count() === 3 && await panel().locator('.arrived img').count() === 3, 'er zählt und zeigt, was kam');
+    check(/Eingetragen in „Search Skills“/.test(await toast()), 'der Hinweis nennt den Eintrag');
+    await snap('next-crumbs', 'd.png');
+    check(file('d.png').room === 'linuxshells' && file('a.png').room === 'searchskills', 'der nächste Room wird erkannt, die Bilder davor bleiben');
+    await snap('kali-dejavu-15', 'e.png');
+    check(file('e.png').room === 'linuxshells', 'ein Terminal ohne Adresse bleibt beim Room davor');
+    const map = await snap('path-map', 'f.png');
+    check(map.status === 'map' && saved().sessions.at(-1).ids.length === 5, `die Übersicht vom Path wird gelernt, nicht eingetragen (${map.status})`);
+    await page.evaluate(() => {
+      [window.setTimeout, window.setInterval, window.requestAnimationFrame] = window.kept;
+      delete document.hidden;
+      delete document.visibilityState;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const places = Object.values(saved().places);
+    check(places.some((each) => each.room === 'Search Skills' && each.path === 'Cyber Security 101' && each.module === 'Start Your Cyber Security Journey') && places.some((each) => !each.room && each.module === 'Linux Fundamentals' && each.no === 2) && places.some((each) => each.room === 'Offensive Security Intro'),
+      `Path, Module und Room sind notiert (${places.map((each) => each.room || `${each.no}:${each.module}`).join(', ')})`);
+    await until(async () => (await page.locator('.lb-module').count()) === 2, 5000);
+    check((await page.locator('.lb-path > summary b').allInnerTexts()).join() === 'Cyber Security 101' && /Module 1\s+Start Your Cyber Security Journey[\s\S]*Search Skills[\s\S]*Module 2\s+Linux Fundamentals[\s\S]*Linux Shells/.test(await page.locator('.lb-path').innerText()), 'geordnet: Path, darunter die Module, darin die Rooms');
+    // (The word about the map came while no timer ran: taken away for the picture.)
+    await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
+    await picture('eintrag-offen.png');
+    await page.locator('.lb-module > summary').first().click();
+    check(!(await page.locator('.lb-room[data-room="searchskills"]').isVisible()), 'ein Module lässt sich zuklappen');
+    await page.locator('.lb-module > summary').first().click();
+
+    // ---- one taken out
+    const count = saved().shots.length;
+    await panel().locator('.arrived li button').first().click();
+    check(await until(() => saved().shots.length === count - 1 && !file('e.png'), 5000), '„Herausnehmen“ nimmt ein Bild heraus');
+
+    // ---- closed and opened again, the same day
+    await page.close();
+    await app.ended;
+    copyFileSync(pictures['plain-2'], join(screens, 'g.png'));
+    ({ app, page } = await launch());
+    check(await panel().isVisible(), 'nach einem Neustart am selben Tag ist der Eintrag noch offen');
+    check(await until(() => file('g.png')?.room === 'linuxshells'), 'ein Bild aus der Zeit dazwischen kommt hinein');
+
+    // ---- „Fertig“
+    await click('end');
+    check(await until(() => Boolean(saved().sessions.at(-1).until), 5000) && await panel().count() === 0, '„Fertig“ schließt den Eintrag');
+    await snap('plain-3', 'h.png');
+    check(file('h.png').status === 'nothing', 'danach wird wieder eingeordnet wie immer');
+
+    // ---- on with a room
+    await tab_(page, 'rooms');
+    await page.locator('.lb-room[data-room="searchskills"]').click();
+    await click('continue');
+    check(/Eintrag offen: Search Skills/.test(await panelText()), '„Weiter aufnehmen“ öffnet ihn für diesen Room');
+    await snap('plain-4', 'i.png');
+    check(file('i.png').room === 'searchskills', 'und das nächste Bild kommt hinein');
+
+    // ---- three hours without a picture
+    await page.close();
+    await app.ended;
+    const later = saved();
+    later.sessions.at(-1).since -= 4 * 3_600_000;
+    later.sessions.at(-1).last -= 4 * 3_600_000;
+    writeFileSync(join(store, 'logbuch.json'), JSON.stringify(later));
+    ({ app, page } = await launch());
+    check(await panel().count() === 0, 'drei Stunden ohne Bild: der Eintrag ist von selbst zu');
+    await snap('plain-5', 'j.png');
+    check(file('j.png').status === 'nothing', 'und nichts Späteres rutscht hinein');
+
+    // ---- a typed name stays; „Room abgeschlossen“ ends and closes
+    await tab_(page, 'rooms');
+    await page.locator('form.start input').fill('Mein Abend');
+    await click('new');
+    await snap('powershell-liberation-16', 'k.png');
+    await snap('attackbox-jetbrains-14', 'l.png');
+    check(file('k.png').room === 'Mein Abend' && file('l.png').room === 'Mein Abend', 'mit eigenem Namen: alles unter diesem');
+    await click('finish-entry');
+    check(await until(() => Object.values(saved().rooms).some((each) => each.room === 'Mein Abend' && each.done), 5000) && await panel().count() === 0, '„Room abgeschlossen“: fertig und zu');
+    await page.close();
+    await app.ended;
+  }
 
   check(outside.length === 0, `keine Anfrage nach draußen${outside.length ? `: ${outside.slice(0, 3)}` : ''}`);
   check(problems.length === 0, `keine Fehler in der Seite${problems.length ? `: ${problems.slice(0, 3).join(' | ')}` : ''}`);

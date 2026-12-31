@@ -17,7 +17,7 @@ import { extname, join, posix } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright } from '../../pc/tools/playwright.mjs';
-import { SCENES, render } from '../../pc/tools/shots.mjs';
+import { PATH_MAP, ROOM_PAGE, SCENES, TASK, render } from '../../pc/tools/shots.mjs';
 
 const here = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const program = here('pc/dist/logbuch-linux');
@@ -218,9 +218,13 @@ const editRoom = async (room) => {
   await sleep(400);
   await menu('Bearbeiten');
 };
+// On an empty logbook nothing is typed beforehand: an entry is opened, named, ended.
 const setRoom = async (room) => {
-  await pc.locator('#room').fill(room);
-  await pc.locator('#room').press('Enter');
+  await pc.locator('[data-do="new"]').click();
+  await pc.locator('[data-do="name"]').click();
+  await pc.locator('dialog input').fill(room);
+  await pc.locator('dialog button', { hasText: 'Speichern' }).click();
+  await pc.locator('[data-do="end"]').click();
   await pcRoom(room).waitFor();
 };
 
@@ -297,7 +301,7 @@ try {
   check(about && !about.image && /NOTIZEN:/.test(about.text), 'an das Modell ging der gelesene Text, kein Bild', about?.text.slice(0, 200));
 
   // ---- a finished room
-  await linuxCard.getByRole('button', { name: 'Raum abgeschlossen' }).click();
+  await linuxCard.getByRole('button', { name: 'Room abgeschlossen' }).click();
   check(await until(async () => /Die Zusammenfassung schreibt dein Handy/.test(await linuxCard.innerText())), 'PC: die Zusammenfassung schreibt das Handy', await linuxCard.innerText());
   await syncNow();
   check(await until(async () => /Es ging um die Grundlagen von Linux\./.test(await linuxCard.innerText()), 20_000), 'nach dem Treffen steht sie am PC', await linuxCard.innerText());
@@ -311,7 +315,7 @@ try {
   await tap('.tr-head [aria-label="Mehr"]');
   const offered = await lb.locator('dialog[open]').innerText();
   await shut();
-  check(/Es ging um die Grundlagen von Linux\./.test(onPhone) && /Abgeschlossen/.test(onPhone) && /Raum wieder öffnen/.test(offered), 'und am Handy', [onPhone, offered]);
+  check(/Es ging um die Grundlagen von Linux\./.test(onPhone) && /Abgeschlossen/.test(onPhone) && /Room wieder öffnen/.test(offered), 'und am Handy', [onPhone, offered]);
   if (shotsOut) {
     await phone.screenshot({ path: join(shotsOut, 'handy-raum.png') });
     await pc.setViewportSize({ width: 1440, height: 900 });
@@ -456,6 +460,70 @@ try {
   check(await until(async () => /PC nicht gefunden/.test(await lb.locator('dialog[open]').innerText())), 'das Handy sagt, dass es den PC nicht findet');
   await pcTab('rooms').click();
   check((await phoneRooms()).length === 2 && (await pcCard('Nmap Basics').count()) === 1, 'auch danach nichts verloren');
+
+  // ---- „Neuer Eintrag“ with a task's text alone, and Path, Module, Room
+  await shut();
+  await menu('PC-Verbindung');
+  await tap('dialog[open] [data-do="forget"]');
+  await lb.locator('dialog[open] button', { hasText: 'Trennen' }).click();
+  await shut();
+  await pc.locator('#phone').click();
+  await pc.locator('#pair').click();
+  const third = await pc.locator('.code').innerText();
+  await pc.locator('dialog button', { hasText: 'Fertig' }).click().catch(() => {});
+  await menu('Mit dem PC verbinden');
+  await lb.locator('.lb-code').fill(third);
+  await tap('[data-do="address"]');
+  await lb.locator('input[aria-label="Adresse vom PC"]').fill(`127.0.0.1:${port}`);
+  await tap('[data-do="connect"]');
+  await until(async () => /Verbunden mit/.test(await lb.locator('dialog[open]').innerText()));
+  await shut();
+  await pc.evaluate(() => document.querySelector('dialog[open]')?.close());
+
+  const scenes = await render(join(root, 'more'), [TASK, ROOM_PAGE, PATH_MAP]);
+  const taken = (name) => until(() => book().shots.some((each) => each.file === name), 60_000);
+  await pcTab('rooms').click();
+  if (await pc.locator('.lb-view').count()) await pc.locator('.lb-view .back').click();
+  await pc.locator('[data-do="new"]').click();
+  copyFileSync(scenes['task-page'], join(folder, 'Screenshot (8).png'));
+  await taken('Screenshot (8).png');
+  const task = book().shots.find((each) => each.file === 'Screenshot (8).png');
+  check(task.status === 'filed' && task.room === 'Offensive Security Intro' && task.commands.length === 0, 'PC: ein Eintrag nur aus einer Aufgabe, ohne Befehle', task);
+  await syncNow();
+  check(await until(async () => Boolean(await phoneEntry('Offensive Security Intro'))), 'er kommt am Handy an', await phoneRooms());
+  const asked = prompts.length;
+  await pc.locator('[data-do="finish-entry"]').click();
+  await syncNow();
+  const own = pcRoom('Offensive Security Intro');
+  check(await until(async () => /Es ging um die Grundlagen von Linux\./.test(await own.innerText()), 30_000), 'und bekommt dort seine Zusammenfassung', await own.innerText().catch(() => ''));
+  check(prompts.slice(asked).some((each) => /outsmart an attacker/i.test(each.text)), 'aus dem Text der Aufgabe', prompts.slice(asked).map((each) => each.text.slice(0, 80)));
+
+  await pcTab('rooms').click();
+  if (await pc.locator('.lb-view').count()) await pc.locator('.lb-view .back').click();
+  await pc.locator('[data-do="new"]').click();
+  copyFileSync(scenes['room-crumbs'], join(folder, 'Screenshot (9).png'));
+  await taken('Screenshot (9).png');
+  copyFileSync(scenes['path-map'], join(folder, 'Screenshot (10).png'));
+  await taken('Screenshot (10).png');
+  await pc.locator('[data-do="end"]').click();
+  await syncNow();
+  const places = async () => Object.values((await phoneStore()).places ?? {});
+  check(await until(async () => (await places()).some((each) => each.room === 'Search Skills' && each.path === 'Cyber Security 101') && (await places()).some((each) => each.no === 2)), 'Path, Module und Room kommen am Handy an', await places());
+  await lb.locator('[data-tab="rooms"]').click();
+  await sleep(600);
+  const grouped = await lb.innerText();
+  check(/Path\s+Cyber Security 101[\s\S]*Module 1\s+Start Your Cyber Security Journey[\s\S]*Offensive Security Intro[\s\S]*Search Skills[\s\S]*Ohne Path[\s\S]*Nmap Basics/.test(grouped), 'Handy: nach Path und Module geordnet, der Rest ruhig darunter', grouped);
+  if (shotsOut) await phone.screenshot({ path: join(shotsOut, 'handy-paths.png') });
+  await pcTab('rooms').click();
+  if (await pc.locator('.lb-view').count()) await pc.locator('.lb-view .back').click();
+  await pc.setViewportSize({ width: 1440, height: 900 });
+  await sleep(6000); // (the word about what was filed goes)
+  if (shotsOut) await pc.screenshot({ path: join(shotsOut, 'pc-paths.png') });
+  const settled = JSON.stringify([book(), await phoneStore()]);
+  await syncNow();
+  await syncNow();
+  await sleep(500);
+  check(JSON.stringify([book(), await phoneStore()]) === settled, 'danach ändert sich nichts mehr, nichts doppelt');
 
   check(outside.length === 0, 'PC-Seite: keine Anfrage nach draußen', outside.slice(0, 3));
   check(problems.length === 0, 'keine Fehler in den Seiten', problems.slice(0, 4));

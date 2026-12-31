@@ -34,7 +34,7 @@ function pair() {
 // One exchange. `lose`: the PC takes it in, the answer never arrives.
 function exchange(side, { lose = false, meanwhile = null } = {}) {
   const sent = side.phone.outgoing();
-  if (sent.sum === pc.sumOf(side.book, tick())) return side.phone.same(sent.records);
+  if (pc.sameAs(side.book, sent.sum, tick())) return side.phone.same(sent.records);
   const answer = pc.syncWith(side.book, wire(sent.records), tick());
   side.book = pc.cleanBook(wire(side.book));
   meanwhile?.();
@@ -47,7 +47,7 @@ const pcView = (side) => pc.entries(side.book).map((e) => [e.room, e.learned.map
 const agreed = (name, side) => {
   same(`${name}: both sides show the same`, phoneView(side), pcView(side));
   same(`${name}: same cards`, side.phone.cards().map((c) => [c.title, c.text]).sort(), side.book.cards.filter((c) => c.title || c.text).map((c) => [c.title, c.text]).sort());
-  ok(`${name}: nothing left to do`, side.phone.outgoing().sum === pc.sumOf(side.book, tick()));
+  ok(`${name}: nothing left to do`, pc.sameAs(side.book, side.phone.outgoing().sum, tick()));
 };
 
 const point = (text, ai = false) => ({ text, ai });
@@ -335,6 +335,94 @@ const byRoom = (side, room) => side.phone.entries().find((e) => sync.roomKey(e.r
     exchange(side);
     same(`run ${run} stays`, [sorted(phoneView(side)), sorted(pcView(side))], before);
   }
+}
+
+// ---------------------------------------------------------- Path and Module
+// (Where rooms stand travels as records of its own.)
+const thm = await import(new URL('../../chatbot/logbook/thm.js', import.meta.url));
+const where = (room) => `TryHackMe | ${room}\nCyber Security 101 > Linux Fundamentals > ${room}\nRoom progress: 0%`;
+const visit = (side, room, name = room.toLowerCase().replaceAll(' ', '')) => side.pc((book) => pc.file(book, { found: { room: name, text: where(room), commands: [{ name: 'ls' }], thm: thm.readThm(where(room)) }, hash: `${tick()}`, name: 'b.png', date: now }));
+const placesOf = (places) => Object.values(places).map((each) => [each.room, each.path, each.module, each.no]).sort();
+{
+  const side = pair();
+  visit(side, 'Linux Shells');
+  ok('paths: sync works', exchange(side).ok);
+  same('paths: the phone knows where the room stands', placesOf(side.phone.places()), [['Linux Shells', 'Cyber Security 101', 'Linux Fundamentals', 0]]);
+  agreed('a room with a path', side);
+  side.phone.learn({ overview: { path: 'Cyber Security 101', modules: [{ no: 2, name: 'Linux Fundamentals', rooms: ['Linux Shells', 'Linux Basics'] }] } });
+  ok('paths: the phone’s overview goes over', exchange(side).ok);
+  same('paths: both know the same', placesOf(side.book.places), placesOf(side.phone.places()));
+  same('paths: with the number of the module', thm.moduleNo(side.book.places, 'Cyber Security 101', 'Linux Fundamentals'), 2);
+  side.reload();
+  same('paths: kept over a restart', placesOf(side.phone.places()), placesOf(side.book.places));
+  agreed('after the overview', side);
+  const before = JSON.stringify([side.book.places, side.phone.places(), side.book.shots]);
+  exchange(side);
+  same('paths: nothing changes without reason', JSON.stringify([side.book.places, side.phone.places(), side.book.shots]), before);
+  side.book = { ...pc.emptyBook(), sync: side.book.sync };
+  ok('paths: sync works after deleting all', exchange(side).ok);
+  same('paths: deleted stays deleted', [side.phone.entries().length, Object.keys(side.phone.places()), Object.keys(side.book.places)], [0, [], []]);
+}
+
+// ------------------------------------------- the version before (26.0) as it was
+{
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath, pathToFileURL } = await import('node:url');
+  const repo = fileURLToPath(new URL('../../', import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), 'logbuch-260-'));
+  let old = null;
+  try {
+    // (The last commit before there were paths.)
+    execFileSync('sh', ['-c', `git -C "$1" archive ba9660b chatbot pc/src | tar -x -C "$2"`, 'sh', repo, dir], { stdio: 'pipe' });
+    const load = (path) => import(pathToFileURL(join(dir, path)));
+    old = { store: await load('chatbot/logbook/store.js'), pc: await load('pc/src/book.js') };
+  } catch (error) {
+    console.log('skip: the old version is not in this checkout', error.message);
+  }
+  if (old) {
+    // An old phone, the new PC.
+    const side = pair();
+    side.phone = old.store.createStore(side.storage, tick);
+    visit(side, 'Linux Shells');
+    side.phone.add({ room: 'Eigener Raum', learned: [point('vom alten Handy')], commands: [command('pwd')], concepts: [], raw: '' });
+    ok('old phone: sync works', exchange(side).ok);
+    agreed('old phone', side);
+    const places = placesOf(side.book.places);
+    same('old phone: the PC keeps its paths', places, [['Linux Shells', 'Cyber Security 101', 'Linux Fundamentals', 0]]);
+    ok('old phone: then one word is enough', pc.sameAs(side.book, side.phone.outgoing().sum, tick()));
+    const mine = side.phone.entries().find((e) => e.room === 'Eigener Raum');
+    side.phone.update(mine.id, { ...mine, learned: [...mine.learned, point('noch etwas')] });
+    exchange(side);
+    exchange(side);
+    agreed('old phone, after a change', side);
+    same('old phone: a change there takes nothing away', placesOf(side.book.places), places);
+    same('old phone: nothing twice', [side.phone.entries().length, pc.entries(side.book).length], [2, 2]);
+    // The phone's app is updated: the paths arrive, nothing comes twice.
+    side.reload();
+    ok('updated phone: sync works', exchange(side).ok);
+    same('updated phone: it gets the paths', placesOf(side.phone.places()), places);
+    agreed('updated phone', side);
+    same('updated phone: nothing twice', [side.phone.entries().length, pc.entries(side.book).length], [2, 2]);
+
+    // The new phone, an old PC: it keeps what it knows.
+    const storage = memory();
+    const phone = store.createStore(storage, tick);
+    phone.add({ room: 'Linux Shells', learned: [point('vom neuen Handy')], commands: [command('ls')], concepts: [], raw: where('Linux Shells') });
+    phone.learn(thm.readThm(where('Linux Shells')), 'Linux Shells');
+    let book = old.pc.emptyBook();
+    for (let i = 0; i < 2; i += 1) {
+      const sent = phone.outgoing();
+      const answer = old.pc.syncWith(book, wire(sent.records), tick());
+      book = old.pc.cleanBook(wire(book));
+      ok('old PC: sync works', phone.receive(wire(answer.records), sent.records).ok);
+    }
+    same('old PC: the phone keeps its paths', Object.keys(phone.places()).length, 1);
+    same('old PC: one entry on both', [phone.entries().length, old.pc.entries(book).length], [1, 1]);
+  }
+  rmSync(dir, { recursive: true, force: true });
 }
 
 console.log(failed ? `${failed} FAILED` : 'all passed');

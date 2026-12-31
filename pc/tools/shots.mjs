@@ -148,6 +148,44 @@ export const NOTHING = {
   html: page('<div style="margin:200px auto;width:700px;color:#fff;font:28px sans-serif"><p>Urlaubsfotos</p><p>Sommer am Meer, drei Bilder ausgewählt.</p></div>'),
 };
 
+/** A task's text alone: no command, no address. Its heading stands large. */
+export const TASK = {
+  name: 'task-page',
+  heading: 'Offensive Security Intro',
+  html: page(browser({
+    url: 'Lernraum', heading: 'Offensive Security Intro',
+    body: '<p>Task 1: What is Offensive Security?</p><p>To outsmart an attacker you need to think like one. This is what offensive security is about: breaking into computer systems, exploiting bugs and finding loopholes in applications, to gain access that nobody should have.</p><p>Answer the questions below: which of the two teams looks for weak points?</p>',
+  })),
+};
+
+// Made-up names in the way a room's page and a path's overview are laid out.
+const crumbs = (name, path, module, room, slug, task) => ({
+  name,
+  html: page(browser({
+    url: `tryhackme.com/room/${slug}`, heading: room,
+    body: `<p style="font-size:15px;color:#9aa3b5;margin:0 0 6px">${esc(path)} &gt; ${esc(module)} &gt; ${esc(room)}</p><p>Room progress: 33% &nbsp;&nbsp; Save Room &nbsp;&nbsp; Recommend</p><p>Task 1: ${esc(task)}</p><p>Read the text of this task with care, then answer the questions below.</p>`,
+  })),
+});
+export const ROOM_PAGE = crumbs('room-crumbs', 'Cyber Security 101', 'Start Your Cyber Security Journey', 'Search Skills', 'searchskills', 'Evaluation of Search Results');
+export const NEXT_ROOM = crumbs('next-crumbs', 'Cyber Security 101', 'Linux Fundamentals', 'Linux Shells', 'linuxshells', 'What a shell is');
+
+const at = (x, y, text, style = '') => `<div style="position:absolute;left:${x}px;top:${y}px;white-space:nowrap;${style}">${text}</div>`;
+export const PATH_MAP = {
+  name: 'path-map',
+  html: page(`${browser({ url: 'tryhackme.com/paths', heading: '', body: '' })}${[
+    at(560, 130, 'Cyber Security 101', 'font:700 34px Inter,sans-serif'),
+    at(80, 230, 'Complete the path for a certificate of completion'),
+    at(80, 290, 'Resume learning'),
+    at(80, 900, 'Cyber Security 101'), at(330, 900, 'Module 1/14'),
+    at(880, 250, 'Module 1', 'font-size:14px'), at(880, 278, 'Start Your Cyber Security Journey', 'font:700 22px Inter,sans-serif'),
+    at(1300, 360, 'Offensive Security<br>Intro'),
+    at(640, 450, 'Defensive Security<br>Intro', 'text-align:right'),
+    at(1300, 540, 'Search Skills'),
+    at(1040, 700, 'Module 2', 'font-size:14px'), at(1000, 728, 'Linux Fundamentals', 'font:700 22px Inter,sans-serif'),
+    at(1300, 810, 'Linux Shells'),
+  ].join('')}`).replace('<body style="', '<body style="color:#e6e9f0;font:18px Inter,\'DejaVu Sans\',sans-serif;'),
+};
+
 export async function render(dir, scenes = SCENES) {
   mkdirSync(dir, { recursive: true });
   const { chromium } = loadPlaywright();

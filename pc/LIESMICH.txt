@@ -5,30 +5,43 @@ Logbuch für TryHackMe – so geht's
    auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.
    (Das kommt, weil das Programm nicht gekauft signiert ist.)
 
-2. Oben bei „Raum“ eintragen, was du gerade machst.
-   Ist im Bild die Adresse tryhackme.com/room/… zu sehen, geht das von selbst.
+2. Auf „Neuer Eintrag“ klicken. Du musst nichts tippen.
 
-3. Windows-Taste + Druck drücken. Das Bild landet von selbst im Logbuch.
-   Das Fenster muss offen sein (minimiert reicht).
+3. Geh auf TryHackMe und drück Windows-Taste + Druck, so oft du willst.
+   Jedes Bild landet im Eintrag, auch wenn das Logbuch minimiert oder hinter
+   dem Browser ist. Ein falsches Bild: „Herausnehmen“.
 
-4. Unter deinem Raum bei „Was ich gelernt habe“ ein paar Sätze schreiben.
-   Schau kurz, ob die Befehle stimmen: Beim Lesen kann ein Zeichen falsch sein.
+4. Am Ende „Fertig“ oder „Room abgeschlossen“. Vergisst du es, endet der
+   Eintrag nach 3 Stunden ohne neues Bild, spätestens um Mitternacht.
+   Später weitermachen: Room öffnen → „Weiter aufnehmen“.
 
 5. Ab und zu: Einstellungen → „Sicherung speichern“.
 
 
-Raum abgeschlossen
+Path, Module, Room
 
-Bist du mit einem Raum fertig, klick auf seiner Karte auf „Raum abgeschlossen“
-(oder am Handy unten im Eintrag). Die KI am Handy schreibt dann eine
-Zusammenfassung: worum es ging, was du gelernt hast, die wichtigen Befehle.
-Sie kennt nur, was auf deinen Bildern und Fotos stand. „Wieder öffnen“ nimmt
-den Haken zurück. Ohne verbundenes Handy gibt es am PC keine Zusammenfassung.
+Das Logbuch ordnet selbst. Es liest die Namen aus deinen Bildern:
+- Auf der Seite eines Rooms muss oben die Zeile „Path > Module > Room“ zu
+  sehen sein (oder die Adresse tryhackme.com/room/…).
+- Mach ein Bild von der Path-Übersicht (tryhackme.com/paths). Dann kennt es
+  auch die Nummern der Modules und die Reihenfolge der Rooms.
+Was es noch nicht weiß, steht unter „Ohne Path“. Beim Lesen kann ein Zeichen
+falsch sein: unter „⋯“ lässt sich ein Room umbenennen.
+Ein Name, den du selbst eingibst, bleibt.
+
+
+Room abgeschlossen
+
+Dann schreibt die KI am Handy eine Zusammenfassung: worum es ging, was du
+gelernt hast, die wichtigen Befehle. Sie kennt nur, was auf deinen Bildern und
+Fotos stand. „Wieder öffnen“ nimmt den Haken zurück. Ohne verbundenes Handy
+gibt es am PC keine Zusammenfassung.
 
 
 Handy verbinden (einmal, dann geht es von selbst)
 
-1. PC und Handy ins selbe WLAN. Am Handy braucht es die neue App.
+1. PC und Handy ins selbe WLAN. Am Handy braucht es die neue App
+   (mit einer älteren gleicht es ab, sie zeigt nur noch keine Paths).
 2. Am PC oben auf „Handy verbinden“ und dann noch einmal auf „Handy verbinden“.
 3. Fragt die Windows-Firewall: nur „Private Netzwerke“ ankreuzen und
    „Zugriff zulassen“.

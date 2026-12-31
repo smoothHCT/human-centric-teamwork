@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **26.0** (versionCode 72). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **27.0** (versionCode 73). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -116,7 +116,7 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 ## Logbuch (seit 24.0)
 
 - `/Logbuch` oder die Kachel in „Was jetzt?“ (nicht für Kinder): TryHackMe-Räume dokumentieren,
-  mit den Reitern Räume, Befehle, Wissen. Der Besitzer ist Anfänger und übt am PC; die App läuft
+  mit den Reitern Paths, Befehle, Wissen. Der Besitzer ist Anfänger und übt am PC; die App läuft
   am Handy, darum ist das Foto vom Bildschirm der Hauptweg (Tippen und Einfügen gehen auch).
 - Befehle erkennt und erklärt `chatbot/logbook/` ohne das Modell, aus einem von Hand
   geschriebenen Wörterbuch (`dictionary.js`). Nur was dort nicht steht, erklärt das Modell, und
@@ -139,6 +139,13 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   gespeichert und abgeglichen bleibt die Schreibweise aus der Adresse.
 - PC im Stil Neural Expressive (Wunsch des Besitzers): Licht und Tropfen beim Lesen eines
   Screenshots, sanfter Lichtstoß bei Neuem, große Überschriften mit Farbverlauf, Pille wird Karte.
+- „Neuer Eintrag“ am PC (Wunsch des Besitzers: nichts tippen): solange er offen ist, geht jedes
+  Bild hinein, auch bei minimiertem Fenster; er endet mit „Fertig“, nach 3 Stunden ohne Bild oder
+  um Mitternacht. Nur am PC gespeichert (`sessions` in `book.js`).
+- Path → Module → Room (statt „Räume“, an Handy und PC): nur aus den Bildern gelesen
+  (`chatbot/logbook/thm.js`: Brotkrumen, Adresse, Path-Übersicht), nichts nachgeschlagen. Abgeglichen
+  als eigene Datensätze `p|…`; die App 26.0 lässt sie aus und löscht nichts. Die gespeicherten
+  Raumnamen ändern sich nicht, der offizielle Name wird nur angezeigt.
 - Ungeprüft: echtes WLAN (Finden per Rundruf), Windows-Firewall, der Abgleich am echten Handy.
 - Ungeprüft: Texterkennung an echten Bildschirmfotos, Antworten des echten Modells.
 

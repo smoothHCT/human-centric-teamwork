@@ -234,7 +234,7 @@ function world() {
   ok('from the text of both days and both devices', ['10.10.1.5', 'notiz vom handy', 'Ich habe Ports gesucht.'].every((each) => w.asked.at(-1).text.includes(each)) && w.asked.length === 1, w.asked);
   ok('the room’s name is not told to the model', !w.asked.at(-1).text.includes('Linux') && !w.asked.at(-1).text.includes('RAUM'));
   const text = pc.toMarkdown(w.book);
-  ok('the export has it, with the mark and the dictionary’s commands', text.includes('## Abgeschlossene Räume') && text.includes('Es ging um Ports.') && text.includes('von der KI am Handy, bitte prüfen') && text.includes('`nmap` – Scannt'), text);
+  ok('the export has it, with the mark and the dictionary’s commands', text.includes('## Abgeschlossene Rooms') && text.includes('Es ging um Ports.') && text.includes('von der KI am Handy, bitte prüfen') && text.includes('`nmap` – Scannt'), text);
   ok('the phone’s export too', store.markdown(w.phone.entries(), { rooms: w.phone.rooms() }).includes('Das habe ich gelernt'));
 
   await w.write();

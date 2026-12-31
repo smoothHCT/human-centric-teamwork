@@ -1934,7 +1934,7 @@ function sheetItems() {
       group !== 'kid' && { id: 'translate', tone: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte' },
       may().online && { id: 'research', tone: 'research', title: 'Recherche', hint: 'Gründlich, mit Quellen' },
       group !== 'kid' && { id: 'notebook', tone: 'notebook', title: 'Notizbücher', hint: 'Deine Quellen befragen' },
-      group !== 'kid' && { id: 'logbook', tone: 'logbook', title: 'Logbuch', hint: 'Räume, Befehle, Gelerntes' },
+      group !== 'kid' && { id: 'logbook', tone: 'logbook', title: 'Logbuch', hint: 'Paths, Befehle, Gelerntes' },
     ].filter(Boolean),
     rows: [
       // Ending has a control of its own; the field „Lernen“ leads back.

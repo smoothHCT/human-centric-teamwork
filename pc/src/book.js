@@ -3,9 +3,15 @@
 // cards, and what came from the phone and is on no screenshot (`extra`). Days
 // and rooms are put together from that, so that taking one screenshot out again
 // takes out exactly what it brought.
+//
+// „Neuer Eintrag“ is a span of time (`sessions`, kept on this PC only): every
+// screenshot taken in it goes to the room it shows, else to the one before. It
+// is not an entry of its own; to the phone it is the day's entry of that room
+// like any other. Where a room stands (Path, Module) is in `places` (thm.js).
 
 import { MAX, cleanEntry, markdown, merge } from '../../chatbot/logbook/store.js';
-import { LIMITS, cardKey, cleanLedger, cleanRoom, cleanValue, dateOn, dayOf, digest, entryKey, fingerprint, observe, readRecords, reconcile, recordsOf, roomKey, roomRecordKey } from '../../chatbot/logbook/sync.js';
+import { LIMITS, addPlaces, cardKey, cleanLedger, cleanPlaces, cleanRoom, cleanValue, dateOn, dayOf, digest, entryKey, fingerprint, observe, oldDigest, placeKey, readRecords, reconcile, recordsOf, roomKey, roomRecordKey } from '../../chatbot/logbook/sync.js';
+import { learnFromTexts, learnOverview, learnRoom } from '../../chatbot/logbook/thm.js';
 import { materialOf, sameRoom, stale } from '../../chatbot/logbook/summary.js';
 import { roomId, roomsOf } from '../../chatbot/logbook/rooms.js';
 
@@ -24,13 +30,14 @@ const time = (value) => (Number.isFinite(value) && value > 0 ? value : Date.now(
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export const emptyBook = () => ({ v: 1, room: '', shots: [], notes: {}, cards: [], aliases: {}, extra: {}, rooms: {}, sync: {} });
+export const emptyBook = () => ({ v: 1, room: '', shots: [], notes: {}, cards: [], aliases: {}, extra: {}, rooms: {}, sessions: [], places: {}, thm: 1, sync: {} });
 
 const commandsOf = (value) => cleanEntry({ room: 'x', commands: value })?.commands ?? [];
 
 export function cleanShot(value) {
   if (!value || typeof value !== 'object') return null;
-  const status = ['filed', 'nothing', 'unread'].includes(value.status) ? value.status : 'nothing';
+  // ('map': a path's overview, only learned from.)
+  const status = ['filed', 'nothing', 'unread', 'map'].includes(value.status) ? value.status : 'nothing';
   return {
     id: line(value.id, 60) || newId(),
     hash: line(value.hash, 80),
@@ -40,6 +47,19 @@ export function cleanShot(value) {
     room: line(value.room, MAX.room) || (status === 'filed' ? NO_ROOM : ''),
     text: text(value.text, TEXT),
     commands: commandsOf(value.commands),
+  };
+}
+
+function cleanSession(value) {
+  if (!value || !Number.isFinite(value.since) || value.since <= 0) return null;
+  return {
+    room: line(value.room, MAX.room), // '' = not named yet
+    since: value.since,
+    last: Number.isFinite(value.last) ? Math.max(value.last, value.since) : value.since, // the newest picture
+    ...(Number.isFinite(value.until) ? { until: value.until } : {}), // ended by hand
+    ...(value.typed ? { typed: true } : {}), // the name is the person's: it stays
+    ...(value.guess ? { guess: true } : {}), // the name is from a large word only
+    ids: list(value.ids).map((each) => line(each, 60)).filter(Boolean),
   };
 }
 
@@ -83,12 +103,18 @@ export function cleanBook(value) {
   for (const room of Object.values(value.rooms && typeof value.rooms === 'object' ? value.rooms : {}).map(cleanRoom).filter(Boolean)) {
     book.rooms[roomRecordKey(room.room)] = room;
   }
+  book.sessions = list(value.sessions).map(cleanSession).filter(Boolean).slice(-SESSIONS);
+  book.places = cleanPlaces(value.places);
+  // Once, for what was read before there were paths.
+  if (value.thm !== 1) learnFromShots(book, book.shots);
   book.sync = cleanLedger(value.sync);
   for (const [from, to] of Object.entries(value.aliases && typeof value.aliases === 'object' ? value.aliases : {})) {
     if (from !== '__proto__' && line(to, MAX.room)) book.aliases[from] = line(to, MAX.room);
   }
   return book;
 }
+
+const learnFromShots = (book, shots) => learnFromTexts(book.places, shots.map((shot) => ({ text: shot.text, room: shot.status === 'filed' ? shot.room : '' })));
 
 /** Every room there is, as it was first spelled. */
 export function rooms(book) {
@@ -114,32 +140,147 @@ const TASK_SURE = /answer the questions? below|no answer needed/i;
 const TASK_SIGNS = [/\btask ?\d{1,2}\b/i, /room progress/i, /try ?hack ?me/i, /correct answer/i];
 export const isTaskPage = (words) => TASK_SURE.test(words) || TASK_SIGNS.filter((sign) => sign.test(words)).length >= 2;
 
-/**
- * Files one screenshot. `found` is what read() made of it. → {shot, moved}:
- * `moved` is the room chosen before, if this one changed it.
- */
-export function file(book, { found, hash, name, date }) {
-  const address = found.room ? roomName(book, found.room) : '';
-  const usable = Boolean(address) || found.commands.length > 0 || isTaskPage(found.text);
-  const shot = cleanShot({
-    hash,
-    file: name,
-    date,
-    status: usable ? 'filed' : 'nothing',
-    room: usable ? address || book.room || NO_ROOM : '',
-    text: found.text,
-    commands: found.commands,
-  });
-  // An address on the screen says where the user is now.
-  let moved = null;
-  if (address && roomKey(address) !== roomKey(book.room)) {
-    moved = book.room;
-    book.room = address;
+// ------------------------------------------------------------ „Neuer Eintrag“
+
+export const IDLE = 3 * 60 * 60 * 1000; // ms without a new picture, then it is over
+const SESSIONS = 5; // kept, for pictures that are read only after it ended
+const EARLY = 1000; // ms; file times are a little coarse
+
+// Over by itself after IDLE, and at midnight at the latest.
+const within = (session, when) => dayOf(when) === dayOf(session.since) && when - session.last <= IDLE;
+
+/** The entry that is open now, or null. */
+export function openEntry(book, now = Date.now()) {
+  const session = book.sessions.at(-1);
+  return session && !session.until && within(session, now) ? session : null;
+}
+
+/** The entry a picture taken at `date` belongs to, or null. */
+export const entryFor = (book, date) => [...book.sessions].reverse()
+  .find((each) => date >= each.since - EARLY && (!each.until || date <= each.until) && within(each, date)) ?? null;
+
+export function endEntry(book, now = Date.now()) {
+  const session = openEntry(book, now);
+  if (session) session.until = now;
+}
+
+/** `room` may be empty: the name then comes with the pictures. `typed`: the person's word. */
+export function startEntry(book, room = '', now = Date.now(), typed = false) {
+  endEntry(book, now);
+  const name = line(room, MAX.room);
+  const session = { room: name ? roomName(book, name) : '', since: now, last: now, ids: [], ...(typed && name ? { typed: true } : {}) };
+  book.sessions = [...book.sessions, session].slice(-SESSIONS);
+  if (session.room) book.room = session.room;
+  return session;
+}
+
+/** Its screenshots that are still there, oldest first. */
+export function shotsIn(book, session) {
+  const ids = new Set(session.ids);
+  return book.shots.filter((shot) => ids.has(shot.id)).sort((a, b) => a.date - b.date);
+}
+
+/** Gives an open entry its name, or another one; its pictures move along. */
+export function nameEntry(book, session, to) {
+  const name = line(to, MAX.room);
+  const from = session.room || NO_ROOM;
+  if (!name || name === from || name === NO_ROOM) return;
+  const day = dayOf(session.since);
+  const mine = shotsIn(book, session);
+  const ids = new Set(session.ids);
+  // Nothing else is in that room: it is renamed, with all that was written.
+  const alone = from !== NO_ROOM && !entries(book).some((entry) => sameRoom(entry.room, from) && (entry.day !== day || entry.shots.some((shot) => !ids.has(shot.id))));
+  // (A name the person did not give is replaced without a trace.)
+  if (alone) rename(book, day, from, name, Boolean(session.room) && !session.guess);
+  else {
+    for (const shot of mine) if (shot.status === 'filed') shot.room = name;
+    const note = book.notes[noteKey(day, from)];
+    if (note && note.time >= session.since && !sameRoom(from, name)) {
+      delete book.notes[noteKey(day, from)];
+      setNote(book, day, name, [book.notes[noteKey(day, name)]?.text, note.text].filter(Boolean).join('\n'));
+    }
+    emptied(book, day, from);
   }
-  book.shots.push(shot);
+  session.room = name;
+  delete session.guess;
+  if (session === book.sessions.at(-1)) book.room = name;
+}
+
+// Which room a picture shows, by what can be trusted: the address, the title in
+// the line of crumbs or on the room's page, a tab of a room already known. What
+// it says about Path and Module is noted. → the name the room is kept under, or ''.
+function roomShown(book, address, thm) {
+  const crumb = thm?.crumbs[0];
+  const title = crumb?.room || thm?.header || '';
+  // (A link in a task's text is not where one is.)
+  const slug = address && title && roomKey(address) !== roomKey(title) && !thm.addressOnTop ? '' : address;
+  let name = '';
+  if (slug) {
+    name = roomName(book, slug);
+    // Spelled otherwise on the page than in the address: one room all the same.
+    if (title && roomKey(title) !== roomKey(name)) book.aliases[roomKey(title)] = name;
+  } else if (title) name = roomName(book, title);
+  else if (thm?.tab) {
+    const tab = roomName(book, thm.tab);
+    const there = book.places[placeKey(tab)] || rooms(book).some((each) => roomKey(each) === roomKey(tab));
+    if (there) name = tab;
+  }
+  if (crumb && name) learnRoom(book.places, name, { path: crumb.path, module: crumb.module, title });
+  return name;
+}
+
+/**
+ * Files one screenshot. `found` is what read() made of it, `heading` what stands
+ * large on a task's page. → {shot, moved, entry, map}: `moved` is the room
+ * chosen before, if this one changed it; `entry` the open entry it went into;
+ * `map` the path overview it showed (which is no room's picture).
+ */
+export function file(book, { found, heading = '', hash, name, date }) {
+  const taken = time(date);
+  const session = entryFor(book, taken);
+  const map = found.thm?.overview ?? null;
+  const shown = map ? '' : roomShown(book, found.room, found.thm);
+  let shot;
+  let moved = null;
+  if (map) {
+    learnOverview(book.places, map);
+    shot = cleanShot({ hash, file: name, date: taken, status: 'map', text: found.text });
+    book.shots.push(shot);
+    if (session) session.last = Math.max(session.last, taken);
+  } else if (session) {
+    // Every picture goes in, whatever is on it.
+    shot = cleanShot({ hash, file: name, date: taken, status: 'filed', room: session.room || NO_ROOM, text: found.text, commands: found.commands });
+    book.shots.push(shot);
+    session.ids.push(shot.id);
+    session.last = Math.max(session.last, taken);
+    if (!session.typed) {
+      if (shown && (!session.room || session.guess)) nameEntry(book, session, shown);
+      else if (shown && roomKey(shown) !== roomKey(session.room)) {
+        // On to the next room.
+        session.room = shown;
+        shot.room = shown;
+        if (session === book.sessions.at(-1)) book.room = shown;
+      } else if (!session.room && heading) {
+        nameEntry(book, session, roomName(book, heading));
+        session.guess = true;
+      }
+    } else if (found.thm?.crumbs[0] && !book.places[placeKey(session.room)]) {
+      // (His own name for the room he is looking at.)
+      learnRoom(book.places, session.room, found.thm.crumbs[0]);
+    }
+  } else {
+    const usable = Boolean(shown) || found.commands.length > 0 || isTaskPage(found.text);
+    shot = cleanShot({ hash, file: name, date: taken, status: usable ? 'filed' : 'nothing', room: usable ? shown || book.room || NO_ROOM : '', text: found.text, commands: found.commands });
+    // A room on the screen says where the user is now.
+    if (shown && roomKey(shown) !== roomKey(book.room)) {
+      moved = book.room;
+      book.room = shown;
+    }
+    book.shots.push(shot);
+  }
   const unused = book.shots.filter((each) => each.status !== 'filed');
   if (unused.length > UNUSED) book.shots.splice(book.shots.indexOf(unused[0]), 1);
-  return { shot, moved };
+  return { shot, moved, entry: session, map };
 }
 
 /** A screenshot the search found nothing on, filed by hand all the same. */
@@ -151,15 +292,17 @@ export function fileAnyway(book, id) {
 export function removeShot(book, id) {
   const gone = book.shots.find((each) => each.id === id);
   book.shots = book.shots.filter((each) => each.id !== id);
-  if (!gone || gone.status !== 'filed') return;
-  // With the last picture goes what was written from the pictures.
-  const day = dayOf(gone.date);
-  const extra = book.extra[noteKey(day, gone.room)];
-  if (extra && !shotsOf(book, day, gone.room).length) {
+  if (gone?.status === 'filed') emptied(book, dayOf(gone.date), gone.room);
+}
+
+// With the last picture goes what was written from the pictures.
+function emptied(book, day, room) {
+  const extra = book.extra[noteKey(day, room)];
+  if (extra && !shotsOf(book, day, room).length) {
     delete extra.auto;
-    if (!extra.commands.length && !extra.concepts.length && !extra.raw && !extra.ai.length) delete book.extra[noteKey(day, gone.room)];
+    if (!extra.commands.length && !extra.concepts.length && !extra.raw && !extra.ai.length) delete book.extra[noteKey(day, room)];
   }
-  dropRoom(book, gone.room);
+  dropRoom(book, room);
 }
 
 // The room's summary goes when nothing of the room is left.
@@ -191,7 +334,7 @@ export function removeEntry(book, day, room) {
 }
 
 /** One room of one day gets another name; later screenshots of it follow. */
-export function rename(book, day, from, to) {
+export function rename(book, day, from, to, own = true) {
   const name = line(to, MAX.room);
   if (!name || name === from) return;
   const key = roomKey(from);
@@ -216,7 +359,16 @@ export function rename(book, day, from, to) {
     delete book.rooms[roomRecordKey(from)];
     book.rooms[roomRecordKey(name)] ??= { ...done, room: name };
   }
-  if (from !== NO_ROOM) book.aliases[key] = name;
+  for (const session of book.sessions) {
+    if (roomKey(session.room || NO_ROOM) === key && dayOf(session.since) === day) Object.assign(session, { room: name }, own ? { typed: true } : {});
+  }
+  // It stays where it stood.
+  const place = own && book.places[placeKey(from)];
+  if (place && from !== NO_ROOM && !book.places[placeKey(name)]) {
+    delete book.places[placeKey(from)];
+    book.places[placeKey(name)] = { ...place, room: name };
+  }
+  if (own && from !== NO_ROOM) book.aliases[key] = name;
   delete book.aliases[roomKey(name)];
   if (roomKey(book.room) === key) book.room = name;
 }
@@ -303,6 +455,7 @@ export function current(book) {
     const value = cleanValue(key, room);
     if (value) out.set(key, { v: value, date: value.mark });
   }
+  addPlaces(out, book.places);
   return out;
 }
 
@@ -313,6 +466,11 @@ export function stamp(book, now = Date.now()) {
 
 // One change from the phone, made to the book.
 function takeIn(book, change) {
+  if (change.k.startsWith('p|')) {
+    if (change.d) delete book.places[change.k];
+    else book.places[change.k] = change.v;
+    return;
+  }
   if (change.k.startsWith('r|')) {
     if (change.d) delete book.rooms[change.k];
     else book.rooms[change.k] = change.v;
@@ -408,6 +566,13 @@ export function syncWith(book, list, now = Date.now(), want = []) {
   return { records, changed: changes.length > 0 };
 }
 
+/** Whether the phone's one word for all it has says the same as the book. */
+export function sameAs(book, sum, now = Date.now()) {
+  stamp(book, now);
+  const records = recordsOf(book.sync, current(book));
+  return sum === digest(records) || sum === oldDigest(records);
+}
+
 /** One word for all that is in the book, to compare with the phone's. */
 export function sumOf(book, now = Date.now()) {
   stamp(book, now);
@@ -417,7 +582,7 @@ export function sumOf(book, now = Date.now()) {
 export function toMarkdown(book) {
   // The rooms by the names they are shown with.
   const all = entries(book);
-  const names = new Map(roomsOf(all, { finished: Object.values(book.rooms) }).map((room) => [room.key, room.name]));
+  const names = new Map(roomsOf(all, { finished: Object.values(book.rooms), places: book.places }).map((room) => [room.key, room.name]));
   const named = (each) => ({ ...each, room: names.get(roomId(each.room)) ?? each.room });
   let out = markdown(all.map(named), { notes: false, rooms: Object.values(book.rooms).map(named) });
   if (book.cards.length) {
@@ -459,6 +624,7 @@ export function addBackup(book, value) {
     book.rooms[key] = room;
     added += 1;
   }
+  book.places = { ...other.places, ...book.places };
   book.aliases = { ...other.aliases, ...book.aliases };
   book.room ||= other.room;
   return added;

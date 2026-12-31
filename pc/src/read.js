@@ -6,8 +6,9 @@
 import { entryOf, findCommands, nameOf, promptOf } from '../../chatbot/logbook/commands.js';
 import { repair } from '../../chatbot/logbook/ocr.js';
 import { roomKey } from '../../chatbot/logbook/sync.js';
+import { findAddress, readThm } from '../../chatbot/logbook/thm.js';
 
-export { roomKey };
+export { findAddress as findRoom, roomKey };
 
 // A prompt that stands in the middle of a line: two columns of the screen read
 // as one (a browser beside a terminal).
@@ -59,19 +60,6 @@ export function tidy(found) {
 
 // ------------------------------------------------------------------ the room
 
-const ADDRESS = /try ?hack ?(?:me|rne) ?\. ?(?:com|corn) ?\/ ?(?:r ?\/ ?)?roo(?:m|rn) ?\/ ?([A-Za-z0-9][A-Za-z0-9_-]{1,59})/i;
-
-/** The room in a tryhackme.com/room/… address on the screenshot, or ''. */
-export function findRoom(text) {
-  const found = String(text).match(ADDRESS);
-  if (!found) return '';
-  return found[1].toLowerCase()
-    .replace(/part[li|](?![a-z])/g, 'part1')
-    .replace(/(\d)[l|](?![a-z])/g, '$11')
-    .replace(/[-_]+$/, '');
-}
-
-
 // "Use the command ls to list files": a task names a command without typing it.
 const NAMED = /\b(?:[Cc]ommands?|Befehle?)\s+[`"'„“]?([a-z][\w-]{0,15})\b/g;
 
@@ -84,9 +72,10 @@ function named(text, commands) {
   return all;
 }
 
-export function read(found) {
+/** `lines`: the recognition's lines with their places, if there are any. */
+export function read(found, lines = null) {
   const { text, fixed } = tidy(found);
   // A line that is only a path is what a command printed ("/usr/bin/passwd").
   const typed = text.split('\n').filter((each) => !/^\/\S+$/.test(each.trim())).join('\n');
-  return { text, fixed, room: findRoom(text), commands: named(typed, findCommands(typed)) };
+  return { text, fixed, room: findAddress(text), thm: readThm(found, lines), commands: named(typed, findCommands(typed)) };
 }

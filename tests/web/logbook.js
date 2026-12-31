@@ -133,7 +133,7 @@ function phone(photos, answer) {
   await wait(600);
   check('the field in „Was jetzt?“ opens the Logbuch', await lb.isVisible());
   check('the place is green', await page.evaluate(() => document.body.dataset.place) === 'logbook');
-  check('three tabs', (await lb.locator('.lb-tabs button').allTextContents()).join() === 'Räume,Befehle,Wissen');
+  check('three tabs', (await lb.locator('.lb-tabs button').allTextContents()).join() === 'Paths,Befehle,Wissen');
   check('one thing to do: a new entry', (await lb.locator('.lb-foot button').allTextContents()).join() === 'Neuer Eintrag');
 
   await tap('[data-do="new"]');
@@ -152,7 +152,7 @@ function phone(photos, answer) {
   check('„1s“ becomes „ls“, the doubtful „-1a“ stays', both.includes('$ ls -1a'), both);
 
   await tap('[data-do="next"]');
-  check('without a room nothing goes on', await lb.locator('[data-do="next"]').count() === 1 && /Wie heißt der Raum/.test(await lb.innerText()));
+  check('without a room nothing goes on', await lb.locator('[data-do="next"]').count() === 1 && /Wie heißt der Room/.test(await lb.innerText()));
   await lb.locator('.lb-roomname').fill('Basic Pentesting');
   // A reload, as after the phone closed the app for the camera.
   await page.reload();
@@ -285,7 +285,7 @@ function phone(photos, answer) {
   await openPart('commands');
   check('a room opens with its commands', /chmod/.test(await part('commands').innerText()));
   await menu();
-  check('editing and deleting are one tap away, quietly', await lb.locator('dialog[open] [data-do="edit"]').count() === 1 && /Eintrag löschen/.test(await lb.locator('dialog[open]').innerText()) && /Raum als Text kopieren/.test(await lb.locator('dialog[open]').innerText()), await lb.locator('dialog[open]').innerText());
+  check('editing and deleting are one tap away, quietly', await lb.locator('dialog[open] [data-do="edit"]').count() === 1 && /Eintrag löschen/.test(await lb.locator('dialog[open]').innerText()) && /Room als Text kopieren/.test(await lb.locator('dialog[open]').innerText()), await lb.locator('dialog[open]').innerText());
   await back();
   await wait(400);
   await back();

@@ -82,7 +82,7 @@ export function greyOf(data, width, height) {
 export const scaleFor = (width, height, wanted = 2) => Math.min(wanted, Math.sqrt(MAX_PIXELS / (width * height)));
 
 /** An image file → a grey canvas for the recognition. Throws if it is no picture. */
-export async function prepare(blob, wanted = 2) {
+export async function prepare(blob, wanted = 0) {
   const bitmap = await createImageBitmap(blob);
   try {
     const { width, height } = bitmap;
@@ -99,7 +99,8 @@ export async function prepare(blob, wanted = 2) {
       image.data[p * 4 + 2] = grey[p];
     }
     pen.putImageData(image, 0, 0);
-    const scale = scaleFor(width, height, wanted);
+    // (A small screen has small print: it is enlarged more.)
+    const scale = scaleFor(width, height, wanted || (width < 1600 ? 3 : 2));
     const out = document.createElement('canvas');
     out.width = Math.round(width * scale);
     out.height = Math.round(height * scale);

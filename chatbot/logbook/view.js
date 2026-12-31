@@ -1,10 +1,11 @@
-// The parts of a room that look and behave the same on the phone and on the PC:
-// the room in the list, the big headline, the collapsible sections, a command,
+// The parts that look and behave the same on the phone and on the PC: the tree
+// of Paths, Modules and Rooms, the room in the list, the big headline, the collapsible sections, a command,
 // and what stands under „Wissen“. Everything is put on the screen as text.
 
 import { EASE, enter, h, icon, still } from '../translate/ui.js';
 import { AI_MARK } from './store.js';
 import { datesOf, roomId } from './rooms.js';
+import { moduleNo } from './thm.js';
 
 const all = (parts) => parts.flat(3).filter((part) => part !== null && part !== undefined && part !== false && part !== '');
 
@@ -29,6 +30,37 @@ export function roomItem(room, { done = false, hero = false, onclick }) {
       h('b', {}, room.name),
       h('small', {}, h('span', {}, datesOf(room)), done ? h('span', { class: 'lb-done' }, 'Abgeschlossen') : h('span', { class: 'lb-going' }, 'Offen'))),
     icon('right', 20));
+}
+
+// A part of the tree, open until it is closed; while searching always open.
+function branch({ state, key, cls, searching }, head, ...body) {
+  const summary = h('summary', {}, ...head, icon('down', 20));
+  const el = h('details', { class: cls, 'data-key': key, open: searching || (state.get(key) ?? true) }, summary, h('div', { class: 'lb-branch' }, ...all(body)));
+  summary.addEventListener('click', () => state.set(key, !el.open));
+  return el;
+}
+
+/**
+ * Path → Module → Rooms (treeOf), each part to open and close. `rooms(list,
+ * flat)` draws a list of rooms; `flat`: no path is known at all, and the list
+ * stands as it is. Rooms whose path is not known come last, quietly.
+ */
+export function treeParts({ paths, other }, { state, searching = false, rooms }) {
+  if (!paths.length) return other.length ? [rooms(other, true)] : [];
+  return [
+    ...paths.map((path) => branch({ state, key: `path|${path.path}`, cls: 'lb-path', searching }, [h('span', {}, h('small', {}, 'Path'), h('b', {}, path.path))],
+      path.modules.map((each) => branch({ state, key: `module|${path.path}|${each.module}`, cls: 'lb-module', searching },
+        [h('span', {}, h('small', {}, each.no ? `Module ${each.no}` : 'Module'), h('b', {}, each.module || 'Ohne Namen'))],
+        rooms(each.rooms, false))))),
+    other.length > 0 && branch({ state, key: 'path|', cls: 'lb-path lb-other', searching }, [h('span', {}, h('b', {}, 'Ohne Path'))], rooms(other, false)),
+  ].filter(Boolean);
+}
+
+/** Above a room's headline: where it stands. */
+export function wayOf(place, places) {
+  if (!place?.path && !place?.module) return null;
+  const no = moduleNo(places, place.path, place.module);
+  return h('p', { class: 'lb-way' }, [place.path, place.module && `${no ? `Module ${no}: ` : ''}${place.module}`].filter(Boolean).join(' › '));
 }
 
 /**

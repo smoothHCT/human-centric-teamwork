@@ -5,7 +5,8 @@
 import { describe, entryOf, explainFlag } from './commands.js';
 import { GROUPS } from './dictionary.js';
 import { MAX, cleanEntry, merge, newId } from './entry.js';
-import { applyToPhone, cardKey, cleanLedger, cleanRoom, cleanValue, dayOf, digest, entryKey, observe, phoneRecords, readRecords, reconcile, recordsOf } from './sync.js';
+import { applyToPhone, cardKey, cleanLedger, cleanPlaces, cleanRoom, cleanValue, dayOf, digest, entryKey, observe, phoneRecords, placeKey, readRecords, reconcile, recordsOf, roomKey } from './sync.js';
+import { learnFromTexts, learnOverview, learnRoom } from './thm.js';
 import { importantCommands, sameRoom, writer } from './summary.js';
 
 export const KEY = 'logbook';
@@ -154,7 +155,7 @@ function roomText(room, entries) {
 export function markdown(entries, { notes = true, cards = [], rooms = [] } = {}) {
   const out = ['# Logbuch', ''];
   const finished = rooms.filter((room) => room.done);
-  if (finished.length) out.push('## Abgeschlossene Räume', '', ...finished.flatMap((room) => roomText(room, entries)));
+  if (finished.length) out.push('## Abgeschlossene Rooms', '', ...finished.flatMap((room) => roomText(room, entries)));
   for (const day of byDay(entries, 0)) {
     out.push(`## ${new Date(day.entries[0].date).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, '');
     for (const entry of day.entries) out.push(...entryText(entry, notes));
@@ -175,6 +176,8 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
   let data = [];
   let cards = []; // written on the PC; they come with the sync
   let rooms = []; // finished ones, with their summaries
+  let places = {}; // where rooms and modules stand: Path, Module (thm.js)
+  let learnAll = true; // nothing was learned from the stored text yet
   let ledger = {}; // for the sync, see sync.js
   let stored = null;
   try {
@@ -185,6 +188,8 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
       cards = list(saved?.cards).map(cleanCard).filter(Boolean);
       rooms = list(saved?.rooms).map(cleanRoom).filter(Boolean);
       ledger = cleanLedger(saved?.sync);
+      places = cleanPlaces(saved?.places);
+      learnAll = saved?.thm !== 1;
     }
   } catch (error) {
     console.error(error);
@@ -195,13 +200,16 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
     }
   }
 
-  observe(ledger, phoneRecords(data, cards, rooms), clock()); // so that deleting it is noticed
+  // Once, for what was photographed before there were paths.
+  if (learnAll) learnFromTexts(places, data.map((entry) => ({ text: entry.raw, room: entry.room })));
+
+  observe(ledger, phoneRecords(data, cards, rooms, places), clock()); // so that deleting it is noticed
 
   // Everything is stored as one, the ledger with what it speaks of: lost
   // entries can then never look like deleted ones.
-  function write(entries, nextCards = cards, nextLedger = structuredClone(ledger), nextRooms = rooms) {
-    observe(nextLedger, phoneRecords(entries, nextCards, nextRooms), clock());
-    const json = JSON.stringify({ v: 1, entries, cards: nextCards, rooms: nextRooms, sync: nextLedger });
+  function write(entries, nextCards = cards, nextLedger = structuredClone(ledger), nextRooms = rooms, nextPlaces = places) {
+    observe(nextLedger, phoneRecords(entries, nextCards, nextRooms, nextPlaces), clock());
+    const json = JSON.stringify({ v: 1, thm: 1, entries, cards: nextCards, rooms: nextRooms, places: nextPlaces, sync: nextLedger });
     const before = storage?.getItem(KEY) ?? null;
     const grows = json.length > (before?.length ?? 0);
     // (What makes it smaller is always allowed.)
@@ -215,6 +223,7 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
       data = entries;
       cards = nextCards;
       rooms = nextRooms;
+      places = nextPlaces;
       ledger = nextLedger;
       snapshot = null;
       changed();
@@ -242,7 +251,7 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
 
   /** What there is now, as records for the other side. */
   function records() {
-    const current = phoneRecords(data, cards, rooms);
+    const current = phoneRecords(data, cards, rooms, places);
     observe(ledger, current, clock()); // what was kept before there was a sync
     return recordsOf(ledger, current);
   }
@@ -265,7 +274,7 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
 
     add(value) {
       const entry = cleanEntry({ ...value, id: '', date: clock() });
-      if (!entry) return done('Wie heißt der Raum?');
+      if (!entry) return done('Wie heißt der Room?');
       const old = data.find((each) => sameRoom(each.room, entry.room) && dayKey(each.date) === dayKey(entry.date));
       if (old) {
         const both = { ...merge(old, entry), date: entry.date };
@@ -277,23 +286,48 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
     update(id, value) {
       const old = data.find((entry) => entry.id === id);
       const entry = old && cleanEntry({ of: old.of, auto: old.auto, ...value, id, date: old.date });
-      if (!entry) return done(old ? 'Wie heißt der Raum?' : 'Das gibt es nicht mehr.');
+      if (!entry) return done(old ? 'Wie heißt der Room?' : 'Das gibt es nicht mehr.');
       const next = data.map((each) => (each === old ? entry : each));
       // A room that got another name takes its summary along.
       const moved = sameRoom(old.room, entry.room) || next.some((each) => sameRoom(each.room, old.room)) ? rooms
         : rooms.map((each) => (sameRoom(each.room, old.room) ? { ...each, room: entry.room } : each));
-      return done(write(next, cards, structuredClone(ledger), moved), id);
+      // And it stays where it stood.
+      const where = places[placeKey(old.room)];
+      const there = { ...places };
+      if (where && moved !== rooms && roomKey(old.room) !== roomKey(entry.room) && !there[placeKey(entry.room)]) {
+        delete there[placeKey(old.room)];
+        there[placeKey(entry.room)] = { ...where, room: entry.room };
+      }
+      return done(write(next, cards, structuredClone(ledger), moved, there), id);
+    },
+
+    // ------------------------------------------------------------ paths
+
+    places: () => structuredClone(places),
+    /**
+     * What a photo or a text showed of Paths and Modules (readThm's crumbs and
+     * overview), `room` the name it is saved under. Nothing is made up.
+     */
+    learn({ crumbs = [], overview = null }, room = '') {
+      const next = structuredClone(places);
+      let changed = overview ? learnOverview(next, overview) : false;
+      for (const crumb of crumbs) {
+        const stored = !crumb.room || (room && roomKey(crumb.room) === roomKey(room)) || crumbs.length === 1 ? room || crumb.room : crumb.room;
+        // (A name of one's own stays; the official one only spells it.)
+        if (stored && learnRoom(next, stored, { ...crumb, title: roomKey(crumb.room) === roomKey(stored) ? crumb.room : '' })) changed = true;
+      }
+      return done(changed ? write(data, cards, structuredClone(ledger), rooms, next) : '');
     },
 
     // ------------------------------------------------------------- finished rooms
 
     rooms: () => structuredClone(rooms),
     room: (name) => structuredClone(rooms.find((each) => sameRoom(each.room, name)) ?? null),
-    /** „Raum abgeschlossen“, and back: closing it again asks for a new summary. */
+    /** „Room abgeschlossen“, and back: closing it again asks for a new summary. */
     finish(name, over = true) {
       const old = rooms.find((each) => sameRoom(each.room, name));
       const room = cleanRoom({ sum: null, asked: 0, ...old, room: old?.room ?? name, done: over, mark: clock(), ...(over ? { asked: clock() } : {}) });
-      if (!room) return done('Wie heißt der Raum?');
+      if (!room) return done('Wie heißt der Room?');
       return done(write(data, cards, structuredClone(ledger), [...rooms.filter((each) => each !== old), room]));
     },
     setSummary(name, sum) {
@@ -333,7 +367,7 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
     },
     removeCard: (id) => done(write(data, cards.filter((each) => each.id !== id))),
     removeAll() {
-      const result = done(write([], [], structuredClone(ledger), []));
+      const result = done(write([], [], structuredClone(ledger), [], {}));
       try {
         storage?.removeItem(`${KEY}.broken`);
         storage?.removeItem(NAMES);
@@ -376,15 +410,15 @@ export function createStore(storage = globalThis.localStorage, clock = Date.now)
       }
       const gone = new Map(sent.map((each) => [each.k, each.d ? 'dead' : each.h]));
       const changes = reconcile(records(), theirs, (key) => gone.get(key));
-      const next = applyToPhone(data, cards, changes, rooms);
+      const next = applyToPhone(data, cards, changes, rooms, places);
       if (next.entries.length > MAX.entries) return { ok: false, error: FULL };
       const marks = structuredClone(ledger);
-      observe(marks, phoneRecords(next.entries, next.cards, next.rooms), clock());
+      observe(marks, phoneRecords(next.entries, next.cards, next.rooms, next.places), clock());
       for (const change of changes) if (marks[change.k]) marks[change.k].t = change.t; // when it was really made
       for (const [key, record] of theirs) agree(marks, key, record);
       if (!changes.length && JSON.stringify(marks) === JSON.stringify(ledger)) return { ok: true, changed: false };
       quiet = true;
-      const error = write(next.entries, next.cards, marks, next.rooms);
+      const error = write(next.entries, next.cards, marks, next.rooms, next.places);
       quiet = false;
       return error ? { ok: false, error } : { ok: true, changed: changes.length > 0 };
     },

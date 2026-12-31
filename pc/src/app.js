@@ -1,4 +1,4 @@
-// The window: the logbook room by room, as on the phone. It waits for the
+// The window: the logbook by Path, Module and Room, as on the phone. It waits for the
 // program to say there is a new screenshot, reads it here in the page (text
 // recognition on this PC) and files it. It also answers
 // when the paired phone brings its logbook. Everything taken from a picture, a
@@ -8,14 +8,16 @@ import { GROUPS } from '../../chatbot/logbook/dictionary.js';
 import { commandsOf, dayName, explained } from '../../chatbot/logbook/store.js';
 import { writer } from '../../chatbot/logbook/summary.js';
 import { datesOf, knowledgeOf, roomId, roomsOf } from '../../chatbot/logbook/rooms.js';
-import { aiMark, commandFold, guessed, headline, knowledgeParts, morph, roomItem, section } from '../../chatbot/logbook/view.js';
+import { aiMark, commandFold, guessed, headline, knowledgeParts, morph, roomItem, section, treeParts, wayOf } from '../../chatbot/logbook/view.js';
 import { roomRecordKey } from '../../chatbot/logbook/sync.js';
+import { sameRoom } from '../../chatbot/logbook/summary.js';
 import { enter, icon } from '../../chatbot/translate/ui.js';
 import { prepare } from './prep.js';
 import { read, roomKey } from './read.js';
+import { findHeading, findOverview, isOverview, placeKey, segmentsOf, treeOf } from '../../chatbot/logbook/thm.js';
 import * as books from './book.js';
 
-const TABS = { rooms: 'Räume', commands: 'Befehle', knowledge: 'Wissen' };
+const TABS = { rooms: 'Paths', commands: 'Befehle', knowledge: 'Wissen' };
 const SLOW = 90_000; // ms one picture may take
 
 let book = books.emptyBook();
@@ -30,6 +32,8 @@ let busy = null; // {done, total}
 let trouble = ''; // what stands in the way, in words
 const folded = new Map(); // which parts are open: they stay so
 const fields = new Map(); // textareas, kept so that typing is never torn apart
+const thumbs = new Map(); // small pictures of what just arrived, only while the window is there
+let shownOpen = 0; // the open entry on the screen (when it began)
 let fromPhone = false; // while what the phone changed is drawn, also into the field in use
 let answering = 0; // the phone's question being answered
 let phoneBox = null; // the open „Handy“ dialog
@@ -138,6 +142,7 @@ async function refresh() {
   drawStatus();
   drawPhone();
   if (!loaded) return;
+  lapse();
   if (status.phone?.ask && status.phone.ask !== answering) answerPhone().catch(console.error);
   if (tab === 'rooms' && !book.shots.length) render();
   for (const shot of status.pending) {
@@ -157,7 +162,7 @@ async function answerPhone() {
   if (!question) return;
   let answer;
   try {
-    if (question.body.t === 'sum') answer = { same: question.body.sum === books.sumOf(book) };
+    if (question.body.t === 'sum') answer = { same: books.sameAs(book, question.body.sum) };
     else {
       const before = summaries();
       const result = books.syncWith(book, question.body.records, Date.now(), question.body.want);
@@ -276,6 +281,7 @@ const queue = [];
 const queued = new Set();
 let working = false;
 let batch = []; // what the running round filed, for "Rückgängig"
+let learned = null; // the path overview just read
 
 function enqueue(job) {
   queued.add(job.id);
@@ -309,6 +315,25 @@ async function work() {
   busy = null;
   drawStatus();
   shine({ kind: 'read', on: false });
+  lapse();
+}
+
+// The recognition's lines, with their places on the picture.
+const linesOf = (data) => (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((part) => part.lines))
+  .map((each) => ({ text: each.text, ...each.bbox, words: each.words.map((word) => ({ text: word.text, confidence: word.confidence, x0: word.bbox.x0, x1: word.bbox.x1 })) }));
+// (Handed over as a data URL, made at once: handing over the canvas would wait
+// for a moment of idle, which a minimised window may not get.)
+const recognize = async (worker, picture) => (await within(worker.recognize(picture.toDataURL('image/png'), {}, { text: true, blocks: true }), SLOW)).data;
+
+// The small labels on a path's map are found when single words are looked for.
+async function readOverview(worker, picture) {
+  await worker.setParameters({ tessedit_pageseg_mode: '11' });
+  try {
+    const data = await recognize(worker, picture);
+    return findOverview(data.text, segmentsOf(data.text, linesOf(data)), true);
+  } finally {
+    await worker.setParameters({ tessedit_pageseg_mode: '3' });
+  }
 }
 
 async function handle(job) {
@@ -337,16 +362,35 @@ async function handle(job) {
     book.shots.push(books.cleanShot({ hash: job.hash, file: job.name, date: job.date, status: 'unread' }));
   } else {
     const worker = await recognizer();
-    const { data } = await within(worker.recognize(picture), SLOW);
-    const { shot, moved } = books.file(book, { found: read(data.text), hash: job.hash, name: job.name, date: job.date });
-    if (shot.status === 'filed') batch.push({ id: shot.id, moved });
-    else if (job.blob) notice('Auf dem Bild habe ich keine Befehle und keine Raumadresse gefunden.');
+    const data = await recognize(worker, picture);
+    const lines = linesOf(data);
+    const found = read(data.text, lines);
+    if (isOverview(data.text)) found.thm.overview = (await readOverview(worker, picture)) ?? found.thm.overview;
+    const { shot, moved, entry, map } = books.file(book, { found, heading: findHeading(data.text, segmentsOf(data.text, lines)), hash: job.hash, name: job.name, date: job.date });
+    if (entry && !map) thumbs.set(shot.id, await thumbnail(blob).catch(() => ''));
+    if (shot.status === 'filed') batch.push({ id: shot.id, moved, entry: Boolean(entry) });
+    else if (map) learned = map;
+    else if (job.blob) notice('Auf dem Bild habe ich keine Befehle und keinen Room gefunden.');
   }
   await save();
   // Only what is on the disk is ticked off; else the program offers it again.
   if (!dirty) await done();
   render();
   tell();
+  if (learned) {
+    notice(`Path gelernt: ${learned.path || 'Module'} · ${count(learned.modules.length, 'Module', 'Modules')}`);
+    learned = null;
+  }
+}
+
+async function thumbnail(blob) {
+  const bitmap = await createImageBitmap(blob, { resizeWidth: 192, resizeQuality: 'medium' });
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.7);
 }
 
 // A word about what was just filed, with the way back.
@@ -356,10 +400,11 @@ function tell() {
   const names = [...new Set(mine.flatMap((shot) => shot.commands.map((command) => command.name)))];
   const name = shownNames();
   const where = [...new Set(mine.map((shot) => name(shot.room)))].join(', ');
-  const what = `${mine.length > 1 ? `${mine.length} Bilder · ` : ''}${where} · ${names.length ? count(names.length, 'Befehl', 'Befehle') : 'Raum erkannt'}`;
+  const found = names.length ? count(names.length, 'Befehl', 'Befehle') : '';
+  const many = mine.length > 1 ? `${mine.length} Bilder · ` : '';
   const taken = batch;
   shine({ kind: 'filed' });
-  notice(`Eingetragen: ${what}`, {
+  notice(taken.every((each) => each.entry) ? `Eingetragen in „${where}“: ${many}${found || 'Bild mit Text'}` : `Eingetragen: ${many}${where} · ${found || 'Room erkannt'}`, {
     label: 'Rückgängig',
     run: async () => {
       for (const { id, moved } of [...taken].reverse()) {
@@ -429,7 +474,7 @@ const current = (room) => Boolean(book.room) && roomKey(book.room) === roomKey(r
 function roomList() {
   const all = books.entries(book);
   if (book.room && !all.some((entry) => roomKey(entry.room) === roomKey(book.room))) all.unshift(blank(book.room));
-  return roomsOf(all, { finished: Object.values(book.rooms) });
+  return roomsOf(all, { finished: Object.values(book.rooms), places: book.places });
 }
 function shownNames() {
   const names = new Map(roomList().map((room) => [room.key, room.name]));
@@ -494,10 +539,132 @@ function closeRoom() {
   window.scrollTo(0, listTop);
 }
 
-// „Raum abgeschlossen“, with a little light where it was pressed.
+// „Room abgeschlossen“, with a little light where it was pressed.
 function finish(room, over, event) {
-  change(() => books.finishRoom(book, room, over));
+  change(() => {
+    books.finishRoom(book, room, over);
+    const open = books.openEntry(book);
+    if (over && open && sameRoom(roomOf(open), room)) books.endEntry(book);
+  });
   if (over) shine({ kind: 'done', x: event?.clientX || undefined, y: event?.clientY || undefined });
+}
+
+// ------------------------------------------------------------ „Neuer Eintrag“
+
+const roomOf = (entry) => entry.room || books.NO_ROOM;
+
+// One click, and every screenshot from now on goes into it.
+function begin(room = '', typed = false) {
+  books.startEntry(book, room, Date.now(), typed);
+  tab = 'rooms';
+  opened = '';
+  query = '';
+  $('search').value = '';
+  render(true);
+  drawStatus();
+  save();
+}
+
+// The entry is over; what is in it is shown.
+function showRoom(name) {
+  drawStatus();
+  if (roomList().some((room) => room.key === roomId(name))) openRoom(roomId(name));
+  else render(true);
+}
+
+function endOpen(entry) {
+  const name = roomOf(entry);
+  const some = books.shotsIn(book, entry).length;
+  books.endEntry(book);
+  save();
+  showRoom(name);
+  notice(some ? `Gespeichert in „${shownNames()(name)}“.` : 'Eintrag ohne Bild beendet.');
+}
+
+function finishOpen(entry, event) {
+  const close = () => {
+    books.endEntry(book);
+    finish(roomOf(entry), true, event);
+    showRoom(roomOf(entry));
+  };
+  if (entry.room) close();
+  else if (!books.shotsIn(book, entry).length) endOpen(entry);
+  // (A summary needs a room to belong to.)
+  else ask('Wie heißt der Room?', '', (value) => {
+    if (!value) return;
+    books.nameEntry(book, entry, value);
+    close();
+  });
+}
+
+const renameOpen = (entry) => ask(entry.room ? 'Room umbenennen' : 'Room benennen', entry.room ? shownNames()(entry.room) : '', (value) => {
+  if (!value || (entry.room && value === shownNames()(entry.room))) return;
+  change(() => {
+    books.nameEntry(book, entry, value);
+    entry.typed = true;
+  });
+});
+
+function arrived(shot) {
+  const names = shot.commands.map((command) => command.name);
+  // The first line that reads like a sentence: the browser's bars say nothing.
+  const lines = shot.text.split('\n').map((each) => each.trim());
+  const first = lines.find((each) => /^\p{Lu}[\p{L}\p{N}'’(),.:?!„“ -]+$/u.test(each) && each.split(' ').length >= 4 && !/^Dashboard/.test(each))
+    ?? (shot.text ? 'Text gelesen' : 'Kein Text auf dem Bild');
+  return h('li', {},
+    thumbs.get(shot.id) ? h('img', { src: thumbs.get(shot.id), alt: '' }) : h('i', { 'aria-hidden': 'true' }),
+    h('span', {}, h('b', {}, `${clock(shot.date)} Uhr${names.length ? ` · ${names.slice(0, 5).join(', ')}` : ''}`), h('small', {}, first)),
+    button('Herausnehmen', () => change(() => {
+      books.removeShot(book, shot.id);
+      drawStatus();
+    }), 'link danger', { 'aria-label': `Bild von ${clock(shot.date)} Uhr herausnehmen` }));
+}
+
+const counted = (entry) => {
+  const n = books.shotsIn(book, entry).length;
+  return `${n ? count(n, 'Bild', 'Bilder') : 'Noch kein Bild'}${busy ? ' · eines wird gelesen …' : ''}`;
+};
+
+// What says, on every view, that an entry is open.
+function openPanel(entry) {
+  const shots = books.shotsIn(book, entry).reverse();
+  const name = entry.room ? shownNames()(entry.room) : 'Ohne Room';
+  return h('section', { class: 'card offen', 'aria-label': 'Offener Eintrag' },
+    h('h2', {}, h('i', { 'aria-hidden': 'true' }), h('span', {}, 'Eintrag offen: ', h('em', {}, name))),
+    h('p', { class: 'press' }, 'Drück ', h('kbd', {}, 'Windows'), ' + ', h('kbd', {}, 'Druck'), '. Jedes Bild kommt hier hinein.'),
+    !entry.typed && h('p', { class: 'hint' }, entry.room ? 'Gehst du in einen anderen Room, merkt das Logbuch es selbst.' : 'Den Room erkennt das Logbuch selbst, sobald er auf einem Bild zu sehen ist.'),
+    h('p', { id: 'offen-count', role: 'status' }, counted(entry)),
+    shots.length > 0 && h('ul', { class: 'arrived' }, shots.slice(0, 3).map(arrived)),
+    shots.length > 3 && fold('offen-more', `${shots.length - 3} ältere`, h('ul', { class: 'arrived' }, shots.slice(3).map(arrived))),
+    h('div', { class: 'row between' },
+      button(entry.room ? 'Umbenennen' : 'Room benennen', () => renameOpen(entry), 'link', { 'data-do': 'name' }),
+      h('div', { class: 'row' },
+        button('Fertig', () => endOpen(entry), '', { 'data-do': 'end' }),
+        button('Room abgeschlossen', (event) => finishOpen(entry, event), 'primary', { 'data-do': 'finish-entry' }))),
+    h('p', { class: 'hint' }, 'Endet von selbst nach 3 Stunden ohne neues Bild, spätestens um Mitternacht.'));
+}
+
+// The button, and a name for the room if one likes.
+function startRow() {
+  let input = fields.get('start');
+  if (!input) {
+    input = h('input', { 'data-key': 'start', 'aria-label': 'Room, kann leer bleiben', placeholder: 'Room (kann leer bleiben)', list: 'rooms', maxlength: '60', autocomplete: 'off' });
+    fields.set('start', input);
+  }
+  return h('form', { class: 'row start', onsubmit: (event) => {
+    event.preventDefault();
+    const name = input.value.trim();
+    input.value = '';
+    begin(name, true);
+  } }, h('button', { type: 'submit', class: 'primary', 'data-do': 'new' }, 'Neuer Eintrag'), input);
+}
+
+// The entry ends by itself; the screen follows, whenever that is noticed.
+function lapse() {
+  if (shownOpen && (books.openEntry(book)?.since ?? 0) !== shownOpen && !working) {
+    render();
+    drawStatus();
+  }
 }
 
 // „Inhalt“: what the room was about, and the pictures it comes from.
@@ -519,12 +686,12 @@ function contentPart(room, part) {
     sum?.about && h('p', { class: 'lb-about' }, sum.about),
     some && !sum.about && h('p', { class: 'hint' }, 'Das Gelernte steht unter „Wissen“.'),
     sum && !some && !due && h('p', { class: 'hint' }, 'Dafür steht noch zu wenig da.'),
-    !sum && !done && h('p', { class: 'hint' }, name === books.NO_ROOM ? 'Gib dem Raum oben rechts unter „⋯“ einen Namen.'
-      : real ? 'Noch keine Zusammenfassung. Sie entsteht, wenn du den Raum abschließt.'
-        : 'Noch nichts festgehalten. Mach einen Screenshot von diesem Raum oder schreib unter „Wissen“.'),
+    !sum && !done && h('p', { class: 'hint' }, name === books.NO_ROOM ? 'Gib dem Room oben rechts unter „⋯“ einen Namen.'
+      : real ? 'Noch keine Zusammenfassung. Sie entsteht, wenn du den Room abschließt.'
+        : 'Noch nichts festgehalten. Klick oben auf „Weiter aufnehmen“ und mach einen Screenshot, oder schreib unter „Wissen“.'),
     some && aiMark(`Geschrieben ${writer(sum.by)}.`),
-    some && sum.left > 0 && h('p', { class: 'hint' }, `Der Raum ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
-    real && !done && button('Raum abgeschlossen', (event) => finish(name, true, event), 'primary', { 'data-do': 'finish' }),
+    some && sum.left > 0 && h('p', { class: 'hint' }, `Der Room ist lang: Etwa ${sum.left} % des Textes wurden nicht gelesen.`),
+    real && !done && button('Room abgeschlossen', (event) => finish(name, true, event), 'primary', { 'data-do': 'finish' }),
     done && !due && button('Neu schreiben', (event) => finish(name, true, event), 'link', { 'data-do': 'rewrite' }),
     shots.length > 0 && fold(`shots|${room.key}`, count(shots.length, 'Bild', 'Bilder'),
       h('ul', {}, shots.map((shot) => shotRow(shot, [
@@ -562,7 +729,7 @@ function knowledgePart(room, part) {
 function roomMenu(room) {
   const name = room.stored;
   const done = Boolean(books.roomState(book, name)?.done);
-  const rename = (entries, shown) => ask(name === books.NO_ROOM ? 'Raum benennen' : 'Raum umbenennen', name === books.NO_ROOM ? '' : shown, (value) => {
+  const rename = (entries, shown) => ask(name === books.NO_ROOM ? 'Room benennen' : 'Room umbenennen', name === books.NO_ROOM ? '' : shown, (value) => {
     if (!value || value === shown) return;
     // (All days of a room: it stays on the screen under its new name.)
     if (entries.length === room.entries.length) opened = roomId(value);
@@ -571,7 +738,9 @@ function roomMenu(room) {
       if (!books.entries(book).length && current(name)) book.room = value;
     });
   });
-  const drop = (entry) => confirm('Raum löschen?', `„${room.name}“ vom ${dayName(entry.date)} wird gelöscht${paired() ? ', beim nächsten Abgleich auch am Handy' : ''}.`, 'Löschen', () => change(() => {
+  const drop = (entry) => confirm('Room löschen?', `„${room.name}“ vom ${dayName(entry.date)} wird gelöscht${paired() ? ', beim nächsten Abgleich auch am Handy' : ''}.`, 'Löschen', () => change(() => {
+    const open = books.openEntry(book);
+    if (open && sameRoom(roomOf(open), entry.room) && books.dayOf(open.since) === entry.day) books.endEntry(book);
     books.removeEntry(book, entry.day, entry.room);
     if (current(entry.room)) book.room = '';
   }));
@@ -580,8 +749,8 @@ function roomMenu(room) {
   dialog(room.name, (close) => {
     const act = (label, run, cls = '', more = {}) => button(label, (event) => { close(); run(event); }, cls, more);
     return h('div', { class: 'menu' },
-      real && act(done ? 'Wieder öffnen' : 'Raum abgeschlossen', (event) => finish(name, !done, event)),
-      act(real ? 'Umbenennen' : 'Raum benennen', () => rename(room.entries, room.name)),
+      real && act(done ? 'Wieder öffnen' : 'Room abgeschlossen', (event) => finish(name, !done, event)),
+      act(real ? 'Umbenennen' : 'Room benennen', () => rename(room.entries, room.name)),
       only && act('Löschen', () => drop(only), 'danger', { 'aria-label': `${room.name} löschen` }),
       !only && [h('h3', {}, 'Einzelne Tage'), room.entries.map((entry) => h('div', { class: 'day' },
         h('span', {}, dayName(entry.date)),
@@ -595,15 +764,18 @@ function drawRoom(room) {
   const record = books.roomState(book, room.stored);
   const commands = commandsOf(room.entries);
   const part = (id, name, more, ...body) => section({ state: folded, key: `${room.key}|${id}`, id, title: name, open: wide.matches || id === 'content', ...more }, ...body);
-  const back = button('Räume', closeRoom, 'back');
+  const back = button('Paths', closeRoom, 'back');
   back.prepend(icon('back', 18));
   const more = button('', () => roomMenu(room), 'more', { 'aria-label': 'Mehr', title: 'Mehr' });
   more.append(icon('dots', 20));
+  const open = books.openEntry(book);
+  const going = room.stored !== books.NO_ROOM && !(open && sameRoom(roomOf(open), room.stored));
   return [h('article', { class: 'lb-view', 'data-room': room.stored },
     h('header', {},
       h('div', { class: 'row between' }, back, more),
-      h('div', { class: 'head' }, headline(room.name),
-        h('p', {}, h('span', {}, datesOf(room)), record?.done && h('span', { class: 'lb-done' }, 'Abgeschlossen')))),
+      h('div', { class: 'head' }, wayOf(book.places[placeKey(room.stored)], book.places), headline(room.name),
+        h('p', {}, h('span', {}, datesOf(room)), record?.done && h('span', { class: 'lb-done' }, 'Abgeschlossen'))),
+      going && button('Weiter aufnehmen', () => begin(room.stored), 'primary', { 'data-do': 'continue' })),
     h('div', { class: 'col' }, contentPart(room, part), knowledgePart(room, part)),
     commands.length > 0 && h('div', { class: 'col' }, part('commands', 'Befehle', { count: commands.length },
       h('div', { class: 'lb-cmds' }, commands.map((command) => commandFold({ state: folded, key: `${room.key}|${command.name}`, command, copy }))),
@@ -615,27 +787,36 @@ function drawRooms() {
   const room = opened && all.find((each) => each.key === opened);
   if (room) return drawRoom(room);
   opened = '';
-  const found = all.filter((each) => matches(each.name, each.stored, books.roomState(book, each.stored)?.sum?.about, books.roomState(book, each.stored)?.sum?.learned,
+  const found = all.filter((each) => matches(each.name, each.stored, book.places[placeKey(each.stored)]?.path, book.places[placeKey(each.stored)]?.module, books.roomState(book, each.stored)?.sum?.about, books.roomState(book, each.stored)?.sum?.learned,
     each.entries.map((entry) => [entry.note, entry.commands.map((command) => [command.name, explained(command).what, command.examples]), entry.shots.map((shot) => shot.text), entry.raw, entry.auto?.points, entry.concepts.map((card) => [card.title, card.text]), entry.auto?.concepts.map((card) => [card.title, card.text])])));
   const commands = commandsOf(books.entries(book)).length;
-  const out = [heading('Deine Räume', all.length ? `${count(all.length, 'Raum', 'Räume')}, ${count(commands, 'Befehl', 'Befehle')}` : 'Was du in welchem Raum gelernt hast.')];
-  if (!book.shots.length && !query) {
-    out.push(h('div', { class: 'card empty' },
-      h('p', {}, h('strong', {}, 'So geht’s:'), ' Drück ', h('kbd', {}, 'Windows'), ' + ', h('kbd', {}, 'Druck'), ', während ein Raum oder dein Terminal zu sehen ist. Den Rest macht das Logbuch, solange dieses Fenster offen ist (minimiert reicht).'),
-      h('p', { class: 'hint' }, 'Tipp: Mach zuerst ein Bild, auf dem die Adresse des Raums zu sehen ist. Dann weiß das Logbuch, in welchem Raum du bist.')));
+  const out = [heading('Deine Paths', all.length ? `${count(all.length, 'Room', 'Rooms')}, ${count(commands, 'Befehl', 'Befehle')}` : 'Was du in welchem Room gelernt hast.')];
+  if (!books.openEntry(book) && !query) {
+    if (all.length) out.push(startRow());
+    else {
+      out.push(h('div', { class: 'card empty' },
+        h('p', {}, 'Klick auf „Neuer Eintrag“, geh auf TryHackMe und drück ', h('kbd', {}, 'Windows'), ' + ', h('kbd', {}, 'Druck'), '.'),
+        h('p', { class: 'hint' }, 'Jedes Bild landet im Eintrag, auch wenn dieses Fenster minimiert ist. Tippen musst du nichts.'),
+        button('Neuer Eintrag', () => begin(), 'primary', { 'data-do': 'new' })));
+    }
   }
   if (found.length) {
-    out.push(h('div', { class: 'rooms' }, found.map((each, i) => roomItem(each, {
-      done: Boolean(books.roomState(book, each.stored)?.done),
-      hero: i === 0 && !query,
-      onclick: (event) => openRoom(each.key, event.currentTarget),
-    }))));
+    // Path, under it its modules, under each the rooms.
+    out.push(...treeParts(treeOf(found, book.places), {
+      state: folded,
+      searching: Boolean(query),
+      rooms: (list, flat) => h('div', { class: 'rooms' }, list.map((each, i) => roomItem(each, {
+        done: Boolean(books.roomState(book, each.stored)?.done),
+        hero: flat && i === 0 && !query,
+        onclick: (event) => openRoom(each.key, event.currentTarget),
+      }))),
+    }));
   }
   if (query && !found.length) out.push(h('p', { class: 'hint' }, 'Dazu habe ich nichts.'));
-  const unused = book.shots.filter((shot) => shot.status !== 'filed').filter((shot) => matches(shot.file, shot.text));
+  const unused = book.shots.filter((shot) => shot.status !== 'filed' && shot.status !== 'map').filter((shot) => matches(shot.file, shot.text));
   if (unused.length) {
     out.push(fold('unused', `${count(unused.length, 'Bild', 'Bilder')} ohne Fund`,
-      h('p', { class: 'hint' }, 'Darauf standen weder Befehle noch eine Raumadresse.'),
+      h('p', { class: 'hint' }, 'Darauf standen weder Befehle noch ein Room.'),
       h('ul', {}, unused.slice().reverse().map((shot) => shotRow(shot, [
         shot.status !== 'unread' && button('Trotzdem eintragen', () => change(() => books.fileAnyway(book, shot.id)), 'link'),
         button('Entfernen', () => change(() => books.removeShot(book, shot.id)), 'link danger'),
@@ -648,7 +829,7 @@ function drawCommands() {
   const all = commandsOf(books.entries(book));
   const name = shownNames();
   const found = all.filter((command) => matches(command.name, command.what, command.flags.map((each) => [each.flag, each.meaning]), command.rooms.map((room) => name(room.room)), command.examples));
-  const top = heading('Befehle', all.length ? `${all.length} verschiedene, aus allen Räumen.` : '');
+  const top = heading('Befehle', all.length ? `${all.length} verschiedene, aus allen Rooms.` : '');
   if (!all.length) return [top, h('div', { class: 'card empty' }, h('p', {}, 'Noch keine Befehle. Sie kommen aus deinen Screenshots.'))];
   if (!found.length) return [top, h('p', { class: 'hint' }, 'Dazu habe ich nichts.')];
   return [top, ...GROUPS.flatMap(([id, title]) => {
@@ -656,7 +837,7 @@ function drawCommands() {
     return group.length ? [h('h2', {}, title), h('div', { class: 'card commands' }, group.map((command) => commandFold({ state: folded, key: `all|${command.name}`, command, copy, extra: [
       (command.byAi || command.flags.some((flag) => flag.ai)) && aiMark(),
       h('p', { class: 'hint' }, `Aus: ${command.rooms.map((room) => name(room.room)).join(', ')}`),
-      button('Falsch gelesen? Befehl entfernen', () => confirm(`„${command.name}“ entfernen?`, 'Er verschwindet aus allen Räumen.', 'Entfernen', () => change(() => books.removeCommand(book, command.name))), 'link danger'),
+      button('Falsch gelesen? Befehl entfernen', () => confirm(`„${command.name}“ entfernen?`, 'Er verschwindet aus allen Rooms.', 'Entfernen', () => change(() => books.removeCommand(book, command.name))), 'link danger'),
     ] })))] : [];
   })];
 }
@@ -675,7 +856,7 @@ function drawKnowledge() {
     document.querySelector(`[data-key="title|${card.id}"]`)?.focus();
   };
   return [
-    heading('Wissen', 'Was du weißt, Raum für Raum, und deine eigenen Karten.'),
+    heading('Wissen', 'Was du weißt, Room für Room, und deine eigenen Karten.'),
     h('div', { class: 'row' }, h('h2', {}, 'Wie etwas funktioniert'), button('Neue Karte', add, 'primary', { id: 'new-card' })),
     ...cards.map((card) => {
       let title = fields.get(`title|${card.id}`);
@@ -693,10 +874,10 @@ function drawKnowledge() {
         h('div', { class: 'row end' }, button('Karte löschen', () => confirm('Karte löschen?', card.title || 'Diese Karte', 'Löschen', () => change(() => { book.cards = book.cards.filter((each) => each !== card); })), 'link danger')));
     }),
     !book.cards.length && h('p', { class: 'hint' }, 'Hier schreibst du eigene Karten: was ein Port ist, wie SSH funktioniert …'),
-    rooms.length > 0 && h('h2', {}, 'Nach Räumen'),
+    rooms.length > 0 && h('h2', {}, 'Nach Rooms'),
     ...rooms.map(({ room, know }, i) => section({ state: folded, key: `know|${room.key}`, title: room.name, count: sizeOf(know), open: i === 0 || Boolean(query) },
       knowledgeParts(know),
-      button('Zum Raum', (event) => openRoom(room.key, event.currentTarget), 'link', { 'data-do': 'room' }))),
+      button('Zum Room', (event) => openRoom(room.key, event.currentTarget), 'link', { 'data-do': 'room' }))),
   ];
 }
 
@@ -706,7 +887,9 @@ function render(moved = false) {
   const active = document.activeElement;
   const content = $('content');
   const at = window.scrollY;
-  content.replaceChildren(...{ rooms: drawRooms, commands: drawCommands, knowledge: drawKnowledge }[tab]().flat().filter(Boolean));
+  const open = books.openEntry(book);
+  shownOpen = open?.since ?? 0;
+  content.replaceChildren(...[open && openPanel(open), ...{ rooms: drawRooms, commands: drawCommands, knowledge: drawKnowledge }[tab]().flat()].filter(Boolean));
   content.dataset.view = tab === 'rooms' && opened ? 'room' : tab;
   content.querySelectorAll('textarea').forEach(grow);
   if (active && active !== document.activeElement && content.contains(active)) active.focus({ preventScroll: true });
@@ -715,6 +898,8 @@ function render(moved = false) {
   if (moved) [...content.querySelectorAll('.lb-room, .lb-sec')].slice(0, 6).forEach((part, i) => enter(part, { y: 18, delay: i * 40, time: 300 }));
   const name = shownNames();
   if (document.activeElement !== $('room')) $('room').value = book.room ? name(book.room) : '';
+  // (Nothing to type on an empty logbook, and an open entry has its own name.)
+  $('room').closest('label').hidden = Boolean(open) || !roomList().length;
   $('rooms').replaceChildren(...books.rooms(book).map((room) => h('option', { value: name(room) })));
   for (const each of document.querySelectorAll('nav button')) each.setAttribute('aria-current', String(each.dataset.tab === tab));
 }
@@ -726,6 +911,7 @@ function drawStatus() {
   let message;
   if (trouble) message = trouble;
   else if (busy) message = `Lese Bild ${Math.min(busy.done + 1, busy.total)} von ${busy.total} …`;
+  else if (loaded && books.openEntry(book)) message = 'Eintrag offen · Windows + Druck';
   else if (folders.length) message = `Wartet auf neue Screenshots (Windows + Druck)`;
   else if (status.folders.length) message = 'Bereit. Der Bildschirmfoto-Ordner entsteht mit deinem ersten Screenshot.';
   else message = 'Starte …';
@@ -737,6 +923,8 @@ function drawStatus() {
   $('stage').hidden = !busy;
   $('stage-count').textContent = busy?.total > 1 ? `Bild ${Math.min(busy.done + 1, busy.total)} von ${busy.total}` : '';
   $('room-halo').classList.toggle('lb-working', Boolean(busy));
+  const open = loaded && books.openEntry(book);
+  if (open && $('offen-count')) $('offen-count').textContent = counted(open);
   const link = $('phone');
   if (link) link.textContent = phone?.paired || phone?.code ? 'Handy' : 'Handy verbinden';
   line.title = status.folders.map((folder) => folder.path).join('\n');
@@ -880,6 +1068,12 @@ function build() {
     if (event.key === 'Escape' && opened && tab === 'rooms' && !document.querySelector('dialog[open]')) closeRoom();
   });
   wide.addEventListener('change', () => render());
+  // (Only for the screen: which pictures belong to an entry goes by their time.)
+  setInterval(lapse, 30_000);
+  // A lock that is held keeps the browser from putting a window in the
+  // background to sleep: screenshots go on being read while it is minimised.
+  navigator.locks?.request('logbuch-wach', { mode: 'shared' }, () => new Promise(() => {}));
+  document.addEventListener('visibilitychange', lapse);
   navigator.locks?.request('logbuch-wach', () => new Promise(() => {}));
   drawStatus();
   connect();
