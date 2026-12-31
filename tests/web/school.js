@@ -1,6 +1,7 @@
 // The school years: every year and Zweig shows its stations, and stations are
 // walked through – all of them with ALL=1. Nothing may leave the screen.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const src = fs.readFileSync(__dirname + '/journey.js', 'utf8');
 const a = src.indexOf('await page.addInitScript(') + 'await page.addInitScript('.length;
@@ -41,7 +42,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
     return t;
   };
   const lernen = async (t) => {
-    await t.tap('#menu-button'); await t.tap('[data-tab=chats]'); await t.tap('#learn-start'); await t.wait(500);
+    await sheet(t.page, 'learn'); await t.wait(1200);
   };
   const NAMES = { english: 'Englisch', math: 'Mathe', physics: 'Physik', chemistry: 'Chemie', biology: 'Biologie', geography: 'Geographie', history: 'Geschichte' };
   const subject = (t, id) => t.tap(`.subjects >> text=${NAMES[id]}`);

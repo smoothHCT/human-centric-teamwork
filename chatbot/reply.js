@@ -1,14 +1,13 @@
 // Reads what the model writes: besides the words there are tags for its mood,
-// for gestures, for things to remember and for a web search. None of them is
-// ever shown or read aloud.
-
-import { GESTURE_TAGS } from './hands.js';
+// for things to remember and for a web search. None of them is ever shown or
+// read aloud.
 
 const MOODS = 'neutral|happy|surprised|sad|thinking';
 const TAG = new RegExp(
   String.raw`\[merke:\s*([^\][]*)(?:\]|$)\s*`
   + String.raw`|\[(${MOODS})\]\s*`
-  + String.raw`|\[(?:geste:\s*)?(${Object.keys(GESTURE_TAGS).join('|')})\]\s*`
+  // Tags of the app's earlier days: stored chats still hold them.
+  + String.raw`|\[(?:geste:\s*[a-zäöüß]+|winken|daumen|herz|zeigen|schultern|staunen|jubeln|erklären)\]\s*`
   // A tag the model made up, like [wink] or [schulter].
   + String.raw`|\[([a-zäöüß]{3,14})\]\s*`,
   'gi',
@@ -17,38 +16,32 @@ const TAG = new RegExp(
 const HALF_TAG = /\[[a-zäöü]{0,11}(:\s*[a-zäöü]{0,11})?$/i;
 
 /**
- * Returns { text, mood, query, facts, marks }. marks are the gestures with
- * their place in the text: [{ at, name }]. A reply that begins with [suche]
- * asks for a web search instead of answering.
+ * Returns { text, mood, query, facts }. A reply that begins with [suche] asks
+ * for a web search instead of answering.
  */
 export function readReply(raw) {
   let text = '';
   let mood;
   const facts = [];
-  let marks = [];
   let end = 0;
   for (const match of raw.matchAll(TAG)) {
     text += raw.slice(end, match.index);
     end = match.index + match[0].length;
-    const [, fact, feeling, gesture, made] = match;
+    const [, fact, feeling, made] = match;
     if (made !== undefined) {
       // Made-up tags are small letters. "[Name]", "liste[index]" and [suche] stay.
       const attached = /[\p{L}\d_]$/u.test(raw.slice(0, match.index));
       if (attached || made !== made.toLowerCase() || made === 'suche') text += match[0];
     } else if (fact !== undefined) facts.push(fact.trim());
     else if (feeling) mood = feeling.toLowerCase();
-    else marks.push({ at: text.trimStart().length, name: GESTURE_TAGS[gesture.toLowerCase()] });
   }
   text = (text + raw.slice(end)).replace(HALF_TAG, '').trim();
 
   const [before, ...after] = text.split(/\[suche\]/i);
-  if (!after.length) {
-    marks = marks.map(({ at, name }) => ({ at: Math.min(at, text.length), name }));
-    return { text, mood, query: '', facts, marks };
-  }
+  if (!after.length) return { text, mood, query: '', facts };
   // A tag later in an answer is a slip of the model: drop it and what follows.
-  if (before.trim()) return { text: before.trimEnd(), mood, query: '', facts, marks: [] };
-  return { text: '', mood, query: after[0].trim().split('\n')[0].slice(0, 200), facts: [], marks: [] };
+  if (before.trim()) return { text: before.trimEnd(), mood, query: '', facts };
+  return { text: '', mood, query: after[0].trim().split('\n')[0].slice(0, 200), facts: [] };
 }
 
 // Words about ending one's life or hurting oneself. Better once too often.

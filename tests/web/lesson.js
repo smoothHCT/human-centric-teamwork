@@ -2,6 +2,7 @@
 // of the app, mistakes are pointed out by fixed rules, and nothing of it ends up
 // in the chats.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const src = fs.readFileSync(__dirname + '/journey.js', 'utf8');
 const a = src.indexOf('await page.addInitScript(') + 'await page.addInitScript('.length;
@@ -28,9 +29,9 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
 
   await say('Hallo du');
   await forget();
-  await page.click('#side-button'); await wait(700);
-  check('the sidebar offers learning', await page.isVisible('.side-root >> text=Lernen'));
-  await page.click('.side-root >> text=Lernen'); await wait(1000);
+  await page.click('#title'); await wait(700);
+  check('„Was jetzt?“ offers learning', await page.isVisible('.now-root [data-id=learn]'));
+  await page.click('.now-root [data-id=learn]'); await wait(1000);
   check('the path opens, with the next scene marked', (await page.getAttribute('.stop.current', 'data-scene')) === 'cafe' && await page.locator('.leg').count() === 15);
   check('the path has no field to type in, and no scene help', !(await page.isVisible('#composer')) && !(await page.isVisible('text=Hilf mir')));
   const playNext = async () => { await page.click('.stop.current .node'); await wait(600); await page.click('.offer button >> text=Szene spielen'); await wait(800); };
@@ -98,7 +99,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   await emit({ type: 'spoken' });
 
   await page.clock.setSystemTime(new Date(2027, 0, 15, 10, 0));
-  await page.click('#menu-button'); await wait(500); await page.click('[data-tab=chats]'); await page.click('#learn-start'); await wait(800);
+  await sheet(page, 'learn'); await wait(800);
   check('the menu starts it too, with the next scene', (await page.getAttribute('.stop.current', 'data-scene')) === 'neighbour' && (await page.textContent('.standing')).includes('Serie: 1 Tag'), await page.textContent('#messages')); // one missed day is bridged
   await page.click('.stop[data-step=review] .node'); await wait(600);
   await page.click('.offer button >> text=Wiederholen'); await wait(400);

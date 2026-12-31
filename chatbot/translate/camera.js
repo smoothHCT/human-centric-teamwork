@@ -1,6 +1,6 @@
 // The camera of "Lesen": point it at a menu or a letter, take the picture, and
 // the translation stands where the words were. Google's translator on the phone
-// does the translating; the figure only explains, and says that it is her.
+// does the translating; the AI only explains, and says that it is the one speaking.
 import { after, EASE, enter, still, h, icon, iconButton, head, sheet, sky, badge } from './ui.js';
 import { own, german } from './languages.js';
 import { numbers, dates } from './checks.js';
@@ -120,7 +120,7 @@ export function createCamera(ctx, { onleave }) {
   let marks = false; // boxes while translating
   let lines = []; // the line buttons on the photo, one per unit
   let colours = null; // paper and ink of each line, measured once
-  let asking = null; // AbortController of the figure
+  let asking = null; // AbortController of the AI
   let openSheets = [];
   let voice = 0; // raised to stop reading aloud
   let speaking = false;
@@ -854,7 +854,7 @@ export function createCamera(ctx, { onleave }) {
     for (const made of [...openSheets]) made.close();
   }
 
-  // An answer of the figure, shown as it comes. → the whole text, or null
+  // An answer of the AI, shown as it comes. → the whole text, or null
   async function ask(box, who, system, text) {
     asking?.abort();
     const control = new AbortController();
@@ -874,7 +874,7 @@ export function createCamera(ctx, { onleave }) {
       }
       if (!all.trim() && !control.signal.aborted) out.textContent = 'Keine Antwort bekommen.';
     } catch (error) {
-      if (!control.signal.aborted) out.textContent = 'Die Figur kann gerade nicht antworten. Versuch es gleich noch einmal.';
+      if (!control.signal.aborted) out.textContent = 'Die KI kann gerade nicht antworten. Versuch es gleich noch einmal.';
     }
     stop.remove();
     if (control.signal.aborted) {
@@ -909,7 +909,7 @@ export function createCamera(ctx, { onleave }) {
         h('button', { type: 'button', 'data-do': 'say', onclick: () => aloud(unit.text, from) }, icon('sound', 18), 'Vorlesen'),
         ctx.ask && h('button', {
           type: 'button', 'data-do': 'what',
-          onclick: () => ask(answer, menu ? 'Von der Figur, nicht von der Karte' : 'Von der Figur, kann falsch sein', menu ? DISH : WORD,
+          onclick: () => ask(answer, menu ? 'Von der KI, nicht von der Karte' : 'Von der KI, kann falsch sein', menu ? DISH : WORD,
             wrap(`${unit.text}\n(Sprache: ${german(from)}; auf Deutsch übersetzt: ${translated})`)),
         }, unit.price ? 'Was ist das?' : 'Erklären'),
         menu && h('button', { type: 'button', 'data-do': 'allergy', 'aria-label': 'Nach Allergie fragen, mit Google übersetzen', onclick: () => openAllergy(unit) }, 'Nach Allergie fragen')),
@@ -999,9 +999,9 @@ export function createCamera(ctx, { onleave }) {
     small.className = 'tr-thumb';
     const figure = h('div', { class: 'tr-answerbox', hidden: true });
     const actions = [
-      ['explain', 'Erklären', () => ask(figure, 'Von der Figur, kann falsch sein', EXPLAIN, wrap(translated))],
+      ['explain', 'Erklären', () => ask(figure, 'Von der KI, kann falsch sein', EXPLAIN, wrap(translated))],
       ['reply', 'Antwort entwerfen', () => draft(figure)],
-      ['questions', 'Fragen für den Termin', () => ask(figure, 'Von der Figur, kann falsch sein', QUESTIONS, wrap(translated))],
+      ['questions', 'Fragen für den Termin', () => ask(figure, 'Von der KI, kann falsch sein', QUESTIONS, wrap(translated))],
     ];
     const all = iconButton('sound', 'Alles vorlesen', () => readAll(all), 'tr-round tr-cam-side');
     textView.replaceChildren(
@@ -1056,10 +1056,10 @@ export function createCamera(ctx, { onleave }) {
     drawLines();
   }
 
-  // A reply: the figure drafts it in German, Google puts it into the letter's language.
+  // A reply: the AI drafts it in German, Google puts it into the letter's language.
   async function draft(box) {
     const { from } = found;
-    const text = await ask(box, 'Entwurf von der Figur, bitte prüfen', REPLY, wrap(texts.join('\n')));
+    const text = await ask(box, 'Entwurf von der KI, bitte prüfen', REPLY, wrap(texts.join('\n')));
     if (!text) return;
     let out = text;
     if (from && from !== 'de') {
@@ -1075,7 +1075,7 @@ export function createCamera(ctx, { onleave }) {
     }
     const check = numbers(text, out);
     box.replaceChildren(...[
-      h('small', {}, 'Entwurf von der Figur, bitte prüfen'),
+      h('small', {}, 'Entwurf von der KI, bitte prüfen'),
       out !== text && h('p', { class: 'tr-answer', dir: 'auto', lang: from }, out),
       h('p', { class: out !== text ? 'tr-answer-own' : 'tr-answer' }, text),
       check.has && numberTag(check),

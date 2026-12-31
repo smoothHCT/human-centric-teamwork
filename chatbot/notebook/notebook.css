@@ -1,6 +1,6 @@
 /* The notebooks. Ground, heads, cards, tabs and sheets come from
    translate/base.css: this is the same world as /Übersetzen. */
-.nb { --lit: #e4ddfc; }
+.nb { --lit: #3b3173; }
 .nb .nb-screen { overflow: visible; }
 .nb .tr-head { flex: none; }
 /* 44 px to hit, though the round button is drawn a little smaller. */
@@ -34,7 +34,7 @@
 .nb .nb-destroy { background: var(--danger); color: #fff; }
 .nb-hint { color: var(--secondary); font-size: 14px; line-height: 1.45; }
 .nb-empty { gap: 12px; padding: 20px; font-size: 16px; line-height: 1.5; }
-.nb-num { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--tint); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: 0.05em; }
+.nb-num { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--tint); color: var(--bg); font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0; vertical-align: 0.05em; }
 
 /* ----------------------------------------------------------- notebooks */
 
@@ -59,7 +59,7 @@
 .nb-thumb { display: grid; place-items: center; flex: none; width: 46px; height: 58px; border-radius: 10px; background: var(--fill); color: var(--tint); font-style: normal; }
 .nb .nb-check { display: grid; place-items: center; flex: none; width: 52px; height: 52px; margin-right: 4px; padding: 0; }
 .nb-check i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8f85ad; color: transparent; font-style: normal; }
-.nb-check[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: #fff; }
+.nb-check[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: var(--bg); }
 .nb-check .tr-icon { width: 17px; height: 17px; stroke-width: 2.8; }
 /* (On a small white tab: the sky behind it may be dark or light.) */
 .nb .nb-addhead { align-self: flex-start; margin: 2px 0 0 4px; padding: 4px 12px; border-radius: 999px; background: var(--card); color: var(--label); }
@@ -85,7 +85,7 @@
 .nb-picks { display: flex; flex-direction: column; gap: 8px; }
 .nb .nb-pick { display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 56px; padding: 10px 12px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--separator); text-align: left; }
 .nb-pick i { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8f85ad; color: transparent; font-style: normal; }
-.nb-pick[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: #fff; }
+.nb-pick[aria-checked="true"] i { background: var(--tint); box-shadow: none; color: var(--bg); }
 .nb-pick .tr-icon { width: 17px; height: 17px; stroke-width: 2.8; }
 .nb-pick > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .nb-pick b { font-size: 16px; font-weight: 600; line-height: 1.3; }
@@ -110,8 +110,8 @@
 
 .nb .nb-thread { padding-top: 6px; }
 .nb-entry { display: flex; flex-direction: column; gap: 10px; }
-.nb-question { align-self: flex-end; max-width: 84%; padding: 9px 15px; border-radius: 18px 18px 6px 18px; background: #ebe8f5; color: #2f2a3d; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
-/* The source is paper, the figure is a voice. */
+.nb-question { align-self: flex-end; max-width: 84%; padding: 9px 15px; border-radius: 18px 18px 6px 18px; background: var(--fill); color: var(--label); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+/* The source is paper, the AI is a voice. */
 .nb .nb-passage { padding: 4px 18px 16px; border-radius: 20px; }
 .nb-passage header { position: static; display: flex; align-items: center; gap: 2px; min-height: 44px; pointer-events: auto; color: var(--secondary); font-size: 13px; font-weight: 600; }
 .nb-passage header > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -133,7 +133,7 @@
 .nb .nb-composer { flex: none; display: flex; align-items: center; gap: 6px; margin: 4px 14px 6px; padding: 4px 4px 4px 18px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--separator), var(--shadow); }
 .nb-composer:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 30%, transparent), var(--shadow); }
 .nb-input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--label); font: inherit; font-size: 16px; }
-.nb .nb-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--tint-fill); color: #fff; }
+.nb .nb-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--grad-action); color: #fff; }
 
 /* -------------------------------------------------------- one source */
 
@@ -191,7 +191,7 @@
 .nb dialog.nb-sheet p.nb-hint { padding: 0 8px; }
 .nb-quote { display: block; max-height: 6.2em; overflow-y: auto; padding: 10px 14px; border-radius: 14px; background: var(--fill); font-size: 15px; line-height: 1.45; flex: none; }
 .nb .tr-chips button { min-height: 44px; }
-.nb .tr-chips button[aria-pressed="true"] { background: var(--tint-fill); color: #fff; }
+.nb .tr-chips button[aria-pressed="true"] { background: var(--tint-fill); color: var(--bg); }
 .nb .tr-primary:disabled { opacity: 0.4; }
 .nb .tr-row { min-height: 56px; }
 

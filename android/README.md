@@ -1,6 +1,6 @@
 # Android-App
 
-Dieselbe Figur und Oberfläche wie in [`../chatbot`](../chatbot), aber das Modell
+Dieselbe Oberfläche wie in [`../chatbot`](../chatbot), aber das Modell
 läuft direkt in der App (Googles [LiteRT-LM](https://developers.google.com/edge/litert-lm/android)).
 Ollama wird nicht gebraucht.
 

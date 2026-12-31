@@ -68,7 +68,6 @@ const seed = () => {
     await page.addInitScript(seed);
     await page.goto(`http://localhost:${process.env.PORT || 8765}/`);
     await page.waitForTimeout(1500);
-    if (!(await page.isVisible('#input'))) await page.click('#talk-type');
     await page.fill('#input', '/übersetzen');
     await page.press('#input', 'Enter');
     await page.waitForSelector('.tr:not([hidden])');
@@ -135,7 +134,7 @@ const seed = () => {
     await layout('conversation'); await shot('2-gespraech');
     await page.evaluate(() => { window.__slow = true; });
     await page.click(`${panel} button:text-is("Zusammenfassen")`); await wait();
-    check(`${scheme} summary: streams, marked, can be stopped`, /von der Figur, kann falsch sein/.test(await text()) && /Die Anmeldung/.test(await text()) && /Abbrechen/.test(await text()), await text());
+    check(`${scheme} summary: streams, marked, can be stopped`, /von der KI, kann falsch sein/.test(await text()) && /Die Anmeldung/.test(await text()) && /Abbrechen/.test(await text()), await text());
     await tap('Abbrechen');
     check(`${scheme} summary: stopped`, (await sent('stop')).length === 1 && /Zusammenfassen/.test(await text()));
     await page.evaluate(() => { window.__slow = false; });
@@ -194,7 +193,7 @@ const seed = () => {
     // ------------------------------------------------------------- settings
     await settings();
     const rows = await page.$$eval(`${panel} .tr-row b`, (all) => all.map((b) => b.textContent));
-    check(`${scheme} settings: few rows`, rows.join() === 'Vorlesen,Pakete,Sprachen auf dem Handy,Darstellung,Effekte reduzieren,Über das Übersetzen', rows);
+    check(`${scheme} settings: few rows`, rows.join() === 'Vorlesen,Pakete,Sprachen auf dem Handy,Effekte reduzieren,Über das Übersetzen', rows);
     check(`${scheme} settings: replaced the menu`, await page.$$eval('.tr-p-drawer', (d) => d.length) === 0 && await page.isVisible('.tr-p-sheet'));
     const high = (await box('.tr-p-sheet')).h;
     await layout('settings'); await shot('8-einstellungen');
@@ -206,12 +205,7 @@ const seed = () => {
     await page.click('.tr-sheet >> text="Löschen"'); await wait();
     check(`${scheme} language pack deleted`, (await sent('tr.delete'))[0]?.lang === 'tr' && !(await text()).includes('Türkisch'));
     await back();
-    await tap('Darstellung');
-    await shot('10-darstellung');
-    await page.click(`.tr-sheet >> text=${scheme === 'light' ? 'Dunkel' : 'Hell'}`); await wait(500);
-    check(`${scheme} theme chosen`, await page.evaluate((dark) => document.querySelector('.tr').classList.contains('night') === dark, scheme === 'light'));
-    await tap('Darstellung');
-    await page.click('.tr-sheet >> text=Wie das Handy'); await wait();
+    check(`${scheme} the night look, whatever the phone says`, await page.evaluate(() => document.querySelector('.tr').classList.contains('night')));
     await page.click(`${panel} [aria-label="Vorlesen"]`); await wait();
     check(`${scheme} read aloud switched off`, await page.evaluate(() => JSON.parse(localStorage.getItem('translate.prefs')).speak === false));
     await tap('Über das Übersetzen');
@@ -249,8 +243,8 @@ const seed = () => {
     // ------------------------------------------------------------- Fragen
     await tab('ask');
     const chat = async () => page.textContent('#messages');
-    check(`${scheme} ask: the chat shows through, with its figure`, await page.evaluate(() => document.body.classList.contains('tr-asking') && !!document.elementFromPoint(195, 250)?.closest('main')));
-    check(`${scheme} ask: invites by her name`, await page.textContent('#greeting h1') === `Frag ${await page.textContent('#persona-title')} etwas.` && /auf deinem Handy, nicht in der Cloud/.test(await page.textContent('#ask-note')), await page.textContent('#greeting'));
+    check(`${scheme} ask: the chat shows through, with its light`, await page.evaluate(() => document.body.classList.contains('tr-asking') && !!document.elementFromPoint(195, 250)?.closest('main')));
+    check(`${scheme} ask: invites to ask`, await page.textContent('#greeting h1') === 'Frag mich etwas.' && /auf deinem Handy, nicht in der Cloud/.test(await page.textContent('#ask-note')), await page.textContent('#greeting'));
     const field = await box('#composer');
     const bar = await box('.tr-tabs');
     check(`${scheme} ask: the chat's field stands above the tabs`, await page.isVisible('#composer') && field.bottom <= bar.y && bar.y - field.bottom < 40, [field, bar]);
@@ -264,7 +258,7 @@ const seed = () => {
     await page.press('#input', 'Enter'); await wait(700);
     check(`${scheme} ask: the numbers to call are there in need`, /0800|116/.test(await chat()), await chat());
     await openFrom('.tr-ask [aria-label="Menü"]');
-    check(`${scheme} menu: her chat is listed with the talks`, await page.$$eval('.tr-p-chat', (c) => c.length) === 1 && /Chat mit der Figur/.test(await text()), await text());
+    check(`${scheme} menu: her chat is listed with the talks`, await page.$$eval('.tr-p-chat', (c) => c.length) === 1 && /Chat mit der KI/.test(await text()), await text());
     await tap('Neues Gespräch');
     check(`${scheme} ask: a new chat from the menu`, await chat() === '' && await on() === 'ask');
     await openFrom('.tr-ask [aria-label="Menü"]');
@@ -277,8 +271,7 @@ const seed = () => {
     await tab('ask');
     await openFrom('.tr-ask [aria-label="Menü"]');
     await tap('Zurück zum Chat'); await wait(400);
-    check(`${scheme} back to the chat: translator gone, the talk with her stays`, !(await page.isVisible('.tr')) && !(await page.isVisible('#ask-note')) && /quellen lassen/.test(await chat()) && await page.isVisible('#menu-button'));
-    if (!(await page.isVisible('#input'))) await page.click('#talk-type');
+    check(`${scheme} back to the chat: translator gone, the talk with her stays`, !(await page.isVisible('.tr')) && !(await page.isVisible('#ask-note')) && /quellen lassen/.test(await chat()) && await page.isVisible('#title'));
     await page.fill('#input', '/übersetzen'); await page.press('#input', 'Enter'); await wait(500);
     check(`${scheme} opened again it starts with speaking`, await page.isVisible('.tr') && await on() === 'speak' && !(await page.isVisible(panel)));
     await tab('ask');

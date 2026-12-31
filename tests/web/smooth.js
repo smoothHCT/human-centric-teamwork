@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const S = __dirname;
 const src = fs.readFileSync(S + '/journey.js', 'utf8');
@@ -15,9 +16,9 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
   await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(2000);
   // The answer arrives in two big lumps, as from a slow model.
-  const lump = 'Das ist ein langer Satz, der in einem Stück ankommt. '.repeat(12) + 'Ende 😀';
+  const lump = 'Das ist ein langer Satz, der in einem Stück ankommt. '.repeat(30) + 'Ende 😀';
   await page.evaluate(() => { window.__keep = window.GemmaNative.postMessage; window.GemmaNative.postMessage = (raw) => { const m = JSON.parse(raw); if (m.type === 'generate') window.__id = m.id; else window.__keep(raw); }; });
-  await page.click('#talk-type'); await page.fill('#input', 'Erzähl'); await page.click('#send'); await page.waitForTimeout(100);
+  await page.click('#input'); await page.fill('#input', 'Erzähl'); await page.click('#send'); await page.waitForTimeout(100);
   await page.evaluate(() => {
     window.__seen = []; window.__tops = [];
     const watch = () => { const b = document.querySelector('.message.assistant'); const m = document.querySelector('#messages'); window.__seen.push(b.textContent.length); window.__tops.push(m.scrollTop); if (window.__seen.length < 400) requestAnimationFrame(watch); };
@@ -42,19 +43,19 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   await page.evaluate(() => window.__emit({ type: 'done', id: window.__id }));
   await page.waitForTimeout(600);
   // The sheet slides both ways.
-  await page.click('#menu-button'); await page.waitForTimeout(600);
+  await menu(page); await page.waitForTimeout(600);
   const top = () => page.$eval('#menu', (d) => d.getBoundingClientRect().top);
   const open = await top();
   await page.click('#menu-close'); await page.waitForTimeout(90);
   const leaving = await top();
   await page.waitForTimeout(600);
   check('the menu slides away instead of vanishing', leaving > open + 10 && !(await page.isVisible('#menu')), { open, leaving });
-  await page.click('#menu-button'); await page.waitForTimeout(600);
+  await menu(page); await page.waitForTimeout(600);
   check('and comes back to the same place', Math.abs(await top() - open) < 1);
   await page.click('#menu-close'); await page.waitForTimeout(60);
-  await page.click('#talk-type', { timeout: 2000 });
-  check('a closing menu does not swallow the next tap', await page.isVisible('#composer'));
-  await page.evaluate(() => window.__emit({ type: 'mouth', in: 0, step: 20, open: [1, 0.5], wide: [0, 1], loud: [0.5, 0.5] }));
+  await page.click('#input', { timeout: 2000 });
+  check('a closing menu does not swallow the next tap', await page.evaluate(() => document.activeElement.id === 'input'));
+  await page.evaluate(() => window.__emit({ type: 'sound', in: 0, step: 20, loud: [0.5, 0.5] }));
   await page.waitForTimeout(200); await page.evaluate(() => window.__emit({ type: 'spoken' })); await page.waitForTimeout(200);
   check('no page errors', !errors.length, errors);
   console.log(failed ? `${failed} FAILED` : `all ${passed} passed`);

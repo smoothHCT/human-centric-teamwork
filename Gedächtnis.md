@@ -7,30 +7,31 @@ Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Dat
 ## Worum es geht
 
 Eine deutschsprachige KI-Freund- und Lern-App für Android. Das Sprachmodell (Gemma 4 E2B)
-läuft auf dem Handy; dazu eine Figur, die spricht, sich bewegt und gestikuliert.
+läuft auf dem Handy. Statt einer Figur trägt ein lebendiges Licht die Oberfläche (Redesign „Idee 3“).
 Ziel: eine App zum Veröffentlichen, die nützt statt süchtig zu machen.
 
 - Zweig: `claude/beautiful-volta-hec6p0`. Noch nicht in `main`, kein Pull Request.
-- App-Name im Launcher: „Gemma Chat“ (noch nicht endgültig). Die Figur heißt Glimm,
-  ihre Freunde (Glimmis) Pling, Moos, Pfiff und Hopp.
+- App-Name im Launcher: „Gemma Chat“ (noch nicht endgültig). Figur, Hände, Gesten und die
+  Glimmis sind entfernt; die fünf Charaktere sind nur noch Tonlagen.
 - Der Rest des Repositorys (`SKILL.md`, `docs/index.html` …) ist das ältere Projekt
   „Human-Centric Teamwork“.
 
 ## Was die App kann
 
-Freund-Modus, Lernen, Übersetzen und Notizbücher stehen in der Seitenleiste oben links; getippt
-gehen die Befehle weiterhin. Unter „/“ wird nur `/deepresearch` vorgeschlagen.
+Das „+“ in der Pille (oder der Ortsname oben) öffnet „Was jetzt?“: Foto, Lernen, Übersetzen,
+Recherche, Notizbücher und alles Weitere. Getippt gehen die Befehle weiterhin. Unter „/“ wird nur `/deepresearch` vorgeschlagen.
 
 | Befehl | Funktion |
 |---|---|
-| (einfach schreiben oder sprechen) | Chat mit Stimme, Fotos (Schrift wird sofort erkannt), Gesten, Gedächtnis, Liste der Chats, Wecker und Timer |
+| (einfach schreiben oder sprechen) | Chat mit Stimme, Fotos (Schrift wird sofort erkannt), Gedächtnis, Liste der Chats, Wecker und Timer |
 | `/freund`, `/freund aus` | Freund-Modus mit eigenem Namen und Abendnachricht |
 | `/lernen`, `/lernen aus` | Realschule Bayern 5–10: Mathe, Physik, Englisch, Biologie, Chemie, Geographie, Geschichte; Lernpfad, Tipps, „Warum“, Schieberegler |
 | `/übersetzen` | Sprechen, Kamera (Text markieren und übersetzen), Texte, Verlauf |
 | `/notizbuch` | Eigene Quellen (Text, Datei, PDF, Buchfoto, aus /Lernen, Web), Fragen mit Belegsatz, Stellen, Lückentext, Wissensnetz |
 | `/deepresearch Thema` | Das Modell liest mindestens 20 ganze Wikipedia-Artikel (sehr gründlich 30) und schreibt einen Bericht mit mindestens 500 Wörtern; wird ein Notizbuch |
 
-Dazu: fertige und eigene Charaktere, „Über dich“ (Gemerktes ansehen und löschen).
+Dazu: fünf Tonlagen, „Über dich“ (Gemerktes ansehen und löschen) und die **Tasche**
+(„Behalten“ unter einer Antwort, nur auf dem Gerät, `chatbot/pocket.js`).
 Sachfragen werden zuerst in Wikipedia nachgeschlagen (seit 21.1, weil das kleine Modell selten
 zugibt, etwas nicht zu wissen); dabei sieht man live, was gelesen wird. Nur ab 18; im Menü abschaltbar. Seit 22.0 sind nachgeschlagene Antworten ausführlich, und darunter startet ein Knopf
 „Ganz genau nachforschen“ Deep Research. Eine Websuche gibt es seit 21.0 nicht mehr (Tavily wurde auf
@@ -61,16 +62,17 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 ## Aufbau
 
-- `chatbot/` – die Oberfläche (HTML, CSS, ES-Module, WebGL-Figur), auch die Assets der App.
+- `chatbot/` – die Oberfläche (HTML, CSS, ES-Module, WebGL-Licht), auch die Assets der App.
   Wichtig: `app.js` (Ablauf), `backend.js` (Brücke zum Handy), `reply.js` (Tags, Krisen,
-  Nachschlagen), `translate/`, `notebook/`, `research/`, `school/`.
+  Nachschlagen), `light.js`, `now.js`, `pocket.js`, `translate/`, `notebook/`, `research/`,
+  `school/`. Gemeinsame Farben, Schriften, Kurven und Bausteine: `theme.css`.
 - `android/` – Kotlin: Modell (LiteRT-LM), Stimme, Kamera, Suche, PDF. minSdk 26, targetSdk 36.
 - `docs/lernen-paedagogik.md` pädagogische Regeln, `docs/schulstoff-format.md` Format der
   Aufgaben, `docs/bildquellen*.md` Bildnachweise.
 
 ## Bauen, testen, ausliefern
 
-- Tests: `tests/run.sh` (etwa eine Stunde, 46 Dateien; Node 22, Playwright, ffmpeg).
+- Tests: `tests/run.sh` (etwa eine Stunde; Node 22, Playwright, ffmpeg).
   Android: `cd android && ./gradlew :app:testReleaseUnitTest`.
 - Version in `android/app/build.gradle.kts` hochzählen (Android installiert nichts Älteres),
   dann `./gradlew :app:assembleRelease`, APK prüfen, committen, pushen, APK schicken.
@@ -84,9 +86,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   Neues gern als Bild.
 - Bei neuen Funktionen prüfen immer ein **pädagogischer** und ein **Design-Agent**.
 - Ehrlich sagen, was nur am Computer und was noch gar nicht geprüft ist.
-- Design: ruhig, erwachsen, einfach, alles flüssig (Vorbild Apple). Hintergrund nur als
-  wechselnder Farbverlauf, kein nachgebauter Raum, keine Glaskugeln. `/lernen` darf verspielter
-  sein, `/übersetzen` bleibt minimalistisch.
+- Design: „Lebendiges Licht“ – dunkler Grund, Licht in der Farbe des Ortes (Reden blau, Lernen
+  warm, Übersetzen grün, Recherche violett), groß, flüssig, einfach.
 - Nicht süchtig machen: keine Serien-Druckmittel, Pausenhinweis, Nutzen für das echte Leben.
 - Kein Pull Request ohne Bitte. Keine Schlüssel in den Chat, keine Konten anlegen.
 - Nichts aus privaten Projekten hierher kopieren ohne ausdrückliches Ja.
@@ -96,8 +97,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 ## Noch nicht geprüft
 
 - Auf einem echten Handy: Antworten von Gemma in den Notizbüchern, PDF lesen, Buchfoto,
-  Foto-Scan, Seitenleiste, neues Glas, Live-Vorschau, Deep Research (nur im Testbrowser mit
-  nachgebautem Handy geprüft).
+  Foto-Scan, Live-Vorschau, Deep Research, das neue Licht (Flüssigkeit, Akku), „Was jetzt?“,
+  Tasche, Haptik (nur im Testbrowser mit nachgebautem Handy geprüft).
 - Lerninhalte, Tipps und „Warum“: von keiner Lehrkraft geprüft.
 - Wikipedia: nur gegen einen nachgebauten Dienst getestet (Wikimedia hat die Arbeitsumgebung
   abgewiesen). Wikimedia wünscht eine Kontaktangabe im `User-Agent` (`Wikipedia.AGENT`).
@@ -112,16 +113,11 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 - Wikipedia auch für 13–17? (Prüfer: sinnvoll, erst nach rechtlicher Klärung.)
 - Endgültiger App-Name.
 
-## Redesign (in Planung, noch nichts gebaut)
+## Redesign
 
-- **Idee 1 „Stimmschrift“** liegt in `docs/design/idee-1-stimmschrift/` (Bild, Film, Tafel der
-  fünf Design-Agenten). Die App ist die Schrift, das Schriftgewicht ihre Stimme.
-- **Idee 2 „Faltung“** liegt in `docs/design/idee-2-faltung/`: ein Blatt mattes Farbpapier, das
-  sich faltet. Zwischen 1 und 2 ist noch nicht entschieden.
-- **Idee 3 „Lebendiges Licht“** liegt in `docs/design/idee-3-lebendiges-licht/`: Wunsch des
-  Besitzers, Googles Neural Expressive als Grundlage, Tiefe aus seiner Dribbble-Vorlage
-  („DEX Wallet Connection“, Monty Hayton; nur Prinzipien übernehmen). Noch nicht entschieden.
-- Entschieden: Die Figur und die Glimmis kommen aus der ganzen App heraus (mit dem Redesign).
-- Verworfen: Brutalismus, „Zimmer“, „Drehrad“, „Ein Faden“, dunkle Ive-Richtung mit Figur.
+- Gebaut wird **Idee 3 „Lebendiges Licht“** (`docs/design/idee-3-lebendiges-licht/`), vom
+  Besitzer bestätigt. Kern steht: Licht, Pille, „Was jetzt?“, Tasche, Figur entfernt. Die
+  Unterseiten (Lernen, Übersetzen, Notizbücher) sind erst an den dunklen Grund angepasst.
+- Nicht gewählt: Idee 1 „Stimmschrift“, Idee 2 „Faltung“ (liegen in `docs/design/`).
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
   durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.

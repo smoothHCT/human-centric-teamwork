@@ -18,7 +18,9 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.IOException
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.channels.Channel
@@ -29,7 +31,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The figure's voice: ElevenLabs online if the person has entered a key,
+ * The voice of the answers: ElevenLabs online if the person has entered a key,
  * otherwise the speech model on the phone, one for German and one for English.
  * Sound is played while it is still being made. Main thread only.
  */
@@ -459,12 +461,10 @@ class Voice(
 
     private var pacedTrack: AudioTrack? = null // the one whose speed was set, and to what
     private var paced = 1f
-    private var mouth: Mouth? = null
-    private var mouthRate = 0
     private var heardUntil = 0L // when what has been written so far will have been heard
     private var heardEpoch = -1
 
-    // Writes the audio in short slices and tells the figure what its mouth does with each one.
+    // Writes the audio in short slices and tells the page how loud each one is.
     private suspend fun play() {
         try {
             for (chunk in chunks) {
@@ -514,7 +514,7 @@ class Voice(
         var at = 0
         while (at < samples.size && of == epoch) {
             val count = minOf(SLICE, samples.size - at)
-            shape(samples, at, count, rate, of, speed)
+            follow(samples, at, count, rate, of, speed)
             val written = output.write(samples, at, count, AudioTrack.WRITE_BLOCKING)
             if (written < 0) { // a dead track would keep her silent until a restart
                 output.release()
@@ -538,7 +538,7 @@ class Voice(
             .setBufferSizeInBytes(maxOf(minimum, SLICE * 4 * 4))
             .build()
         // Left alone, playing starts only once the whole buffer is full, later than the
-        // mouth assumes.
+        // light assumes.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { track.setStartThresholdInFrames(SLICE * 2) }
         return track
     }
@@ -551,35 +551,32 @@ class Voice(
         }
     }
 
-    // The writing runs ahead of the sound by what the buffer holds. So each shape goes to the
-    // page with the time until its sound leaves the speaker.
-    private fun shape(samples: FloatArray, at: Int, count: Int, rate: Int, of: Int, speed: Float) {
-        val analysis = mouth?.takeIf { mouthRate == rate } ?: Mouth(rate).also {
-            mouth = it
-            mouthRate = rate
-        }
+    // The writing runs ahead of the sound by what the buffer holds. So the loudness goes to
+    // the page with the time until its sound leaves the speaker: the light pulses with it,
+    // and the words on the screen keep pace.
+    private fun follow(samples: FloatArray, at: Int, count: Int, rate: Int, of: Int, speed: Float) {
         val now = SystemClock.elapsedRealtime()
         if (of != heardEpoch || heardUntil < now + OUTPUT_MS) { // a fresh start
             heardEpoch = of
             heardUntil = now + OUTPUT_MS
         }
         val hop = rate * STEP_MS / 1000
-        val open = JSONArray()
-        val wide = JSONArray()
         val loud = JSONArray()
-        val shapes = maxOf(1, (count + hop / 2) / hop)
-        val width = count / shapes
-        repeat(shapes) {
-            val shape = analysis.shape(samples, at + it * width + width / 2)
-            open.put((shape.open * 100).roundToInt() / 100.0)
-            wide.put((shape.wide * 100).roundToInt() / 100.0)
-            loud.put((shape.loud * 100).roundToInt() / 100.0)
-        }
-        val json = JSONObject().put("type", "mouth").put("in", heardUntil - now)
-            .put("step", count * 1000.0 / rate / shapes / speed)
-            .put("open", open).put("wide", wide).put("loud", loud).toString()
+        val steps = maxOf(1, (count + hop / 2) / hop)
+        val width = count / steps
+        repeat(steps) { loud.put((loudness(samples, at + it * width, width) * 100).roundToInt() / 100.0) }
+        val json = JSONObject().put("type", "sound").put("in", heardUntil - now)
+            .put("step", count * 1000.0 / rate / steps / speed)
+            .put("loud", loud).toString()
         heardUntil += (count * 1000L / rate / speed).toLong()
         scope.launch { send(json) }
+    }
+
+    // 0…1; speech at a usual level reaches the top of the scale now and then.
+    private fun loudness(samples: FloatArray, from: Int, width: Int): Float {
+        var energy = 0.0
+        for (i in from until from + width) energy += samples[i] * samples[i]
+        return min(1f, sqrt(energy / maxOf(1, width)).toFloat() * 5)
     }
 
     private fun spoken() = send(JSONObject().put("type", "spoken").toString())

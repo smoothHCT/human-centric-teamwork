@@ -666,7 +666,7 @@ export function createSpeaking(ctx) {
   // One sentence: the translation large, what was said small below.
   function turnParts(item, entry) {
     const simpleNote = item.simple && h('p', { class: 'tr-figure' },
-      'Von der Figur einfacher gesagt, kann falsch sein.',
+      'Von der KI einfacher gesagt, kann falsch sein.',
       SERIOUS.test(germanOf(item)) && ' Bei Gesundheit und Gericht: bitte nachfragen.');
     const source = h('small', { dir: 'auto', lang: item.from }, item.source);
     if (item.state === 'busy') {
@@ -692,7 +692,7 @@ export function createSpeaking(ctx) {
     return [meta(item), simpleNote, out, source, entry.mark, checks(item), reminders(item),
       item.simpler
         ? h('div', { class: 'tr-simpler' },
-          h('small', {}, 'Die Figur formuliert einfacher …'),
+          h('small', {}, 'Die KI formuliert einfacher …'),
           h('p', { class: 'tr-simpler-text', dir: 'auto' }, tidy(item.simpler.text)),
           h('div', { class: 'tr-tags' }, chip('Abbrechen', () => stopSimpler(item))))
         : item.check && !item.open ? checkBlock(item) : item.open && actions(item)];

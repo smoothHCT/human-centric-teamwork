@@ -10,10 +10,10 @@ const date = (at) => new Date(at).toLocaleDateString('de-DE', { day: '2-digit', 
 const time = (at) => new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const speaker = (turn) => (turn.who === 'me' ? 'Du' : 'Gegenüber');
 const FOOT = 'Übersetzt mit Google Translate. Maschinell erstellt, bitte prüfen.';
-const SUMMARY = 'Zusammenfassung (von der Figur, kann falsch sein)';
-// What was said, if the figure said it more simply before it was translated.
+const SUMMARY = 'Zusammenfassung (von der KI, kann falsch sein)';
+// What was said, if the AI said it more simply before it was translated.
 const said = (turn) => (turn.simple && turn.original ? turn.original : '');
-const SIMPLE = 'Gesagt (danach von der Figur einfacher gesagt, kann falsch sein)';
+const SIMPLE = 'Gesagt (danach von der KI einfacher gesagt, kann falsch sein)';
 const warning = (turn) => {
   const check = numbers(said(turn) || turn.source, turn.target);
   return check.ok ? '' : `Zahl weicht ab: ${check.missing.join(', ') || '–'} / ${check.extra.join(', ') || '–'}`;

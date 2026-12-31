@@ -2,6 +2,7 @@
 // group may do in the whole app: after a restart, by "/" commands, the menu and
 // what other apps share.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const src = fs.readFileSync(__dirname + '/journey.js', 'utf8');
 const a = src.indexOf('await page.addInitScript(') + 'await page.addInitScript('.length;
@@ -71,7 +72,10 @@ const used = () => {
       age: () => page.evaluate(() => localStorage.getItem('age')),
       text: (selector = '#messages') => page.textContent(selector),
       seen: (selector) => page.isVisible(selector),
-      menu: async () => { await page.click('#menu-button'); await wait(800); },
+      menu: async () => { await menu(page); await wait(800); },
+      // „Was jetzt?“, opened to be looked at, and what it offers.
+      now: async () => { await page.click('#title'); await wait(800); return page.$$eval('.now-root [data-id]', (all) => all.map((e) => e.dataset.id).join()); },
+      away: async () => { await page.keyboard.press('Escape'); await wait(800); },
       closeMenu: async () => { await page.click('#menu-close'); await wait(800); },
       // From the path into the scene one is at.
       scene: async () => {
@@ -98,7 +102,7 @@ const used = () => {
     check('nothing is preselected', await page.evaluate(() => !document.activeElement.matches('#age button')
       && !document.querySelector('#age [aria-pressed], #age [aria-selected], #age :checked')));
     check('three answers, no date of birth, no way around', (await page.locator('#age button:visible').allTextContents()).join('|') === 'Bis 12|13 bis 17|18 oder älter' && !(await page.locator('#age input').count()), await page.locator('#age button:visible').allTextContents());
-    check('with the note that it is a program', (await t.text('.age-question')).includes('Die Figur ist ein Computerprogramm und kann sich irren.'));
+    check('with the note that it is a program', (await t.text('.age-question')).includes('Ich bin ein Computerprogramm und kann mich irren.'));
     await page.screenshot({ path: `${out}/age-question.png` });
 
     for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await wait(500); }
@@ -116,14 +120,13 @@ const used = () => {
       document.querySelector('#composer').requestSubmit();
       document.querySelector('#input').value = 'Hallo';
       document.querySelector('#composer').requestSubmit();
-      document.querySelector('#talk-mic').click();
       document.querySelector('#mic').click();
       document.querySelector('#idea-day').click();
       document.querySelector('#input').value = '';
     });
     await wait(2000);
     const before = await t.sent();
-    check('no chat, no command, no microphone', !before.some((m) => ['generate', 'search', 'listen', 'say', 'english'].includes(m.type)) && !(await t.seen('#lesson-bar')) && !(await t.seen('#composer')) && !(await t.seen('#talk')), before);
+    check('no chat, no command, no microphone', !before.some((m) => ['generate', 'search', 'listen', 'say', 'english'].includes(m.type)) && !(await t.seen('#lesson-bar')) && !(await t.seen('#composer')) && !(await t.seen('#mic')), before);
     check('and the app is told to keep to the phone', before[0]?.type === 'restrict' && before[0].minor === true, before.slice(0, 3));
 
     await t.forget();
@@ -150,11 +153,13 @@ const used = () => {
     await t.command('/lernen'); await count();
     await page.reload(); await wait(4000); await count();
     await t.command('/lernen'); await count();
-    await t.menu(); await page.click('[data-tab=chats]'); await page.click('#learn-start'); await wait(900); await count();
+    // From „Was jetzt?“: the tile ends the lesson that is open, and starts it again.
+    await sheet(page, 'learn'); await wait(900); await count();
+    await sheet(page, 'learn'); await wait(900); await count();
     check('asked exactly once, also after a restart', asked === 0 && await t.age() === 'teen' && await t.seen('#lesson-bar'), { asked, age: await t.age() });
     await page.click('#lesson-bar >> text=Fertig'); await wait(900); // (there is no field on the path)
-    await t.menu(); await page.click('[data-tab=chats]'); await wait(300);
-    check('the settings show the saved answer', await t.seen('#age-row') && (await t.text('#age-row')).includes('13 bis 17'), await t.text('#age-row'));
+    await t.now();
+    check('„Was jetzt?“ shows the saved answer', await t.seen('.now-root [data-id=age]') && (await t.text('.now-root [data-id=age]')).includes('13 bis 17'), await t.text('.now-root [data-id=age]'));
     await page.screenshot({ path: `${out}/age-settings.png` });
     await page.context().close();
   }
@@ -196,10 +201,10 @@ const used = () => {
     const boot = await t.sent();
     check('after a restart the app is told before anything else', boot[0]?.type === 'restrict' && boot[0].minor === true, boot.slice(0, 3));
     check('and begins on the path', await t.seen('#lesson-bar') && !(await t.text()).includes('Geheimnis'));
-    check('nothing to type or speak there', !(await t.seen('#composer')) && !(await t.seen('#talk')) && !(await t.seen('#mic')));
+    check('nothing to type or speak there', !(await t.seen('#composer')) && !(await t.seen('#mic')));
     await page.screenshot({ path: `${out}/age-kid-path.png` });
     await page.click('#lesson-bar >> text=Fertig'); await wait(1200);
-    check('after „Fertig“ there is no chat, only the way back', await t.seen('#to-learn') && !(await t.seen('.ideas')) && !(await t.seen('#composer')) && !(await t.seen('#talk')) && !(await t.seen('#reset')) && !(await t.text()).includes('Geheimnis'));
+    check('after „Fertig“ there is no chat, only the way back', await t.seen('#to-learn') && !(await t.seen('.ideas')) && !(await t.seen('#composer')) && !(await t.seen('#mic')) && !(await t.seen('#reset')) && !(await t.text()).includes('Geheimnis'));
     check('nor a friend’s name', await t.text('#persona-title') === 'Lernen');
     await page.screenshot({ path: `${out}/age-kid-home.png` });
 
@@ -209,21 +214,22 @@ const used = () => {
     await t.emit({ type: 'shared', text: '', image: picture }); await wait(600);
     check('shared text and pictures are dropped', await page.inputValue('#input') === '' && !(await t.seen('#photo')) && !(await t.seen('#composer')));
 
-    // The settings.
-    await t.menu();
-    check('the settings hold learning and the age group only', !(await t.seen('#tabs')) && !(await t.seen('#new-chat')) && !(await t.seen('#chat-list'))
-      && !(await t.seen('#no-chats')) && await t.seen('#learn-start') && await t.seen('#age-row'), await t.text('#menu'));
-    check('no chats, notes or plans are in them', !/Geheimer|Karla|Prüfung/.test(await t.text('#menu')), await t.text('#menu'));
+    // All there is to reach.
+    const offered = await t.now();
+    check('„Was jetzt?“ holds learning and the age group only', offered === 'learn,age' && !(await t.seen('#menu')), offered);
+    check('no chats, notes or plans are in it', !/Geheimer|Karla|Prüfung/.test(await t.text('.now-root')), await t.text('.now-root'));
     await page.screenshot({ path: `${out}/age-kid-menu.png` });
-    await t.closeMenu();
-    await page.click('#title'); await wait(800);
-    check('her name opens no choice of character', !(await t.seen('[data-panel=persona]')) && !(await t.seen('#friend-on')));
-    await t.closeMenu();
+    check('no choice of character anywhere', !(await t.seen('[data-panel=persona]')) && !(await t.seen('#friend-on')));
+    await t.away();
 
     // A scene: the only place with a field.
     await page.click('#to-learn'); await wait(900);
     await t.scene();
-    check('in a scene there is a field, no microphone, no photo', await t.seen('#composer') && !(await t.seen('#mic')) && !(await t.seen('#attach')) && !(await t.seen('#talk')));
+    check('in a scene there is a field, no microphone', await t.seen('#composer') && !(await t.seen('#mic')));
+    // (The plus opens „Was jetzt?“; for a child there is no photo in it.)
+    await page.click('#attach'); await wait(800);
+    check('and no way to a photo', await t.seen('.now-root') && !(await t.seen('.now-root [data-id=photo]')));
+    await t.away();
     await page.fill('#input', '/');
     check('a child is offered nothing for „/“', !(await page.locator('#command-hint button').count()), await page.locator('#command-hint button').allTextContents());
     await t.command('/freund');
@@ -250,12 +256,12 @@ const used = () => {
     await page.click('#lesson-bar >> text=Fertig'); await wait(900);
 
     // Changing the answer, from the settings.
-    await t.menu(); await page.click('#age-row'); await wait(900);
+    await sheet(page, 'age'); await wait(900);
     check('a grown-up is asked for first', await t.seen('.age-confirm') && (await t.text('.age-confirm')).includes('Das soll eine erwachsene Person einstellen.') && !(await t.seen('.age-question')));
     check('without a word about what others get', !/Chat|Freund|Online/.test(await t.text('.age-sheet')), await t.text('.age-sheet'));
     await page.click('#age .age-back'); await wait(900);
     check('it can be left as it is', await t.age() === 'kid');
-    await t.menu(); await page.click('#age-row'); await wait(900);
+    await sheet(page, 'age'); await wait(900);
     await page.click('#age .age-next'); await wait(200);
     await t.forget();
     await page.click('#age [data-age=adult]'); await wait(2000);

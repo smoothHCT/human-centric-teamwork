@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.provider.MediaStore
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -162,10 +163,23 @@ class MainActivity : Activity() {
                 if (Minor.isSet(this)) checkIn.plan(JSONObject()) // takes back a waiting one
             }
             "awake" -> web.keepScreenOn = json.optBoolean("on")
+            "haptic" -> haptic(json.optString("kind"))
             "copy" -> copy(json.optString("text"))
             "share" -> share(json.optString("text"))
             else -> controller.handle(message)
         }
+    }
+
+    // A short tick under the finger. It needs no permission and stays silent where the
+    // phone's own setting for touch vibration is off.
+    private fun haptic(kind: String) {
+        web.performHapticFeedback(
+            when {
+                kind == "answer" -> HapticFeedbackConstants.CONTEXT_CLICK
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> HapticFeedbackConstants.CONFIRM
+                else -> HapticFeedbackConstants.KEYBOARD_TAP
+            },
+        )
     }
 
     private fun copy(text: String) {
@@ -247,7 +261,7 @@ class MainActivity : Activity() {
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) ears.listen(listeningIn) else ears.refused()
     }
 
-    // The page stays light also when the phone turns dark: the bars must too.
+    // The page is dark whatever the phone says: the bars must be too.
     override fun onConfigurationChanged(newConfig: Configuration) {
         theme.applyStyle(R.style.Theme_Chatbot, true) // before the page is told
         super.onConfigurationChanged(newConfig)
@@ -265,8 +279,8 @@ class MainActivity : Activity() {
         root.setBackgroundColor(background) // behind the navigation bar
         web.setBackgroundColor(background)
         WindowCompat.getInsetsController(window, root).apply {
-            isAppearanceLightStatusBars = false // white on the colours
-            isAppearanceLightNavigationBars = true
+            isAppearanceLightStatusBars = false // white on the night
+            isAppearanceLightNavigationBars = false
         }
     }
 

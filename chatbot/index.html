@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; connect-src 'self' http://127.0.0.1:11434; img-src 'self' data:">
   <title>Lokaler Chatbot · Gemma 4</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="sliders.css">
   <link rel="stylesheet" href="translate/base.css">
@@ -17,23 +18,22 @@
   <link rel="stylesheet" href="notebook/notebook.css">
   <link rel="stylesheet" href="notebook/net.css">
   <link rel="stylesheet" href="peek.css">
-  <link rel="stylesheet" href="sidebar.css">
   <link rel="stylesheet" href="scan.css">
+  <link rel="stylesheet" href="now.css">
+  <link rel="stylesheet" href="pocket.css">
 </head>
-<body data-mood="neutral">
-  <main>
-    <!-- Only colour: it changes slowly behind everything. -->
-    <div id="sky" aria-hidden="true"><i class="violet"></i><i class="ember"></i></div>
+<body data-mood="neutral" data-place="talk">
+  <!-- The living light (light.js): behind everything. -->
+  <canvas id="light" aria-hidden="true"></canvas>
 
+  <main>
     <header>
-      <button id="title" class="contact" type="button" title="Charakter wählen">
+      <button id="title" class="place" type="button" title="Was jetzt?">
+        <span id="place-name" class="ui-title">Reden</span>
         <span id="persona-title">Warmherzig</span>
         <span id="status" data-kind="off" role="status">Verbinde …</span>
       </button>
       <div class="tools">
-        <button id="side-button" class="round" type="button" aria-label="Seitenleiste" title="Seitenleiste" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 4.500h9a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4zM9.500 4.500v15"/></svg>
-        </button>
         <button id="speaker" class="round" type="button" aria-label="Stimme ausschalten" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4z"/>
@@ -41,38 +41,26 @@
             <path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/>
           </svg>
         </button>
-      </div>
-      <div class="tools end">
         <button id="reset" class="round" type="button" aria-label="Neuer Chat" title="Neuer Chat" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-4M17.500 4.500a1.800 1.800 0 0 1 2.500 2.500L12.500 14.500 9 15.500l1-3.500z"/></svg>
-        </button>
-        <button id="menu-button" class="round" type="button" aria-label="Menü" title="Menü">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="dots" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
         </button>
       </div>
     </header>
 
-    <section class="stage">
-      <!-- Light behind her: says when she thinks and speaks. -->
-      <div id="light" aria-hidden="true"><i id="think-light"></i><i id="voice-light"></i><i id="bloom"></i></div>
-      <canvas id="avatar" role="img" aria-label="Figur des Chatbots"></canvas>
-    </section>
-
     <section class="chat" aria-label="Chat">
-      <i id="wave" aria-hidden="true"></i>
       <div id="setup" hidden>
         <p id="hint" hidden></p>
         <button id="action" type="button" hidden></button>
       </div>
 
       <div id="greeting" hidden>
-        <h1>Hallo! 👋</h1>
+        <h1>Hallo.</h1>
         <div class="ideas">
           <button type="button" id="idea-day">Ich erzähl dir von meinem Tag</button>
           <button type="button" id="idea-nice">Erzähl mir etwas Schönes</button>
         </div>
-        <button type="button" id="to-learn" hidden>Lernen</button>
-        <p id="program-note" hidden>Die Figur ist ein Computerprogramm und kann sich irren.</p>
+        <button type="button" id="to-learn" class="ui-button" hidden>Lernen</button>
+        <p id="program-note" hidden>Ich bin ein Computerprogramm und kann mich irren.</p>
       </div>
 
       <div id="messages" aria-live="polite"></div>
@@ -90,16 +78,19 @@
           <button type="button" aria-label="Text vom Foto weglassen">×</button>
         </div>
 
+        <p id="heard" aria-live="polite" hidden></p>
         <div id="command-hint" hidden></div>
         <div id="lesson-bar" role="group" aria-label="Hilfen beim Üben" hidden></div>
 
-        <form id="composer">
-          <button id="attach" type="button" aria-label="Foto hinzufügen" title="Foto hinzufügen" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.500h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>
+        <form id="composer" data-mode="rest">
+          <button id="attach" type="button" aria-label="Was jetzt? Foto, Lernen und mehr" title="Was jetzt?" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <input id="file" type="file" accept="image/*" hidden>
           <div class="field">
-            <textarea id="input" rows="1" placeholder="Schreib mir etwas …" aria-label="Nachricht"></textarea>
+            <span id="pill-label" aria-hidden="true"></span>
+            <textarea id="input" rows="1" placeholder="Frag mich …" aria-label="Nachricht"></textarea>
+            <canvas id="waves" aria-hidden="true"></canvas>
             <button id="mic" type="button" aria-label="Sprechen" title="Sprechen" hidden>
               <svg class="icon-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>
               <svg class="icon-halt" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.500"/></svg>
@@ -110,42 +101,47 @@
             </button>
           </div>
         </form>
-        <div id="talk" hidden>
-          <p id="heard" aria-live="polite" hidden></p>
-          <div class="talk-row">
-            <button id="talk-attach" class="side" type="button" aria-label="Foto hinzufügen">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.500h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>
-            </button>
-            <button id="talk-mic" type="button" aria-label="Sprechen">
-              <svg class="icon-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>
-              <svg class="icon-halt" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.500"/></svg>
-            </button>
-            <button id="talk-type" class="side" type="button" aria-label="Schreiben">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.500"/><path d="M7 10h.01M11 10h.01M15 10h.01M17 10h.01M8 14h8"/></svg>
-            </button>
-          </div>
-        </div>
+
+        <!-- The pocket: what one wants to keep (pocket.js). -->
+        <button id="pocket" type="button" hidden>
+          <span class="pocket-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="M5 4.500h14v7.500a7 7 0 0 1-14 0zM5 8.500h14"/></svg>
+            <span class="pocket-count" hidden>0</span>
+          </span>
+          <span class="pocket-cards" aria-hidden="true">
+            <span class="pocket-front"></span>
+          </span>
+        </button>
       </div>
     </section>
   </main>
 
-  <dialog id="menu" aria-label="Einstellungen">
+  <dialog id="pocket-sheet" aria-labelledby="pocket-title">
     <div class="sheet-head">
-      <h2>Einstellungen</h2>
+      <h2 id="pocket-title">Tasche</h2>
+      <button type="button" class="pocket-close">Fertig</button>
+    </div>
+    <section>
+      <ul class="pocket-list"></ul>
+      <p class="note pocket-empty">Noch leer. Tippe unter einer Antwort auf „Behalten“, dann liegt sie hier.</p>
+      <p class="note">Die Karten bleiben auf diesem Gerät.</p>
+    </section>
+  </dialog>
+
+  <dialog id="menu" aria-labelledby="menu-title">
+    <div class="sheet-head">
+      <h2 id="menu-title">Einstellungen</h2>
       <button type="button" id="menu-close">Fertig</button>
     </div>
     <nav id="tabs" class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="chats">Chats</button>
-      <button type="button" role="tab" data-tab="persona">Charakter</button>
+      <button type="button" role="tab" data-tab="persona">Persönlichkeit</button>
       <button type="button" role="tab" data-tab="facts">Über dich</button>
       <button type="button" role="tab" data-tab="keys">Optionen</button>
     </nav>
 
     <section data-panel="chats">
       <button type="button" class="primary wide" id="new-chat">Neuer Chat</button>
-      <button type="button" class="row-button" id="learn-start">Lernen: Englisch, Physik, Mathe</button>
-      <button type="button" class="row-button" id="notebook-start">Notizbücher: deine Quellen befragen</button>
-      <button type="button" class="row-button" id="age-row">Altersgruppe <span id="age-now"></span></button>
       <ul id="chat-list"></ul>
       <p class="note" id="no-chats">Noch keine gespeicherten Chats.</p>
     </section>
@@ -166,7 +162,7 @@
         </div>
         <ul id="plan-list"></ul>
       </div>
-      <p class="note programs">Glimm und die Glimmis sind Computerprogramme. Sie ersetzen keine Freunde.</p>
+      <p class="note programs">Ich bin ein Computerprogramm und ersetze keine Freunde.</p>
       <ul id="persona-list"></ul>
       <button type="button" class="link" id="persona-new">+ Eigene anlegen</button>
       <form id="persona-form" hidden>
@@ -221,21 +217,6 @@
         <label class="switch-row" id="voice-on-row" for="voice-on" hidden>Ihre Stimme
           <input id="voice-on" type="checkbox" role="switch" checked>
         </label>
-        <label class="range-row" for="lip-shift">Mund früher oder später als die Stimme
-          <input id="lip-shift" type="range" min="-300" max="300" step="25" value="0">
-          <span class="range-ends"><span>früher</span><span>später</span></span>
-        </label>
-        <button type="button" class="row-button" id="lip-test">Probesatz ansehen</button>
-        <p class="note">Besonders mit Bluetooth kommt der Ton oft später an. Dann schiebe den Regler Richtung „später“.</p>
-        <label class="switch-row" for="always-field">Textfeld immer zeigen
-          <input id="always-field" type="checkbox" role="switch">
-        </label>
-        <p class="note">Sonst steht unten der große Knopf zum Sprechen, und die Tastatur öffnet das Textfeld.</p>
-        <label class="switch-row" for="glass-effect">Glas-Effekt
-          <input id="glass-effect" type="checkbox" role="switch" checked>
-        </label>
-        <p class="note">Durchscheinendes Glas für das Menü und ein Glanzrand am Eingabefeld. Schalte es aus, falls die Figur ruckelt.</p>
-
         <div id="talk-group" hidden>
           <h3>Sprechen</h3>
           <label class="switch-row">Gespräch ohne Hände <input id="handsfree" type="checkbox" role="switch"></label>
@@ -265,18 +246,6 @@
     </section>
   </dialog>
 
-  <!-- Glimm and the Glimmis, chosen from the head of the learning path. -->
-  <dialog id="friends" aria-label="Wer ist dabei?">
-    <div class="sheet-head">
-      <h2>Wer ist dabei?</h2>
-      <button type="button" id="friends-close">Fertig</button>
-    </div>
-    <section>
-      <p class="note programs">Glimm und die Glimmis sind Computerprogramme. Sie ersetzen keine Freunde.</p>
-      <ul id="friend-list"></ul>
-    </section>
-  </dialog>
-
   <!-- Asked at the first start, before anything works; changed only from the settings. -->
   <dialog id="age" aria-label="Altersgruppe">
     <div class="age-sheet" tabindex="-1">
@@ -289,7 +258,7 @@
         <button type="button" class="age-choice" data-age="kid">Bis 12</button>
         <button type="button" class="age-choice" data-age="teen">13 bis 17</button>
         <button type="button" class="age-choice" data-age="adult">18 oder älter</button>
-        <p>Die Figur ist ein Computerprogramm und kann sich irren.</p>
+        <p>Ich bin ein Computerprogramm und kann mich irren.</p>
       </div>
       <button type="button" class="age-back">Abbrechen</button>
     </div>

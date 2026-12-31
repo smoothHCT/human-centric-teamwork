@@ -1,10 +1,9 @@
-// The menu: earlier chats, the figure's character, what she knows about the
-// person, and (in the app) the keys for the online services.
+// The sheet with the lists: earlier chats, the way she talks, what she knows
+// about the person, and (in the app) the keys for the online services. It is
+// reached from „Was jetzt?“ (now.js).
 
-import { GROUPS, rulesFor } from './age.js';
-import { PRESETS, allPersonas } from './personas.js';
-import { faceOf } from './faces.js';
-import { FIGURES, figureOf } from './figures.js';
+import { rulesFor } from './age.js';
+import { allPersonas } from './personas.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, properties = {}, ...children) => {
@@ -54,7 +53,7 @@ const MODELS = {
 
 const when = (time) => new Date(time).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
-export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, learn, notebooks, group, changeAge }) {
+export function createMenu({ memory, backend, newChat, openChat, chatRemoved, usePersona, friendChanged, group }) {
   const dialog = $('menu');
   const form = $('persona-form');
   let tab = 'chats';
@@ -91,19 +90,10 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     $('no-chats').hidden = !may().chat || chats.length > 0;
   }
 
-  // A character with its still face and one line. Own ones look like Glimm.
-  function friendEntry(persona, onClick) {
-    const detail = persona.own ? persona.about : `${persona.about} · ${FIGURES[persona.id].line}`;
-    const element = entry(persona.name, detail, persona.id === memory.persona(), onClick);
-    element.classList.add('friend');
-    element.prepend(faceOf(figureOf(persona)));
-    return element;
-  }
-
   function drawPersonas() {
     $('persona-list').replaceChildren(...allPersonas(memory.ownPersonas()).map((persona) => item(
-      friendEntry(persona, () => {
-        usePersona(persona.id, { hello: true });
+      entry(persona.name, persona.about, persona.id === memory.persona(), () => {
+        usePersona(persona.id);
         draw();
       }),
       ...(persona.own ? [
@@ -206,14 +196,15 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     }
   }
 
+  const TITLES = { chats: 'Frühere Gespräche', persona: 'Persönlichkeit', facts: 'Über dich', keys: 'Einstellungen' };
+
   function draw() {
-    // Up to 12 the settings hold learning and the age group, nothing else.
+    // Up to 12 there is nothing here: „Was jetzt?“ does not lead here either.
     const { chat } = may();
     if (!chat) tab = 'chats';
+    $('menu-title').textContent = TITLES[tab];
     $('tabs').hidden = !chat;
     $('new-chat').hidden = !chat;
-    $('notebook-start').hidden = !chat; // from 13
-    $('age-now').textContent = GROUPS[group()] ?? 'noch nicht gewählt';
     for (const each of dialog.querySelectorAll('[data-tab]')) {
       each.setAttribute('aria-selected', String(each.dataset.tab === tab));
       each.hidden = each.dataset.tab === 'keys' && !backend.keys;
@@ -242,12 +233,6 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
     draw();
   });
   $('menu-close').addEventListener('click', () => dialog.close());
-  // The same five, from the head of the learning path.
-  const sheet = $('friends');
-  $('friends-close').addEventListener('click', () => sheet.close());
-  sheet.addEventListener('click', (event) => {
-    if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
-  });
   // Like any sheet: a tap beside it or a pull at its top closes it.
   dialog.addEventListener('click', (event) => {
     const box = dialog.getBoundingClientRect();
@@ -274,18 +259,6 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   });
   head.addEventListener('pointerup', release);
   head.addEventListener('pointercancel', release);
-  $('learn-start').addEventListener('click', () => {
-    dialog.close();
-    learn();
-  });
-  $('notebook-start').addEventListener('click', () => {
-    dialog.close();
-    notebooks();
-  });
-  $('age-row').addEventListener('click', () => {
-    dialog.close();
-    changeAge();
-  });
   $('new-chat').addEventListener('click', () => {
     dialog.close();
     newChat();
@@ -337,14 +310,6 @@ export function createMenu({ memory, backend, newChat, openChat, chatRemoved, us
   }
 
   return {
-    pickFriend(then) {
-      $('friend-list').replaceChildren(...PRESETS.map((persona) => item(friendEntry(persona, () => {
-        usePersona(persona.id, { hello: true });
-        sheet.close();
-        then();
-      }))));
-      sheet.showModal();
-    },
     open(panel) {
       if (panel) tab = panel;
       wanted = '';

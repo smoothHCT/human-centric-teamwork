@@ -10,7 +10,7 @@ import { createReading } from './lesen.js';
 import { createPanels } from './panels.js';
 
 const PREFS = 'translate.prefs';
-const DEFAULTS = { me: 'de', other: 'es', speak: true, theme: 'auto', reduce: false, from: '', noted: false };
+const DEFAULTS = { me: 'de', other: 'es', speak: true, reduce: false, from: '', noted: false };
 const TABS = [['speak', 'Sprechen', 'bubble'], ['read', 'Lesen', 'file'], ['ask', 'Fragen', '']];
 
 function createPrefs() {
@@ -127,7 +127,7 @@ export function createTranslator(app) {
     }, Math.min(9000, 2500 + text.length * 55));
   }
 
-  // "Fragen": only the head of a tab; below it the chat and the figure show
+  // "Fragen": only the head of a tab; below it the chat and the light show
   // through (see style.css, body.tr-asking).
   function createAsking() {
     let leaving = 0;
@@ -218,17 +218,12 @@ export function createTranslator(app) {
     for (const button of parts.tabs.querySelectorAll('button')) button.setAttribute('aria-current', button.dataset.tab === names[to]);
   }
 
+  // The app is dark, so the translator always wears its night.
   function look() {
-    const { theme, reduce } = prefs.get();
-    const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    root.classList.toggle('calm', reduce);
-    const paint = () => root.classList.toggle('night', dark);
-    // Light and dark blend into each other instead of snapping over.
-    if (root.hidden || root.classList.contains('night') === dark || still(root) || !document.startViewTransition) paint();
-    else document.startViewTransition(paint);
+    root.classList.add('night');
+    root.classList.toggle('calm', prefs.get().reduce);
   }
   prefs.watch(look);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', look);
 
   function open(tab) {
     const why = app.allowed?.();
@@ -259,7 +254,7 @@ export function createTranslator(app) {
       h('div', {},
         h('b', {}, 'Übersetzt von Google, auf deinem Handy'),
         h('p', {}, 'Texte und Fotos werden zum Übersetzen nicht an Google geschickt. Google bekommt aber Nutzungsdaten, zum Beispiel Sprachpaar, Gerät und Dauer. Jede Sprache wird einmal geladen (etwa 30 MB).'),
-        h('p', {}, 'Erklärt die Figur etwas, nutzt sie dein gewähltes Modell. Ist das ein Online-Modell, geht dieser Text dorthin.'),
+        h('p', {}, 'Erklärt die KI etwas, nutzt sie dein gewähltes Modell. Ist das ein Online-Modell, geht dieser Text dorthin.'),
         h('p', {}, 'Übersetzungen können falsch sein. Prüfe Wichtiges, vor allem bei Gesundheit, Geld und Verträgen.'),
         h('button', { type: 'button', class: 'tr-primary', onclick: () => {
           prefs.set({ noted: true });

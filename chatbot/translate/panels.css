@@ -46,7 +46,7 @@
 .tr-p-talk b, .tr-p-talk small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tr-p-talk b { font-size: 17px; font-weight: 500; }
 .tr-p-talk small { font-size: 12px; color: var(--secondary); }
-/* A chat with the figure wears a small light in front of its name. */
+/* A chat with the AI wears a small light in front of its name. */
 .tr-p-chat b::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffc2d6 35%, #8d6cf5); }
 .tr-p-foot-bar { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 8px 14px calc(env(safe-area-inset-bottom) + 16px); }
 

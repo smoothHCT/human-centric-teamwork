@@ -17,7 +17,8 @@
 //       with full also `text`, the page's own words (for the notebooks)
 //   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
 //   voice                    reads replies aloud:
-//     watch({ state, level, done }), load(), next(), say(text, speed), hush()
+//     watch({ state, level, sound, notice, done }), load(), next(), say(text, speed), hush()
+//     level (browser) and sound (phone: { in, step, loud[] }) move the light
 //     state gets { state, index, count, name?, progress?, detail? }, with state
 //     'unavailable' | 'missing' | 'downloading' | 'ready' | 'error'
 
@@ -86,7 +87,7 @@ function browserVoice() {
       const voice = voices[chosen];
       if (!voice) return;
       const utterance = Object.assign(new SpeechSynthesisUtterance(text), { voice, lang: voice.lang, rate: speed });
-      // Browsers give no loudness, so the figure nods in a speech-like rhythm.
+      // Browsers give no loudness, so the light moves in a speech-like rhythm.
       ticker ||= setInterval(() => listener?.level(0.3 + Math.random() * 0.6), 130);
       pending += 1;
       const mine = generation;
@@ -132,6 +133,7 @@ function ollamaBackend() {
     keys: null,
     search: null,
     restrict: null, // nothing here talks to another computer
+    haptic() {}, // only the phone can be felt
     open: (url) => window.open(url, '_blank', 'noopener'),
     copy: (text) => navigator.clipboard?.writeText(text),
     refresh,
@@ -222,7 +224,7 @@ function nativeBackend(bridge) {
     if (message.type.startsWith('tr.')) return onTranslate?.(message);
     if (message.type === 'status') return report(nativeStatus(message));
     if (message.type === 'voice') return voice?.state(message);
-    if (message.type === 'mouth') return voice?.mouth(message);
+    if (message.type === 'sound') return voice?.sound(message); // how loud the voice is
     if (message.type === 'spoken') return voice?.done();
     if (message.type === 'notice') return voice?.notice(message.text);
     if (message.type === 'keys') return keyListener(message);
@@ -308,6 +310,7 @@ function nativeBackend(bridge) {
     open: (url) => post({ type: 'open', url }),
     restrict: (minor) => post({ type: 'restrict', minor }),
     awake: (on) => post({ type: 'awake', on }),
+    haptic: (kind) => post({ type: 'haptic', kind }), // 'mic' | 'answer' | 'card'
     copy: (text) => post({ type: 'copy', text }),
     share: (text) => post({ type: 'share', text }),
     shared(listener) { onShared = listener; },

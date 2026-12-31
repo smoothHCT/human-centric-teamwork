@@ -1,4 +1,4 @@
-// What the figure remembers: all chats, notes about the person, the chosen
+// What the app remembers: all chats, notes about the person, the chosen
 // character and the ones the person made. Everything stays on this device
 // (localStorage); nothing here talks to a network.
 

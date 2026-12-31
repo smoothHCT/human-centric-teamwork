@@ -1,5 +1,6 @@
 // The interface with a stand-in for the app: photo, search, settings, notices.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const out = __dirname + '/../out';
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : JSON.stringify(detail)); };
@@ -50,8 +51,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.addInitScript(() => localStorage.setItem('field', '1')); // the older checks type
   await page.addInitScript(() => localStorage.setItem('age', 'adult')); // the age question is answered
   await page.goto(`http://localhost:${process.env.PORT || 8765}/`); await page.waitForTimeout(1500);
-  check('menu button shown', await page.isVisible('#menu-button'));
-  const openKeys = async () => { await page.click('#menu-button'); await page.click('[data-tab=keys]'); };
+  check('the place at the top is there to tap', await page.isVisible('#title'));
+  const openKeys = () => menu(page, 'keys');
   await clear(); await ask('Wer ist Karl Testmann?');
   check('with Wikipedia off there are no search rules', !(await sent('generate'))[0].system.includes('in Wikipedia nachschlagen'));
   check('with Wikipedia off nothing is searched', (await sent('search')).length === 0);
@@ -84,7 +85,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await clear(); await ask('Wie koche ich Nudeln?');
   check('a stray tag later in an answer is dropped', (await sent('search')).length === 0 && (await lastReply()) === 'Ganz einfach: in Salzwasser kochen.', await lastReply());
   await clear(); await ask('Fehlersuche bitte');
-  check('a failed search is said in her answer, with the reason', /nicht nachschlagen\..*Invalid API key/.test(await lastReply()), await lastReply());
+  check('a failed search is said in her answer, with the reason', /nicht nachschlagen\.\s+Suche: Invalid API key/.test(await lastReply()), await lastReply());
 
   await page.click('#reset');
   await page.setInputFiles('#file', __dirname + '/../out/scene.jpg'); await page.waitForTimeout(500);
@@ -106,7 +107,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('and off again', (await sent('keys'))[0]?.wikipedia === false, await sent('keys'));
   await page.click('#menu-close'); await page.waitForTimeout(500);
   // ---------------------------------------------- memory and chats
-  const openTab = async (tab) => { await page.click('#menu-button'); await page.click(`[data-tab=${tab}]`); };
+  const openTab = (tab) => menu(page, tab);
   const count = (selector) => page.locator(selector).count();
   await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(1200);
   await clear(); await ask('Ich heiße Karla.');
@@ -116,7 +117,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('nothing is learned from a question', await count('.learned') === 1);
   check('what is known goes into the prompt', (await sent('generate'))[0].system.includes('sicher über sie: Heißt Karla.'));
   await clear(); await ask('Grüß mich');
-  check('gesture tags are not shown', (await lastReply()) === 'Hallo! Schön dich zu sehen.', await lastReply());
+  check('gesture tags are not shown', (await lastReply()).replace(/\s+/g, ' ') === 'Hallo! Schön dich zu sehen.', await lastReply());
   check('gesture tags are not read', (await sent('say')).every(m => !/\[|winken|daumen/.test(m.text)), await sent('say'));
   await page.screenshot({ path: `${out}/w-note.png` });
 
@@ -149,7 +150,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('five ready-made characters', await count('#persona-list li') === 5);
   await page.locator('#persona-list .entry', { hasText: 'Frech' }).click(); await page.click('#menu-close'); await page.waitForTimeout(500);
   await clear(); await ask('Hi');
-  check('the character is in the prompt', (await sent('generate'))[0].system.includes('Du bist Pfiff, eine freche Computerfigur'));
+  check('the character is in the prompt', (await sent('generate'))[0].system.includes('Du bist frech.'));
   await openTab('persona'); await page.click('#persona-new');
   await page.fill('#persona-name', 'Köchin'); await page.fill('#persona-prompt', 'Du bist eine begeisterte Köchin.');
   await page.screenshot({ path: `${out}/w-own.png` });
@@ -159,7 +160,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await clear(); await ask('Hi');
   check('it stays chosen after a restart', (await sent('generate'))[0].system.includes('begeisterte Köchin'));
   await openTab('persona'); await page.locator('#persona-list .remove').click(); await page.locator('#persona-list .remove').click();
-  check('deleting it goes back to the first', await count('#persona-list li') === 5 && (await page.locator('#persona-list .entry[aria-pressed=true] strong').innerText()) === 'Glimm');
+  check('deleting it goes back to the first', await count('#persona-list li') === 5 && (await page.locator('#persona-list .entry[aria-pressed=true] strong').innerText()) === 'Warmherzig');
   await page.click('#menu-close'); await page.waitForTimeout(500);
   await clear(); await ask('Ich heiße Karla.'); await page.locator('.learned button').last().click();
   await openTab('facts');
@@ -171,7 +172,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   // DeepSeek as an alternative
   await page.setViewportSize({ width: 412, height: 865 });
   if (await page.isVisible('#menu')) await page.click('#menu-close'); await page.waitForTimeout(500);
-  await page.click('#menu-button'); await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   const provider = n => page.locator('#provider-list .entry').nth(n);
   check('Gemma is chosen at first', (await provider(0).getAttribute('aria-pressed')) === 'true' && (await provider(1).getAttribute('aria-pressed')) === 'false');
   await clear(); await provider(1).click();
@@ -185,7 +186,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   const d = (await sent('generate'))[0];
   check('prompt does not claim to run on the device', !d.system.includes('lokal auf dem Gerät') && d.system.startsWith('Du bist eine Gesprächspartnerin in einer App') && d.system.includes('Mag Tee'), d.system.slice(0, 120));
   check('the key is not in the request', !JSON.stringify(d).includes('sk-123'));
-  await page.click('#menu-button'); await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   check('key can be removed, field stays empty', await page.isVisible('#set-deepseek') && (await page.inputValue('#key-deepseek')) === '' && !(await page.isVisible('#need-key')));
   await page.screenshot({ path: `${out}/w-ai2.png` });
   await clear(); await provider(0).click(); await page.waitForTimeout(150);
@@ -195,7 +196,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('with Gemma the prompt is as before', (await sent('generate'))[0].system.includes('lokal auf dem Gerät'));
   check('header back', (await page.textContent('header')).includes('Gemma 4 · lokal'));
   // OpenRouter and its models
-  await page.click('#menu-button'); await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   const models = () => page.locator('#model-list .entry strong').allInnerTexts();
   check('no model list for Gemma', !(await page.isVisible('#model-list')) && !(await page.isVisible('#other-model')));
   await clear(); await page.locator('#provider-list .entry', { hasText: 'OpenRouter' }).click();
@@ -207,23 +208,25 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.setViewportSize({ width: 360, height: 780 });
   check('header still fits a narrow phone', await page.evaluate(() => document.documentElement.scrollWidth <= 360 && [...document.querySelectorAll('header button:not([hidden])')].every(b => b.getBoundingClientRect().right <= 360)));
   await page.setViewportSize({ width: 412, height: 865 });
-  await page.click('#menu-button'); await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   await clear(); await page.locator('#model-list .entry', { hasText: 'Claude Sonnet' }).click(); await page.waitForTimeout(150);
   check('a model can be chosen', (await sent('keys'))[0]?.openrouterModel === '~anthropic/claude-sonnet-latest' && (await page.locator('#model-list .entry[aria-pressed=true] strong').innerText()) === 'Claude Sonnet', await sent('keys'));
   await clear(); await page.fill('#other-model', ' mistralai/mistral-5-flash '); await page.press('#other-model', 'Enter'); await page.waitForTimeout(200);
   check('an own model can be typed in', (await sent('keys'))[0]?.openrouterModel === 'mistralai/mistral-5-flash', await sent('keys'));
-  await page.click('#menu-button'); await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   check('it joins the list as chosen', (await models()).length === 6 && (await page.locator('#model-list .entry[aria-pressed=true] strong').innerText()) === 'mistralai/mistral-5-flash');
   await page.locator('#provider-list .entry', { hasText: 'Gemma' }).click(); await page.waitForTimeout(150);
   check('back on the phone the models go away', !(await page.isVisible('#model-list')));
   await page.click('#menu-close'); await page.waitForTimeout(500);
   // The sheet and the header
   await page.click('#title');
-  check('her name leads to the characters', await page.isVisible('#persona-list') && (await page.getAttribute('[data-tab=persona]', 'aria-selected')) === 'true');
+  check('the place at the top leads to „Was jetzt?“', await page.isVisible('.now-root [data-id=persona]'));
+  await page.click('.now-root [data-id=persona]'); await page.locator('#menu[open]').waitFor();
+  check('and from there to the characters', await page.isVisible('#persona-list') && (await page.getAttribute('[data-tab=persona]', 'aria-selected')) === 'true');
   await page.mouse.click(200, 40); await page.waitForTimeout(500);
   await page.waitForTimeout(500); // the sheet takes a moment to leave
   check('a tap beside the sheet closes it', !(await page.isVisible('#menu')));
-  await page.click('#menu-button'); await page.waitForTimeout(600);
+  await menu(page); await page.waitForTimeout(600);
   const head = await page.locator('#menu .sheet-head h2').boundingBox();
   await page.mouse.move(head.x + 10, head.y + 5); await page.mouse.down(); await page.mouse.move(head.x + 10, head.y + 40, { steps: 4 }); await page.mouse.up();
   await page.waitForTimeout(500); // the sheet takes a moment to leave
@@ -231,8 +234,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.mouse.move(head.x + 10, head.y + 5); await page.mouse.down(); await page.mouse.move(head.x + 10, head.y + 220, { steps: 6 }); await page.mouse.up();
   await page.waitForTimeout(500); // the sheet takes a moment to leave
   check('a long pull closes it', !(await page.isVisible('#menu')));
-  await page.click('#title');
-  await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   check('the voice can be changed there', await page.isVisible('#next-voice') && (await page.textContent('#voice-name')) === 'Anna');
   await clear(); await page.click('#next-voice');
   check('and the app is asked to', (await sent('nextVoice')).length === 1, await sent('nextVoice'));
@@ -264,7 +266,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await emit({ type: 'heard', text: 'Wie geht es dir?', final: true }); await emit({ type: 'mic', state: 'off', onDevice: true, error: '' });
   await page.waitForTimeout(200); await idle();
   check('the sentence is sent by itself', (await sent('generate'))[0]?.text === 'Wie geht es dir?' && (await page.inputValue('#input')) === '');
-  check('the field is as before', (await page.getAttribute('#input', 'placeholder')) === 'Schreib mir etwas …' && await page.locator('#mic[data-on]').count() === 0);
+  check('the field is as before', (await page.getAttribute('#input', 'placeholder')) === 'Frag mich …' && await page.locator('#mic[data-on]').count() === 0);
   await page.waitForTimeout(900); await emit({ type: 'spoken' }); await page.waitForTimeout(600);
   check('without hands-free it does not listen again', (await sent('listen')).length === 1);
   // typing and tapping stop it
@@ -277,7 +279,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await emit({ type: 'mic', state: 'off', onDevice: false, error: 'Die Spracherkennung braucht gerade Internet.' }); await page.waitForTimeout(100);
   check('problems are shown', (await page.textContent('#voice-note')).includes('braucht gerade Internet'), await page.textContent('#voice-note'));
   // hands-free
-  await page.click('#menu-button'); await page.click('[data-tab=keys]');
+  await menu(page, 'keys');
   await page.check('#handsfree'); await page.screenshot({ path: `${out}/w-talk.png` }); await page.click('#menu-close'); await page.waitForTimeout(500);
   await clear(); await page.click('#mic'); await page.waitForTimeout(100);
   const say = async text => { await emit({ type: 'heard', text, final: true }); await emit({ type: 'mic', state: 'off', onDevice: true, error: '' }); await page.waitForTimeout(250); await idle(); };
@@ -318,7 +320,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await clear(); await ask('Weiter');
   check('and it is part of the history', (await sent('generate'))[0].history.at(-1).content.includes('Eins zwei'), (await sent('generate'))[0].history);
   await page.fill('#input', 'Langsam bitte nochmal'); await page.click('#send'); await page.waitForTimeout(250);
-  await page.click('#menu-button'); await page.click('[data-tab=chats]'); await clear();
+  await menu(page, 'chats'); await clear();
   await page.locator('#chat-list .entry').first().click(); await idle();
   check('tapping the open chat does not stop its reply', (await sent('stop')).length === 0 && (await lastReply()).includes('Schluss'), await lastReply());
   const hide = on => page.evaluate(on => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); }, on);
@@ -327,13 +329,13 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('nothing is said from the background', (await sent('say')).length === before, (await sent('say')).length);
   await hide(false);
   // the screen while talking without hands
-  await page.click('#menu-button'); await page.click('[data-tab=keys]'); await page.check('#handsfree'); await page.click('#menu-close'); await page.waitForTimeout(500);
+  await menu(page, 'keys'); await page.check('#handsfree'); await page.click('#menu-close'); await page.waitForTimeout(500);
   await clear(); await page.click('#mic'); await page.waitForTimeout(100);
   check('the screen stays on while talking', (await sent('awake'))[0]?.on === true, await sent('awake'));
   await emit({ type: 'mic', state: 'off', onDevice: true, error: '' }); await page.waitForTimeout(200);
   check('and may sleep after', (await sent('awake')).at(-1)?.on === false, await sent('awake'));
   await page.evaluate(() => localStorage.setItem('handsfree', '0'));
-  await page.click('#menu-button'); await page.click('[data-tab=keys]'); await page.uncheck('#handsfree'); await page.click('#menu-close'); await page.waitForTimeout(500);
+  await menu(page, 'keys'); await page.uncheck('#handsfree'); await page.click('#menu-close'); await page.waitForTimeout(500);
   // switching off is left to the clock
   await clear(); await ask('Mach den Wecker um 7 aus');
   check('cancel: nothing is set, the clock is offered', (await sent('alarm')).length === 0 && (await lastReply()).includes('Ausschalten kann ich'), await lastReply());
@@ -345,7 +347,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   check('other sentences do not, nor does the history', (await sent('generate'))[0].text === 'Ich war heute im Park.' && !JSON.stringify((await sent('generate'))[0].history).includes('Du weißt über mich'), await sent('generate'));
   // a phone held sideways
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.click('#menu-button'); await page.click('[data-tab=keys]'); await page.waitForTimeout(600);
+  await menu(page, 'keys'); await page.waitForTimeout(600);
   await page.locator('#keys-form button[type=submit]').scrollIntoViewIfNeeded();
   const sb = await page.locator('#keys-form button[type=submit]').boundingBox(), sheet = await page.locator('#menu').boundingBox();
   check('save can be reached sideways', sb.y + sb.height <= sheet.y + sheet.height + 1 && sheet.y + sheet.height <= 391, { sb, sheet });
@@ -356,7 +358,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await ask('Erste Frage');
   const last = () => page.locator('.message.assistant').last();
   await last().click(); await page.waitForTimeout(100);
-  check('her answer offers its actions', (await page.locator('.msg-actions button').allInnerTexts()).join() === 'Kopieren,Teilen,Vorlesen,Nochmal', await page.locator('.msg-actions button').allInnerTexts());
+  check('her answer offers its actions', (await page.locator('.msg-actions button').allInnerTexts()).join() === 'Kopieren,Teilen,Vorlesen,Behalten,Nochmal', await page.locator('.msg-actions button').allInnerTexts());
   await clear(); await page.locator('.msg-actions button', { hasText: 'Kopieren' }).click();
   check('copy sends the text without tags', (await sent('copy'))[0]?.text === await last().innerText(), await sent('copy'));
   await page.locator('.msg-actions button', { hasText: 'Teilen' }).click();
@@ -399,7 +401,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await ask('Frage eins'); await ask('Frage zwei');
   await last().click(); await page.locator('.msg-actions button', { hasText: 'Nochmal' }).click();
   await page.click('#reset'); await page.waitForTimeout(400);           // a new chat while she answers
-  await page.click('#menu-button'); await page.click('[data-tab=chats]');
+  await menu(page, 'chats');
   await page.locator('#chat-list .entry', { hasText: 'Frage eins' }).first().click(); await page.waitForTimeout(400);
   check('leaving during "Nochmal" keeps the old exchange', (await texts()).join('|') === 'Frage eins|Gern!|Frage zwei|Gern!', await texts());
   await page.evaluate(() => { window.__fixed = false; });
@@ -421,48 +423,16 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.fill('#input', ''); await page.click('#reset').catch(() => {}); await page.waitForTimeout(300);
   await ask('y'.repeat(2000)); await clear(); await ask('z'.repeat(5000));
   check('a long question pushes out old history', (await sent('generate'))[0].history.length === 0, (await sent('generate'))[0].history.length);
-  // Touching her
-  await page.click('#reset').catch(() => {}); await page.waitForTimeout(9000); // let earlier moods and gestures settle
-  const box = await page.locator('#avatar').boundingBox();
-  const mood = () => page.evaluate(() => document.body.dataset.mood);
-  const hx = box.x + box.width / 2, hy = box.y + box.height * 0.3;
-  await page.mouse.move(hx, hy); await page.mouse.down();
-  for (let n = 0; n < 8; n++) { await page.mouse.move(hx + (n % 2 ? 25 : -25), hy, { steps: 4 }); await page.waitForTimeout(80); }
-  await page.waitForTimeout(400);
-  check('stroking her head makes her happy', await mood() === 'happy', await mood());
-  await page.screenshot({ path: __dirname + '/../out/w-stroke.png', clip: box });
-  await page.mouse.up(); await page.waitForTimeout(9000);
-  check('the mood passes', await mood() === 'neutral', await mood());
-  await page.mouse.click(hx, hy); await page.waitForTimeout(150);
-  check('a tap on the head: a smile and a nod', await mood() === 'happy', await mood());
-  await page.waitForTimeout(9000);
-  await page.mouse.click(hx, box.y + box.height * 0.8); await page.waitForTimeout(600);
-  check('a tap lower down only waves', await mood() === 'neutral', await mood());
-  await page.screenshot({ path: __dirname + '/../out/w-wave.png', clip: box });
-  // Liquid Glass
-  await page.click('#reset').catch(() => {}); await page.waitForTimeout(300);
+  // The end of the talk stays clear of the pill, also when the field grows.
+  await page.click('#reset').catch(() => {}); await page.waitForTimeout(400);
   for (const t of ['Erzähl mir was', 'Langsam bitte', 'Noch etwas']) await ask(t);
-  await page.waitForTimeout(600);
-  const style = sel => page.$eval(sel, e => e.style.backdropFilter);
-  check('field and camera bend what is behind them', (await style('#attach')).includes('url(') && (await style('.field')).includes('url('), [await style('#attach'), await style('.field')]);
-  const geo = await page.evaluate(() => { const m = document.querySelector('#messages'), c = document.querySelector('#composer'); const last = [...m.querySelectorAll('.message')].at(-1); return { under: m.getBoundingClientRect().bottom - c.getBoundingClientRect().top, clear: c.getBoundingClientRect().top - last.getBoundingClientRect().bottom }; });
-  check('messages run under the bar, the last one stays free of it', geo.under > 40 && geo.clear >= 0, geo);
+  await page.waitForTimeout(1200);
+  const geo = await page.evaluate(() => { const c = document.querySelector('#composer'); const last = [...document.querySelectorAll('#messages > *')].at(-1); return { clear: c.getBoundingClientRect().top - last.getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth <= innerWidth }; });
+  check('the last words stay free of the pill', geo.clear >= 0 && geo.wide, geo);
   await page.screenshot({ path: __dirname + '/../out/g-chat.png' });
-  await page.$eval('#messages', m => m.scrollTop -= 70); await page.waitForTimeout(250);
-  await page.screenshot({ path: __dirname + '/../out/g-under.png' });
   await page.fill('#input', 'eins\nzwei\ndrei\nvier'); await page.locator('#input').dispatchEvent('input'); await page.waitForTimeout(250);
   check('a growing field keeps its room', await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.chat')).getPropertyValue('--dock')) === document.querySelector('.dock').offsetHeight && document.querySelector('.dock').offsetHeight > 100));
   await page.fill('#input', ''); await page.locator('#input').dispatchEvent('input');
-  await page.click('#menu-button'); await page.click('[data-tab=keys]'); await page.waitForTimeout(600);
-  await page.screenshot({ path: __dirname + '/../out/g-sheet.png' });
-  await page.uncheck('#glass-effect');
-  check('switched off: no glass', await style('.field') === '' && await page.evaluate(() => !document.body.classList.contains('glass') && localStorage.getItem('glass') === '0'));
-  await page.check('#glass-effect');
-  check('and on again', (await style('.field')).includes('url('), await style('.field'));
-  await page.click('#menu-close'); await page.waitForTimeout(500); await page.waitForTimeout(500);
-  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(1200);
-  await page.screenshot({ path: __dirname + '/../out/g-dark.png' });
-  await page.emulateMedia({ colorScheme: 'light' });
   check('no page errors', errors.length === 0, errors);
   console.log(failed ? `${failed} FAILED` : 'all passed');
   await browser.close();

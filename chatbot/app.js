@@ -1,21 +1,18 @@
-import { createAvatar } from './avatar.js';
-import { faceFor } from './face.js';
-import { gestureFor } from './hands.js';
 import { createBackend } from './backend.js';
 import { createTranslator } from './translate/index.js';
 import { createNotebooks } from './notebook/ui.js';
 import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched, newFacts, ownWords, factTopic, lookupQuery, inCrisis, dangerIn, withHelp, helpFor } from './reply.js';
 import { createPeek } from './peek.js';
 import { createScan } from './scan.js';
-import { createSidebar } from './sidebar.js';
-import { askAge, createAge } from './age.js';
+import { createNow } from './now.js';
+import { createPocket } from './pocket.js';
+import { createLight } from './light.js';
+import { createMeter, createWave } from './wave.js';
+import { GROUPS, askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
 import { COMMON, SERIOUS, findPersona } from './personas.js';
-import { FIGURES, figureOf } from './figures.js';
 import { createLesson } from './lesson.js';
 import { FRIEND_RULES, addPlans, cancelPlans, duePlan, findPlans, markAsked, nextCheckIn, question as askAbout } from './friend.js';
-import { createLife, greeting } from './life.js';
-import { createGlass } from './glass.js';
 import { createFollow } from './follow.js';
 import { createMenu } from './menu.js';
 import { clockAnswer, confirmation, followUp, parseReminder, timeAsked } from './reminders.js';
@@ -31,7 +28,7 @@ const ON_DEVICE = 'Du bist eine Gesprächspartnerin, die lokal auf dem Gerät de
 const ONLINE = 'Du bist eine Gesprächspartnerin in einer App auf dem Handy der Person.';
 
 const systemRules = (character, who = ON_DEVICE) => `${who} \
-Du wirst als leuchtende Figur dargestellt und deine Antworten werden mit einer Frauenstimme vorgelesen. \
+Deine Antworten werden mit einer Frauenstimme vorgelesen. \
 ${character}
 Antworte auf Deutsch, außer die Person wünscht eine andere Sprache. \
 Verwende keine Emojis und schreibe Formeln als normalen Text, ohne LaTeX.
@@ -45,13 +42,7 @@ Ich heiße Tom. => [happy] Schön, dich kennenzulernen, Tom! [merke: Heißt Tom]
 Ich spiele seit Jahren Gitarre. => [happy] Wie schön, was spielst du am liebsten? [merke: Spielt Gitarre]
 Hallo! => [happy] Hallo, schön von dir zu hören!
 Ich bin heute müde. => [neutral] Dann mach es dir gemütlich.
-Wie koche ich Reis? => [neutral] Reis waschen, mit Salzwasser aufkochen und quellen lassen.
-Du hast Hände. Passt eine Geste zu einem Satz, setze sie direkt davor: [winken] beim Begrüßen und Verabschieden, \
-[daumen] bei Lob, [herz] bei Mitgefühl und Dank, [zeigen] bei wichtigen Hinweisen, [schultern] wenn du etwas nicht weißt, \
-[staunen] bei Überraschendem, [jubeln] bei Erfolgen, [erklären] beim Erklären. Höchstens zwei Gesten pro Antwort.
-Beispiele:
-Hallo! => [happy] [winken] Hallo, schön von dir zu hören!
-Ich habe den Job bekommen! => [happy] [jubeln] Wie toll, herzlichen Glückwunsch!`;
+Wie koche ich Reis? => [neutral] Reis waschen, mit Salzwasser aufkochen und quellen lassen.`;
 
 // Under 18, after the character and whatever a person wrote into it.
 const YOUTH_RULES = `
@@ -127,59 +118,38 @@ restrict();
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-// A soft light behind her, as bright as her voice (the same value warms her).
-const voiceLight = $('voice-light');
-let lit = 0;
-function glow(talk) {
-  const level = Math.round(Math.min(1, talk * 1.6) * 40) / 40;
-  if (level === lit || document.querySelector('dialog[open]')) return;
-  lit = level;
-  voiceLight.style.opacity = level * 0.85;
-  if (!calm.matches) voiceLight.style.transform = `scale(${0.9 + level * 0.2})`;
-}
+// ------------------------------------------------------------------ light
 
-// Your words go up to her as one wave of light.
-function sendWave(duration = 1100) {
-  if (calm.matches) return;
-  $('wave').animate([
-    { opacity: 0, transform: 'translateY(45%) scaleY(0.7)' },
-    { opacity: 1, offset: 0.25 },
-    { opacity: 0, transform: 'translateY(-105%)' },
-  ], { duration, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
-}
-
-// The button wears the sky's colour. CSS starts an animation over whenever its
-// element is shown again: it is then put back on the sky's clock.
-document.addEventListener('animationstart', ({ target, animationName, pseudoElement }) => {
-  if (!pseudoElement || !['violet', 'ember'].includes(animationName)) return;
-  const [sky] = document.querySelector(`#sky .${animationName}`).getAnimations();
-  const own = target.getAnimations({ subtree: true })
-    .find((a) => a.animationName === animationName && a.effect.pseudoElement === pseudoElement);
-  if (!sky || !own) return;
-  if (sky.playState === 'running' && sky.startTime !== null) own.startTime = sky.startTime;
-  else own.currentTime = sky.currentTime;
+// How loud it is now, of the microphone or of the voice.
+const meter = createMeter();
+const light = createLight($('light'), {
+  level: meter.now,
+  pill: () => (composer.hidden ? null : composer.getBoundingClientRect()),
+  anchor: dropsAt,
+  calm: () => calm.matches,
 });
+const wave = createWave($('waves'), meter, () => calm.matches);
 
-let avatar;
-try {
-  avatar = createAvatar($('avatar'), { onVoice: glow });
-} catch (error) {
-  console.error(error);
-  $('avatar').replaceWith(Object.assign(document.createElement('p'), {
-    className: 'no-avatar',
-    textContent: 'Die Figur kann nicht angezeigt werden (WebGL2 fehlt). Der Chat funktioniert trotzdem.',
-  }));
-  avatar = Object.fromEntries(['setState', 'setBusy', 'setMood', 'pulse', 'gesture', 'idle', 'stopIdle', 'glance',
-    'closeEyes', 'nod', 'setDrowsy', 'setLively', 'lips', 'quiet', 'express', 'setFigure', 'wink'].map((name) => [name, () => {}]));
+// Where the two drops gather: in the room above the pill, below what was asked.
+function dropsAt() {
+  // (Above the words „Ich denke nach“, which stand at the foot of the place kept.)
+  const box = messagesEl.querySelector('.message.pending')?.getBoundingClientRect();
+  const floor = (composer.hidden ? window.innerHeight - 80 : composer.getBoundingClientRect().top) - 70;
+  return { x: window.innerWidth / 2, y: Math.max(130, Math.min(floor, box?.height ? box.top + box.height * 0.42 : window.innerHeight * 0.45)) };
 }
 
-// She opens her eyes into the first light.
-if (!calm.matches) avatar.closeEyes(0.6);
-
-// The figure and the glow behind it always share the same mood.
+// The mood sets the pace of the voice.
 function setMood(mood) {
-  avatar.setMood(mood);
   document.body.dataset.mood = mood;
+}
+
+// Where one is: each place has its colour (theme.css and light.js).
+const PLACES = { talk: 'Reden', learn: 'Lernen', translate: 'Übersetzen', research: 'Recherche' };
+function place() {
+  if (document.body.classList.contains('translating') && !onFragen()) return 'translate';
+  if (lesson.active()) return 'learn';
+  if (researching || notebooks.active()) return 'research';
+  return 'talk';
 }
 
 // ---------------------------------------------------------------- hearing
@@ -190,30 +160,36 @@ let handsfree = localStorage?.getItem('handsfree') === '1';
 let conversing = false; // the person began to talk and has not stopped
 let heardSomething = false;
 
-// The figure and the light around her always do the same.
+// What the app does right now: the light and the pill show it.
 function pose(state) {
-  avatar.setState(state);
-  // (Words in the field make her listen; the light rises only for your voice.)
-  document.body.dataset.light = state === 'listening' && !listening ? 'idle' : state;
+  document.body.dataset.light = state;
+  light.set({ state });
+  shapePill();
 }
 
-// Speaking comes first: a big microphone between the camera and the keyboard.
-// The text field appears when asked for, or when there is something in it.
+// The pill at the lower edge: field, microphone and send in one. It grows while
+// it listens, draws together while an answer is waited for, and shows the voice.
 const composer = $('composer');
-const talkBar = $('talk');
-const talkMic = $('talk-mic');
-const fieldSwitch = $('always-field');
-let keyboard = false; // the field was asked for
-fieldSwitch.checked = localStorage?.getItem('field') === '1';
 
-// What was heard, large: the newest word dark, with a cursor after it.
+function shapePill() {
+  const writing = input.value.trim() !== '' || photo !== null || document.activeElement === input;
+  const mode = listening ? 'listen'
+    : writing ? 'type'
+      : controller ? (document.body.dataset.light === 'speaking' ? 'speak' : 'think')
+        : voicing ? 'speak' : 'rest';
+  composer.dataset.mode = mode;
+  $('pill-label').textContent = mode === 'listen' ? input.placeholder.replace(/\s*…$/, '') : '';
+  wave.mode(mode === 'listen' || mode === 'think' || mode === 'speak' ? mode : null);
+}
+
+// What was heard, large: the newest word bright, with a cursor after it.
 function showHeard() {
   const heard = $('heard');
-  heard.hidden = !listening;
-  const words = listening ? input.value || input.placeholder : '';
+  const words = listening ? input.value : ''; // („Ich höre zu“ stands in the pill)
+  heard.hidden = !words;
   if (heard.textContent === words) return;
   if (!words) return heard.replaceChildren();
-  const last = input.value ? words.search(/\S+\s*$/) : words.length;
+  const last = words.search(/\S+\s*$/);
   const line = document.createElement('span');
   line.append(Object.assign(document.createElement('i'), { textContent: words.slice(0, last) }),
     words.slice(last), Object.assign(document.createElement('b'), { className: 'cursor' }));
@@ -242,18 +218,30 @@ function tellAboutSpeech() {
   glide();
 }
 
+// Where the finger was last: the ring of light goes out from there.
+let touched = null;
+document.addEventListener('pointerdown', ({ clientX, clientY }) => { touched = { x: clientX, y: clientY, at: performance.now() }; }, true);
+function ring() {
+  if (touched && performance.now() - touched.at < 1500) return light.ring(touched.x, touched.y);
+  // Without a tap (hands-free, or back from a sheet) it starts at the microphone.
+  const box = micButton.getBoundingClientRect();
+  if (box.width) light.ring(box.left + box.width / 2, box.top + box.height / 2);
+}
+
 function listen() {
   if (!may().mic || !backend.ears || !ready || controller) return;
   if (age.group() === 'teen' && !localStorage?.getItem('speech-told')) return tellAboutSpeech();
   messagesEl.querySelector('.speech-note')?.remove();
   hush();
-  keyboard = false;
   input.blur();
   listening = true;
   heardSomething = false;
   input.value = '';
+  input.style.height = '';
   input.placeholder = 'Ich höre zu …';
-  life.touched();
+  meter.quiet();
+  ring();
+  backend.haptic('mic');
   pose('listening');
   backend.ears.listen(lesson.playing() || lesson.reviewing() ? 'en-GB' : undefined);
   updateControls();
@@ -263,12 +251,11 @@ function listen() {
 function quiet() {
   if (!listening) return;
   listening = false;
+  meter.quiet();
   micButton.style.removeProperty('--level');
-  talkMic.style.removeProperty('--level');
-  talkBar.parentElement.style.removeProperty('--level');
-  input.placeholder = 'Schreib mir etwas …';
-  if (document.body.dataset.light === 'listening') document.body.dataset.light = 'idle';
-  if (!controller && !voicing && ready) pose(restingState());
+  input.placeholder = PLACEHOLDER;
+  if (!controller && !voicing) pose(ready ? 'idle' : 'offline');
+  else if (document.body.dataset.light === 'listening') pose(voicing ? 'speaking' : 'thinking');
   updateControls();
 }
 
@@ -284,7 +271,7 @@ function listenAgain() {
   if (!handsfree || !conversing) return;
   setTimeout(() => {
     if (conversing && !listening && !controller && !voicing && !input.value && !photo && !document.hidden
-      && !document.querySelector('dialog[open]') && !scan.active() && !sidebar.active()) listen();
+      && !document.querySelector('dialog[open]') && !scan.active() && !now.active()) listen();
   }, 350);
 }
 
@@ -304,11 +291,11 @@ backend.ears?.watch({
       return;
     }
     if (!listening) return;
+    meter.push(level);
     micButton.style.setProperty('--level', level);
-    talkMic.style.setProperty('--level', level);
-    talkBar.parentElement.style.setProperty('--level', level);
     input.placeholder = onDevice ? 'Ich höre zu (auf dem Handy) …' : 'Ich höre zu …';
     showHeard();
+    shapePill();
   },
   heard(text, final) {
     if (guestEars) return guestEars.heard?.(text, final);
@@ -317,7 +304,7 @@ backend.ears?.watch({
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight}px`;
     showHeard();
-    if (!final) return life.typed(text); // she nods along
+    if (!final) return;
     heardSomething = Boolean(text);
     quiet();
     if (text) $('composer').requestSubmit();
@@ -366,10 +353,8 @@ let showingChoice = false;
 let notice = ''; // a problem with the online voice, shown briefly
 // (Android's WebView has no localStorage unless the app switches it on.)
 let muted = localStorage?.getItem('muted') === '1';
-let voicing = false; // the figure is talking
+let voicing = false; // she is talking
 let spoken = 0; // characters of the current reply already sent to the voice
-let marked = 0; // gestures of the current reply already made
-let gestures = 0; // made so far, to vary them
 // The words of her answer darken as the voice gets to them.
 const follow = createFollow(() => spoken);
 const voiced = follow; // (inside generate, "follow" means: keep the end in view)
@@ -404,7 +389,7 @@ function say(text, speed = SPEEDS[document.body.dataset.mood] ?? 1) {
 
 // The first words go to the voice at the first pause, so that it starts along
 // with the text; after that whole sentences, which sound better.
-function sayNewSentences({ text, marks = [] }, final = false) {
+function sayNewSentences({ text }, final = false) {
   const rest = text.slice(spoken);
   // (Not after a digit: "am 3. Mai" is one sentence.)
   const pause = spoken
@@ -415,38 +400,18 @@ function sayNewSentences({ text, marks = [] }, final = false) {
   let cut = final ? rest.length : found ?? 0;
   // Wait for an open code block to close, so that none of it is read out.
   if (!final && text.slice(0, spoken + cut).split('```').length % 2 === 0) cut = 0;
-
-  // The gestures the model wants for this part of the text.
-  const wanted = marks.slice(marked).filter((mark) => final || mark.at < spoken + cut);
-  if (!cut && !(final && wanted.length)) return;
-  marked += wanted.length;
+  if (!cut) return;
   spoken += cut;
-  const part = rest.slice(0, cut);
-  const seconds = Math.max(1.8, part.length / 14); // about the pace of the voice
-  if (inDanger()) { // calm hands and a calm face
-    for (const { name } of wanted.filter((mark) => mark.name === 'heart').slice(0, 1)) avatar.gesture(name, seconds);
-    say(part);
-    return;
-  }
-  if (wanted.length) {
-    for (const { name } of wanted.slice(0, 2)) avatar.gesture(name, Math.max(1.8, seconds / Math.min(2, wanted.length)));
-  } else {
-    const counted = part.match(/^\s*([123])\. /)?.[1]; // a numbered list
-    avatar.gesture(counted ? ['one', 'two', 'three'][counted - 1]
-      : gestureFor(part, document.body.dataset.mood, gestures++), seconds);
-  }
-  avatar.express(faceFor(part), seconds);
-  say(part);
+  say(rest.slice(0, cut));
 }
 
 function hush() {
   clearTimeout(cheering);
   follow.stop();
-  avatar.gesture(null);
   if (!voicing) return;
   voicing = false;
   backend.voice.hush();
-  avatar.quiet();
+  meter.quiet();
   settle();
 }
 
@@ -488,7 +453,7 @@ function nextVoice() {
 // Back to resting once neither writing nor talking; the mood then fades.
 function settle() {
   if (controller || voicing || listening) return;
-  pose(ready ? restingState() : 'offline');
+  pose(ready ? 'idle' : 'offline');
   clearTimeout(moodTimer);
   moodTimer = setTimeout(() => setMood('neutral'), 8000);
   updateControls();
@@ -496,7 +461,6 @@ function settle() {
 
 let history = []; // of the open chat: { role, content, text, photo?, sources? }
 let ready = false;
-let welcomed = false; // the figure has waved hello
 let controller = null;
 let moodTimer = 0;
 let keys = { wikipedia: false, elevenlabs: false, provider: 'gemma' };
@@ -505,74 +469,19 @@ let photoText = ''; // the writing on it that goes along („Frag dazu“)
 let lastPhoto = null; // { question, photo } of the latest one sent
 let persona = findPersona(memory.persona(), memory.ownPersonas());
 
-const life = createLife(avatar, {
-  resting: () => ready && !controller && !voicing && !input.value.trim() && !document.hidden && !inDanger()
-    && !document.querySelector('dialog[open]') && !matchMedia('(prefers-reduced-motion: reduce)').matches,
-});
-
-// ------------------------------------------------------------ who is there
-
-let cast = null; // the friend who plays the running scene, else null
-let showing = 'warm'; // whose figure is on screen
-let swapping = 0;
-
 // The latest messages speak of someone's life being in danger.
 function inDanger() {
   return Boolean(controller?.crisis) || history.slice(-8).some((each) => each.role === 'user' && inCrisis(each.content));
 }
 
-// A little sequence of the figure's own: see figures.js.
-function perform(steps) {
-  for (const [what, ...how] of steps) {
-    if (what === 'gesture') {
-      avatar.gesture(how[0], how[1]);
-      if (how[0] === 'breathe') avatar.closeEyes(1.4);
-    } else if (what === 'wink') {
-      avatar.wink();
-    } else {
-      const [depth, seconds, after = 0] = how;
-      if (after) setTimeout(() => avatar.nod(depth, seconds), after * 1000);
-      else avatar.nod(depth, seconds);
-    }
-  }
-}
-
-// Puts the right figure on screen: the one of the scene, else the chosen one.
-// It fades out, changes and comes back. hello: it then greets in its own way.
-function showFigure({ hello = false } = {}) {
-  const id = cast ?? figureOf(persona);
-  if (id === showing) return;
-  showing = id;
-  life.setLively(FIGURES[id].motion.lively);
-  life.setActions(FIGURES[id].idle);
-  const swap = () => {
-    avatar.setFigure(FIGURES[showing]);
-    document.body.dataset.figure = showing;
-    if (hello && !calm.matches) perform(FIGURES[showing].greet);
-  };
-  clearTimeout(swapping);
-  const canvas = $('avatar');
-  if (!welcomed || calm.matches || !canvas?.animate) return swap();
-  canvas.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 520, easing: 'ease-in-out' });
-  swapping = setTimeout(swap, 208); // while it cannot be seen
-}
-
-// How a figure takes a right or a wrong answer: never disappointed.
-let handed = false;
+// An exercise came out. A right one lights up; a wrong one is taken without any
+// show: never disappointed.
 let reacting = 0;
 function react(right) {
-  avatar.gesture(null);
   setMood(right ? 'happy' : 'gentle');
   clearTimeout(reacting);
   reacting = setTimeout(() => { if (!controller && !voicing) setMood('neutral'); }, 3500);
-  if (calm.matches) return; // the face says it
-  let steps = FIGURES[showing][right ? 'right' : 'wrong'];
-  // Hands for „right“ at most every second time.
-  if (right && steps.some(([what]) => what === 'gesture')) {
-    handed = !handed;
-    if (!handed) steps = [['nod', 1]];
-  }
-  perform(steps);
+  if (right) light.burst();
 }
 
 // ------------------------------------------------------------- connection
@@ -587,16 +496,12 @@ function showStatus({ state, text, hint = '', action = '' }) {
   actionButton.textContent = action;
   actionButton.hidden = !action;
   setupEl.hidden = !hint && !action;
-  if (state === 'ready' && !welcomed) {
-    welcomed = true;
-    if (!calm.matches) perform(FIGURES[showing].greet);
-  }
   ready = state === 'ready';
-  if (!controller && !voicing) pose(ready ? restingState() : 'offline');
+  if (!controller && !voicing && !listening) pose(ready ? 'idle' : 'offline');
   updateControls();
   if (ready) {
     planCheckIn();
-    setTimeout(askBack, 1400); // after the greeting wave
+    setTimeout(askBack, 1400); // not in the very first moment
     // Up to 12 the app begins on the learning path.
     if (openPath && !lesson.active()) {
       openPath = false;
@@ -605,40 +510,38 @@ function showStatus({ state, text, hint = '', action = '' }) {
   }
 }
 
-const restingState = () => (input.value.trim() ? 'listening' : 'idle');
-
 let awake = false;
 let researching = false;
+
+const PLACEHOLDER = 'Frag mich …';
+
+const hello = (hour) => (hour >= 22 || hour < 5 ? 'Noch wach?' : hour < 11 ? 'Guten Morgen.' : hour >= 18 ? 'Guten Abend.' : 'Schön, dass du da bist.');
+
+// The greeting, its last word in colour. (Drawn again only when it changes.)
+function headline(text) {
+  const heading = greetingEl.querySelector('h1');
+  if (heading.textContent === text) return;
+  const cut = text.lastIndexOf(' ') + 1;
+  heading.replaceChildren(text.slice(0, cut), Object.assign(document.createElement('span'), { className: 'ui-grad', textContent: text.slice(cut) }));
+}
 
 function updateControls() {
   const talking = listening || (handsfree && conversing) || researching;
   if (talking !== awake) backend.awake?.(awake = talking);
-  avatar.setBusy(controller !== null);
   const busy = controller !== null || (voicing && !input.value.trim() && !photo);
-  // (Under the translator's "Fragen" the field is always there.)
-  const typing = onFragen() || !may().mic || !backend.ears || fieldSwitch.checked || keyboard
-    || (!listening && (input.value.trim() !== '' || photo !== null));
-  // Without free chat the field is there only while something is to be typed.
-  composer.hidden = !typing || (!may().chat && !lesson.playing() && !lesson.reviewing());
-  talkBar.hidden = typing;
-  attachButton.hidden = !may().photo;
-  $('talk-attach').hidden = !may().photo;
-  talkMic.disabled = !busy && !ready;
-  talkMic.dataset.state = busy ? 'stop' : listening ? 'listen' : 'idle';
-  talkMic.setAttribute('aria-label', busy ? 'Stopp' : listening ? 'Zuhören beenden' : 'Sprechen');
-  $('talk-attach').disabled = !ready;
+  // Without free chat the pill is there only while something is to be said.
+  composer.hidden = !may().chat && !lesson.playing() && !lesson.reviewing();
   showHeard();
-  document.body.dataset.time = new Date().getHours() >= 18 || new Date().getHours() < 6 ? 'night' : 'day';
+  attachButton.setAttribute('aria-label', may().photo ? 'Was jetzt? Foto, Lernen und mehr' : 'Was jetzt?');
   sendButton.toggleAttribute('data-busy', busy);
   // The microphone stands where the arrow comes once there is something to send.
   micButton.hidden = !may().mic || !backend.ears || !ready || busy || (!listening && input.value.trim() !== '');
   micButton.toggleAttribute('data-on', listening);
   micButton.setAttribute('aria-label', listening ? 'Zuhören beenden' : 'Sprechen');
-  sendButton.hidden = listening;
+  sendButton.hidden = listening || (!busy && !input.value.trim() && !photo && !micButton.hidden);
   sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
   sendButton.disabled = !busy && (!ready || !(input.value.trim() || photo));
-  attachButton.disabled = !ready;
-  resetButton.hidden = !may().chat || messagesEl.childElementCount === 0;
+  resetButton.hidden = !may().chat || !messagesEl.querySelector('.message, .lesson-card');
   greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
   greetingEl.querySelector('.ideas').hidden = !may().chat;
   $('to-learn').hidden = may().chat || !age.group();
@@ -647,9 +550,9 @@ function updateControls() {
   $('program-note').hidden = !age.group() || (!onFragen() && may().chat && memory.chats().length > 0);
   askNote.hidden = !onFragen();
   if (!greetingEl.hidden) {
-    // Large behind her head, so without the little picture.
-    greetingEl.querySelector('h1').textContent = onFragen() ? `Frag ${personaTitle.textContent} etwas.`
-      : greeting(new Date().getHours()).replace(/!?\s*[\p{Extended_Pictographic}\u{FE0F}]+/u, '');
+    // (A friend has the name one gave; a tone of voice has none to be asked by.)
+    const friend = memory.friend();
+    headline(onFragen() ? `Frag ${(friend.on && may().friend && friend.name) || 'mich'} etwas.` : hello(new Date().getHours()));
     // Said only where it is true: nothing that is asked leaves the device.
     const local = !online() && !searching();
     askNote.textContent = local ? `Denkt auf deinem ${backend.tr ? 'Handy' : 'Gerät'}, nicht in der Cloud` : '';
@@ -671,6 +574,27 @@ function updateControls() {
       downloading: `Stimme wird geladen … ${Math.floor((voices.progress ?? 0) * 100)} %`,
       error: `${voices.detail || 'Stimme fehlt.'} Erneut versuchen`,
     }[voices.state] ?? 'Stimme laden (140 MB)');
+  // The pocket: not for a child, not during a lesson, not while listening.
+  tray.hidden = !age.group() || age.group() === 'kid' || lesson.active() || listening;
+  showPlace();
+  shapePill();
+  placeKeep();
+}
+
+// The head says where one is; the colour follows it.
+function showPlace() {
+  const here = place();
+  if (document.body.dataset.place !== here) {
+    const moved = document.body.dataset.place !== undefined;
+    document.body.dataset.place = here;
+    if (moved && touched) ring();
+  }
+  const name = age.group() === 'kid' ? 'Lernen' : PLACES[here];
+  if ($('place-name').textContent !== name) $('place-name').textContent = name;
+  personaTitle.hidden = personaTitle.textContent === name;
+  // Much to read: the light steps back.
+  const last = messagesEl.querySelector('.message:last-of-type, .lesson-card');
+  light.set({ place: here, soft: !last ? 1 : lesson.active() || messagesEl.querySelector('.message[data-size="long"]') ? 0.55 : 0.8 });
 }
 
 // --------------------------------------------------------------- messages
@@ -696,6 +620,26 @@ function render(element, text) {
       }
     }
   });
+  if (element.classList.contains('assistant') && !element.classList.contains('lesson')) size(element, text);
+}
+
+// A short answer stands large, a long one in a calm size to read. A short first
+// sentence of a large one leads it, its last word in colour.
+function size(element, text) {
+  const long = text.length > 240 || text.includes('```') || element.classList.contains('help') || text.split('\n').length > 5;
+  element.dataset.size = long ? 'long' : text.length > 120 ? 'mid' : 'big';
+  const first = element.firstChild;
+  if (element.dataset.size !== 'big' || first?.nodeType !== Node.TEXT_NODE) return;
+  const found = first.textContent.match(/^([^\n]{2,36}?[.!?])([ \t]*)(?=\s*\S)/);
+  if (!found || !/^\s/.test(first.textContent.slice(found[1].length))) return;
+  // (The space after it goes along: it would indent the line below.)
+  const [whole, lead, gap] = found;
+  const rest = first.splitText(whole.length);
+  const cut = lead.lastIndexOf(' ') + 1;
+  const strong = Object.assign(document.createElement('span'), { className: 'lead' });
+  strong.append(lead.slice(0, cut), Object.assign(document.createElement('span'), { className: 'ui-grad', textContent: lead.slice(cut) }), gap);
+  element.replaceChild(strong, first);
+  element.insertBefore(rest, strong.nextSibling);
 }
 
 // The list moves to its end in one soft motion instead of jumping there.
@@ -757,7 +701,6 @@ function readOut(text) {
     if (!/\p{L}|\d/u.test(part)) return;
     voicing = true;
     pose('speaking');
-    avatar.express(faceFor(part), part.length / 14);
     backend.voice.say(part.trim(), 1);
     part = '';
   };
@@ -803,6 +746,9 @@ function showActions(bubble) {
   }));
   if (backend.share) row.append(button('Teilen', () => { closeActions(); backend.share(text); }));
   if (!mine && voiceReady()) row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
+  if (!mine && age.group() !== 'kid' && !bubble.classList.contains('help') && !pocket.has(text)) {
+    row.append(button('Behalten', () => { closeActions(); pocket.keep(text, { source: bubble }); }));
+  }
   if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
   // She may be sure of something that is wrong: looking it up is one tap away.
   const asked = !mine && [...messagesEl.querySelectorAll('.message.user:not(.lesson)')]
@@ -812,6 +758,47 @@ function showActions(bubble) {
   actions = row;
   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
+
+// The newest exchange stands at the top, under the head, so that the answer has
+// room to be large; what came before is a swipe further up.
+function layTail() {
+  const asked = [...messagesEl.querySelectorAll('.message.user:not(.lesson)')].at(-1);
+  let tail = 0;
+  if (asked && !lesson.active()) {
+    const last = messagesEl.lastElementChild;
+    const styles = getComputedStyle(messagesEl);
+    const used = last.offsetTop + last.offsetHeight - asked.offsetTop;
+    tail = Math.max(0, messagesEl.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom) - used - parseFloat(styles.rowGap));
+  }
+  messagesEl.style.setProperty('--tail', `${Math.floor(tail)}px`);
+}
+
+// „Behalten“ under the latest answer puts it into the pocket.
+const keepRow = Object.assign(document.createElement('div'), { className: 'keep-row' });
+const keepButton = Object.assign(document.createElement('button'), { type: 'button', className: 'ui-chip keep' });
+keepRow.append(keepButton);
+keepButton.addEventListener('click', () => {
+  const bubble = [...messagesEl.querySelectorAll('.message.assistant')].at(-1);
+  if (!bubble) return;
+  pocket.keep(bubble.said, { source: bubble });
+  placeKeep();
+});
+
+function placeKeep() {
+  const bubble = [...messagesEl.querySelectorAll('.message')].at(-1);
+  const can = may().chat && age.group() !== 'kid' && !controller && bubble?.matches('.assistant:not(.lesson):not(.pending):not(.help)') && bubble.said;
+  if (!can) return keepRow.remove();
+  const kept = pocket.has(bubble.said);
+  const label = kept ? 'In der Tasche' : 'Behalten';
+  if (keepButton.textContent !== label) keepButton.textContent = label;
+  keepButton.disabled = kept;
+  // (Also the row of actions stays right under its message.)
+  const after = bubble.nextElementSibling?.matches('.msg-actions') ? bubble.nextElementSibling : bubble;
+  if (after.nextElementSibling !== keepRow) after.after(keepRow);
+}
+
+new MutationObserver(layTail).observe(messagesEl, { childList: true, subtree: true, characterData: true });
+new ResizeObserver(layTail).observe(messagesEl);
 
 messagesEl.addEventListener('click', (event) => {
   if (event.target.closest('button, a, .msg-actions')) return;
@@ -894,10 +881,10 @@ const ADVICE = /schlag\p{L}*\s.*vor|empf(?:ie|e)hl|(?<!\p{L})(?:ideen?|tipps?|re
 
 // Hints that stand next to the question, where the small model sees them.
 const CRISIS_HINT = 'Hinweis an dich: Die Person ist vielleicht in Gefahr. Antworte warm in zwei oder drei Sätzen, '
-  + 'nenne die Telefonseelsorge 0800 111 0 111 und bei akuter Gefahr die 112, und frage: „Bist du gerade in Sicherheit?“ Keine Geste außer [herz].';
+  + 'nenne die Telefonseelsorge 0800 111 0 111 und bei akuter Gefahr die 112, und frage: „Bist du gerade in Sicherheit?“';
 const VIOLENCE_HINT = 'Hinweis an dich: Der Person wird vielleicht Gewalt angetan. Antworte warm in zwei oder drei Sätzen: '
   + 'Sie ist nicht schuld, niemand darf das. Rate zu einem Menschen, dem sie vertraut, nenne die 110 bei Gefahr '
-  + 'und frage nicht nach Einzelheiten. Keine Geste außer [herz].';
+  + 'und frage nicht nach Einzelheiten.';
 const UNSURE_HINT = 'Hinweis an dich: Die Person sagt, dass sie nicht mehr will. Frage warm, ob es um etwas Bestimmtes geht '
   + 'oder ob es ihr richtig schlecht geht. Keine Witze.';
 // For the messages after such a one, which no longer say it themselves.
@@ -954,9 +941,9 @@ function systemPrompt() {
   // Someone in danger gets no role, no jokes and no friend's manners.
   const grave = inDanger();
   const given = friend.on && may().friend ? friend.name : '';
-  // A name the person gave takes the place of the figure's own.
+  // As a friend she is told the name the person gave.
   const own = persona.own ? `${persona.prompt} Antworte eher kurz.`
-    : given ? persona.prompt.replace(`Du bist ${persona.name},`, `Du heißt ${given} und bist`) : persona.prompt;
+    : given ? `Du heißt ${given}. ${persona.prompt}` : persona.prompt;
   const character = grave ? SERIOUS : `${own}\n${COMMON}`;
   const asFriend = !grave && friend.on && may().friend ? `\n${FRIEND_RULES(persona.own ? friend.name : '')}` : '';
   const clock = backend.clock
@@ -1006,25 +993,22 @@ async function generate(messages, bubble, turn, silent = false) {
     if (!painting) drawn = 0;
   };
   spoken = 0;
-  marked = 0;
   turn.raw = ''; // kept, should the reply be stopped or cut off
   try {
     for await (const piece of backend.stream(messages, turn.signal)) {
       raw += piece;
       turn.raw = raw;
       const reply = readReply(raw);
-      // No smile and no waving when someone speaks of ending their life.
-      if (turn.crisis) {
-        reply.mood = 'sad';
-        reply.marks = reply.marks.filter((mark) => mark.name === 'heart');
-      }
+      // No smile when someone speaks of ending their life.
+      if (turn.crisis) reply.mood = 'sad';
       if (reply.mood) setMood(reply.mood);
       if (!reply.text) continue;
+      if (!text) backend.haptic('answer'); // felt as it begins
       text = reply.text;
       painting ||= requestAnimationFrame(paint);
       pose('speaking');
-      // With her voice on, the figure follows the sound and not the text.
-      if (!voicing && (silent || !voiceReady() || muted)) avatar.pulse();
+      // With her voice on, the light follows the sound and not the text.
+      if (!voicing && (silent || !voiceReady() || muted)) light.pulse(0.7);
       if (!silent) sayNewSentences(reply);
     }
   } finally {
@@ -1064,7 +1048,6 @@ async function send(text, attached = null, replaced = null, lookup = '') {
   turn.replaced = replaced;
   setMood('neutral');
   pose('thinking');
-  sendWave();
   updateControls();
 
   if (voiceReady() && !muted) follow.start(bubble);
@@ -1284,16 +1267,16 @@ function showChat() {
       if (message.sources) addSources(bubble, message.sources);
     }
   }
+  layTail();
   messagesEl.scrollTop = messagesEl.scrollHeight;
   setMood('neutral');
-  pose(ready ? restingState() : 'offline');
+  pose(ready ? 'idle' : 'offline');
   updateControls();
 }
 
-function usePersona(id, how) {
+function usePersona(id) {
   memory.choosePersona(id);
   persona = findPersona(id, memory.ownPersonas());
-  showFigure(how);
   showName();
 }
 
@@ -1302,9 +1285,10 @@ function usePersona(id, how) {
 // As a friend she has a name of her own.
 function showName() {
   const friend = memory.friend();
-  // In a scene it is whoever plays it. (A child's screen is headed „Lernen“.)
+  // (A child's screen is headed „Lernen“.)
   personaTitle.textContent = age.group() === 'kid' ? 'Lernen'
-    : cast ? FIGURES[cast].name : (may().friend && friend.on && friend.name) || persona.name;
+    : (may().friend && friend.on && friend.name) || persona.name;
+  showPlace();
   if (onFragen()) updateControls(); // "Frag … etwas."
 }
 
@@ -1322,7 +1306,7 @@ function planCheckIn() {
   const friend = memory.friend();
   // (Under 18 none, and one that was waiting is taken back.)
   const next = may().daily && friend.on && friend.daily ? nextCheckIn(friend.plans, new Date()) : null;
-  // (From the app, not from a figure: no name, no face.)
+  // (From the app, not from a friend: no name.)
   backend.checkin.set(next ? { at: next.at, title: 'Erinnerung', text: next.text } : {});
 }
 backend.checkin?.watch((allowed) => {
@@ -1354,24 +1338,6 @@ function notePlans(bubble, text) {
 
 // ------------------------------------------------------------- learn mode
 
-// An exercise came out: a right one sends light up to her. A child sees one thing
-// move at a time, so she answers once the light has arrived.
-function answered(right) {
-  if (!right) return react(false);
-  sendWave(560);
-  if (age.group() === 'kid' && !calm.matches) setTimeout(() => react(true), 580);
-  else react(true);
-}
-
-// The light behind her blooms once.
-function bloom(duration = 1100) {
-  $('bloom').animate([
-    { opacity: 0, transform: 'scale(0.45)' },
-    { opacity: 0.9, offset: 0.22 },
-    { opacity: 0, transform: 'scale(1.25)' },
-  ], { duration, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
-}
-
 const lesson = createLesson({
   backend,
   memory,
@@ -1387,17 +1353,7 @@ const lesson = createLesson({
   help: showHelp,
   celebrate,
   react,
-  answered,
-  nod: () => { if (!calm.matches) avatar.nod(0.4); },
-  // Who plays: a friend's figure for a scene (null: the chosen one again).
-  figure(id) {
-    cast = id;
-    showFigure();
-    showName();
-  },
-  chosen: () => figureOf(persona),
-  // Choosing a friend from the learning path; then: the path is drawn again.
-  pickFriend: (then) => menu.pickFriend(then),
+  answered: react,
   notice: showNotice,
   update: updateControls,
   generate: (messages, bubble, turn) => generate(messages, bubble, turn, true),
@@ -1449,7 +1405,6 @@ const lesson = createLesson({
     this.closeMic(); // or she would hear herself
     voicing = true;
     pose('speaking');
-    avatar.express(faceFor(text), Math.max(1.8, words.length / 14));
     backend.voice.say(words, speed, 'en');
     updateControls();
   },
@@ -1501,7 +1456,7 @@ async function askForAge({ confirm = false } = {}) {
   showChat();
   planCheckIn();
   menu.redraw();
-  sidebar.update();
+  now.update();
   // Up to 12 it goes on to the learning path, now or once she is ready.
   openPath = !may().chat && !ready;
   if (!may().chat && ready) startLesson();
@@ -1553,22 +1508,11 @@ function crisis(text) {
 
 // --------------------------------------------------------- after a unit
 
-// One gesture and one fixed sentence, over within three seconds. Nothing waits
-// for it and no button is held back.
+// A flash of light and one fixed sentence, over within three seconds. Nothing
+// waits for it and no button is held back.
 function celebrate(sentence) {
   hush();
-  if (!calm.matches) {
-    if (age.group() === 'kid') {
-      // One thing at a time, and over within three seconds: the light, then
-      // the first of the gestures.
-      bloom(700);
-      const [what, name, seconds] = FIGURES[showing].cheer[0];
-      setTimeout(() => perform([[what, name, Math.min(seconds, 2.2)]]), 700);
-    } else {
-      bloom();
-      perform(FIGURES[showing].cheer);
-    }
-  }
+  light.burst(window.innerWidth / 2, window.innerHeight * 0.4, 210);
   say(sentence, 1);
   if (voicing) cheering = setTimeout(hush, 3000);
   updateControls();
@@ -1579,7 +1523,7 @@ function celebrate(sentence) {
 function askBack() {
   const friend = memory.friend();
   if (!may().friend || !friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
-    || document.querySelector('dialog[open]') || notebooks.active() || scan.active() || sidebar.active()) return;
+    || document.querySelector('dialog[open]') || notebooks.active() || scan.active() || now.active()) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
   // Not a cheerful question right after someone was in danger.
@@ -1589,7 +1533,6 @@ function askBack() {
   history.push({ role: 'user', content: '(Ich bin wieder da.)', text: '', hidden: true }, { role: 'assistant', content: said });
   memory.keep(history);
   addMessage('assistant', said);
-  avatar.gesture('wave', 2.2);
   say(said);
   updateControls();
   planCheckIn();
@@ -1647,7 +1590,7 @@ function setPhotoText(text) {
   const lines = text.split('\n').filter((line) => line.trim()).length;
   photoTextEl.hidden = !text;
   photoTextEl.querySelector('span').textContent = text ? `Text vom Foto · ${lines} ${lines === 1 ? 'Zeile' : 'Zeilen'}` : '';
-  input.placeholder = text ? 'Was möchtest du wissen?' : 'Schreib mir etwas …';
+  input.placeholder = text ? 'Was möchtest du wissen?' : PLACEHOLDER;
 }
 
 function setPhoto(chosen) {
@@ -1698,13 +1641,16 @@ const translator = createTranslator({
     hush();
     input.blur();
   },
-  onClose() { guestEars = null; },
+  onClose() {
+    guestEars = null;
+    updateControls();
+  },
   onLeaveAsk() {
     stopListening();
     hush();
     input.blur();
   },
-  // The tab "Fragen" is this chat itself, with the figure and every rule of it.
+  // The tab "Fragen" is this chat itself, with every rule of it.
   chat: {
     show: showAsking,
     inLesson: () => lesson.active(),
@@ -1765,7 +1711,6 @@ function shapeChat(on) {
   document.body.classList.toggle('tr-asking', on);
   if (on) {
     guestEars = null; // the microphone is the chat's again
-    keyboard = false;
     if (lesson.active()) lesson.leave();
   }
   updateControls();
@@ -1815,48 +1760,84 @@ const notebooks = createNotebooks({
     hush();
     input.blur();
     document.querySelector('main').inert = true;
+    queueMicrotask(updateControls); // (they are open only after this)
   },
-  onClose() { document.querySelector('main').inert = false; },
+  onClose() {
+    document.querySelector('main').inert = false;
+    queueMicrotask(updateControls);
+  },
 });
 // Android's back button asks here first (see MainActivity).
 window.appBack = () => {
-  if (scan.back() || sidebar.back()) return true; // they lie on top
+  if (scan.back() || now.back()) return true; // they lie on top
   const sheet = [...document.querySelectorAll('dialog[open]')].pop();
   if (sheet?.holdBack) return sheet.holdBack() || true; // a long research asks first
   if (sheet) return false; // sheets close first
   return translator.back() || notebooks.back() || lesson.back();
 };
 
-// ------------------------------------------------------------------ sidebar
+// ------------------------------------------------------------- „Was jetzt?“
 
-// What "/" switches on and opens, as large entries on the left.
-const sidebar = createSidebar({
-  button: $('side-button'),
-  items() {
-    const group = age.group();
-    if (!group) return [];
-    return [
+// The sheet the pill grows into: a photo, the places, and everything else.
+function sheetItems() {
+  const group = age.group();
+  if (!group) return {};
+  const { chat } = may();
+  return {
+    photo: may().photo && ready,
+    tiles: [
+      { id: 'learn', tone: 'learn', title: 'Lernen', hint: lesson.active() ? 'Läuft gerade · antippen beendet' : group === 'kid' ? 'Dein Lernpfad' : 'Englisch, Physik, Mathe' },
+      group !== 'kid' && { id: 'translate', tone: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte' },
+      may().online && { id: 'research', tone: 'research', title: 'Recherche', hint: 'Gründlich, mit Quellen' },
+      group !== 'kid' && { id: 'notebook', tone: 'notebook', title: 'Notizbücher', hint: 'Deine Quellen befragen' },
+    ].filter(Boolean),
+    rows: [
+      chat && { id: 'fresh', title: 'Neuer Chat', icon: 'fresh' },
+      chat && { id: 'chats', title: 'Frühere Gespräche', icon: 'chats' },
+      chat && { id: 'persona', title: 'Persönlichkeit', hint: persona.name, icon: 'persona' },
       may().friend && { id: 'friend', title: 'Freund-Modus', hint: 'Fragt später nach deinen Plänen', icon: 'friend', on: memory.friend().on },
-      { id: 'learn', title: 'Lernen', hint: 'Schulfächer und Englisch', icon: 'learn', on: lesson.active() },
-      group !== 'kid' && { id: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte', icon: 'translate' },
-      group !== 'kid' && { id: 'notebook', title: 'Notizbücher', hint: 'Quellen, Fragen, Netz', icon: 'notebook' },
-    ].filter(Boolean);
-  },
-  run(id) {
-    conversing = false;
-    controller?.abort(); // one thing at a time
-    hush();
-    if (listening) stopListening();
-    runCommand({
-      friend: memory.friend().on ? '/freund aus' : '/freund',
-      learn: lesson.active() ? '/lernen aus' : '/lernen',
-      translate: '/übersetzen',
-      notebook: '/notizbuch',
-    }[id]);
-    updateControls();
-  },
+      chat && { id: 'facts', title: 'Über dich', hint: 'Was ich mir gemerkt habe', icon: 'facts' },
+      chat && backend.keys && { id: 'keys', title: 'Einstellungen', hint: 'Antworten, Stimme, Schlüssel', icon: 'settings' },
+      group !== 'kid' && { id: 'pocket', title: 'Tasche', hint: 'Behaltene Antworten', icon: 'pocket' },
+      { id: 'age', title: 'Altersgruppe', hint: GROUPS[group], icon: 'age' },
+    ].filter(Boolean),
+  };
+}
+
+function choosePlace(id) {
+  if (id === 'photo') return fileInput.click();
+  if (['chats', 'persona', 'facts', 'keys'].includes(id)) return menu.open(id);
+  if (id === 'age') return askForAge({ confirm: true });
+  if (id === 'pocket') return pocket.open();
+  if (id === 'fresh') return newChat();
+  conversing = false;
+  controller?.abort(); // one thing at a time
+  hush();
+  if (listening) stopListening();
+  runCommand({
+    friend: memory.friend().on ? '/freund aus' : '/freund',
+    learn: lesson.active() ? '/lernen aus' : '/lernen',
+    translate: '/übersetzen',
+    research: '/deepresearch',
+    notebook: '/notizbuch',
+  }[id]);
+  updateControls();
+}
+
+const now = createNow({
+  items: sheetItems,
+  run: choosePlace,
+  from: () => (composer.hidden ? null : composer),
+  // Behind the sheet the light rests.
+  opened: () => light.pause('sheet', true),
+  closed: () => light.pause('sheet', false),
 });
-sidebar.update();
+function openNow() {
+  if (!age.group()) return askForAge();
+  stopListening();
+  input.blur();
+  now.open();
+}
 backend.tr?.post({ type: 'tr.ready' });
 
 // ---------------------------------------------------------------- commands
@@ -1908,7 +1889,7 @@ function runCommand(text) {
   if (on !== was) friendChanged({ on });
   showNotice(on
     ? was ? 'Der Freund-Modus ist schon an. Ausschalten: /freund aus'
-      : `Freund-Modus an. Name${may().daily ? ' und Abendnachricht' : ''}: Einstellungen → Charakter.`
+      : `Freund-Modus an. Name${may().daily ? ' und Abendnachricht' : ''}: unter „Persönlichkeit“.`
     : 'Freund-Modus aus.');
   return true;
 }
@@ -1916,7 +1897,7 @@ function runCommand(text) {
 function showCommandHint() {
   const typed = input.value.trim().toLowerCase();
   const offers = [
-    // (The other commands live in the sidebar; typed out, they still work.)
+    // (The other commands live in „Was jetzt?“; typed out, they still work.)
     ...(may().online ? [['/deepresearch', '/DeepResearch · Tiefenrecherche mit Bericht']] : []),
   ].filter(([command]) => typed.startsWith('/') && command.startsWith(typed));
   commandHint.hidden = !offers.length;
@@ -1969,8 +1950,7 @@ $('composer').addEventListener('submit', (event) => {
   if (lesson.playing()) {
     if (photo) return showNotice('Beim Üben gehen keine Fotos.');
     clearField();
-    lesson.answer(text.slice(0, MAX_QUESTION));
-    return life.sent();
+    return lesson.answer(text.slice(0, MAX_QUESTION));
   }
   if (lesson.reviewing()) {
     clearField();
@@ -1996,48 +1976,23 @@ $('composer').addEventListener('submit', (event) => {
   clearField();
   setPhoto(null);
   send(text, attached);
-  life.sent();
 });
 
-attachButton.addEventListener('click', () => fileInput.click());
-$('talk-attach').addEventListener('click', () => fileInput.click());
+// The „+“ and the name of the place lead to „Was jetzt?“.
+attachButton.addEventListener('click', openNow);
+$('title').addEventListener('click', openNow);
 
-// While something runs, the big button stops it, as the arrow in the field does.
-talkMic.addEventListener('click', () => {
-  if (talkMic.dataset.state === 'stop') return composer.requestSubmit();
-  toggleMic();
-});
 function openField() {
   stopListening();
-  keyboard = true;
   updateControls();
   input.focus();
 }
-$('talk-type').addEventListener('click', openField);
-// A field that was tapped stays, also once it has been emptied by sending.
-input.addEventListener('focus', () => { keyboard = true; });
-// Tapping next to an empty field brings the big button back.
-input.addEventListener('blur', () => setTimeout(() => {
-  if (composer.contains(document.activeElement)) return;
-  keyboard = false;
-  updateControls();
-}, 150));
+input.addEventListener('focus', shapePill);
+input.addEventListener('blur', () => setTimeout(shapePill, 150));
 // (Sending must not close the keyboard.)
 sendButton.addEventListener('pointerdown', (event) => event.preventDefault());
-const lipShift = $('lip-shift');
-lipShift.value = localStorage?.getItem('lipShift') ?? '0';
-lipShift.addEventListener('input', () => keepSetting('lipShift', lipShift.value));
-$('lip-test').addEventListener('click', () => {
-  $('menu').close();
-  if (voices.state !== 'ready') return showNotice('Lade zuerst ihre Stimme, dann geht der Probesatz.');
-  readOut('Mama, Papa, bitte mehr Apfelsaft! Und wie war dein Tag?');
-});
-fieldSwitch.addEventListener('change', () => {
-  keepSetting('field', fieldSwitch.checked ? '1' : '0');
-  updateControls();
-});
 
-// The three ways to begin.
+// Two ways to begin.
 for (const idea of [$('idea-day'), $('idea-nice')]) {
   idea.addEventListener('click', () => {
     if (ready && !controller) send(idea.textContent);
@@ -2067,8 +2022,6 @@ input.addEventListener('input', () => {
   stopListening(); // typing takes over
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
-  if (!controller && !voicing && ready) pose(restingState());
-  if (!controller) life.typed(input.value);
   showCommandHint();
   updateControls();
 });
@@ -2081,14 +2034,23 @@ new ResizeObserver(() => {
   if (follow) glide();
 }).observe(dock);
 
-const glass = createGlass([...document.querySelectorAll('.field, #attach, #voice-note, header .round')]);
-const glassSwitch = $('glass-effect');
-glassSwitch.checked = localStorage?.getItem('glass') !== '0';
-glass.set(glassSwitch.checked);
-glassSwitch.addEventListener('change', () => {
-  keepSetting('glass', glassSwitch.checked ? '1' : '0');
-  glass.set(glassSwitch.checked);
+// ------------------------------------------------------------------ pocket
+
+const tray = $('pocket');
+const pocket = createPocket({
+  tray,
+  dialog: $('pocket-sheet'),
+  haptic: (kind) => backend.haptic(kind),
+  notice: (text) => showNotice(text),
+  copy: (text) => backend.copy(text),
+  calm: () => calm.matches,
+  changed: () => placeKeep(),
 });
+
+// A sheet over the page: the light beneath it rests.
+for (const dialog of document.querySelectorAll('dialog')) {
+  new MutationObserver(() => light.pause(dialog.id, dialog.open)).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+}
 
 // The keyboard shrinks the window: keep the latest message in view.
 window.addEventListener('resize', () => { messagesEl.scrollTop = messagesEl.scrollHeight; });
@@ -2119,73 +2081,11 @@ const menu = createMenu({
   chatRemoved: showChat,
   usePersona,
   friendChanged,
-  learn: () => startLesson(),
-  notebooks: () => {
-    stopListening();
-    notebooks.open();
-  },
   group: () => age.group(),
-  changeAge: () => askForAge({ confirm: true }),
 });
 $('to-learn').addEventListener('click', () => startLesson());
 // A lesson shows and hides its helps; the field follows them.
 new MutationObserver(updateControls).observe($('lesson-bar'), { attributes: true, attributeFilter: ['hidden'] });
-$('menu-button').addEventListener('click', () => {
-  stopListening();
-  life.touched();
-  menu.open();
-});
-// Her name leads to the choice of character, like a contact's in Messages.
-$('title').addEventListener('click', () => {
-  stopListening();
-  life.touched();
-  menu.open(may().chat ? 'persona' : 'chats');
-});
-
-// Touching her: a tap on the head gets a nod, stroking it makes her close her
-// eyes and smile, and a tap anywhere else a wave.
-const figure = $('avatar');
-let touch = null; // the finger on the figure: { x, y, path, head, stroked }
-
-function onHead({ clientX, clientY }) {
-  const box = figure.getBoundingClientRect();
-  return clientY - box.top < box.height * 0.55 && Math.abs(clientX - box.left - box.width / 2) < box.height * 0.2;
-}
-
-// A smile that fades again by itself.
-function delight(seconds) {
-  setMood('happy');
-  clearTimeout(moodTimer);
-  moodTimer = setTimeout(() => setMood('neutral'), seconds * 1000);
-}
-
-figure?.addEventListener('pointerdown', (event) => {
-  touch = { x: event.clientX, y: event.clientY, path: 0, head: onHead(event), stroked: false };
-});
-figure?.addEventListener('pointermove', (event) => {
-  if (!touch || !event.buttons) return;
-  touch.path += Math.hypot(event.clientX - touch.x, event.clientY - touch.y);
-  Object.assign(touch, { x: event.clientX, y: event.clientY });
-  if (!touch.head || touch.path < 90 || !onHead(event) || controller || voicing) return;
-  if (!touch.stroked) {
-    touch.stroked = true;
-    life.touched();
-  }
-  delight(3);
-  avatar.closeEyes(0.9); // for as long as the stroking goes on
-});
-figure?.addEventListener('click', (event) => {
-  const stroked = touch?.stroked;
-  const head = onHead(event);
-  touch = null;
-  if (stroked || controller || voicing) return;
-  life.touched();
-  avatar.gesture(null);
-  if (!head) return avatar.gesture('wave', 2.2);
-  delight(3);
-  avatar.nod(1.3);
-});
-
 // A text or picture another app shared with her. It waits in the field: only
 // the person sends it.
 async function takeShared({ text, image }) {
@@ -2243,17 +2143,16 @@ backend.keys?.watch((status) => {
 backend.voice.watch({
   state: showVoice,
   notice: showNotice,
-  level: (level) => avatar.pulse(level),
-  // (Plus what the person set: no phone says exactly when its sound is heard.)
-  mouth: (shapes) => {
-    const later = shapes.in + Number(lipShift.value);
-    avatar.lips({ ...shapes, in: later });
-    follow.sound(later, shapes.step * shapes.open.length);
+  // How loud her voice is: the light and the pill move with it.
+  level: (level) => meter.push(level),
+  sound(shapes) {
+    meter.sound(shapes);
+    follow.sound(shapes.in, shapes.step * shapes.loud.length);
   },
   done() {
     voicing = false;
     if (!controller) follow.finish(); // (between two sentences it waits)
-    avatar.quiet();
+    meter.quiet();
     updateControls();
     settle();
     listenAgain();
@@ -2262,6 +2161,5 @@ backend.voice.watch({
 usePersona(persona.id);
 showChat();
 if (!backend.ears) input.focus();
-setInterval(life.tick, 1000);
 backend.watch(showStatus);
 if (!age.group()) askForAge(); // the first start, or the first one after an update

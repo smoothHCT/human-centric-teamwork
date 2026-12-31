@@ -1,38 +1,13 @@
-// Idle life, nodding and tiredness on a controlled clock, and the reply parser.
+// The reply parser and what is remembered.
 const root = '../../chatbot';
 import assert from 'node:assert/strict';
-const { createLife, drowsiness, greeting } = await import(`${root}/life.js`);
 const { readReply, newFacts } = await import(`${root}/reply.js`);
 const { createMemory } = await import(`${root}/memory.js`);
 
-const log = [];
-const avatar = new Proxy({}, { get: (_, name) => (...args) => log.push([name, ...args]) });
-let now = 0, resting = true, hour = 14;
-const life = createLife(avatar, { resting: () => resting, clock: () => now, hour: () => hour });
-const run = (seconds) => { const done = []; for (let i = 0; i < seconds; i++) { now += 1000; const act = life.tick(); if (act) done.push([now / 1000, act]); } return done; };
-
-assert.equal(run(11).length, 0, 'nothing in the first moments');
-const day = run(600);
-assert.ok(day.length >= 15 && day.length <= 50, `now and then: ${day.length} in ten minutes`);
-assert.ok(day.every(([, a], i) => !i || a !== day[i - 1][1]), 'never the same twice in a row');
-assert.ok(day.every(([t], i) => !i || t - day[i - 1][0] >= 14), 'with pauses');
-assert.ok(!day.some(([, a]) => a === 'yawn'), 'no yawning in the afternoon');
-resting = false; assert.equal(run(120).length, 0, 'not while busy'); resting = true;
-hour = 23; const night = run(900).map(([, a]) => a);
-assert.ok(night.includes('yawn') && !night.includes('stretch'), 'yawns at night');
-assert.ok(log.some(([n, v]) => n === 'setDrowsy' && v === 1));
-assert.deepEqual([21, 22, 23, 2, 5, 12].map(drowsiness), [0, 0.6, 1, 1, 0, 0]);
-assert.deepEqual([7, 13, 19, 23].map(greeting), ['Guten Morgen! ☀️', 'Hallo! 👋', 'Guten Abend! 👋', 'Noch wach? 🌙']);
-
-const nods = () => log.filter(([n]) => n === 'nod').length;
-log.length = 0; now += 10000; life.typed('Das ist gut.'); life.typed('Das ist gut. Und.'); assert.equal(nods(), 1, 'one nod, not two at once');
-now += 4000; life.typed('Ich erzähle dir mal etwas'); await new Promise((r) => setTimeout(r, 1100)); assert.equal(nods(), 2, 'nods when typing pauses');
-now += 100; life.sent(); assert.equal(nods(), 3, 'nods when sent');
-assert.ok(log.some(([n]) => n === 'stopIdle'), 'typing ends what she was doing');
-
 // ---- replies
+// (Older chats still hold tags for movements: they never show.)
 let r = readReply('[happy] [winken] Hallo, Karla! [geste: daumen] Toll. [merke: Heißt Karla]');
-assert.deepEqual([r.text, r.mood, r.facts, r.marks], ['Hallo, Karla! Toll.', 'happy', ['Heißt Karla'], [{ at: 0, name: 'wave' }, { at: 14, name: 'thumbs' }]]);
+assert.deepEqual([r.text, r.mood, r.facts], ['Hallo, Karla! Toll.', 'happy', ['Heißt Karla']]);
 // However the reply is cut while streaming, no tag ever shows.
 const full = '[sad] [herz] Das tut mir leid. [merke: Trauert um Hund] [erklären] Magst du erzählen?';
 for (let i = 1; i <= full.length; i++) assert.ok(!/\[|merke|herz|erkl/.test(readReply(full.slice(0, i)).text), `cut at ${i}: ${readReply(full.slice(0, i)).text}`);
@@ -60,4 +35,4 @@ assert.ok(memory.chats().length > 1 && memory.chats().length < 60 && memory.mess
 assert.deepEqual(createMemory(storage).facts(), ['Mag Tee'], 'kept after a restart');
 store.set('memory', '{broken'); console.error = () => {}; assert.deepEqual(createMemory(storage).chats(), []);
 assert.doesNotThrow(() => createMemory(null).keep(chat('ohne Speicher')));
-console.log('life, replies, memory ok');
+console.log('replies, memory ok');

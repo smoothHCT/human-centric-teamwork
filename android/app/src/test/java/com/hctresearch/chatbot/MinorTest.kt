@@ -82,7 +82,7 @@ class MinorTest {
     }
 
     @Test
-    fun withAnElevenLabsKeyTheFigureIsSilentAndNothingIsSent() {
+    fun withAnElevenLabsKeyAChildGetsNoSoundAndNothingIsSent() {
         Minor.set(context, true)
         val voice = Voice(context, { sent += JSONObject(it) }) {
             services++
@@ -96,7 +96,7 @@ class MinorTest {
         assertEquals(0, services)
         assertEquals("unavailable", last("english").getString("state"))
         assertEquals(2, sent.count { it.getString("type") == "spoken" })
-        assertTrue(sent.none { it.getString("type") == "mouth" })
+        assertTrue(sent.none { it.getString("type") == "sound" })
     }
 
     @Test

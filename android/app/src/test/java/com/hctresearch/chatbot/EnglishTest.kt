@@ -233,7 +233,7 @@ class EnglishTest {
             sent.clear()
             voice.say(text, english, speed)
             waitFor { of("spoken").isNotEmpty() }
-            return of("mouth").first().getDouble("step")
+            return of("sound").first().getDouble("step")
         }
         val slow = say("Nice to meet you.", english = true, speed = 0.8f)
         assertEquals("en", JSONObject(requests.last().second).getString("language_code"))
@@ -247,7 +247,7 @@ class EnglishTest {
         voice.say("See you.", english = true)
         waitFor { of("spoken").isNotEmpty() }
         assertEquals(1, of("notice").size)
-        assertTrue(of("mouth").isEmpty())
+        assertTrue(of("sound").isEmpty())
 
         voice.connect("")
         assertEquals("missing", english().getString("state"))

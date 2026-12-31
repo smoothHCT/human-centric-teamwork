@@ -16,7 +16,7 @@ export default {
         {
           id: 'm7-1-1',           // <kapitel>-<nr>, nie wiederverwendet
           title: 'Was ist ein Term?',
-          friend: 'warm',         // warm | cheerful | calm | witty | brave
+          friend: 'warm',         // Farbton: warm | cheerful | calm | witty | brave
           intro: 'Ein Satz aus dem Alltag, warum man das braucht.',
           explain: ['Kurze Absätze, höchstens 3, je höchstens 300 Zeichen.'],
           example: { q: 'Beispielaufgabe', steps: ['Schritt 1', 'Schritt 2'] },

@@ -8,7 +8,7 @@
 .tr.asking > :is(.tr-tabs, .tr-panels, .tr-note-first, dialog) { pointer-events: auto; }
 .tr.asking[hidden] > * { pointer-events: none; }
 .tr-ask { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* (The middle of its head is left to the chat: the figure's name stands there.) */
+/* (The middle of its head is left to the chat.) */
 .tr.asking .tr-ask .tr-head { pointer-events: none; }
 .tr.asking .tr-ask .tr-head button { pointer-events: auto; filter: drop-shadow(0 1px 3px rgb(0 0 30 / 0.3)); }
 .tr.asking .tr-ask .tr-round { background: none; }
@@ -25,7 +25,12 @@
    it comes in is panels.js's matter. */
 .tr .tr-panels { transition: opacity 0.24s var(--spring), display 0.3s allow-discrete; }
 .tr .tr-panels[hidden] { opacity: 0; pointer-events: none; }
-.tr.night { --bg: #0e0c14; --card: #1b1825; --label: #f3f1f8; --secondary: #a9a3bb; --separator: rgb(255 255 255 / 0.12); --fill: #262232; --tint: #b3a3ff; --tint-fill: #f3f1f8; --pane: rgb(40 36 54 / 0.72); --shadow: 0 12px 30px rgb(0 0 0 / 0.4); color-scheme: dark; }
+.tr.night { --tint-fill: #f4f3f8; --pane: rgb(40 40 52 / 0.72); color-scheme: dark; }
+/* The living light (light.js) is the ground of these screens too: green while
+   translating, violet for the notebooks and their research. */
+.tr.night::before { background: transparent; }
+.tr.night .tr-sky { display: none; }
+.tr.night .tr-leaving:not(.tr-ask)[hidden] { background: transparent; }
 
 /* A screen of a tab or panel: head, then its content; it fills the view. */
 .tr-screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; isolation: isolate; }
@@ -66,12 +71,8 @@
 :is(.tr-tabs, .tr-tabs-ghost) > i { position: absolute; z-index: -1; top: 5px; left: 5px; width: calc((100% - 10px) / 3); height: 60px; border-radius: 999px; background: linear-gradient(135deg, #d9d2fa, #f1eefd 46%, #cfdcfb); box-shadow: 0 2px 10px rgb(75 60 140 / 0.16); transition: translate 0.44s var(--spring); }
 :is(.tr-tabs, .tr-tabs-ghost)[data-on="read"] > i { translate: 100% 0; }
 :is(.tr-tabs, .tr-tabs-ghost)[data-on="ask"] > i { translate: 200% 0; }
-/* The figure, as small as a tab's symbol. */
+/* „Fragen“: a drop of the light, as small as a tab's symbol. */
 .tr-orb { position: relative; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #ffc2d6 28%, #a58cf5 62%, #2268c8); }
-.tr-orb::before, .tr-orb::after { content: ""; position: absolute; top: 10px; width: 3px; height: 5px; border-radius: 3px; background: #1a1050; left: 8px; }
-.tr-orb::after { left: 14px; }
-/* Under "Fragen" the chat is light whatever the phone says: so is the bar. */
-.tr.night.asking > .tr-tabs { --card: #fff; --secondary: #625c74; --separator: rgb(60 50 100 / 0.16); --shadow: 0 12px 30px rgb(75 60 140 / 0.13); }
 
 .tr-card { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; flex: none; }
 .tr .tr-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 18px; text-align: left; border-bottom: 1px solid var(--separator); min-height: 56px; }

@@ -1,6 +1,7 @@
-// The scan of a chosen photo and the sidebar, inside the app, with a stand-in
-// for the phone.
+// The scan of a chosen photo and the sheet „Was jetzt?“, inside the app, with a
+// stand-in for the phone.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -79,18 +80,16 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(ok ? '
   await page.evaluate(() => { window.__none = true; });
   await pick(); await page.waitForTimeout(6000);
   check('a photo without writing closes again by itself', !(await page.isVisible('[role=dialog][class*=scan]')) && await page.isVisible('#photo img'));
-  // ------------------------------------------------------------- the sidebar
-  const names = () => page.locator('.side-root .side-name').allTextContents();
-  await page.click('#side-button'); await page.waitForTimeout(800);
-  check('the sidebar holds the commands', (await names()).join() === 'Freund-Modus,Lernen,Übersetzen,Notizbücher', await names());
-  await page.screenshot({ path: `${out}/shell-sidebar.png` });
+  // ------------------------------------------------------------- „Was jetzt?“
+  const names = () => page.locator('.now-root :is(.now-tile-name, .now-name)').allTextContents();
+  await page.click('#title'); await page.waitForTimeout(800);
+  check('the sheet holds everything', (await names()).join() === 'Foto hinzufügen,Lernen,Übersetzen,Recherche,Notizbücher,Neuer Chat,Frühere Gespräche,Persönlichkeit,Freund-Modus,Über dich,Einstellungen,Tasche,Altersgruppe', await names());
+  await page.screenshot({ path: `${out}/shell-sheet.png` });
   check('the Android back key closes it', await page.evaluate(() => window.appBack()) === true);
   await page.waitForTimeout(700);
-  await page.click('#side-button'); await page.waitForTimeout(700);
-  await page.click('.side-root >> text=Freund-Modus'); await page.waitForTimeout(900);
+  await sheet(page, 'friend'); await page.waitForTimeout(900);
   check('it switches friend mode on', await page.evaluate(() => Object.values(localStorage).some((value) => /"friend":\{[^}]*"on":true/.test(value))), await page.evaluate(() => localStorage.getItem('memory')));
-  await page.click('#side-button'); await page.waitForTimeout(700);
-  await page.click('.side-root >> text=Notizbücher'); await page.waitForTimeout(900);
+  await sheet(page, 'notebook'); await page.waitForTimeout(900);
   check('and opens the notebooks', await page.isVisible('.nb'));
   await page.evaluate(() => window.appBack()); await page.waitForTimeout(700);
   await page.fill('#input', '/'); await page.waitForTimeout(300);

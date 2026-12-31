@@ -70,7 +70,7 @@ export function createNotebooks(app) {
 
   function build() {
     store = createStore(globalThis.localStorage);
-    root = h('div', { class: 'tr nb', hidden: true, role: 'dialog', 'aria-label': 'Notizbücher' });
+    root = h('div', { class: 'tr nb night', hidden: true, role: 'dialog', 'aria-label': 'Notizbücher' });
     screen = h('div', { class: 'tr-screen nb-screen' });
     netBox = h('div', { class: 'nb-net', hidden: true });
     tabs = h('nav', { class: 'tr-tabs nb-tabs', hidden: true, 'aria-label': 'Teile des Notizbuchs' },

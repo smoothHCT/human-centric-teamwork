@@ -23,5 +23,6 @@ trap 'kill $server' EXIT
 sleep 1
 # (web/wikipedia.js brings its own server on port 8785.)
 # (web/net.js brings its own small page and server, on port 8782.)
+# (web/now.js brings its own small page and server, on port 8787.)
 for test in web/*.js; do run "$test" node "$test"; done
 exit $failed

@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
   await page.click('#age [data-age=adult]'); await page.waitForTimeout(700);
   console.log('status:', await page.textContent('#status'), '| greeting:', await page.isVisible('#greeting'));
   if (await page.isVisible('#greeting')) {
-    await page.click('#talk-type'); await page.fill('#input', 'Hi'); await page.click('#send'); await page.waitForTimeout(600);
+    await page.click('#input'); await page.fill('#input', 'Hi'); await page.click('#send'); await page.waitForTimeout(600);
     if (await page.isVisible('#speaker')) await page.click('#speaker');
     console.log('replies:', await page.locator('.message.assistant').count(), '| speaker:', await page.getAttribute('#speaker', 'aria-label'));
   }

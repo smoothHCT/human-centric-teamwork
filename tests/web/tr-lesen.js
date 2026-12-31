@@ -120,8 +120,8 @@ function phone({ menu, german, options }) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const errors = [];
 
-  // As a person does it: the keyboard button, the command, send.
-  const open = async (page) => { await page.click('#talk-type'); await page.fill('#input', '/übersetzen'); await page.click('#send'); };
+  // As a person does it: into the field, the command, send.
+  const open = async (page) => { await page.click('#input'); await page.fill('#input', '/übersetzen'); await page.click('#send'); };
 
   async function app({ viewport = { width: 390, height: 844 }, ...options } = {}) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permissions: ['camera'] });
@@ -239,7 +239,7 @@ function phone({ menu, german, options }) {
   await page.waitForFunction(() => /Paprika/.test(document.querySelector('.tr-answerbox')?.textContent));
   await page.waitForTimeout(200);
   const asked = (await sent(page, 'generate'))[0];
-  check('"Was ist das?": marked as the figure, safe prompt', (await page.locator('.tr-answerbox small').textContent()) === 'Von der Figur, nicht von der Karte' && /frei von/.test(asked.system) && asked.text.includes('Pulpo a la gallega'), asked);
+  check('"Was ist das?": marked as the AI\'s, safe prompt', (await page.locator('.tr-answerbox small').textContent()) === 'Von der KI, nicht von der Karte' && /frei von/.test(asked.system) && asked.text.includes('Pulpo a la gallega'), asked);
   await shot(page, '08-what');
   await page.click('.tr-read-sheet [data-do="allergy"]');
   await page.waitForSelector('.tr-show');
@@ -273,7 +273,7 @@ function phone({ menu, german, options }) {
   await page.evaluate(() => { window.__options.reply = 'Vielen Dank, ich sende das Formular.'; });
   await page.click('[data-do="reply"]');
   await page.waitForFunction(() => /\[es\] Vielen Dank/.test(document.querySelector('.tr-text .tr-answerbox')?.textContent));
-  check('reply: in the letter\'s language, with the German one', (await page.locator('.tr-text .tr-answerbox').textContent()).includes('Entwurf von der Figur') && (await page.locator('.tr-answer-own').textContent()) === 'Vielen Dank, ich sende das Formular.' && await page.locator('.tr-text .tr-answerbox .tr-badge').isVisible());
+  check('reply: in the letter\'s language, with the German one', (await page.locator('.tr-text .tr-answerbox').textContent()).includes('Entwurf von der KI') && (await page.locator('.tr-answer-own').textContent()) === 'Vielen Dank, ich sende das Formular.' && await page.locator('.tr-text .tr-answerbox .tr-badge').isVisible());
   await page.locator('.tr-text .tr-answerbox').scrollIntoViewIfNeeded();
   await shot(page, '11-reply');
   await page.evaluate(() => { window.__options.slow = 400; });

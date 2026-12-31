@@ -1,0 +1,102 @@
+/* Lebendiges Licht: what every part of the app shares. Colours, type, curves and
+   a few building blocks. Load it first; every other style sheet may use it.
+
+   The app is dark only. Light comes from light.js behind everything: it takes
+   the colour of the place (body[data-place] = talk | learn | translate |
+   research) and moves with what the app does.
+
+   Colours    --bg --card --grouped --fill --control --separator
+              --label --secondary --tint --tint-fill --danger --ok
+   Place      --place-1 --place-2 --place-3 (the place's three colours),
+              --place-gradient; also --talk-1 … --research-3 by name
+   Gradients  --grad-text --grad-action --grad-button --grad-rim
+   Type       --font-display (Bricolage Grotesque) --font-text (Inter)
+   Curves     --spring --ease-emph --ease-out --bounce;  --fast --medium --slow
+   Shapes     --radius-card --radius-pill --radius-field --touch (48px) --shadow
+   Blocks     .ui-title .ui-grad .ui-card .ui-button (.quiet) .ui-chip .ui-rim */
+
+/* Inter (fonts/LICENSE-Inter.txt) for reading, Bricolage Grotesque
+   (fonts/LICENSE-Bricolage.txt, OFL) where the app speaks up. */
+@font-face { font-family: "Inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Bricolage"; src: url("fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-stretch: 75% 100%; font-display: swap; }
+
+/* (Registered, so that the colours of a place can fade into the next.) */
+@property --place-1 { syntax: "<color>"; inherits: true; initial-value: #2340ff; }
+@property --place-2 { syntax: "<color>"; inherits: true; initial-value: #2fc6ff; }
+@property --place-3 { syntax: "<color>"; inherits: true; initial-value: #8a45ff; }
+
+:root {
+  color-scheme: dark;
+
+  --bg: #08080b;
+  --grouped: #141419;
+  --card: #1c1c24;
+  --fill: #272731;
+  --control: rgb(255 255 255 / 0.09);
+  --separator: rgb(255 255 255 / 0.1);
+  --label: #f4f3f8;
+  --secondary: #aeabbd;           /* 8 : 1 on --bg, 6 : 1 on --card */
+  --tint: #a8b6ff;                /* words and icons one can tap */
+  --tint-fill: #4a52ee;           /* behind white words */
+  --danger: #ff8a80;
+  --ok: #52d992;
+  --veil: 8 8 11;                 /* --bg, to be made see-through */
+  --lift: 0 10px 30px rgb(0 0 0 / 0.35);
+
+  --talk-1: #2340ff; --talk-2: #2fc6ff; --talk-3: #8a45ff;
+  --learn-1: #e8336d; --learn-2: #ff9a3d; --learn-3: #8b3bff;
+  --translate-1: #0b8f86; --translate-2: #3ff0c0; --translate-3: #2560ff;
+  --research-1: #4b22e8; --research-2: #c052ff; --research-3: #1f7bff;
+
+  --place-gradient: linear-gradient(115deg, var(--place-2), var(--place-1) 55%, var(--place-3));
+  --grad-text: linear-gradient(100deg, #7fe3ff, #8d8bff 55%, #ff8fc0);
+  --grad-action: linear-gradient(135deg, #3aa8e8, #4a62ff 52%, #8b4dff);
+  --grad-button: linear-gradient(100deg, #1f7ec4, #3e5cff 55%, #6a3bff);
+  --grad-rim: conic-gradient(from var(--angle, 0deg), #35d6ff, #6c63ff, #ff5fa2, #ffb347, #35d6ff);
+
+  --font-display: "Bricolage", "Inter", system-ui, sans-serif;
+  --font-text: "Inter", -apple-system, system-ui, "Segoe UI", sans-serif;
+
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-emph: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --bounce: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --fast: 0.18s;
+  --medium: 0.34s;
+  --slow: 0.55s;
+
+  --radius-card: 26px;
+  --radius-pill: 32px;
+  --radius-field: 16px;
+  --touch: 48px;
+  --shadow: 0 14px 40px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.075);
+}
+
+body { transition: --place-1 0.7s ease, --place-2 0.7s ease, --place-3 0.7s ease; }
+body[data-place="talk"] { --place-1: var(--talk-1); --place-2: var(--talk-2); --place-3: var(--talk-3); }
+body[data-place="learn"] { --place-1: var(--learn-1); --place-2: var(--learn-2); --place-3: var(--learn-3); }
+body[data-place="translate"] { --place-1: var(--translate-1); --place-2: var(--translate-2); --place-3: var(--translate-3); }
+body[data-place="research"] { --place-1: var(--research-1); --place-2: var(--research-2); --place-3: var(--research-3); }
+
+/* ----------------------------------------------------------- the blocks */
+
+.ui-title { font-family: var(--font-display); font-weight: 650; letter-spacing: -0.025em; }
+.ui-grad { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* A matte card: no light behind words one reads. */
+.ui-card { border-radius: var(--radius-card); background: linear-gradient(180deg, #1d1d25, #15151b); box-shadow: var(--shadow); }
+.ui-button { min-height: var(--touch); padding: 0 24px; border-radius: 999px; background: var(--grad-button); color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgb(62 92 255 / 0.35); }
+.ui-button.quiet { background: var(--fill); color: var(--label); box-shadow: none; }
+.ui-chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: rgb(255 255 255 / 0.09); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+/* A thin rim of colour around a block (which needs position: relative). */
+.ui-rim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.6px;
+  border-radius: inherit;
+  background: var(--grad-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}

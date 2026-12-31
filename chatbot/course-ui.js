@@ -3,8 +3,6 @@
 // the mode: every screen starts with its open().
 
 import { addCards } from './learn.js';
-import { faceOf } from './faces.js';
-import { FIGURES, castOf } from './figures.js';
 import {
   STEPS, currentStep, doneSentence, enoughToday, exercises, finishUnit, goalOf, levelsFor, mark, nextStation,
   ring, rightOrder, roundCards, scenesFor, standing, station, stationLabel,
@@ -93,12 +91,21 @@ export function createCourse(app, host) {
     review: { name: 'Wiederholen', icon: 'M5 12a7 7 0 0 1 12-4.900L19 9M19 4v5h-5M19 12a7 7 0 0 1-12 4.900L5 15M5 20v-5h5' },
   };
   const FILL = { empty: 'neu', half: 'geübt', full: 'ausprobiert' };
-  // Every scene wears the colours of the friend who plays it: from, to, and the
-  // writing that reads well on them.
+  // Every scene has its own colours: from, to, and the writing that reads well
+  // on them.
   const TINTS = {
     warm: ['#ff6f70', '#ff9b30', '#33090f'], cheerful: ['#ffb51c', '#ffd54a', '#3b2400'],
     calm: ['#3b7739', '#5a7c24', '#fff'], witty: ['#7933c6', '#b53a98', '#fff'], brave: ['#222a7e', '#4b58bd', '#fff'],
   };
+  // Three scenes to a colour, one of them on every level.
+  const SCENE_TINT = {
+    cafe: 'warm', hotel: 'warm', interview: 'warm',
+    neighbour: 'cheerful', plans: 'cheerful', noise: 'cheerful',
+    bus: 'calm', doctor: 'calm', train: 'calm',
+    clothes: 'witty', weekend: 'witty', films: 'witty',
+    way: 'brave', return: 'brave', flat: 'brave',
+  };
+  const tintOf = (scene) => SCENE_TINT[scene] ?? 'warm';
   const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
   // What the path looked like last time: only a real change is shown to happen.
   const drawnFills = new Map();
@@ -257,21 +264,11 @@ export function createCourse(app, host) {
     const state = [own.practised && 'geübt (angetippt)', own.tried && 'in der Szene ausprobiert'].filter(Boolean).join(', ') || 'neu';
     const aided = scene.phrases.filter(({ en }) => own.aided.includes(en) && !own.used.includes(en));
     const quoted = (list) => list.map(({ en }) => `„${en}“`).join(' ');
-    const friend = castOf(scene.id); // who plays it
     return make('div', { className: 'goal' },
       make('p', { textContent: `${scene.level} · ${scene.title} · ${state}` }),
       make('h4', { textContent: goalOf(scene.id) }),
-      make('p', { className: 'with' }, faceOf(friend), make('span', { textContent: `mit ${FIGURES[friend].name}` })),
       ...(used.length ? [make('p', { textContent: `Selbst benutzt: ${quoted(used)}` })] : []),
       ...(aided.length ? [make('p', { textContent: `Mit Hilfe: ${quoted(aided)}` })] : []));
-  }
-
-  // Who is with the learner, and the way to choose another friend.
-  function friendRow() {
-    const id = app.chosen?.() ?? 'warm';
-    const row = button('', () => app.pickFriend?.(path), 'my-friend');
-    row.append(faceOf(id), make('span', { textContent: `Mit dabei: ${FIGURES[id].name}` }), make('em', { textContent: 'Ändern' }));
-    return row;
   }
 
   function path() {
@@ -292,9 +289,11 @@ export function createCourse(app, host) {
       titleRow(...(levels.length > 1 ? [make('div', { className: 'jump', ariaLabel: 'Zu einem Niveau springen', role: 'group' }, ...levels.map(jump))] : [])),
       ...(host.picker?.() ?? []),
       ...(rest ? [make('p', { className: 'rest', textContent: 'Genug für heute.' })] : [])));
-    // The friend and the standing scroll with the way, so that the head stays small.
-    messages.append(make('div', { className: 'way-more' }, friendRow(),
-      ...(lines.length ? [make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))] : [])));
+    // The standing scrolls with the way, so that the head stays small.
+    if (lines.length) {
+      messages.append(make('div', { className: 'way-more' },
+        make('p', { className: 'standing' }, ...lines.map((textContent) => make('span', { textContent })))));
+    }
 
     let place = 0; // along the winding, over the whole way
     let current = null;
@@ -324,7 +323,7 @@ export function createCourse(app, host) {
         element.querySelector('.trail .down')?.classList.toggle('walked', walked[i] && reached(i + 1));
       });
       const leg = make('section', { className: 'leg', ariaLabel: scene.title }, sign(scene), make('ol', {}, ...stops));
-      const [from, to, ink] = TINTS[castOf(scene.id)];
+      const [from, to, ink] = TINTS[tintOf(scene.id)];
       for (const [name, value] of [['--a', from], ['--b', to], ['--ink', ink]]) leg.style.setProperty(name, value);
       Object.assign(leg.dataset, { scene: scene.id, level: scene.level, state: stationLabel(station(lessons(), scene.id)) });
       messages.append(leg);
@@ -394,9 +393,9 @@ export function createCourse(app, host) {
   // the same ones: there is nothing rare to wait for.
   // Not for a child, who sees one thing move at a time, and not once it is
   // enough for today.
-  function sparks(card, friend, rest) {
+  function sparks(card, tint, rest) {
     if (calm() || rest || host.group() === 'kid') return;
-    const colours = TINTS[friend];
+    const colours = TINTS[tint];
     const burst = make('div', { className: 'sparks', ariaHidden: 'true' });
     card.append(burst);
     const flights = Array.from({ length: 12 }, (_, i) => {
@@ -510,7 +509,7 @@ export function createCourse(app, host) {
             if (!open) {
               next.disabled = false;
               app.answered?.(true);
-            } else if (host.group() !== 'kid') app.nod?.(); // (a child sees one thing move)
+            }
           }, 'tile');
           tiles.set(pair, { ...tiles.get(pair), [side]: element });
           element.lang = lang;
@@ -601,7 +600,7 @@ export function createCourse(app, host) {
     );
     ending(result.rest, scene);
     top();
-    sparks(card, castOf(scene.id), result.rest);
+    sparks(card, tintOf(scene.id), result.rest);
     app.celebrate?.(result.sentence);
   }
 

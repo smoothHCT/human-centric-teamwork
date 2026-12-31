@@ -1,11 +1,5 @@
-/* The live preview of looking something up: a small pane of glass. */
+/* The live preview of looking something up: a small card. */
 .peek { align-self: stretch; flex: none; display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; padding: 14px 16px 12px; border-radius: 24px; background: var(--card); box-shadow: var(--lift); text-align: left; animation: peek-in 0.42s var(--spring) backwards; }
-body.glass .peek {
-  background: linear-gradient(140deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.18) 45%, rgb(255 255 255 / 0.32)), rgb(255 255 255 / 0.18);
-  -webkit-backdrop-filter: blur(14px) saturate(2);
-  backdrop-filter: blur(14px) saturate(2);
-  box-shadow: inset 1px 1px 0.5px var(--rim), inset -1px -1px 0.5px var(--rim-low), var(--lift);
-}
 .peek-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--secondary); }
 .peek-count { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .peek-orb { width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(#6fd3b5, #ffd76a, #ff9e7a, #ff8fc8, #a58bff, #6bb8ff, #6fd3b5); animation: peek-turn 1.6s linear infinite; }
@@ -17,12 +11,12 @@ body.glass .peek {
 .peek-light { position: absolute; inset: 0; display: none; background: linear-gradient(180deg, transparent, rgb(165 139 255 / 0.2) 45%, rgb(107 184 255 / 0.16) 55%, transparent); transform: translateY(-100%); }
 .peek[data-state="read"] .peek-light { display: block; animation: peek-light 2.2s ease-in-out infinite; }
 /* While nothing is there yet: three lines of light. */
-.peek-window.waiting::before, .peek-window.waiting::after { content: ''; position: absolute; left: 0; height: 11px; border-radius: 6px; background: linear-gradient(100deg, rgb(90 80 130 / 0.1) 30%, rgb(165 139 255 / 0.3) 50%, rgb(90 80 130 / 0.1) 70%) 0 0 / 260% 100%; animation: peek-shine 1.3s linear infinite; }
+.peek-window.waiting::before, .peek-window.waiting::after { content: ''; position: absolute; left: 0; height: 11px; border-radius: 6px; background: linear-gradient(100deg, var(--fill) 30%, rgb(165 139 255 / 0.3) 50%, var(--fill) 70%) 0 0 / 260% 100%; animation: peek-shine 1.3s linear infinite; }
 .peek-window.waiting::before { top: 8px; width: 92%; }
 .peek-window.waiting::after { top: 30px; width: 68%; }
 .peek-chips { display: flex; gap: 6px; margin: 0; padding: 0; overflow-x: auto; list-style: none; scrollbar-width: none; }
-.peek-chips li { flex: none; max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 11px; border-radius: 999px; background: rgb(90 80 130 / 0.1); font-size: 13px; color: var(--secondary); animation: peek-in 0.3s var(--spring) backwards; transition: background-color 0.25s, color 0.25s; }
-.peek-chips li.now { background: var(--tint); color: #fff; }
+.peek-chips li { flex: none; max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 11px; border-radius: 999px; background: var(--fill); font-size: 13px; color: var(--secondary); animation: peek-in 0.3s var(--spring) backwards; transition: background-color 0.25s, color 0.25s; }
+.peek-chips li.now { background: var(--tint); color: var(--bg); }
 .peek-chips li.done { color: var(--tint); }
 .peek-chips li.done::before { content: '✓ '; }
 .peek-chips li.none { opacity: 0.55; text-decoration: line-through; }
@@ -35,15 +29,11 @@ body.glass .peek {
 @keyframes peek-light { to { transform: translateY(100%); } }
 @keyframes peek-shine { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 
-@media (prefers-reduced-transparency: reduce) {
-  body.glass .peek { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   .peek, .peek * , .peek-window::before, .peek-window::after { animation: none !important; transition: none; }
   .peek[data-state="read"] .peek-light { display: none; }
 }
 /* (The waiting dots would only say it a second time.) */
 .peek + .message.pending { visibility: hidden; height: 0; margin: 0; padding: 0; }
-/* (Inside a sheet: its own plain fill, not glass on glass, and not a list card.) */
+/* (Inside a sheet: not a list card.) */
 dialog .peek-chips { border-radius: 0; background: none; margin: 0; overflow-x: auto; }
-body.glass dialog .peek { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--lift); }

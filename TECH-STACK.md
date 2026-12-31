@@ -11,7 +11,7 @@ sind freiwillig und laufen mit dem eigenen Schlüssel.
 
 ```
 ┌─ APK (arm64, etwa 53 MB) ──────────────────────────────────┐
-│  WebView: chatbot/  (HTML, CSS, ES-Module, WebGL-Figur)    │
+│  WebView: chatbot/  (HTML, CSS, ES-Module, WebGL-Licht)    │
 │        ▲  Nachrichten als JSON (backend.js)                │
 │        ▼                                                   │
 │  Kotlin: ChatController                                    │
@@ -73,7 +73,7 @@ Start nach Neustart.
 | `MainActivity` | WebView, Dateiauswahl, Zurück-Taste |
 | `ChatController` | Verteilt die Nachrichten der Oberfläche |
 | `ChatSession`, `ModelStore` | Modell benutzen, laden und prüfen |
-| `Voice`, `VoiceStore`, `PocketTts`, `SentencePiece`, `Mouth`, `Pacer` | Stimme und Mundbewegung |
+| `Voice`, `VoiceStore`, `PocketTts`, `SentencePiece`, `Pacer` | Stimme und ihr Pegel fürs Licht |
 | `Ears` | Spracherkennung |
 | `Online` | Wikipedia, ElevenLabs, DeepSeek, OpenRouter |
 | `Guard`, `Minor` | Krisen-Hilfe und Altersregeln |
@@ -103,11 +103,12 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 
 ## Oberfläche
 
-- **Figur:** eigene WebGL2-Grafik (`avatar.js`, `face.js`, `lips.js`, `hands.js`, `life.js`);
-  Handmodell `hand.glb` aus `@webxr-input-profiles/assets` (MIT).
-- **Module für 21.0:** `scan.js` (Foto-Scan), `sidebar.js` (Seitenleiste), `peek.js`
-  (Live-Vorschau), `research/research.js` (Deep Research), `glass.js` (Glasrand).
-- **Schrift:** Inter, mitgeliefert (Lizenz in `chatbot/fonts/`).
+- **Licht:** eigene WebGL-Grafik (`light.js`, höchstens halbe Auflösung und 30 Bilder/s,
+  pausiert verdeckt; CSS-Verlauf als Ersatz). Die Wellenform: `wave.js`.
+- **Module:** `now.js` („Was jetzt?“), `pocket.js` (Tasche), `scan.js` (Foto-Scan), `peek.js`
+  (Live-Vorschau), `research/research.js` (Deep Research).
+- **Gestaltung:** gemeinsame Variablen und Bausteine in `theme.css`.
+- **Schrift:** Inter und Bricolage Grotesque, mitgeliefert (Lizenzen in `chatbot/fonts/`).
 - **Speicher:** `localStorage` (Chats, Gemerktes, Notizbücher, Lernstand). Schlüssel liegen
   getrennt in den privaten Einstellungen der App.
 - **Notizbücher:** eigene Textsuche (BM25-ähnlich) und eigenes Wissensnetz, ohne Datenbank.
@@ -123,7 +124,7 @@ Dieselbe Oberfläche läuft im Browser mit [Ollama](https://ollama.com) (`gemma4
 
 | | |
 |---|---|
-| Web-Tests | Node 22, Playwright mit Chromium, python3, ffmpeg; `tests/run.sh` (46 Dateien) |
+| Web-Tests | Node 22, Playwright mit Chromium, python3, ffmpeg; `tests/run.sh` |
 | Android-Tests | JUnit 4.13.2, Robolectric 4.16, kotlinx-coroutines-test 1.10.2 |
 | Versionsverwaltung | Git, GitHub |
 | Auslieferung | APK direkt zum Installieren; kein Store, keine CI |

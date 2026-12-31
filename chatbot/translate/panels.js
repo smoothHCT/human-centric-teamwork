@@ -8,7 +8,6 @@ import { dates, numbers } from './checks.js';
 const SERIOUS = /gericht|anwalt|anwält|klage|polizei|arzt|ärzt|gesundheit|krank|diagnose|medikament|tablette|schmerz|operation|klinik|impf/i;
 const SUMMARY = (language) => `Du fasst ein Gespräch zusammen, das mit einem Übersetzer geführt wurde. Antworte auf ${language}, in höchstens fünf kurzen Sätzen, ohne Überschrift und ohne Aufzählungszeichen. Nenne, was vereinbart ist und was noch offen ist. Behalte Zahlen, Daten, Uhrzeiten, Beträge und Namen genau so, wie sie dastehen. Erfinde nichts.`;
 const LIMIT = 6000; // letters the model is given
-const THEMES = [['auto', 'Wie das Handy'], ['light', 'Hell'], ['dark', 'Dunkel']];
 const ANSWER_MS = 8000;
 
 const bidi = (text) => `\u2068${text}\u2069`; // an Arabic name inside a German line
@@ -236,7 +235,7 @@ export function createPanels(ctx) {
       at: one.at, title: one.title || 'Gespräch', sub: `${stamp(one.at)} · ${talkLine(one)}`, onclick: () => open('conversation', one.id),
     }));
     const chats = (ctx.chat?.list() ?? []).map((one) => ({
-      at: one.updated, title: one.title || 'Chat', sub: `${stamp(one.updated)} · Chat mit der Figur`, chat: true,
+      at: one.updated, title: one.title || 'Chat', sub: `${stamp(one.updated)} · Chat mit der KI`, chat: true,
       onclick: () => { close(); ctx.tab('ask'); ctx.chat.open(one.id); },
     }));
     const all = [...talks, ...chats].sort((a, b) => b.at - a.at);
@@ -277,7 +276,7 @@ export function createPanels(ctx) {
         list.length > 0 && card(list.map((one) => link(one.title || 'Gespräch', `${when(one.at)} · ${talkLine(one)}`,
           '', () => open('conversation', one.id)))),
         list.length > 0 && danger('Verlauf löschen', forgetAll),
-        chats.length > 0 && section('Chats mit der Figur'),
+        chats.length > 0 && section('Chats mit der KI'),
         chats.length > 0 && card(chats.map((one) => link(one.title || 'Chat', stamp(one.updated), '',
           () => { close(); ctx.tab('ask'); ctx.chat.open(one.id); }))),
         !list.length && !chats.length && note('Noch keine Gespräche. Sie werden nur auf diesem Handy gemerkt.'),
@@ -339,7 +338,7 @@ export function createPanels(ctx) {
   }
 
   function summaryCard(one) {
-    const label = h('small', { class: 'tr-p-kicker' }, 'Zusammenfassung · von der Figur, kann falsch sein');
+    const label = h('small', { class: 'tr-p-kicker' }, 'Zusammenfassung · von der KI, kann falsch sein');
     const serious = SERIOUS.test(`${one.title} ${transcript(one).text}`)
       && h('p', { class: 'tr-p-ask' }, 'Bei Gesundheit und Gericht: bitte nachfragen.');
     const button = (text, onclick) => h('button', { type: 'button', class: 'tr-p-chip', onclick }, text);
@@ -347,7 +346,7 @@ export function createPanels(ctx) {
       const text = h('p', { class: 'tr-p-summary', 'aria-live': 'polite' }, job.text);
       job.node = text;
       return card(h('div', { class: 'tr-p-sum' }, label, text,
-        h('p', { class: 'tr-p-busy' }, 'Die Figur schreibt …'), serious,
+        h('p', { class: 'tr-p-busy' }, 'Die KI schreibt …'), serious,
         button('Abbrechen', () => { stopSummary(); render(); })));
     }
     if (job?.id === one.id) {
@@ -358,7 +357,7 @@ export function createPanels(ctx) {
     if (!one.summary) {
       return card(h('div', { class: 'tr-p-sum' }, label, button('Zusammenfassen', () => summarise(one.id))));
     }
-    // A figure the model brought along by itself is pointed out.
+    // A number the model brought along by itself is pointed out.
     const source = one.turns.map((turn) => `${turn.source} | ${turn.target} | ${turn.original ?? ''}`).join(' | ');
     const extra = numbers([source, source, source].join(' | '), one.summary).extra;
     return card(h('div', { class: 'tr-p-sum' }, label,
@@ -482,7 +481,7 @@ export function createPanels(ctx) {
           h('small', {}, `${clock(turn.at)} · ${turn.who === 'me' ? 'Du' : 'Gegenüber'} · ${bidi(own(turn.from))} → ${bidi(own(turn.to))}`),
           h('p', { class: 'tr-p-source', dir: 'auto', lang: turn.from }, turn.source),
           turn.simple && turn.original && h('p', { class: 'tr-p-ask' },
-            'Von der Figur einfacher gesagt, kann falsch sein. Gesagt: ', h('q', { dir: 'auto' }, turn.original)),
+            'Von der KI einfacher gesagt, kann falsch sein. Gesagt: ', h('q', { dir: 'auto' }, turn.original)),
           h('p', { class: 'tr-p-target', dir: 'auto', lang: turn.to }, turn.target),
           h('div', { class: 'tr-p-marks' },
             figureCheck(turn),
@@ -605,15 +604,6 @@ export function createPanels(ctx) {
     ];
   }
 
-  function chooseTheme() {
-    const { theme } = ctx.prefs.get();
-    const box = ask('Darstellung', card(THEMES.map(([value, label]) => row({
-      title: label,
-      end: value === theme && icon('check', 19),
-      onclick: () => { box.close(); ctx.prefs.set({ theme: value }); },
-    }))));
-  }
-
   // A switch that was drawn anew still glides to where it was put.
   function slide(label, on) {
     const input = el.querySelector(`.tr-p-content:not(.tr-p-old) .tr-switch[aria-label="${CSS.escape(label)}"]`);
@@ -641,7 +631,6 @@ export function createPanels(ctx) {
         between(),
         section('Aussehen'),
         card(
-          link('Darstellung', THEMES.find(([value]) => value === prefs.theme)?.[1] ?? 'Wie das Handy', '', chooseTheme),
           switcher('Effekte reduzieren', 'Weniger Bewegung', 'reduce')),
         between(),
         card(link('Über das Übersetzen', 'Wer übersetzt, und was Google erfährt', '', () => open('about'))),
@@ -660,7 +649,7 @@ export function createPanels(ctx) {
         card(h('div', { class: 'tr-p-sum' },
           h('p', { class: 'tr-p-text' }, 'Die Übersetzung macht „Google Translate“, direkt auf deinem Handy. Texte und Fotos werden zum Übersetzen nicht an Google geschickt.'),
           h('p', { class: 'tr-p-text' }, 'Google bekommt aber Nutzungsdaten, zum Beispiel Sprachpaar, Gerät und Dauer.'),
-          h('p', { class: 'tr-p-text' }, 'Zusammenfassungen und Erklärungen schreibt die Figur, nicht Google. Sie können falsch sein.'),
+          h('p', { class: 'tr-p-text' }, 'Zusammenfassungen und Erklärungen schreibt die KI, nicht Google. Sie können falsch sein.'),
           h('button', { type: 'button', class: 'tr-p-chip', onclick: () => ctx.open('http://translate.google.com') }, 'translate.google.com'),
           google())),
         section('Haftungsausschluss'),

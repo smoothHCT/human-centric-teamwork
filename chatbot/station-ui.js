@@ -4,8 +4,6 @@
 // asks the model.
 
 import { addCards, dueCards, review } from './learn.js';
-import { faceOf } from './faces.js';
-import { FIGURES } from './figures.js';
 import { enoughToday, shuffled, standing } from './course.js';
 import { button, make } from './course-ui.js';
 import { graphicFor, guessView, trialView } from './sliders.js';
@@ -129,7 +127,7 @@ export function createStations(app, host, course, subject) {
         ...(current ? [make('em', { textContent: 'Als Nächstes' })] : []),
         make('span', { className: 'words' },
           make('b', { textContent: station.title }),
-          make('span', {}, faceOf(station.friend), make('span', { textContent: `${place}${FIGURES[station.friend].name}, ${stateOf(own)}` }))),
+          make('span', {}, make('span', { textContent: `${place}${stateOf(own)}` }))),
         make('i', { ariaHidden: 'true' }));
       messages.append(card);
     };
@@ -180,7 +178,6 @@ export function createStations(app, host, course, subject) {
       // Sliders and a picture need the room of the figure.
       || (screen.show === slide && screen.trying);
     host.open(tall ? 'picture' : 'round');
-    app.figure?.(run.station.friend); // who explores with you
     screen.show(run, screen);
     course.top();
   }
@@ -478,7 +475,6 @@ export function createStations(app, host, course, subject) {
     // at least half of the tasks have to be answered, right or wrong.
     if (run.answered.size * 2 < station.tasks.length) {
       host.open('after');
-      app.figure?.(station.friend);
       course.sheet(
         make('h3', { textContent: 'Angesehen' }),
         make('p', { textContent: 'Beantworte mindestens die Hälfte der Aufgaben, dann zählt die Station als geschafft.' }));
@@ -490,14 +486,13 @@ export function createStations(app, host, course, subject) {
     keep({ cards: addCards(cards(), [recallCard(station)], new Date()) });
     const result = course.reward({ kind: subject.id, scene: station.id }, `Du hast die Station „${station.name ?? station.title}“ geschafft.`);
     host.open('after');
-    app.figure?.(station.friend);
     const card = course.sheet(
       make('h3', { textContent: 'Geschafft' }),
       ...course.praise(result),
       make('p', { className: 'small', textContent: 'Morgen frage ich dich kurz danach.' }));
     course.ending(result.rest);
     course.top();
-    course.sparks(card, station.friend, result.rest);
+    course.sparks(card, station.friend, result.rest); // (the station's colour)
     app.celebrate?.(result.sentence);
   }
 

@@ -2,6 +2,7 @@
 // only, the celebration, points, the streak, the hint to stop and what children
 // get.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const src = fs.readFileSync(__dirname + '/journey.js', 'utf8');
 const a = src.indexOf('await page.addInitScript(') + 'await page.addInitScript('.length;
@@ -35,7 +36,11 @@ const out = __dirname + '/../out';
     const open = async () => {
       if (await page.isVisible('#input')) { await page.fill('#input', '/lernen'); await page.click('#send'); }
       else if (await page.isVisible('#to-learn')) await page.click('#to-learn');
-      else { await page.click('#menu-button'); await wait(600); await page.click('#learn-start'); }
+      else {
+        await sheet(page, 'learn');
+        // Already on the path, the tile ends learning: a second tap starts it anew.
+        if (!(await page.isVisible('.way-head'))) { await wait(900); await sheet(page, 'learn'); }
+      }
       await wait(900);
       if (voice) await emit({ type: 'english', state: 'ready' });
     };
@@ -191,7 +196,7 @@ const out = __dirname + '/../out';
   // ------------------------------------------------------ one exercise round
   await view.open();
   await view.go('Üben');
-  check('the field is away while tapping', !(await page.isVisible('#composer')) && !(await page.isVisible('#talk')));
+  check('the field is away while tapping', !(await page.isVisible('#composer')));
   await view.fertig('exercise');
   let seen = await play(view, cafe, { miss: 'build', shots: true });
   const missed = seen.find((s) => s.startsWith('missed:')).slice(7);
@@ -256,11 +261,11 @@ const out = __dirname + '/../out';
   await page.screenshot({ path: `${out}/course-path-talk.png` });
   await view.clear('talk mode');
   await view.go('Üben');
-  check('the big button is away while tapping', !(await page.isVisible('#talk')));
+  check('the pill is away while tapping', !(await page.isVisible('#composer')));
   await page.locator('.phrase').first().click(); await wait(300);
   check('with a voice a tap reads the sentence', (await view.sent('say')).at(-1)?.lang === 'en', await view.sent('say'));
   await page.click('#lesson-bar >> text=Fertig'); await wait(900);
-  check('„Fertig“ brings back the chat as it was', await page.isVisible('#talk') && !(await page.locator('.task').count()));
+  check('„Fertig“ brings back the chat as it was', await page.isVisible('#composer') && !(await page.locator('.task').count()));
   await view.open();
   await page.click('#lesson-bar >> text=Fertig'); await wait(900);
   check('and nothing of the path stays behind', !(await page.locator('.way-head, .leg').count()));
@@ -269,7 +274,7 @@ const out = __dirname + '/../out';
   const talk = async (replies) => {
     for (const reply of replies) {
       await view.emit({ type: 'spoken' });
-      if (!(await page.isVisible('#input'))) await tap('#talk-type');
+      if (!(await page.isVisible('#input'))) await tap('#input');
       await page.fill('#input', reply); await page.click('#send'); await wait(2000);
     }
     await view.emit({ type: 'spoken' });
@@ -292,7 +297,7 @@ const out = __dirname + '/../out';
     view = await visit('adult', { width: 360, height: 640, field });
     ({ page, wait, tap } = view);
     await view.open();
-    const how = field ? 'with the text field' : 'with the big button';
+    const how = field ? 'with the text field' : 'as an older install had it';
     const name = field ? 'field' : 'talk';
     await view.fertig(`360×640 path ${how}`);
     await view.clear(`360×640 ${how}`);

@@ -2,6 +2,7 @@
 // own words“, what an age group gets, the question from the day before – and
 // that the model is never asked about any of it.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const src = fs.readFileSync(__dirname + '/journey.js', 'utf8');
 const a = src.indexOf('await page.addInitScript(') + 'await page.addInitScript('.length;
@@ -40,7 +41,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   };
   const lernen = async (t) => {
     if (await t.page.isVisible('#to-learn')) await t.tap('#to-learn');
-    else if (!(await t.page.isVisible('.subjects'))) { await t.tap('#menu-button'); await t.tap('[data-tab=chats]'); await t.tap('#learn-start'); }
+    else if (!(await t.page.isVisible('.subjects'))) { await sheet(t.page, 'learn'); }
     await t.wait(500);
   };
   const physics = async (t) => { await lernen(t); await t.tap('.subjects >> text=Physik'); };
@@ -52,7 +53,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
     await t.tap(`.station[data-station=${data.id}]`);
     const img = await page.evaluate(() => { const i = document.querySelector('.painting'); return i && { ok: i.complete && i.naturalWidth > 800, h: i.getBoundingClientRect().height }; });
     check(`${data.id}: the painting is there, large, and says where it comes from`, img?.ok && img.h > 220 && (await t.text()).includes(data.caption) && await t.reachable(), img);
-    check(`${data.id}: nothing to type under it`, !(await page.isVisible('#composer')) && !(await page.isVisible('#talk')));
+    check(`${data.id}: nothing to type under it`, !(await page.isVisible('#composer')));
     if (pictures) await t.shot(`physik-${number + 1}-bild`);
     await t.bar('Weiter');
     check(`${data.id}: no way on without a guess`, await page.isDisabled('#lesson-bar button.primary'));
@@ -106,7 +107,7 @@ const init = eval('(' + mock.slice(0, mock.lastIndexOf(');')) + ')');
   await t.tap('.subjects >> text=Physik');
   check('physics shows its four stations', await t.page.locator('.station').count() === 4 && await t.page.locator('.leg').count() === 0);
   check('the first one is next', (await t.page.getAttribute('.station.current', 'data-station')) === 'apfel');
-  check('the figure is back after the path', await t.page.isVisible('#avatar'));
+  check('the light of learning is there behind the path', (await t.page.getAttribute('body', 'data-place')) === 'learn');
   await t.shot('physik-pfad');
   await station(t, 0, { pictures: true, wrong: true });
   check('back on the physics path', await t.page.locator('.station').count() === 4);

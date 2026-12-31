@@ -12,13 +12,12 @@ import { PHYSICS } from './physics.js';
 import { MATHS } from './math.js';
 import { SCHOOL } from './school/index.js';
 
-// English by school year, beside the talks with Glimm (the learning path).
+// English by school year, beside the talks of the learning path.
 const ENGLISH = { id: 'english', free: 'Gespräche', stations: [], years: SCHOOL.english };
 // Every subject of the switch, in its order. One without texts is left out.
 const SUBJECTS = [['english', 'Englisch'], ['math', 'Mathe'], ['physics', 'Physik'], ['chemistry', 'Chemie'],
   ['biology', 'Biologie'], ['geography', 'Geographie'], ['history', 'Geschichte']].filter(([id]) => SCHOOL[id]);
 import { dangerIn, helpFor, readReply } from './reply.js';
-import { castOf } from './figures.js';
 
 const TRANSLATE = 'Translate the English sentence into German. Answer with the German translation only.';
 
@@ -27,7 +26,7 @@ export function createLesson(app) {
   let scene = null; // the one being played
   let history = []; // for the model
   let turns = []; // what the learner said in it
-  let lastLine = null; // { en, de? } of the figure
+  let lastLine = null; // { en, de? } of the app
   let helped = 0;
   const given = new Set(); // the sentences „Hilf mir“ has shown in this scene
   const own = new Set(); // those said before they were shown
@@ -128,8 +127,6 @@ export function createLesson(app) {
     reveal = null;
     voiceRow = null;
     mode = next;
-    // Outside a scene it is the chosen friend who is there.
-    if (next !== 'scene') app.figure?.(null);
     course.dropHead();
     hideBar();
     dockFor(next);
@@ -179,7 +176,6 @@ export function createLesson(app) {
   function play(which) {
     open('scene');
     scene = which;
-    app.figure?.(castOf(scene.id));
     memory.setLessons({ level: scene.level });
     history = [{ role: 'user', content: 'Hello.' }, { role: 'assistant', content: scene.opening }];
     turns = [];
@@ -328,7 +324,6 @@ export function createLesson(app) {
     });
     turns = [];
     mode = 'after';
-    app.figure?.(null); // the chosen friend celebrates
     const result = replies >= ENOUGH_ENGLISH
       ? course.reward({ kind: 'scene', scene: scene.id }, doneSentence('scene', scene, { used }))
       : null;
@@ -391,7 +386,6 @@ export function createLesson(app) {
     mode = null;
     voiceRow = null;
     reveal = null;
-    app.figure?.(null);
     course.dropHead();
     hideBar();
     dockFor(null);

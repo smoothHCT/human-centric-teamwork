@@ -1,6 +1,7 @@
 // Looking things up in Wikipedia, for someone without a search key: with a
 // stand-in for the app (model and Wikipedia).
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -116,7 +117,7 @@ function phone() {
   check('anything can be looked up with a tap', searches.length === 2 && searches[1].query === 'Wie koche ich Nudeln?', searches);
 
   // ------------------------------------------------------------- the switch
-  await page.click('#menu-button'); await page.click('[data-tab=keys]'); await wait(page);
+  await menu(page, 'keys'); await wait(page);
   check('the menu has it switched on', await page.isChecked('#wikipedia'));
   await shot(page, 'menu');
   await page.click('#wikipedia'); await wait(page);
@@ -130,7 +131,7 @@ function phone() {
   page = await open({ age: 'teen' });
   await command(page, 'Wer ist Professor Harald Quintenbrock?'); await wait(page, 1200);
   check('under 18 nothing goes out', !(await sent(page, 'search')).length && !/Du kannst in Wikipedia/.test((await sent(page, 'generate'))[0].system));
-  await page.click('#menu-button'); await page.click('[data-tab=keys]'); await wait(page);
+  await menu(page, 'keys'); await wait(page);
   check('and there is no switch', !(await page.isVisible('#wikipedia')));
   await page.context().close();
 

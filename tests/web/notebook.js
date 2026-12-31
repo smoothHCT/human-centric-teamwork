@@ -3,6 +3,7 @@
 // texts, chats, sources from /Lernen, the web and PDF, the net's contract,
 // safety and the back button. Brings its own server on port 8781 (NB_PORT).
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -169,8 +170,8 @@ function phone() {
 
   // ------------------------------------------------------------- the way in
   const page = await open();
-  await page.click('#side-button'); await wait(page, 700);
-  check('the sidebar offers the notebooks', await page.isVisible('.side-root >> text=Notizbücher'));
+  await page.click('#title'); await wait(page, 700);
+  check('„Was jetzt?“ offers the notebooks', await page.isVisible('.now-root [data-id=notebook]'));
   await page.keyboard.press('Escape'); await wait(page, 700);
   await command(page, '/notizbuch');
   check('/notizbuch opens them', await page.isVisible('.nb') && await view(page) === 'books');
@@ -183,9 +184,8 @@ function phone() {
   await command(page, '/notebook');
   check('/notebook too', await page.isVisible('.nb'));
   await back(page);
-  await page.click('#menu-button'); await wait(page);
-  await page.click('#notebook-start'); await wait(page, 500);
-  check('and the menu', await page.isVisible('.nb') && !(await page.isVisible('#menu')));
+  await sheet(page, 'notebook'); await wait(page, 500);
+  check('and from there they open', await page.isVisible('.nb') && !(await page.isVisible('.now-root')));
 
   // ------------------------------------------------------------- notebooks
   await button(page, 'Neues Notizbuch').click(); await wait(page);
@@ -379,7 +379,7 @@ function phone() {
   check('and goes on from there', await view(page) === 'fragen' && await nb(page, '.nb-entry').count() > 3);
   await nb(page, '[data-tab=netz]').click(); await wait(page, 600);
   check('the net has its place', await view(page) === 'netz' && await nb(page, '.nb-netroot').isVisible() && (await nb(page, '.nb-netroot').boundingBox()).height > 400);
-  check('dark above and below the net, the tabs stay bright', await page.evaluate(() => /28, 13, 61.*14, 12, 20/.test(getComputedStyle(document.querySelector('.nb'), '::before').backgroundImage) && !document.querySelector('.nb .tr-sky') && getComputedStyle(document.querySelector('.nb-tabs')).backgroundColor === 'rgb(255, 255, 255)'));
+  check('dark above and below the net, the tabs stand on their card', await page.evaluate(() => /28, 13, 61.*14, 12, 20/.test(getComputedStyle(document.querySelector('.nb'), '::before').backgroundImage) && !document.querySelector('.nb .tr-sky') && getComputedStyle(document.querySelector('.nb-tabs')).backgroundColor === 'rgb(28, 28, 36)'));
   await shot(page, 'netz');
 
   // ---------------------------------------------------------- after restart
@@ -407,8 +407,9 @@ function phone() {
   await page.context().close();
   const kid = await open({ age: 'kid' });
   await kid.fill('#input', '/').catch(() => {});
-  await kid.click('#menu-button'); await wait(kid);
-  check('up to 12: no way in from the menu', !(await kid.isVisible('#notebook-start')));
+  await kid.click('#title'); await wait(kid);
+  check('up to 12: no way in from „Was jetzt?“', await kid.isVisible('.now-root [data-id=learn]') && !(await kid.isVisible('.now-root [data-id=notebook]')));
+  await kid.keyboard.press('Escape'); await wait(kid);
   check('nor otherwise', !(await kid.isVisible('.nb')));
 
   const teen = await open({ age: 'teen', width: 360, height: 640 });
@@ -464,8 +465,7 @@ function phone() {
   const waiting = await open({ before: () => { window.__notReady = true; } });
   await waiting.evaluate(() => localStorage.setItem('notebooks', JSON.stringify({ v: 1, books: [{ id: 'b', name: 'Alt', sources: [{ id: 's', title: 'T', text: 'Ein Satz steht hier.' }], marks: 7, net: null }] })));
   await waiting.reload(); await wait(waiting, 1200);
-  await waiting.click('#menu-button'); await wait(waiting);
-  await waiting.click('#notebook-start'); await wait(waiting, 500);
+  await sheet(waiting, 'notebook'); await wait(waiting, 500);
   await nb(waiting, '.nb-open').click(); await wait(waiting);
   await nb(waiting, '[data-tab=fragen]').click(); await wait(waiting);
   await nb(waiting, '.nb-input').fill('Was steht hier?'); await nb(waiting, '.nb-send').click(); await wait(waiting);
@@ -477,8 +477,7 @@ function phone() {
   // ------------------------------------------------------ in the browser
   await waiting.context().close();
   const web = await open({ app: false });
-  await web.click('#menu-button'); await wait(web);
-  await web.click('#notebook-start'); await wait(web, 500);
+  await sheet(web, 'notebook'); await wait(web, 500);
   await button(web, 'Neues Notizbuch').click(); await wait(web);
   await web.locator('dialog.nb-sheet input').fill('Web');
   await web.locator('dialog.nb-sheet button[type=submit]').click(); await wait(web, 500);

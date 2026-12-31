@@ -125,7 +125,7 @@ function phone() {
     await page.goto(`http://localhost:${PORT}/`);
     await page.waitForTimeout(1200);
     await page.evaluate(() => document.documentElement.style.setProperty('--top', '34px'));
-    await page.click('#talk-type');
+    await page.click('#input');
     await page.fill('#input', '/übersetzen');
     await page.click('#send');
     await page.waitForSelector('.tr-speak .tr-lang');
@@ -251,12 +251,12 @@ function phone() {
   await wait(120);
   check('the translation is shown large', (await text('.tr-turn .tr-out')) === 'Mi cita es el 14 de mayo a las 10:30.');
   check('with the original small', (await text('.tr-turn > small')) === 'Mein Termin ist am 14. Mai um 10:30 Uhr.');
-  check('with Google\'s mark', await page.isVisible('.tr-turn .tr-badge >> nth=0'));
+  check('with Google\'s mark', await page.isVisible('.tr-turn .tr-badge:visible >> nth=0'));
   check('and read aloud in the other language', (await log('tr.say'))[0]?.lang === 'es-ES');
   check('which can be stopped', await count('.tr-turn [aria-label="Vorlesen anhalten"]') === 1);
   standinCheck('the numbers are the same, no more is claimed', (await text('.tr-turn .tr-ok')) === 'Zahlen gleich');
   check('the other is told in their language that this is saved',
-    (await text('.tr-consent p')) === 'La conversación se guarda en este teléfono.' && /No guardar/.test(await text('.tr-nosave')) && await page.isVisible('.tr-consent .tr-badge >> nth=0'));
+    (await text('.tr-consent p')) === 'La conversación se guarda en este teléfono.' && /No guardar/.test(await text('.tr-nosave')) && await page.isVisible('.tr-consent .tr-badge:visible >> nth=0'));
   standinCheck('a date: the original line to check it with', /Datum im Original prüfen: Mein Termin ist am 14\. Mai/.test(await text('.tr-remind small')));
   if (!REAL) {
     await page.click('.tr-remind .tr-chip');
@@ -332,7 +332,7 @@ function phone() {
   await act('Einfacher sagen');
   await wait(600);
   check('the simpler sentence is translated by Google', (await log('tr.translate'))[0]?.texts[0] === 'Wo muss ich unterschreiben?');
-  check('and marked as the model\'s', /Von der Figur/.test(await text('.tr-figure')) && /bitte nachfragen/.test(await text('.tr-figure')));
+  check('and marked as the model\'s', /Von der KI/.test(await text('.tr-figure')) && /bitte nachfragen/.test(await text('.tr-figure')));
   standinCheck('dictionary silent here', !/Wörterbuch/.test(await page.locator('.tr-flow').textContent()));
 
   // ---- the dictionary
@@ -341,7 +341,7 @@ function phone() {
 
   // ---- shown large, and said oneself
   await page.locator(last).locator('.tr-out').click();
-  check('tapping a translation shows it large', await page.isVisible('dialog.tr-sign h1') && await page.isVisible('dialog.tr-sign .tr-badge >> nth=0'));
+  check('tapping a translation shows it large', await page.isVisible('dialog.tr-sign h1') && await page.isVisible('dialog.tr-sign .tr-badge:visible >> nth=0'));
   await shot('sign');
   await page.keyboard.press('Escape');
   await wait();
@@ -404,7 +404,7 @@ function phone() {
   await say('me', 'Wo muss ich unterschreiben?');
   check('each half has what is meant for it', (await text('.tr-face-top .tr-out')) === '¿Dónde tengo que firmar?' && (await text('.tr-face-bottom .tr-out')) === 'Unten rechts, bitte.');
   check('nothing German on the side of the other', await count('.tr-face-top .tr-tag') === 0);
-  check('with Google\'s mark on both', await page.isVisible('.tr-face-top .tr-badge >> nth=0') && await page.isVisible('.tr-face-bottom .tr-badge >> nth=0'));
+  check('with Google\'s mark on both', await page.isVisible('.tr-face-top .tr-badge:visible >> nth=0') && await page.isVisible('.tr-face-bottom .tr-badge:visible >> nth=0'));
   await shot('face-light');
   await mic('other');
   await emit({ type: 'heard', text: 'Abajo a', final: false });

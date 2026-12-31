@@ -2,6 +2,7 @@
 // tips and reasons come from a sample year served in place of school/m7.js; the
 // sliders are tried at the real stations.
 const { chromium } = require('playwright');
+const { sheet, menu } = require('../nav');
 const fs = require('fs');
 const src = fs.readFileSync(__dirname + '/journey.js', 'utf8');
 const a = src.indexOf('await page.addInitScript(') + 'await page.addInitScript('.length;
@@ -68,7 +69,7 @@ const YEAR = {
       seen: (selector) => page.isVisible(selector),
       shot: (name) => page.screenshot({ path: `${__dirname}/../out/${name}.png` }),
     };
-    await t.tap('#menu-button'); await t.tap('[data-tab=chats]'); await t.tap('#learn-start'); await t.wait(500);
+    await sheet(t.page, 'learn'); await t.wait(1200);
     return t;
   };
   // Nothing under the screen or beside it, and every button large enough.
@@ -283,7 +284,7 @@ const YEAR = {
       await t.bar('Weiter');
       check(`${at} ${name}: then the tasks`, await t.seen('.physics-ask'));
       await t.tap('#lesson-bar >> text=Fertig');
-      await t.tap('#menu-button'); await t.tap('[data-tab=chats]'); await t.tap('#learn-start'); await t.wait(500);
+      await sheet(t.page, 'learn'); await t.wait(1200);
     }
     // Without a guess, and without the whole picture.
     await pick(t, 'Physik', 10);

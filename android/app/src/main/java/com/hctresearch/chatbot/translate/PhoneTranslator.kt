@@ -22,7 +22,7 @@ import org.json.JSONObject
 class PhoneTranslator(
     private val activity: Activity,
     private val origin: String,
-    private val quiet: () -> Unit, // stops the figure's voice
+    private val quiet: () -> Unit, // stops the app's voice
     private val send: (String) -> Unit,
 ) {
     private val scope = MainScope()
