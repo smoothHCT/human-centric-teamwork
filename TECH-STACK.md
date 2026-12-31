@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **22.1** (versionCode 65). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **23.0** (versionCode 66). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 
@@ -106,7 +106,7 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 - **Licht:** eigene WebGL-Grafik (`light.js`, höchstens halbe Auflösung und 30 Bilder/s,
   pausiert verdeckt; CSS-Verlauf als Ersatz). Die Wellenform: `wave.js`.
 - **Module:** `now.js` („Was jetzt?“), `pocket.js` (Tasche), `scan.js` (Foto-Scan), `peek.js`
-  (Live-Vorschau), `research/research.js` (Deep Research).
+    (Live-Vorschau), `research/research.js` (Deep Research), `gathering.js` (Wörter beim Denken).
 - **Gestaltung:** gemeinsame Variablen und Bausteine in `theme.css`.
 - **Schrift:** Inter und Bricolage Grotesque, mitgeliefert (Lizenzen in `chatbot/fonts/`).
 - **Speicher:** `localStorage` (Chats, Gemerktes, Notizbücher, Lernstand). Schlüssel liegen

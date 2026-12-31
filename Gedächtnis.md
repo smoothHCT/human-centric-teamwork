@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **22.1** (versionCode 65). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **23.0** (versionCode 66). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -115,9 +115,12 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 ## Redesign
 
-- Gebaut wird **Idee 3 „Lebendiges Licht“** (`docs/design/idee-3-lebendiges-licht/`), vom
-  Besitzer bestätigt. Kern steht: Licht, Pille, „Was jetzt?“, Tasche, Figur entfernt. Die
-  Unterseiten (Lernen, Übersetzen, Notizbücher) sind erst an den dunklen Grund angepasst.
+- Seit 23.0 gilt **Idee 3 „Lebendiges Licht“** (`docs/design/idee-3-lebendiges-licht/`), vom
+  Besitzer bestätigt: Hauptbildschirm, Lernen, Übersetzen, Notizbücher und Recherche sind
+  umgebaut, die Figur ist entfernt.
+- Abweichungen vom Entwurf: beim Englischlernen werden ganze Sätze zu Karten (keine
+  Vokabelkarten), Wortblasen erst nach der Antwort, keine Anzeige „3 von 4“; die Tasche zeigt
+  nur den obersten Titel.
 - Nicht gewählt: Idee 1 „Stimmschrift“, Idee 2 „Faltung“ (liegen in `docs/design/`).
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
   durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.
