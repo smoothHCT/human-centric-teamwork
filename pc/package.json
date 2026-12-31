@@ -1,0 +1,12 @@
+{
+  "name": "logbuch-pc",
+  "private": true,
+  "description": "Logbuch als Windows-Programm",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {},
+  "devDependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "esbuild": "0.28.2",
+    "tesseract.js": "7.0.0"
+  }
+}

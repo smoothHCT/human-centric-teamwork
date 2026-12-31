@@ -1,0 +1,23 @@
+Logbuch für TryHackMe – so geht's
+
+1. Zip-Datei: Rechtsklick → „Alle extrahieren“. Dann Doppelklick auf Logbuch.exe.
+   Meldet Windows „Der Computer wurde durch Windows geschützt“:
+   auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.
+   (Das kommt, weil das Programm nicht gekauft signiert ist.)
+
+2. Oben bei „Raum“ eintragen, was du gerade machst.
+   Ist im Bild die Adresse tryhackme.com/room/… zu sehen, geht das von selbst.
+
+3. Windows-Taste + Druck drücken. Das Bild landet von selbst im Logbuch.
+   Das Fenster muss offen sein (minimiert reicht).
+
+4. Unter deinem Raum bei „Was ich gelernt habe“ ein paar Sätze schreiben.
+   Schau kurz, ob die Befehle stimmen: Beim Lesen kann ein Zeichen falsch sein.
+
+5. Ab und zu: Einstellungen → „Sicherung speichern“.
+
+
+Gut zu wissen:
+- Alles bleibt auf deinem PC, nichts geht ins Internet.
+- Kommt nichts an? Einstellungen → „Anderen Ordner wählen“.
+- Entfernen: Logbuch.exe löschen. Deine Einträge liegen in %APPDATA%\Logbuch.

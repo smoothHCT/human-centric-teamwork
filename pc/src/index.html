@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logbuch</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="inner">
+    <div class="line">
+      <h1>Logbuch</h1>
+      <label class="room-field">Raum
+        <input id="room" list="rooms" maxlength="60" autocomplete="off" placeholder="Welchen Raum machst du?">
+      </label>
+      <datalist id="rooms"></datalist>
+      <button type="button" id="settings">Einstellungen</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div class="line">
+      <nav aria-label="Ansichten">
+        <button type="button" data-tab="days"></button>
+        <button type="button" data-tab="commands"></button>
+        <button type="button" data-tab="knowledge"></button>
+      </nav>
+      <input id="search" type="search" placeholder="Suchen: nmap, Ports, Raum …" aria-label="Suchen" autocomplete="off">
+    </div>
+  </div>
+</header>
+<main id="content"></main>
+<div id="toast" role="status" hidden></div>
+<script src="ocr/tesseract.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
