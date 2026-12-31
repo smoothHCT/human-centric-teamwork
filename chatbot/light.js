@@ -373,6 +373,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     dots?.draw(width, height, { t: clock, top: now.top * now.soft, topH: now.topH, colour: now.c[1] }, !moving());
     canvas.dataset.state = state;
     canvas.dataset.place = place;
+    canvas.dataset.soft = soft;
     shown = true;
   }
 
@@ -417,7 +418,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     draw();
   }
 
-  const moving = () => gl && !calm() && !paused.size && !document.hidden;
+  const moving = () => gl && !gl.isContextLost() && !calm() && !paused.size && !document.hidden;
   function run() {
     if (moving()) {
       if (!frame) frame = requestAnimationFrame(loop);

@@ -672,7 +672,7 @@ function phone() {
   await command(keyless, '/notizbuch');
   await create(keyless, 'K');
   await nb(keyless, '[data-add=web]').click(); await wait(keyless);
-  check('with Wikipedia off: where to switch it on', /Menü/.test(await keyless.locator('dialog.nb-sheet[open]').textContent()) && await keyless.locator('dialog.nb-sheet[open] input').count() === 0);
+  check('with Wikipedia off: where to switch it on', /in den Einstellungen/.test(await keyless.locator('dialog.nb-sheet[open]').textContent()) && await keyless.locator('dialog.nb-sheet[open] input').count() === 0);
   const young = await open({ age: 'teen', width: 360, height: 640 });
   await command(young, '/notizbuch');
   await create(young, 'Jung');

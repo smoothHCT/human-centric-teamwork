@@ -637,8 +637,9 @@ function showPlace() {
   if ($('place-name').textContent !== name) $('place-name').textContent = name;
   personaTitle.hidden = personaTitle.textContent === name;
   // Much to read: the light steps back.
-  const last = messagesEl.querySelector('.message:last-of-type, .lesson-card');
-  light.set({ place: here, soft: !last ? 1 : lesson.active() || messagesEl.querySelector('.message[data-size="long"]') ? 0.55 : 0.8 });
+  // (Not „the last message“: „Behalten“ stands below it.)
+  const shown = messagesEl.querySelector('.message, .lesson-card');
+  light.set({ place: here, soft: !shown ? 1 : lesson.active() || messagesEl.querySelector('.message[data-size="long"]') ? 0.55 : 0.8 });
 }
 
 // --------------------------------------------------------------- messages
@@ -790,7 +791,9 @@ function showActions(bubble) {
   }));
   if (backend.share) row.append(button('Teilen', () => { closeActions(); backend.share(text); }));
   if (!mine && voiceReady()) row.append(button('Vorlesen', () => { closeActions(); readOut(text); }));
-  if (!mine && age.group() !== 'kid' && !bubble.classList.contains('help') && !pocket.has(text)) {
+  // (Under the latest answer „Behalten“ stands already.)
+  const offered = keepRow.isConnected && bubble === [...messagesEl.querySelectorAll('.message')].at(-1);
+  if (!mine && !offered && age.group() !== 'kid' && !bubble.classList.contains('help') && !pocket.has(text)) {
     row.append(button('Behalten', () => { closeActions(); pocket.keep(text, { source: bubble }); }));
   }
   if (!mine && canRetry(bubble)) row.append(button('Nochmal', () => { closeActions(); retry(); }));
@@ -878,7 +881,7 @@ function addNote(bubble, fact, forget = () => memory.forget(fact)) {
 function cannotLookUp() {
   if (may().minor) return 'Das weiß ich leider nicht. Frag am besten jemanden, der sich damit auskennt, oder schau in einem Lexikon nach.';
   if (!backend.search) return 'Das weiß ich leider nicht.';
-  return 'Das weiß ich leider nicht. Im Menü unter „Stimme und Nachschlagen“ kannst du das Nachschlagen in Wikipedia einschalten.';
+  return 'Das weiß ich leider nicht. In den Einstellungen unter „Stimme und Nachschlagen“ kannst du das Nachschlagen in Wikipedia einschalten.';
 }
 
 // Looks the question before an answer up on the web, on request.
@@ -1156,7 +1159,7 @@ async function send(text, attached = null, replaced = null, lookup = '') {
       // (Said once: that looking things up leaves the phone, and where to stop it.)
       if (!localStorage.getItem('wikiTold')) {
         localStorage.setItem('wikiTold', '1');
-        showNotice('Ich schlage in Wikipedia nach, dorthin gehen die Suchwörter. Ausschalten kannst du das im Menü.');
+        showNotice('Ich schlage in Wikipedia nach, dorthin gehen die Suchwörter. Ausschalten kannst du das in den Einstellungen.');
       }
       // Live: what is searched for, what came, and what she reads.
       const peek = turn.peek = createPeek();

@@ -52,6 +52,11 @@ fs.mkdirSync(out, { recursive: true });
     check(`${where}: felt as the answer begins`, await felt(page) === 'answer', await felt(page));
     const answer = await page.locator('.message.assistant').last().textContent();
     check(`${where}: „Behalten“ stands under the answer`, await page.isVisible('.keep') && await page.textContent('.keep') === 'Behalten' && (await page.locator('.keep').boundingBox()).height >= 48);
+    // A tap on the answer must not offer keeping it a second time.
+    await page.locator('.message.assistant').last().click();
+    await page.waitForTimeout(150);
+    check(`${where}: a tap on the answer offers „Behalten“ only once`, await page.locator('.msg-actions').count() === 1 && await page.getByRole('button', { name: 'Behalten', exact: true }).count() === 1);
+    await page.locator('.message.assistant').last().click();
     await clear(page);
     await page.click('.keep');
     await page.waitForTimeout(150);
@@ -125,6 +130,15 @@ fs.mkdirSync(out, { recursive: true });
       await page.waitForTimeout(500);
       check('and can be pulled up', await page.isVisible('#pocket-sheet'));
     }
+    await context.close();
+  }
+
+  for (const [what, stored] of [['a full', { pocket: JSON.stringify([{ id: 'x', at: 1, from: 'talk', text: 'Von vorher.' }]) }], ['an empty', {}]]) {
+    const { page, context } = await open('adult', { stored, viewport: { width: 360, height: 640 } });
+    await page.setViewportSize({ width: 360, height: 340 }); await page.waitForTimeout(300); // the keyboard opens
+    check(`with the keyboard open ${what} pocket makes room`, !(await page.isVisible('#pocket')));
+    await page.setViewportSize({ width: 360, height: 640 }); await page.waitForTimeout(300);
+    check(`and ${what} pocket is back afterwards`, await page.isVisible('#pocket'));
     await context.close();
   }
 

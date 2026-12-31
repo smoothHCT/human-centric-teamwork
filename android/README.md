@@ -50,10 +50,10 @@ Foto; das Feld bleibt für die eigene Frage frei. Was auf einem Foto steht, gilt
 nicht als Aussage der Person: Es wird nicht gemerkt und nicht von selbst
 nachgeschlagen.
 
-## Seitenleiste
+## Was jetzt?
 
-Oben links: Freund-Modus, Lernen, Übersetzen und Notizbücher, je nach Alter.
-Getippt (`/lernen` usw.) gehen die Befehle weiterhin; beim Tippen von „/“ wird
+Ein Tipp auf den Namen oben links oder auf „+“: Freund-Modus, Lernen, Übersetzen,
+Notizbücher, Einstellungen und mehr, je nach Alter. Getippt (`/lernen` usw.) gehen die Befehle weiterhin; beim Tippen von „/“ wird
 nur noch `/DeepResearch` vorgeschlagen.
 
 ## Übersetzen

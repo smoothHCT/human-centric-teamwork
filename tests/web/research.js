@@ -231,7 +231,7 @@ function phone() {
 
   page = await open({ before: { noWiki: '1' } });
   await command(page, '/deepresearch Mond');
-  check('with Wikipedia switched off it says what to do', /Schalte Wikipedia im Menü/.test(await page.textContent('.nb dialog[open]')));
+  check('with Wikipedia switched off it says what to do', /Schalte Wikipedia in den Einstellungen/.test(await page.textContent('.nb dialog[open]')));
   await page.context().close();
 
   page = await open({ age: 'teen' });
@@ -282,7 +282,7 @@ function phone() {
 
   page = await open({ before: { noWiki: '1' } });
   await command(page, 'Kennst du die Firma Velonix aus Augsburg?'); await wait(page, 1200);
-  check('with Wikipedia off she says so instead of nothing', /weiß ich leider nicht/.test(await last(page)) && /Wikipedia einschalten/.test(await last(page)) && !/Tavily/.test(await last(page)) && !(await sent(page, 'search')).length, await last(page));
+  check('with Wikipedia off she says so instead of nothing', /weiß ich leider nicht/.test(await last(page)) && /In den Einstellungen .*Wikipedia einschalten/.test(await last(page)) && !/Tavily/.test(await last(page)) && !(await sent(page, 'search')).length, await last(page));
   await page.context().close();
 
   page = await open({ age: 'teen' });

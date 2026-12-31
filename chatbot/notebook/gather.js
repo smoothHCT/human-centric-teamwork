@@ -200,7 +200,7 @@ export function createGather(ctx) {
       if (!web.possible || !web.wiki) {
         body.append(h('p', { class: 'nb-hint' }, !web.possible
           ? 'Die Suche gibt es nur in der App auf dem Handy.'
-          : 'Schalte im Menü unter „Stimme und Nachschlagen“ Wikipedia ein.'),
+          : 'Schalte in den Einstellungen unter „Stimme und Nachschlagen“ Wikipedia ein.'),
         action('Verstanden', close, 'tr-primary'));
         return;
       }
@@ -311,7 +311,7 @@ export function createGather(ctx) {
       if (!web.possible || !web.wiki) {
         body.append(h('p', { class: 'nb-hint' }, !web.possible
           ? 'Deep Research gibt es nur in der App auf dem Handy.'
-          : 'Dafür liest die KI in Wikipedia. Schalte Wikipedia im Menü unter „Stimme und Nachschlagen“ ein.'),
+          : 'Dafür liest die KI in Wikipedia. Schalte Wikipedia in den Einstellungen unter „Stimme und Nachschlagen“ ein.'),
         action('Verstanden', close, 'tr-primary'));
         return;
       }

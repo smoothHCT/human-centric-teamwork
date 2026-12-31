@@ -89,3 +89,7 @@
   #pocket:not([data-cards="0"]):not([data-slim]) { height: 56px; margin-inline: 18px; }
   .pocket-mark { width: 40px; height: 40px; border-radius: 14px; }
 }
+
+/* With the keyboard open there is no room for it (it is in „Was jetzt?“ too).
+   Here, not in style.css: the rules above would win over it there. */
+@media (max-height: 520px) { #pocket[data-cards] { display: none; } }

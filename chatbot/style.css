@@ -411,7 +411,6 @@ button.link { min-height: 40px; padding: 0; background: none; color: var(--tint)
   textarea { max-height: 88px; }
   #photo img { max-height: 56px; }
   main:has(#input:focus) #greeting { display: none; }
-  #pocket { display: none; } /* (It is in „Was jetzt?“ too.) */
   /* (Never under the status bar: it takes the taps.) */
   dialog[open] { height: calc(100% - var(--top, 0px) - 6px); max-height: calc(100% - var(--top, 0px) - 6px); }
 }

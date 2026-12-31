@@ -103,6 +103,9 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
     await page.screenshot({ path: `${out}/light-speaking.png` });
     await page.evaluate(() => window.__emit({ type: 'spoken' }));
     check('and at rest again', await until(page, 'idle'), await light(page));
+    await page.waitForTimeout(300);
+    // (What stands below the answer, „Behalten“, does not undo it.)
+    check('with something to read the light steps back', await page.locator('.keep').isVisible() && Number((await light(page)).soft) < 1, await light(page));
 
     // Each place its colour.
     await page.click('#title'); await page.waitForTimeout(700);
