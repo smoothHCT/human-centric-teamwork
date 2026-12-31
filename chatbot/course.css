@@ -129,12 +129,15 @@ body[data-place="learn"] .way-head { margin: 0 16px; }
   background: linear-gradient(122deg, var(--a), var(--b));
   box-shadow: 0 16px 36px color-mix(in srgb, var(--a) 36%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
-.goal::after { content: ""; position: absolute; z-index: -1; right: -34px; bottom: -48px; width: 132px; height: 132px; background: rgb(255 255 255 / 0.13); border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; animation: morph 9s ease-in-out infinite; }
+.goal::after { content: ""; position: absolute; z-index: -1; right: -34px; bottom: -48px; width: 132px; height: 132px; background: rgb(255 255 255 / 0.13); border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; animation: goal-turn 9s ease-in-out infinite; }
 .goal p { font-size: 13px; line-height: 1.35; }
 .goal h4 { font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.18; }
-@keyframes morph {
-  50% { border-radius: 62% 38% 36% 64% / 55% 62% 38% 45%; rotate: 140deg; }
-  100% { rotate: 360deg; }
+/* Turned and squeezed, which the compositor does by itself: an outline that
+   changes its corners is styled and painted anew at every picture, and fifteen
+   of them kept the phone busy while nothing happened. */
+@keyframes goal-turn {
+  50% { transform: rotate(140deg) scale(1.12, 0.9); }
+  100% { transform: rotate(360deg); }
 }
 .leg { background: radial-gradient(75% 55% at 50% 58%, color-mix(in srgb, var(--a) 17%, transparent), transparent 100%); }
 

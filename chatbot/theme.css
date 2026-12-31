@@ -72,7 +72,9 @@
   --shadow: 0 14px 40px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.075);
 }
 
-body { transition: --place-1 0.7s ease, --place-2 0.7s ease, --place-3 0.7s ease; }
+/* Only where the style sheet's still light shows the colours: fading them styles
+   the whole page anew at every picture, and light.js fades its own. */
+html.no-gl body { transition: --place-1 0.7s ease, --place-2 0.7s ease, --place-3 0.7s ease; }
 body[data-place="talk"] { --place-1: var(--talk-1); --place-2: var(--talk-2); --place-3: var(--talk-3); }
 body[data-place="learn"] { --place-1: var(--learn-1); --place-2: var(--learn-2); --place-3: var(--learn-3); }
 body[data-place="translate"] { --place-1: var(--translate-1); --place-2: var(--translate-2); --place-3: var(--translate-3); }

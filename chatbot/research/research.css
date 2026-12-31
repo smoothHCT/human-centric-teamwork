@@ -15,9 +15,10 @@
   box-shadow: var(--shadow);
   --tint: #c9a8ff;
 }
-/* The line of light along the top. */
-.peek::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #2fc6ff, #8a45ff, #ff5fa2, #2fc6ff); background-size: 200% 100%; animation: rs-flow 3s linear infinite; }
-@keyframes rs-flow { to { background-position: -200% 0; } }
+/* The line of light along the top. (Three cards wide and slid along, which the
+   compositor does alone; a moving background is painted at every picture.) */
+.peek::before { content: ""; position: absolute; left: -200%; width: 300%; top: 0; height: 4px; background: linear-gradient(90deg, #2fc6ff, #8a45ff, #ff5fa2, #2fc6ff); background-size: 66.6667% 100%; animation: rs-flow 3s linear infinite; }
+@keyframes rs-flow { to { transform: translateX(66.6667%); } }
 .peek-orb { width: 14px; height: 14px; background: conic-gradient(#2fc6ff, #8a45ff, #c052ff, #ff5fa2, #2fc6ff); box-shadow: 0 0 12px 2px rgb(138 69 255 / 0.65); }
 .peek-head { color: #cbc4e4; }
 .peek-title { font-family: var(--font-display); font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.22; }
@@ -46,7 +47,9 @@ dialog .peek { flex: none; }
 }
 .nb dialog.rs-live[open] { display: flex; flex-direction: column; }
 .nb dialog.rs-live::backdrop, .nb dialog.rs-live[open]::backdrop { background: transparent; }
-.nb:has(dialog.rs-live[open]) > :not(dialog, .tr-notice) { visibility: hidden; }
+/* (Each by its name: a ":has" rule for „anything else“ would make the browser
+   look over the whole page again at every letter that arrives anywhere.) */
+.nb:has(dialog.rs-live[open]) > :is(.nb-screen, .nb-net, .nb-tabs) { visibility: hidden; }
 .rs-live .tr-grab { display: none; }
 .rs-place { flex: none; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
 .nb dialog.nb-sheet.rs-live h2 {

@@ -5,10 +5,12 @@
 // with the voice while it is read out.
 //
 // It costs little: half the size of the screen or less, thirty pictures a second
-// at most, none while the page is hidden or covered. Only the fine dust along the
-// veins is sharper: soft dots on a second layer of its own, over the upper part
-// of the screen, where a dot costs only the few points it covers, drawn twelve
-// times a second. Without WebGL (or once it
+// at most, none while the page is hidden or covered, and fewer whenever nothing
+// quick is to be seen: the model needs the phone while it writes, and a light
+// that only breathes is as calm with half the pictures (see pace()). Only the
+// fine dust along the veins is sharper: soft dots on a second layer of its own,
+// over the upper part of the screen, where a dot costs only the few points it
+// covers, drawn twelve times a second at most. Without WebGL (or once it
 // is lost) the style sheet's still gradients stand in (html.no-gl); with less
 // motion asked for, one still picture is drawn for each state.
 
@@ -19,11 +21,17 @@ const PLACES = {
   research: ['#4b22e8', '#c052ff', '#1f7bff'],
   notebook: ['#d6246e', '#ff6ab0', '#8a2be2'],
 };
-const FRAME = 1000 / 30;
-const RESTING_FRAME = 1000 / 24; // it only breathes then
+// The time between two pictures, ms.
+const FRAME = 1000 / 30; // something quick: her voice, listening, a ring, a flash
+const RESTING_FRAME = 1000 / 24; // it only breathes
+const QUIET_FRAME = 1000 / 15; // words arrive without a voice: the eye is on them
+const IDLE_FRAME = 1000 / 12; // nothing has happened for a while
+const IDLE_AFTER = 12000; // ms without a touch, a key or a change
+const LAID_OUT = 400; // ms: how often the places on the screen are measured again
 const MAX_PIXELS = 130000;
 const DUST_CELL = 5; // CSS pixels: room for one dot
 const DUST_GAP = 1000 / 12; // ms: it shimmers slower than the light moves
+const DUST_SLOW_GAP = 1000 / 6; // while the model works, or nothing happens
 const DUST_HIGH = 0.62; // the share of the screen the veins reach
 const MAX_DOTS = 12000;
 
@@ -196,7 +204,7 @@ function createDust(canvas) {
   return {
     // (Between two of its own pictures the layer simply stays as it is. at
     // once: nothing moves, and this picture is the only one.)
-    draw(width, height, { t, top, topH, colour }, atOnce) {
+    draw(width, height, { t, top, topH, colour }, atOnce, gap = DUST_GAP) {
       if (!gl || gl.isContextLost()) return;
       const high = Math.ceil(height * DUST_HIGH);
       const px = Math.min(2, window.devicePixelRatio || 1);
@@ -204,7 +212,7 @@ function createDust(canvas) {
       const h = Math.round(high * px);
       const time = performance.now();
       const sized = canvas.width === w && canvas.height === h;
-      if (sized && !atOnce && time - drawn < DUST_GAP - 4) return;
+      if (sized && !atOnce && time - drawn < gap - 4) return;
       drawn = time;
       if (!sized) {
         canvas.width = w;
@@ -240,7 +248,13 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
   const dots = dust && createDust(dust);
   let where = {};
   let frame = 0;
+  let timer = 0; // until the next picture is due
   let drawn = 0;
+  let acted = performance.now(); // the last touch, key or change
+  // Where things are on the screen. Asking for it every picture would make the
+  // browser work out its styles anew each time.
+  let laid = null;
+  let changed = 0;
   let clock = 3; // seconds of movement
   let state = 'idle';
   let place = 'talk';
@@ -321,10 +335,22 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     });
   }
 
-  function draw() {
+  // Measured again while things may still be on the move, else now and then.
+  function places(at) {
+    if (laid && at - changed > 700 && at - laid.at < LAID_OUT) return laid;
+    laid = {
+      at,
+      width: canvas.clientWidth || innerWidth,
+      height: canvas.clientHeight || innerHeight,
+      box: pill(),
+      spot: drops.since ? anchor() : null,
+    };
+    return laid;
+  }
+
+  function draw(frozen = !moving(), slow = false) {
     if (!gl || gl.isContextLost()) return;
-    const width = canvas.clientWidth || innerWidth;
-    const height = canvas.clientHeight || innerHeight;
+    const { width, height, box, spot } = places(performance.now());
     const scale = Math.min(0.5, Math.sqrt(MAX_PIXELS / Math.max(1, width * height)));
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
@@ -334,10 +360,9 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     }
     gl.viewport(0, 0, w, h);
     const time = performance.now() / 1000;
-    const box = pill();
     botY = box && box.height ? box.top + Math.min(60, box.height / 2) : height - 70;
 
-    const [d1, d2, amount, merge] = dropsNow(time, width, height);
+    const [d1, d2, amount, merge] = dropsNow(time, width, height, spot);
     const ringNow = (ring) => {
       const k = ring && (time - ring.from) / ring.time;
       if (!ring || k >= 1) return [0, 0, 0, 0];
@@ -370,19 +395,19 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     gl.uniform1f(where.fr, flash ? mix(flash.size * 0.4, flash.size, ease(lit)) : 1);
     gl.uniform2f(where.fc, flash?.x ?? 0, flash?.y ?? 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    dots?.draw(width, height, { t: clock, top: now.top * now.soft, topH: now.topH, colour: now.c[1] }, !moving());
-    canvas.dataset.state = state;
-    canvas.dataset.place = place;
-    canvas.dataset.soft = soft;
+    dots?.draw(width, height, { t: clock, top: now.top * now.soft, topH: now.topH, colour: now.c[1] }, frozen, slow ? DUST_SLOW_GAP : DUST_GAP);
+    // (Written only when new: an attribute set again is a change to the page.)
+    for (const [name, value] of [['state', state], ['place', place], ['soft', String(soft)]]) {
+      if (canvas.dataset[name] !== value) canvas.dataset[name] = value;
+    }
     shown = true;
   }
 
   // The two drops: they come together and part again as long as the answer is
   // waited for, and become one, quickly, once it is there. Nothing waits for them.
-  function dropsNow(time, width, height) {
+  function dropsNow(time, width, height, spot) {
     const none = [[0, 0, 0], [0, 0, 0], 0, 1];
     if (!drops.since) return none;
-    const spot = anchor();
     if (spot) Object.assign(drops, spot);
     const age = calm() ? 1.2 : time - drops.since;
     const gone = drops.until ? (time - drops.until) / 0.45 : 0;
@@ -406,26 +431,57 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     ];
   }
 
+  // How long until the next picture: only as often as there is something to see.
+  function pace(time) {
+    // (The two drops that turn while the answer is waited for are watched.)
+    if (state === 'listening' || state === 'thinking' || drops.since || rings.length || flash) return FRAME;
+    if (state === 'speaking') return now.loud > 0.03 ? FRAME : QUIET_FRAME;
+    if (bumped > 0.02) return RESTING_FRAME;
+    return time - acted > IDLE_AFTER ? IDLE_FRAME : RESTING_FRAME;
+  }
+
+  // Between two pictures nothing runs at all: a timer until the next one is
+  // nearly due, then the frame that draws it.
+  function next(wait) {
+    if (wait < 8) frame = requestAnimationFrame(loop);
+    else timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(loop); }, wait - 6);
+  }
+
   function loop(time) {
-    frame = requestAnimationFrame(loop);
-    const busy = state !== 'idle' && state !== 'offline' || rings.length || flash || drops.since || bumped > 0.02;
-    const gap = busy ? FRAME : RESTING_FRAME;
-    if (time - drawn < gap - 4) return;
+    frame = 0;
+    const gap = pace(time);
+    if (time - drawn < gap - 8) return next(gap - (time - drawn));
     const dt = Math.min(0.1, (time - drawn) / 1000);
     drawn = time;
     clock += dt;
     step(dt);
-    draw();
+    draw(false, gap === QUIET_FRAME || gap === IDLE_FRAME || state === 'thinking');
+    next(pace(time) - (performance.now() - time));
+  }
+
+  function halt() {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    frame = 0;
+    timer = 0;
+  }
+
+  // Something happened: a long wait for the next picture is cut short.
+  function wake() {
+    acted = performance.now();
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = 0;
+    frame = requestAnimationFrame(loop);
   }
 
   const moving = () => gl && !gl.isContextLost() && !calm() && !paused.size && !document.hidden;
   function run() {
     if (moving()) {
-      if (!frame) frame = requestAnimationFrame(loop);
+      if (!frame && !timer) frame = requestAnimationFrame(loop);
       return;
     }
-    cancelAnimationFrame(frame);
-    frame = 0;
+    halt();
   }
   // One picture as it is now, where nothing moves.
   // (Covered from the start, as under the first question: one picture all the same.)
@@ -442,8 +498,7 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
 
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
-    cancelAnimationFrame(frame);
-    frame = 0;
+    halt();
     root.classList.add('no-gl');
   });
   canvas.addEventListener('webglcontextrestored', () => {
@@ -456,8 +511,9 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
       console.warn(error.message);
     }
   });
-  document.addEventListener('visibilitychange', () => { run(); still(); });
-  addEventListener('resize', still);
+  document.addEventListener('visibilitychange', () => { wake(); run(); still(); });
+  addEventListener('resize', () => { laid = null; still(); });
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { run(); still(); });
 
   start();
@@ -473,6 +529,9 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
       if (next.place) place = next.place;
       if (next.soft !== undefined) soft = next.soft;
       if (`${state} ${place} ${soft}` === before) return;
+      changed = performance.now();
+      laid = null;
+      wake();
       const time = performance.now() / 1000;
       if (state === 'thinking' && was !== 'thinking') Object.assign(drops, { since: time, until: 0 });
       else if (state !== 'thinking' && drops.since && !drops.until) {
@@ -488,12 +547,15 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
     // A ring from the point of a tap.
     ring(x, y) {
       if (!moving()) return;
+      wake();
       if (rings.length > 1) rings.shift();
       rings.push({ x, y, from: performance.now() / 1000, time: 0.9, size: Math.hypot(innerWidth, innerHeight) * 0.85 });
     },
     // Something was done: a flash of light.
     burst(x = innerWidth / 2, y = innerHeight * 0.38, size = 130) {
-      if (moving()) flash = { x, y, from: performance.now() / 1000, size };
+      if (!moving()) return;
+      wake();
+      flash = { x, y, from: performance.now() / 1000, size };
     },
     // A short brightening, for words that arrive without a voice.
     pulse(strength = 0.5) { bumped = Math.min(1, Math.max(bumped, strength * 0.5)); },
@@ -502,9 +564,11 @@ export function createLight(canvas, { dust = null, level = () => 0, pill = () =>
       if (on === paused.has(reason)) return;
       if (on) paused.add(reason);
       else paused.delete(reason);
+      laid = null;
+      acted = performance.now();
       run();
       still();
     },
-    get running() { return Boolean(frame); },
+    get running() { return Boolean(frame || timer); },
   };
 }

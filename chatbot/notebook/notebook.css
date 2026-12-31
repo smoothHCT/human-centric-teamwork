@@ -65,8 +65,9 @@ body[data-place="notebook"] { --place-1: #d6246e; --place-2: #ff6ab0; --place-3:
 .nb .nb-open > .tr-icon { color: var(--secondary); }
 /* A notebook's cover is a field of colour with a shape that keeps changing. */
 .nb-cover { position: relative; flex: none; width: 52px; height: 60px; overflow: hidden; border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
-.nb-cover::after { content: ""; position: absolute; width: 46px; height: 46px; right: -12px; top: -8px; border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; background: rgb(255 255 255 / 0.28); animation: nb-morph 9s ease-in-out infinite alternate; }
-@keyframes nb-morph { 50% { border-radius: 62% 38% 35% 65% / 58% 62% 38% 42%; } to { rotate: 160deg; border-radius: 37% 63% 55% 45% / 38% 46% 54% 62%; } }
+.nb-cover::after { content: ""; position: absolute; width: 46px; height: 46px; right: -12px; top: -8px; border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; background: rgb(255 255 255 / 0.28); animation: nb-turn 9s ease-in-out infinite alternate; }
+/* (As on the learning path: turned and squeezed, which costs nothing.) */
+@keyframes nb-turn { 50% { transform: rotate(80deg) scale(1.14, 0.88); } to { transform: rotate(160deg) scale(0.94, 1.06); } }
 .nb-cover.blue { background: linear-gradient(140deg, #ff5fa2, #8a2be2); }
 .nb-cover.violet { background: linear-gradient(140deg, #b14cff, #3b22c8); }
 .nb-cover.ember { background: linear-gradient(140deg, #ffb347, #e8336d 70%, #a12a9e); }

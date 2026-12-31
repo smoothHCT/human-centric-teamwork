@@ -136,6 +136,7 @@ function phone() {
   const counts = []; // the number on the screen, as it changes
   let sawRead = null;
   let question = '';
+  let ticks = null; // where the ticks of the read articles stand
   for (let i = 0; i < 1500; i++) {
     const now = await peek();
     if (now) states.add(now.state);
@@ -144,11 +145,16 @@ function phone() {
       return live && { shown: Number(live.querySelector('.rs-num').lastElementChild.textContent), read: window.__sent.filter((m) => m.type === 'article').length, question: live.querySelector('h2').textContent };
     });
     if (count) { counts.push(count); question = count.question; }
+    ticks ??= await page.evaluate(() => {
+      const done = [...document.querySelectorAll('.nb dialog.rs-live[open] .peek-chips li.done')];
+      return done.length > 1 ? done.map((li) => getComputedStyle(li, '::before').position) : null;
+    });
     if (now?.state === 'read' && !sawRead) { sawRead = now.text; await wait(page, 100); await shot(page, 'liest'); }
     if (await page.evaluate(() => document.querySelector('.nb')?.dataset.view === 'source')) break;
     await wait(page, 100);
   }
   check('the question stands large while it runs', question === 'Vulkane', question);
+  check('the tick of a read article stands before its name, not across it', ticks?.every((position) => position === 'static'), ticks);
   check('the count of sources goes up as they are read, never ahead of it', counts.every((c, i) => c.shown <= c.read && (!i || c.shown >= counts[i - 1].shown)) && counts.at(-1).shown >= 15 && new Set(counts.map((c) => c.shown)).size > 5, counts.filter((_, i) => i % 40 === 0));
   check('the preview shows searching, reading, notes and writing', ['search', 'read', 'note', 'write'].every((each) => states.has(each)), [...states]);
   check('and what is being read, of how many', /Liest/.test(sawRead) && /Lava ist flüssiges Gestein/.test(sawRead) && /Artikel 1 von 20/.test(sawRead) && /Teil 1\//.test(sawRead), sawRead);

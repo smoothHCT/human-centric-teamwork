@@ -1205,7 +1205,7 @@ export function createNotebooks(app) {
     if (!root.hidden) return;
     app.onOpen?.();
     root.hidden = false;
-    document.body.classList.add('nb-open');
+    document.body.classList.add('nb-shown');
     render(true);
   }
 
@@ -1216,7 +1216,7 @@ export function createNotebooks(app) {
     closeSheets();
     dropNet();
     root.hidden = true;
-    document.body.classList.remove('nb-open');
+    document.body.classList.remove('nb-shown');
     app.onClose?.();
   }
 

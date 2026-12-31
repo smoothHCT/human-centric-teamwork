@@ -18,7 +18,10 @@
 .peek-chips li { flex: none; max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 11px; border-radius: 999px; background: var(--fill); font-size: 13px; color: var(--secondary); animation: peek-in 0.3s var(--spring) backwards; transition: background-color 0.25s, color 0.25s; }
 .peek-chips li.now { background: var(--tint); color: var(--bg); }
 .peek-chips li.done { color: var(--tint); }
-.peek-chips li.done::before { content: '✓ '; }
+/* (In a sheet every further list entry gets a line above it, style.css: not
+   these, or the tick would lie across the name.) */
+.peek-chips li::before { content: none; }
+.peek-chips li.done::before { content: '✓ '; position: static; height: auto; background: none; }
 .peek-chips li.none { opacity: 0.55; text-decoration: line-through; }
 @media (max-height: 700px) {
   .peek { gap: 5px; padding: 10px 14px 9px; }

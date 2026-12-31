@@ -7,6 +7,9 @@
 const SVG = 'http://www.w3.org/2000/svg';
 const GROW = 460; // ms
 const SHRINK = 280;
+const TURN = 26000; // the shapes go round once
+const MORPH = 7000; // into the other one and back
+const MORPH_STEP = 125; // ms between two outlines: so slow a change needs no more
 
 // Line icons on a 24 × 24 field.
 const ICONS = {
@@ -50,27 +53,40 @@ function icon(name) {
   return svg;
 }
 
-function outline(lobes, depth) {
-  let d = '';
-  for (let i = 0; i <= 96; i++) {
+// The points of a shape with soft lobes, and the path through them.
+function points(lobes, depth) {
+  return Array.from({ length: 97 }, (_, i) => {
     const turn = (i / 96) * Math.PI * 2;
     const r = 40 * (1 + depth * Math.cos(lobes * turn));
-    d += `${i ? 'L' : 'M'}${(50 + r * Math.cos(turn)).toFixed(1)} ${(50 + r * Math.sin(turn)).toFixed(1)}`;
-  }
-  return `${d}Z`;
+    return [50 + r * Math.cos(turn), 50 + r * Math.sin(turn)];
+  });
 }
 
-function shape(name, still) {
+const outline = (from, to, share) => `${from.map(([x, y], i) => `${i ? 'L' : 'M'}${(x + (to[i][0] - x) * share).toFixed(1)} ${(y + (to[i][1] - y) * share).toFixed(1)}`).join('')}Z`;
+
+// cubic-bezier(.45, 0, .25, 1), as the style sheet would ease.
+function eased(x) {
+  const at = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 16; i++) {
+    const mid = (low + high) / 2;
+    if (at(mid, 0.45, 0.25) < x) low = mid;
+    else high = mid;
+  }
+  return at(low, 0, 1);
+}
+
+// The shape turns on the compositor, which costs next to nothing; its outline is
+// changed a few times a second (createNow), and only this small picture is
+// painted then. (An SVG animation would lay out and paint at every picture.)
+function shape(name, still, morphs) {
   const { lobes, depth } = SHAPES[name] ?? SHAPES.learn;
   const svg = draw('svg', { viewBox: '0 0 100 100', class: 'now-shape', 'aria-hidden': 'true', focusable: 'false' });
-  const first = outline(lobes[0], depth[0]);
-  const path = draw('path', { d: first });
-  if (!still) {
-    path.append(
-      draw('animate', { attributeName: 'd', values: `${first};${outline(lobes[1], depth[1])};${first}`, dur: '7s', repeatCount: 'indefinite', calcMode: 'spline', keySplines: '.45 0 .25 1;.45 0 .25 1', keyTimes: '0;.5;1' }),
-      draw('animateTransform', { attributeName: 'transform', type: 'rotate', from: '0 50 50', to: '360 50 50', dur: '26s', repeatCount: 'indefinite' }),
-    );
-  }
+  const from = points(lobes[0], depth[0]);
+  const to = points(lobes[1], depth[1]);
+  const path = draw('path', { d: outline(from, to, 0) });
+  if (!still) morphs.push({ svg, path, from, to });
   svg.append(path);
   return svg;
 }
@@ -104,6 +120,24 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
   let motion = null;
   let inerted = [];
   let returnTo = null;
+  let morphs = []; // the shapes of the fields
+  let morphing = 0;
+  let turns = []; // their animations: without an end, so ended by hand
+
+  function morph(on) {
+    clearInterval(morphing);
+    morphing = 0;
+    for (const turn of turns) turn.cancel();
+    turns = [];
+    if (!on || !morphs.length) return;
+    turns = morphs.map(({ svg }) => svg.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: TURN, iterations: Infinity }));
+    const began = performance.now();
+    morphing = setInterval(() => {
+      const at = (((performance.now() - began) / MORPH) % 1) * 2;
+      const share = at < 1 ? eased(at) : 1 - eased(at - 1);
+      for (const { path, from, to } of morphs) path.setAttribute('d', outline(from, to, share));
+    }, MORPH_STEP);
+  }
 
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -161,6 +195,8 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
   function render() {
     const { photo = false, tiles = [], rows = [] } = items();
     const parts = [];
+    morph(false);
+    morphs = [];
     if (photo) {
       const node = control({ id: 'photo' }, 'now-item now-photo');
       const mark = element('span', 'now-icon');
@@ -174,7 +210,7 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
       const grid = element('div', 'now-tiles');
       grid.append(...tiles.map((tile) => {
         const node = control(tile, `now-tile now-${tile.tone}`);
-        node.append(shape(tile.tone, still()), element('span', 'now-tile-name', tile.title), element('span', 'now-tile-hint', tile.hint));
+        node.append(shape(tile.tone, still(), morphs), element('span', 'now-tile-name', tile.title), element('span', 'now-tile-hint', tile.hint));
         return node;
       }));
       parts.push(grid);
@@ -218,11 +254,13 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
       });
     }
     root.classList.add('now-on');
+    morph(true);
     panel.focus({ preventScroll: true });
   }
 
   function gone() {
     if (shown) return;
+    morph(false);
     root.hidden = true;
     closed();
     const id = chosen;
@@ -289,7 +327,9 @@ export function createNow({ items, run, from = () => null, opened = () => {}, cl
     },
     active: () => shown,
     update() {
-      if (shown && !render()) close();
+      if (!shown) return;
+      if (!render()) close();
+      else morph(true);
     },
   };
 }

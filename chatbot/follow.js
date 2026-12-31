@@ -48,8 +48,13 @@ export function createFollow(sent) {
     CSS.highlights.set('unsaid', new Highlight(range));
   }
 
-  function paint() {
+  // (Fifteen times a second is as close as one reads along; her voice is made on
+  // the phone and needs it too.)
+  let looked = 0;
+  function paint(time) {
     frame = requestAnimationFrame(paint);
+    if (time - looked < 62) return;
+    looked = time;
     mark();
   }
 

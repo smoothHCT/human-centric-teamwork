@@ -329,6 +329,9 @@ export function createCamera(ctx, { onleave }) {
       clearPhoto();
     }, { once: true });
     try { await video.play(); } catch { /* autoplay does it */ }
+    // The names of the months in every language, which the check of the figures
+    // asks for: put together while one is still aiming, not after the shutter.
+    (window.requestIdleCallback ?? setTimeout)(() => numbers('1', '1'));
   }
 
   function stopCamera() {

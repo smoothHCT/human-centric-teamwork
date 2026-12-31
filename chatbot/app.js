@@ -77,6 +77,15 @@ const PHOTO_SIZE = 1024; // longest side in pixels
 
 const $ = (id) => document.getElementById(id);
 
+// The page is told only what is new: anything set again, even to what it was,
+// makes the browser work out its styles anew, with a long chat for all of it.
+function put(element, name, value) {
+  if (element[name] !== value) element[name] = value;
+}
+function mark(element, name, value) {
+  if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value);
+}
+
 // With the storage full a choice holds until the app is closed.
 function keepSetting(key, value) {
   try {
@@ -160,7 +169,7 @@ function gather(words) {
 
 // The mood sets the pace of the voice.
 function setMood(mood) {
-  document.body.dataset.mood = mood;
+  if (document.body.dataset.mood !== mood) document.body.dataset.mood = mood;
 }
 
 // Where one is: each place has its colour (theme.css and light.js).
@@ -183,7 +192,7 @@ let heardSomething = false;
 
 // What the app does right now: the light and the pill show it.
 function pose(state) {
-  document.body.dataset.light = state;
+  if (document.body.dataset.light !== state) document.body.dataset.light = state;
   if (state !== 'thinking') gathered?.stop();
   light.set({ state });
   shapePill();
@@ -199,8 +208,8 @@ function shapePill() {
     : writing ? 'type'
       : controller ? (document.body.dataset.light === 'speaking' ? 'speak' : 'think')
         : voicing ? 'speak' : 'rest';
-  composer.dataset.mode = mode;
-  $('pill-label').textContent = mode === 'listen' ? input.placeholder.replace(/\s*…$/, '') : '';
+  if (composer.dataset.mode !== mode) composer.dataset.mode = mode;
+  put($('pill-label'), 'textContent', mode === 'listen' ? input.placeholder.replace(/\s*…$/, '') : '');
   wave.mode(mode === 'listen' || mode === 'think' || mode === 'speak' ? mode : null);
 }
 
@@ -210,7 +219,7 @@ let heardWords = [];
 function showHeard() {
   const heard = $('heard');
   const words = listening ? input.value : ''; // („Ich höre zu“ stands in the pill)
-  heard.hidden = !words;
+  put(heard, 'hidden', !words);
   if (heard.textContent === words) return;
   if (!words) {
     heardWords = [];
@@ -572,53 +581,53 @@ function updateControls() {
   if (talking !== awake) backend.awake?.(awake = talking);
   const busy = controller !== null || (voicing && !input.value.trim() && !photo);
   // Without free chat the pill is there only while something is to be said.
-  composer.hidden = !may().chat && !lesson.playing() && !lesson.reviewing();
+  put(composer, 'hidden', !may().chat && !lesson.playing() && !lesson.reviewing());
   showHeard();
-  attachButton.setAttribute('aria-label', may().photo ? 'Was jetzt? Foto, Lernen und mehr' : 'Was jetzt?');
+  mark(attachButton, 'aria-label', may().photo ? 'Was jetzt? Foto, Lernen und mehr' : 'Was jetzt?');
   sendButton.toggleAttribute('data-busy', busy);
   // The microphone stands where the arrow comes once there is something to send.
-  micButton.hidden = !may().mic || !backend.ears || !ready || busy || (!listening && input.value.trim() !== '');
+  put(micButton, 'hidden', !may().mic || !backend.ears || !ready || busy || (!listening && input.value.trim() !== ''));
   micButton.toggleAttribute('data-on', listening);
-  micButton.setAttribute('aria-label', listening ? 'Zuhören beenden' : 'Sprechen');
-  sendButton.hidden = listening || (!busy && !input.value.trim() && !photo && !micButton.hidden);
-  sendButton.setAttribute('aria-label', busy ? 'Stopp' : 'Senden');
-  sendButton.disabled = !busy && (!ready || !(input.value.trim() || photo));
-  resetButton.hidden = !may().chat || !messagesEl.querySelector('.message, .lesson-card');
-  greetingEl.hidden = !ready || messagesEl.childElementCount > 0;
-  greetingEl.querySelector('.ideas').hidden = !may().chat;
-  $('to-learn').hidden = may().chat || !age.group();
+  mark(micButton, 'aria-label', listening ? 'Zuhören beenden' : 'Sprechen');
+  put(sendButton, 'hidden', listening || (!busy && !input.value.trim() && !photo && !micButton.hidden));
+  mark(sendButton, 'aria-label', busy ? 'Stopp' : 'Senden');
+  put(sendButton, 'disabled', !busy && (!ready || !(input.value.trim() || photo)));
+  put(resetButton, 'hidden', !may().chat || !messagesEl.querySelector('.message, .lesson-card'));
+  put(greetingEl, 'hidden', !ready || messagesEl.childElementCount > 0);
+  put(greetingEl.querySelector('.ideas'), 'hidden', !may().chat);
+  put($('to-learn'), 'hidden', may().chat || !age.group());
   // Said on the very first start, and always where only learning is offered.
   // (Until the age is known, the question itself says it.)
-  $('program-note').hidden = !age.group() || (!onFragen() && may().chat && memory.chats().length > 0);
-  askNote.hidden = !onFragen();
+  put($('program-note'), 'hidden', !age.group() || (!onFragen() && may().chat && memory.chats().length > 0));
+  put(askNote, 'hidden', !onFragen());
   if (!greetingEl.hidden) {
     // (A friend has the name one gave; a tone of voice has none to be asked by.)
     const friend = memory.friend();
     headline(onFragen() ? `Frag ${(friend.on && may().friend && friend.name) || 'mich'} etwas.` : hello(new Date().getHours()));
     // Said only where it is true: nothing that is asked leaves the device.
     const local = !online() && !searching();
-    askNote.textContent = local ? `Denkt auf deinem ${backend.tr ? 'Handy' : 'Gerät'}, nicht in der Cloud` : '';
+    put(askNote, 'textContent', local ? `Denkt auf deinem ${backend.tr ? 'Handy' : 'Gerät'}, nicht in der Cloud` : '');
   }
   // (In the app the switch for her voice is in the menu; the browser has no such tab.)
-  speakerButton.hidden = !voiceReady() || Boolean(backend.keys);
-  $('voice-on-row').hidden = !voiceReady();
-  $('voice-on').checked = !muted;
+  put(speakerButton, 'hidden', !voiceReady() || Boolean(backend.keys));
+  put($('voice-on-row'), 'hidden', !voiceReady());
+  put($('voice-on'), 'checked', !muted);
   speakerButton.toggleAttribute('data-muted', muted);
-  speakerButton.setAttribute('aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
-  voiceGroup.hidden = !voiceReady() || voices.count < 2;
-  $('voice-name').textContent = voices.name ?? `Stimme ${voices.index} von ${voices.count}`;
+  mark(speakerButton, 'aria-label', muted ? 'Stimme einschalten' : 'Stimme ausschalten');
+  put(voiceGroup, 'hidden', !voiceReady() || voices.count < 2);
+  put($('voice-name'), 'textContent', voices.name ?? `Stimme ${voices.index} von ${voices.count}`);
   const choosing = showingChoice && voices.state === 'ready';
-  voiceNote.hidden = !(notice || (ready && !silenced() && (choosing || ['missing', 'downloading', 'error'].includes(voices.state))));
-  voiceNote.disabled = Boolean(notice) || choosing || voices.state === 'downloading';
-  voiceNote.textContent = notice || (choosing
+  put(voiceNote, 'hidden', !(notice || (ready && !silenced() && (choosing || ['missing', 'downloading', 'error'].includes(voices.state)))));
+  put(voiceNote, 'disabled', Boolean(notice) || choosing || voices.state === 'downloading');
+  put(voiceNote, 'textContent', notice || (choosing
     ? voices.name ?? `Stimme ${voices.index} von ${voices.count}`
     : {
       downloading: `Stimme wird geladen … ${Math.floor((voices.progress ?? 0) * 100)} %`,
       error: `${voices.detail || 'Stimme fehlt.'} Erneut versuchen`,
-    }[voices.state] ?? 'Stimme laden (140 MB)');
+    }[voices.state] ?? 'Stimme laden (140 MB)'));
   // The pocket: not for a child, not while listening. In a lesson only once it
   // holds something, and slim: a kept card must not drop out of sight.
-  tray.hidden = !age.group() || age.group() === 'kid' || listening || (lesson.active() && !pocket.cards().length);
+  put(tray, 'hidden', !age.group() || age.group() === 'kid' || listening || (lesson.active() && !pocket.cards().length));
   tray.toggleAttribute('data-slim', lesson.active());
   showPlace();
   shapePill();
@@ -635,7 +644,7 @@ function showPlace() {
   }
   const name = age.group() === 'kid' ? 'Lernen' : PLACES[here];
   if ($('place-name').textContent !== name) $('place-name').textContent = name;
-  personaTitle.hidden = personaTitle.textContent === name;
+  put(personaTitle, 'hidden', personaTitle.textContent === name);
   // Much to read: the light steps back.
   // (Not „the last message“: „Behalten“ stands below it.)
   const shown = messagesEl.querySelector('.message, .lesson-card');
@@ -646,26 +655,47 @@ function showPlace() {
 
 // A small, safe subset of Markdown: code blocks, inline code, bold, bullets.
 function render(element, text) {
-  element.textContent = '';
+  // Built aside first: of an answer that grows, only what is new is changed on
+  // the page, and the browser lays out only that.
+  const next = document.createElement('div');
+  next.className = element.className;
   text.split('```').forEach((part, i) => {
     if (i % 2) {
       const pre = document.createElement('pre');
       pre.textContent = part.replace(/^[\w+-]*\n/, '').replace(/\n$/, '');
-      element.append(pre);
+      next.append(pre);
       return;
     }
     const plain = part.replace(/^(\s*)[*-] +/gm, '$1• ').replace(/^#{1,6} +/gm, '');
     for (const token of plain.split(/(`[^`\n]+`|\*\*[^\n]+?\*\*)/)) {
       if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
-        element.append(Object.assign(document.createElement('code'), { textContent: token.slice(1, -1) }));
+        next.append(Object.assign(document.createElement('code'), { textContent: token.slice(1, -1) }));
       } else if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
-        element.append(Object.assign(document.createElement('strong'), { textContent: token.slice(2, -2) }));
+        next.append(Object.assign(document.createElement('strong'), { textContent: token.slice(2, -2) }));
       } else {
-        element.append(token);
+        next.append(token);
       }
     }
   });
-  if (element.classList.contains('assistant') && !element.classList.contains('lesson')) size(element, text);
+  if (element.classList.contains('assistant') && !element.classList.contains('lesson')) {
+    size(next, text);
+    if (element.dataset.size !== next.dataset.size) element.dataset.size = next.dataset.size;
+  }
+  update(element, [...next.childNodes]);
+}
+
+// Makes the element's content the same as these nodes, keeping what stays.
+function update(element, nodes) {
+  nodes.forEach((node, i) => {
+    const old = element.childNodes[i];
+    if (!old) element.append(node);
+    else if (old.nodeType === Node.TEXT_NODE && node.nodeType === Node.TEXT_NODE) {
+      if (old.data === node.data) return;
+      if (node.data.startsWith(old.data)) old.appendData(node.data.slice(old.data.length));
+      else old.data = node.data;
+    } else if (!old.isEqualNode(node)) old.replaceWith(node);
+  });
+  while (element.childNodes.length > nodes.length) element.lastChild.remove();
 }
 
 // A short answer stands large, a long one in a calm size to read. A short first
@@ -838,7 +868,7 @@ function placeKeep() {
   const kept = pocket.has(bubble.said);
   const label = kept ? 'In der Tasche' : 'Behalten';
   if (keepButton.textContent !== label) keepButton.textContent = label;
-  keepButton.disabled = kept;
+  put(keepButton, 'disabled', kept);
   // (Also the row of actions stays right under its message.)
   const after = bubble.nextElementSibling?.matches('.msg-actions') ? bubble.nextElementSibling : bubble;
   if (after.nextElementSibling !== keepRow) after.after(keepRow);
@@ -1030,6 +1060,11 @@ async function generate(messages, bubble, turn, silent = false) {
     if (follow) glide();
   };
   const paint = (time) => {
+    // Thirty pictures a second are enough for letters; the model needs the rest.
+    if (drawn && time - drawn < 30) {
+      painting = requestAnimationFrame(paint);
+      return;
+    }
     const dt = drawn ? Math.min(0.1, (time - drawn) / 1000) : 0.016;
     drawn = time;
     shown = Math.min(text.length, shown + Math.max(1, Math.round(Math.max(45, (text.length - shown) * 5) * dt)));
@@ -1841,7 +1876,7 @@ function sheetItems() {
   return {
     photo: may().photo && ready,
     tiles: [
-      { id: 'learn', tone: 'learn', title: 'Lernen', hint: lesson.active() ? 'Läuft gerade · zurück dorthin' : group === 'kid' ? 'Dein Lernpfad' : 'Englisch, Physik, Mathe' },
+      { id: 'learn', tone: 'learn', title: 'Lernen', hint: lesson.active() ? 'Läuft gerade · zurück dorthin' : group === 'kid' ? 'Dein Lernpfad' : 'Sieben Fächer, von Englisch bis Geschichte' },
       group !== 'kid' && { id: 'translate', tone: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte' },
       may().online && { id: 'research', tone: 'research', title: 'Recherche', hint: 'Gründlich, mit Quellen' },
       group !== 'kid' && { id: 'notebook', tone: 'notebook', title: 'Notizbücher', hint: 'Deine Quellen befragen' },

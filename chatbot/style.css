@@ -124,8 +124,11 @@ header button { pointer-events: auto; }
   -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - var(--dock, 140px) - 10px), transparent calc(100% - var(--dock, 140px) + 26px));
   mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - var(--dock, 140px) - 10px), transparent calc(100% - var(--dock, 140px) + 26px));
 }
-/* Room below the newest exchange, so that it can stand at the top (app.js). */
-#messages::after { content: ""; flex: none; height: var(--tail, 0px); margin-top: -14px; }
+/* Room below the newest exchange, so that it can stand at the top (app.js). It
+   changes line by line while an answer grows: not handed down to the messages,
+   which would all be styled anew each time. */
+@property --tail { syntax: "<length>"; inherits: false; initial-value: 0px; }
+#messages::after { content: ""; flex: none; --tail: inherit; height: var(--tail); margin-top: -14px; }
 
 .message {
   flex: none;
@@ -732,7 +735,7 @@ body[data-age="teen"] .under-18 { display: block; }
 /* Under the translator and the notebooks the chat rests unseen: the light of
    the place shows through them. */
 main { transition: opacity 0.2s 0.12s, visibility 0s 0.12s; }
-body.translating:not(.tr-asking) main, body:has(.nb:not([hidden])) main { opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0s 0.12s; }
+body.translating:not(.tr-asking) main, body.nb-shown main { opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0s 0.12s; }
 
 /* The translator's tab "Fragen" is this chat: its three tabs lie below and its
    head takes the corners. */

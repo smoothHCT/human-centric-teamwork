@@ -196,7 +196,11 @@ const arrived = (text, target) => count(text, whole(target, '(?:s|es|n|en)?'));
 function find(text, rules) {
   const taken = [];
   const sorted = [...rules].sort((a, b) => (b.own - a.own) || (b.term.length - a.term.length));
+  // Most terms are not there at all: seen at a glance, no pattern is built.
+  const plain = (words) => words.toUpperCase().replaceAll('ẞ', 'SS');
+  const all = plain(text);
   for (const rule of sorted) {
+    if (!all.includes(plain(rule.term))) continue;
     for (const match of text.matchAll(whole(rule.term))) {
       const [start, end] = [match.index, match.index + match[0].length];
       if (taken.some((hit) => start < hit.end && end > hit.start)) continue;

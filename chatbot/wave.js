@@ -42,13 +42,20 @@ export function createWave(canvas, meter, calm = () => false) {
   let mode = null; // 'listen', 'think', 'speak' or null
   let history = new Array(HALF + 1).fill(0);
   let frame = 0;
+  let timer = 0;
   let drawn = 0;
+  let flat = ''; // the size and mode of the flat line that stands there
 
   function draw(time) {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
+    // Nothing to hear, as while words arrive without a voice: the flat line is
+    // there already.
+    const still = mode !== 'think' && history.every((value) => value < 0.005) ? `${width} ${height}` : '';
+    if (still && still === flat) return;
+    flat = still;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
@@ -71,17 +78,26 @@ export function createWave(canvas, meter, calm = () => false) {
     }
   }
 
+  // Between two pictures nothing runs: a timer, and the next frame after it.
+  function next() {
+    timer = setTimeout(() => { frame = requestAnimationFrame(loop); }, GAP - 14);
+  }
+
   function loop(time) {
-    frame = requestAnimationFrame(loop);
-    if (time - drawn < GAP - 4) return;
+    if (time - drawn < GAP - 4) {
+      frame = requestAnimationFrame(loop);
+      return;
+    }
     drawn = time;
     history.unshift(meter.now());
     history.length = HALF + 1;
     draw(time);
+    next();
   }
 
   function run() {
     cancelAnimationFrame(frame);
+    clearTimeout(timer);
     frame = 0;
     if (mode && !document.hidden) frame = requestAnimationFrame(loop);
   }

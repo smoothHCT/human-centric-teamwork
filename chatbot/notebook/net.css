@@ -56,7 +56,7 @@
 .net-auto[data-dim="far"] { stroke-opacity: 0.025; }
 /* The learner's own lines shine. */
 .net-own { stroke: var(--net-violet); stroke-width: 2.2; stroke-linecap: round; }
-.net-glow { stroke: #ff5fa2; stroke-width: 8; stroke-opacity: 0.3; stroke-linecap: round; animation: net-shine 3.2s ease-in-out infinite; }
+.net-glow { stroke: #ff5fa2; stroke-width: 8; stroke-opacity: 0.3; stroke-linecap: round; animation: net-shine 3.2s steps(16) infinite; }
 @keyframes net-shine { 50% { stroke-width: 12; stroke: #a85cff; } }
 .net-head { fill: none; stroke: var(--net-violet); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .net-own[data-dim="far"], .net-own[data-dim="both"], .net-head[data-dim="far"], .net-head[data-dim="both"] { stroke-opacity: 0.2; }
