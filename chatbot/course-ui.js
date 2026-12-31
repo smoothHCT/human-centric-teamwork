@@ -62,10 +62,13 @@ function drop(card) {
   flyer.inert = true;
   Object.assign(flyer.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px` });
   document.body.append(flyer);
+  // Into the pocket, where one is in sight; else out at the lower edge.
+  const tray = document.querySelector('#pocket:not([hidden])')?.getBoundingClientRect();
+  const down = (tray?.height ? tray.top + tray.height / 2 : innerHeight) - from.top - from.height / 2;
   const flight = flyer.animate([
     { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
     { transform: 'translate(0, -18px) scale(1.03) rotate(-3deg)', opacity: 1, offset: 0.25 },
-    { transform: `translate(${innerWidth / 2 - from.left - from.width / 2}px, ${innerHeight - from.top - from.height / 2}px) scale(0.3) rotate(8deg)`, opacity: 0 },
+    { transform: `translate(${innerWidth / 2 - from.left - from.width / 2}px, ${down}px) scale(0.3) rotate(8deg)`, opacity: 0 },
   ], { duration: 620, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
   flight.finished.finally(() => flyer.remove());
 }
@@ -79,7 +82,7 @@ export function phraseCard({ en, de }, keepable) {
   if (!keepable) return card;
   const text = `${en}\n${de}`;
   const keep = button('Behalten', () => {
-    document.dispatchEvent(new CustomEvent('pocket:keep', { detail: { text, from: 'learn' } }));
+    document.dispatchEvent(new CustomEvent('pocket:keep', { detail: { text, from: 'learn', lands: 560 } }));
     if (!createStore().has(text)) return; // no room: the app has said so
     drop(card);
     kept();

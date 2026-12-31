@@ -20,7 +20,9 @@ body {
 
 #light { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
 /* Without WebGL, or once it is lost: the same light, standing still. */
-html.no-gl #light { visibility: hidden; }
+/* Its dust: fine dots over the upper part (light.js gives it its height). */
+#dust { position: fixed; left: 0; top: 0; z-index: -1; width: 100%; height: 0; pointer-events: none; }
+html.no-gl :is(#light, #dust) { visibility: hidden; }
 html.no-gl body::before {
   content: "";
   position: fixed;
@@ -168,7 +170,14 @@ code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; lette
 
 /* What was heard, large above the pill. */
 #heard { display: flex; flex-direction: column; justify-content: flex-end; margin: 0 24px 22px; max-height: 3.54em; overflow: hidden; font-family: var(--font-display); font-size: 34px; font-weight: 500; line-height: 1.18; letter-spacing: -0.028em; text-shadow: 0 1px 14px rgb(0 0 0 / 0.6); }
-#heard i { font-style: normal; color: #cfcbdd; }
+#heard .word { color: #cfcbdd; }
+/* The newest words: heavier, in colour, and they rise into place. */
+#heard .word.new { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-weight: 720; background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: word-in 0.42s var(--bounce) backwards; }
+@keyframes word-in { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
+/* The question on its way into the drop of light (gathering.js). */
+.gathering { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.gathering span { position: absolute; white-space: pre; transform-origin: center; }
+.gathering span.new { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
 #heard .cursor { display: inline-block; width: 3px; height: 0.95em; margin-left: 3px; vertical-align: -0.14em; border-radius: 3px; background: linear-gradient(#3ff0c0, #ff6fae, #8d6cf5); animation: pulse 1.1s ease-in-out infinite; }
 #messages, #greeting { transition: opacity 0.3s; }
 #messages:empty { visibility: hidden; } /* it would lie over the suggestions */
@@ -483,10 +492,12 @@ body[data-age="teen"] .under-18 { display: block; }
 #lesson-bar.steps button:only-child { flex: 0 1 240px; }
 /* Tapping only: the field would end the round, and the task needs the room.
    On the path the big button to speak would take half of it. */
-.dock.in-path > :is(#composer, #heard, #pocket, #command-hint, #photo, #photo-text, #voice-note) { display: none !important; }
+.dock.in-path > :is(#composer, #heard, #command-hint, #photo, #photo-text, #voice-note) { display: none !important; }
 .dock.in-path #lesson-bar { margin-bottom: 14px; }
-.dock.in-round > :is(#composer, #heard, #pocket, #command-hint, #photo, #photo-text, #voice-note) { display: none !important; }
+.dock.in-round > :is(#composer, #heard, #command-hint, #photo, #photo-text, #voice-note) { display: none !important; }
 .dock.in-round #lesson-bar { margin-bottom: 14px; }
+/* (A full pocket stays in sight there, below the buttons.) */
+.dock:is(.in-path, .in-round):has(> #pocket:not([hidden])) #lesson-bar { margin-bottom: 2px; }
 /* Nothing runs on underneath the big buttons, where it would look covered. */
 .chat:has(#lesson-bar.steps) #messages { margin-bottom: var(--dock, 68px); padding-bottom: 14px; scroll-padding-bottom: 14px; -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 14px), transparent); }
 .lesson-card button.link { min-height: 44px; }

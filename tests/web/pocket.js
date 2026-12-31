@@ -110,6 +110,24 @@ fs.mkdirSync(out, { recursive: true });
     await context.close();
   }
 
+  for (const [what, stored] of [['a full', { pocket: JSON.stringify([{ id: 'x', at: 1, from: 'talk', text: 'Von vorher.' }]) }], ['an empty', {}]]) {
+    const { page, context } = await open('adult', { stored, viewport: { width: 360, height: 640 } });
+    await sheet(page, 'learn'); await page.waitForTimeout(1200);
+    const seen = await page.isVisible('#pocket');
+    if (what === 'an empty') check('in a lesson: an empty pocket stays away', !seen);
+    else {
+      const tray = await page.locator('#pocket').boundingBox(), last = await page.locator('#lesson-bar button').last().boundingBox();
+      check('in a lesson: a full pocket stays in sight, slim and below the buttons', seen && tray.height <= 48 && tray.y >= last.y + last.height && tray.y + tray.height <= 640.5, [tray, last]);
+      await page.screenshot({ path: `${out}/pocket-lernen.png` });
+      const box = await page.locator('#pocket').boundingBox();
+      await page.mouse.move(box.x + 100, box.y + 20); await page.mouse.down();
+      await page.mouse.move(box.x + 100, box.y - 40, { steps: 5 }); await page.mouse.up();
+      await page.waitForTimeout(500);
+      check('and can be pulled up', await page.isVisible('#pocket-sheet'));
+    }
+    await context.close();
+  }
+
   { // Up to 12 there is no free chat, so nothing to keep.
     const { page, context } = await open('kid', { stored: { pocket: JSON.stringify([{ id: 'x', at: 1, from: 'talk', text: 'Von vorher.' }]) } });
     check('a child: no pocket', !(await page.isVisible('#pocket')) && !(await page.isVisible('.keep')));

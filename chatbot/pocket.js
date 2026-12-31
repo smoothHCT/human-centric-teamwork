@@ -1,6 +1,6 @@
 // The pocket: what one wants to keep. „Behalten“ on an answer drops a card into
-// it; it stands at the lower edge with the newest card readable, opens with a
-// tap, and every card can be read, copied and deleted. Cards stay on this device
+// it; the cards stick out of the lower edge, the newest one readable in front.
+// A tap opens it, or pulling it up; every card can be read, copied and deleted. Cards stay on this device
 // (localStorage) and go nowhere.
 //
 // Other screens may keep something too:
@@ -84,6 +84,9 @@ export function createPocket({ tray, dialog, haptic = () => {}, notice = () => {
     count.textContent = cards.length;
     count.hidden = !cards.length;
     tray.dataset.cards = Math.min(3, cards.length);
+    // The colours of the two cards behind the front one.
+    tray.dataset.second = cards[1]?.from ?? '';
+    tray.dataset.third = cards[2]?.from ?? '';
     tray.setAttribute('aria-label', cards.length
       ? `Tasche, ${cards.length === 1 ? '1 Karte' : `${cards.length} Karten`}. Oben: ${titleOf(cards[0].text)}`
       : 'Tasche, noch leer');
@@ -163,7 +166,8 @@ export function createPocket({ tray, dialog, haptic = () => {}, notice = () => {
     });
   }
 
-  function keep(text, { from = 'talk', source = null } = {}) {
+  // lands: after how many ms a card arrives that is shown flying elsewhere.
+  function keep(text, { from = 'talk', source = null, lands = 0 } = {}) {
     const card = store.keep(text, from);
     if (card === false) {
       notice(store.cards().length >= MAX_CARDS
@@ -172,13 +176,40 @@ export function createPocket({ tray, dialog, haptic = () => {}, notice = () => {
       return null;
     }
     if (card) {
-      fly(card, source);
+      if (lands && !calm()) setTimeout(() => fly(card, null), lands);
+      else fly(card, source);
       changed();
     }
     return card;
   }
 
-  tray.addEventListener('click', open);
+  // Pulled up, it opens: the cards follow the finger a little way.
+  let grabbed = null;
+  let pulled = false; // the tap that ends a pull is not a second wish
+  tray.addEventListener('pointerdown', (event) => {
+    grabbed = event.clientY;
+    pulled = false;
+    tray.setPointerCapture?.(event.pointerId);
+  });
+  tray.addEventListener('pointermove', (event) => {
+    if (grabbed === null) return;
+    const up = Math.min(0, event.clientY - grabbed);
+    if (up < -8) pulled = true;
+    if (!calm()) tray.style.translate = `0 ${Math.max(-18, up * 0.5)}px`;
+  });
+  const release = (event) => {
+    if (grabbed === null) return;
+    const far = event.type === 'pointerup' && grabbed - event.clientY > 24;
+    grabbed = null;
+    tray.style.translate = '';
+    if (far && !dialog.open) open();
+  };
+  tray.addEventListener('pointerup', release);
+  tray.addEventListener('pointercancel', release);
+  tray.addEventListener('click', (event) => {
+    if (dialog.open || (pulled && event.detail)) return;
+    open();
+  });
   dialog.querySelector('.pocket-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog && event.clientY < dialog.getBoundingClientRect().top) dialog.close();

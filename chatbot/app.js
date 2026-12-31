@@ -7,6 +7,7 @@ import { createScan } from './scan.js';
 import { createNow } from './now.js';
 import { createPocket } from './pocket.js';
 import { createLight } from './light.js';
+import { drawTogether, wordsInField, wordsOf } from './gathering.js';
 import { createMeter, createWave } from './wave.js';
 import { GROUPS, askAge, createAge } from './age.js';
 import { createMemory } from './memory.js';
@@ -123,6 +124,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // How loud it is now, of the microphone or of the voice.
 const meter = createMeter();
 const light = createLight($('light'), {
+  dust: $('dust'),
   level: meter.now,
   pill: () => (composer.hidden ? null : composer.getBoundingClientRect()),
   anchor: dropsAt,
@@ -136,6 +138,24 @@ function dropsAt() {
   const box = messagesEl.querySelector('.message.pending')?.getBoundingClientRect();
   const floor = (composer.hidden ? window.innerHeight - 80 : composer.getBoundingClientRect().top) - 70;
   return { x: window.innerWidth / 2, y: Math.max(130, Math.min(floor, box?.height ? box.top + box.height * 0.42 : window.innerHeight * 0.45)) };
+}
+
+// The question's words, as they stood when it was asked, draw together into the
+// drop. Only a picture, beside the asking: the answer does not wait for it.
+let spokenWords = null; // of what was heard, taken before the screen changes
+let gathered = null;
+function gather(words) {
+  gathered?.stop();
+  gathered = null;
+  // (Where no drop is drawn, nothing flies there.)
+  if (!words.length || calm.matches || document.hidden || document.body.dataset.light !== 'thinking'
+    || document.documentElement.classList.contains('no-gl')) return;
+  gathered = drawTogether(words, () => {
+    const spot = dropsAt();
+    // (The list is about to move up to its end, and the place with it.)
+    const left = messagesEl.scrollHeight - messagesEl.clientHeight - messagesEl.scrollTop;
+    return { x: spot.x, y: Math.max(130, spot.y - Math.max(0, left)) };
+  });
 }
 
 // The mood sets the pace of the voice.
@@ -164,6 +184,7 @@ let heardSomething = false;
 // What the app does right now: the light and the pill show it.
 function pose(state) {
   document.body.dataset.light = state;
+  if (state !== 'thinking') gathered?.stop();
   light.set({ state });
   shapePill();
 }
@@ -183,17 +204,35 @@ function shapePill() {
   wave.mode(mode === 'listen' || mode === 'think' || mode === 'speak' ? mode : null);
 }
 
-// What was heard, large: the newest word bright, with a cursor after it.
+// What was heard, large: the newest words heavy and in colour, with a cursor
+// after them. (The newest: what the last hearing added or changed, three at most.)
+let heardWords = [];
 function showHeard() {
   const heard = $('heard');
   const words = listening ? input.value : ''; // („Ich höre zu“ stands in the pill)
   heard.hidden = !words;
   if (heard.textContent === words) return;
-  if (!words) return heard.replaceChildren();
-  const last = words.search(/\S+\s*$/);
+  if (!words) {
+    heardWords = [];
+    return heard.replaceChildren();
+  }
+  const parts = words.split(/(\s+)/);
+  const next = parts.filter((part) => /\S/.test(part));
+  let same = 0;
+  while (same < next.length - 1 && next[same] === heardWords[same]) same += 1;
+  const fresh = Math.max(same, next.length - 3);
+  // (A word that stays is kept as it is, so that it does not rise again.)
+  const before = [...heard.querySelectorAll('.word')];
+  let index = 0;
   const line = document.createElement('span');
-  line.append(Object.assign(document.createElement('i'), { textContent: words.slice(0, last) }),
-    words.slice(last), Object.assign(document.createElement('b'), { className: 'cursor' }));
+  line.append(...parts.map((part) => {
+    if (!/\S/.test(part)) return part;
+    const i = index++;
+    const word = before[i]?.textContent === part ? before[i] : Object.assign(document.createElement('span'), { textContent: part });
+    word.className = i >= fresh ? 'word new' : 'word';
+    return word;
+  }), Object.assign(document.createElement('b'), { className: 'cursor' }));
+  heardWords = next;
   heard.replaceChildren(line);
 }
 
@@ -308,6 +347,7 @@ backend.ears?.watch({
     showHeard();
     if (!final) return;
     heardSomething = Boolean(text);
+    spokenWords = text ? wordsOf($('heard')) : null;
     quiet();
     if (text) $('composer').requestSubmit();
   },
@@ -576,8 +616,10 @@ function updateControls() {
       downloading: `Stimme wird geladen … ${Math.floor((voices.progress ?? 0) * 100)} %`,
       error: `${voices.detail || 'Stimme fehlt.'} Erneut versuchen`,
     }[voices.state] ?? 'Stimme laden (140 MB)');
-  // The pocket: not for a child, not during a lesson, not while listening.
-  tray.hidden = !age.group() || age.group() === 'kid' || lesson.active() || listening;
+  // The pocket: not for a child, not while listening. In a lesson only once it
+  // holds something, and slim: a kept card must not drop out of sight.
+  tray.hidden = !age.group() || age.group() === 'kid' || listening || (lesson.active() && !pocket.cards().length);
+  tray.toggleAttribute('data-slim', lesson.active());
   showPlace();
   shapePill();
   placeKeep();
@@ -1069,6 +1111,7 @@ async function send(text, attached = null, replaced = null, lookup = '') {
     const messages = [{ role: 'system', content: systemPrompt() }, ...recentHistory(question.content.length), reminded(question)];
     if (clock) {
       raw = confirmation(clock);
+      backend.haptic('answer'); // felt as the drops become one, as with a model's answer
     } else if (reminder) {
       if (reminder.kind === 'timer' || reminder.kind === 'alarm') {
         await backend.clock.set(reminder);
@@ -1076,6 +1119,7 @@ async function send(text, attached = null, replaced = null, lookup = '') {
       }
       if (reminder.kind === 'cancel') timer = reminder.timers;
       raw = confirmation(reminder);
+      backend.haptic('answer');
     } else if (lookup) {
       raw = `[suche] ${lookup}`;
     } else if (topic) {
@@ -1935,6 +1979,8 @@ $('composer').addEventListener('submit', (event) => {
   event.preventDefault();
   if (!age.group()) return; // nothing works before the question is answered
   if (listening) stopListening(); // e.g. Enter while the microphone is open
+  const spokenNow = spokenWords;
+  spokenWords = null;
   let text = input.value.trim();
   if (controller) {
     if (performance.now() - controller.began < 350) return; // a double tap
@@ -1986,9 +2032,11 @@ $('composer').addEventListener('submit', (event) => {
     updateControls();
     return;
   }
+  const words = spokenNow?.length ? spokenNow : wordsInField(input);
   clearField();
   setPhoto(null);
   send(text, attached);
+  gather(words); // beside it: what was asked is on its way already
 });
 
 // The „+“ and the name of the place lead to „Was jetzt?“.
@@ -2057,7 +2105,7 @@ const pocket = createPocket({
   notice: (text) => showNotice(text),
   copy: (text) => backend.copy(text),
   calm: () => calm.matches,
-  changed: () => placeKeep(),
+  changed: () => updateControls(),
 });
 
 // A sheet over the page: the light beneath it rests.

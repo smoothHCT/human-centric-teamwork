@@ -80,14 +80,23 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
     check('listening', await until(page, 'listening') && (await light(page)).body === 'listening', await light(page));
     await page.evaluate(() => window.__emit({ type: 'heard', text: 'Kannst du mir ein Rezept', final: false }));
     await page.waitForTimeout(500);
+    const newest = await page.locator('#heard .word.new').allTextContents();
+    check('the newest words stand out', newest.join(' ') === 'mir ein Rezept', newest);
     await page.screenshot({ path: `${out}/light-listening.png` });
     await page.evaluate(() => {
       window.__emit({ type: 'heard', text: 'Kannst du mir ein Rezept nennen?', final: true });
       window.__emit({ type: 'mic', state: 'off', onDevice: true, error: '' });
     });
+    const flying = () => page.locator('.gathering span').count();
+    check('the words of the question draw together', await flying() > 0 && await page.evaluate(() => window.__log.some((m) => m.type === 'generate')), await flying());
     check('thinking for as long as it is waited', await until(page, 'thinking'), await light(page));
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/light-thinking.png` });
+    check('and are gone, the drop has them', await page.waitForFunction(() => !document.querySelector('.gathering'), null, { timeout: 2000 }).then(() => true, () => false), await flying());
+    check('the dust lies over the upper part, sharper than the light', await page.evaluate(() => {
+      const dust = document.querySelector('#dust'), box = dust.getBoundingClientRect();
+      return box.width === 412 && box.height > 400 && box.height < 700 && dust.width >= 412;
+    }));
     check('speaking once the answer is there', await until(page, 'speaking'), await light(page));
     await page.evaluate(() => window.__emit({ type: 'sound', in: 0, step: 20, loud: Array(150).fill(0.6) }));
     await page.waitForTimeout(700);
@@ -140,6 +149,11 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
     await page.click('#mic');
     await page.evaluate(() => window.__emit({ type: 'mic', state: 'listening', level: 0.7, onDevice: true }));
     check('which still says what goes on', await until(page, 'listening'), await light(page));
+    await page.evaluate(() => {
+      window.__emit({ type: 'heard', text: 'Hallo du', final: true });
+      window.__emit({ type: 'mic', state: 'off', onDevice: true, error: '' });
+    });
+    check('and no words fly', await page.locator('.gathering').count() === 0);
     await context.close();
   }
   {

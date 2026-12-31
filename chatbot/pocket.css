@@ -1,6 +1,8 @@
-/* The pocket (pocket.js): a shelf below the pill with the newest card in front. */
+/* The pocket (pocket.js). Empty, a shelf below the pill that says what it is
+   for. With cards in it they stick out of the lower edge, to be pulled up. */
 
 #pocket {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -11,25 +13,64 @@
   background: rgb(16 16 22 / 0.92);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
   text-align: left;
+  touch-action: none;
 }
 .pocket-mark { position: relative; display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 16px; background: var(--control); }
 .pocket-mark svg { width: 24px; height: 24px; }
+.pocket-mark .pocket-up { display: none; }
 .pocket-count { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--grad-button); color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
-.pocket-cards { position: relative; flex: 1; min-width: 0; isolation: isolate; }
-/* The cards behind the front one peek out above it. */
-.pocket-cards::before, .pocket-cards::after { content: ""; position: absolute; z-index: -1; height: 12px; border-radius: 10px; display: none; }
-.pocket-cards::before { left: 8px; right: 8px; top: -4px; background: #3b2f6b; }
-.pocket-cards::after { left: 16px; right: 16px; top: -8px; z-index: -2; background: #2a2550; }
-#pocket:is([data-cards="2"], [data-cards="3"]) .pocket-cards { margin-top: 6px; }
-#pocket:is([data-cards="2"], [data-cards="3"]) .pocket-cards::before { display: block; }
-#pocket[data-cards="3"] .pocket-cards::after { display: block; }
-.pocket-front { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 19px; overflow-wrap: anywhere; }
-#pocket:not([data-cards="0"]) .pocket-front { padding: 4px 12px; border-radius: 14px; background: #25252f; box-shadow: inset 3px 0 0 var(--card-colour, var(--talk-2)), 0 2px 8px rgb(0 0 0 / 0.4); }
-#pocket[data-cards="0"] .pocket-front { color: var(--secondary); font-size: 13px; line-height: 18px; }
+.pocket-cards { flex: 1; min-width: 0; }
+.pocket-front { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
+#pocket[data-cards="0"] .pocket-front { color: var(--secondary); font-size: 13px; }
+
+/* (--top-card: how far the front card stands below the upper edge; the cards
+   behind it show above it.) */
+#pocket:not([data-cards="0"]) { --top-card: 6px; display: block; height: 60px; margin: 0 20px -8px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+#pocket[data-cards="2"] { --top-card: 9px; }
+#pocket[data-cards="3"] { --top-card: 13px; }
+#pocket:not([data-cards="0"]) .pocket-cards {
+  position: absolute;
+  inset: var(--top-card) 0 calc(-1 * env(safe-area-inset-bottom)); /* down to the edge of the screen */
+  display: flex;
+  align-items: center;
+  padding: 6px 76px env(safe-area-inset-bottom) 16px;
+  border-radius: 18px 18px 0 0;
+  background: var(--card-fill, linear-gradient(105deg, #2a3fd6, #6a34d0));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34), 0 -4px 14px rgb(0 0 0 / 0.45);
+  color: #fff;
+}
+/* The handle one pulls at. */
+#pocket:not([data-cards="0"]) .pocket-cards::before { content: ""; position: absolute; top: 4px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgb(255 255 255 / 0.65); }
+#pocket:not([data-cards="0"]) .pocket-mark { position: absolute; z-index: 1; right: 10px; top: var(--top-card); bottom: 0; display: flex; align-items: center; gap: 4px; width: auto; height: auto; border-radius: 0; background: none; color: #fff; }
+#pocket:not([data-cards="0"]) .pocket-mark svg { display: none; }
+#pocket:not([data-cards="0"]) .pocket-mark .pocket-up { display: block; }
+#pocket:not([data-cards="0"]) .pocket-count { position: static; background: rgb(0 0 0 / 0.32); }
+#pocket:is([data-cards="2"], [data-cards="3"]) { isolation: isolate; }
+#pocket:is([data-cards="2"], [data-cards="3"])::before, #pocket[data-cards="3"]::after { content: ""; position: absolute; z-index: -1; height: 22px; border-radius: 16px 16px 0 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
+#pocket:is([data-cards="2"], [data-cards="3"])::before { left: 12px; right: 12px; top: calc(var(--top-card) - 7px); background: var(--second, #2b3796); }
+#pocket[data-cards="3"]::after { z-index: -2; left: 24px; right: 24px; top: 0; background: var(--third, #232c6e); }
+
 [data-from="learn"] { --card-colour: var(--learn-2); }
 [data-from="translate"] { --card-colour: var(--translate-2); }
 [data-from="research"] { --card-colour: var(--research-2); }
 [data-from="talk"] { --card-colour: var(--talk-2); }
+/* The front card takes the colour of the place it comes from (white on it reads
+   at 4.5 : 1 and more), the ones behind a darker tone of theirs. */
+#pocket:has(.pocket-front[data-from="learn"]) { --card-fill: linear-gradient(105deg, #b3245a, #a14d0c); }
+#pocket:has(.pocket-front[data-from="translate"]) { --card-fill: linear-gradient(105deg, #0a6b62, #1b55b8); }
+#pocket:has(.pocket-front[data-from="research"]) { --card-fill: linear-gradient(105deg, #4b22d0, #8c2cb4); }
+#pocket[data-second="learn"] { --second: #8a3f52; }
+#pocket[data-second="translate"] { --second: #14665f; }
+#pocket[data-second="research"] { --second: #5b2f96; }
+#pocket[data-third="learn"] { --third: #62303f; }
+#pocket[data-third="translate"] { --third: #10474a; }
+#pocket[data-third="research"] { --third: #3f2370; }
+
+/* In a lesson: slimmer, one line. (Empty it keeps only its place, until the
+   card that is on its way has landed.) */
+#pocket[data-slim] { height: 46px; min-height: 46px; margin-bottom: -8px; }
+#pocket[data-slim][data-cards="0"] { visibility: hidden; }
+#pocket[data-slim] .pocket-front { -webkit-line-clamp: 1; font-size: 13px; }
 
 /* The card on its way. */
 .pocket-flyer { position: fixed; z-index: 60; left: 0; top: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding: 12px 16px; border-radius: 16px; background: #2a2a36; box-shadow: inset 4px 0 0 var(--card-colour, var(--talk-2)), 0 16px 40px rgb(0 0 0 / 0.6); font-size: 14px; line-height: 19px; pointer-events: none; }
@@ -45,5 +86,6 @@
 
 @media (max-height: 700px) {
   #pocket { min-height: 52px; margin-inline: 16px; }
+  #pocket:not([data-cards="0"]):not([data-slim]) { height: 56px; margin-inline: 18px; }
   .pocket-mark { width: 40px; height: 40px; border-radius: 14px; }
 }

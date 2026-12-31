@@ -5,7 +5,10 @@
 // with the voice while it is read out.
 //
 // It costs little: half the size of the screen or less, thirty pictures a second
-// at most, none while the page is hidden or covered. Without WebGL (or once it
+// at most, none while the page is hidden or covered. Only the fine dust along the
+// veins is sharper: soft dots on a second layer of its own, over the upper part
+// of the screen, where a dot costs only the few points it covers, drawn twelve
+// times a second. Without WebGL (or once it
 // is lost) the style sheet's still gradients stand in (html.no-gl); with less
 // motion asked for, one still picture is drawn for each state.
 
@@ -19,6 +22,49 @@ const PLACES = {
 const FRAME = 1000 / 30;
 const RESTING_FRAME = 1000 / 24; // it only breathes then
 const MAX_PIXELS = 130000;
+const DUST_CELL = 5; // CSS pixels: room for one dot
+const DUST_GAP = 1000 / 12; // ms: it shimmers slower than the light moves
+const DUST_HIGH = 0.62; // the share of the screen the veins reach
+const MAX_DOTS = 12000;
+
+// Shared by the light and its dust, so that the dots lie on the veins.
+const NOISE = `
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.53;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}`;
+
+// One dot per cell of a grid, shaken nine times a second; bright only near a vein.
+const DUST_VERTEX = `
+precision highp float;
+attribute float a_i;
+uniform float u_t,u_top,u_topH,u_cols,u_cell,u_px;
+uniform vec2 u_res,u_box;
+uniform vec3 u_c2;
+varying vec4 v_c;
+${NOISE}
+void main(){
+  vec2 id=vec2(mod(a_i,u_cols),floor((a_i+.5)/u_cols));
+  float beat=mod(floor(u_t*9.+hash(id+7.)*3.),89.);
+  vec2 x=(id+vec2(hash(id+vec2(beat*.37,1.7)),hash(id.yx+vec2(3.1,beat*.53))))*u_cell;
+  float high=x.y/u_res.y,t=u_t,lit=0.;
+  if(high<u_topH+.25){
+    vec2 p=x/min(u_res.x,520.);
+    vec2 q=vec2(fbm(p*1.7+vec2(t*.11,0.)),fbm(p*1.7+vec2(5.2,1.3-t*.09)));
+    float n=fbm(p*2.1+q*1.8+vec2(0.,t*.07));
+    float s=smoothstep(u_topH,-.04,high+(n-.5)*.30);
+    float f=fbm(p*3.4+q*2.6+vec2(t*.05,-t*.03));
+    lit=pow(max(0.,1.-abs(f*2.-1.)),7.)*s*s*u_top*(.45+.75*hash(id+vec2(9.,beat)));
+  }
+  if(lit<.03){gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;v_c=vec4(0.);return;}
+  gl_Position=vec4(x.x/u_box.x*2.-1.,1.-x.y/u_box.y*2.,0.,1.);
+  gl_PointSize=u_px*(1.5+1.3*hash(id+3.));
+  v_c=vec4(mix(vec3(1.),u_c2,.35),1.)*min(lit*1.15,.95);
+}`;
+const DUST_FRAGMENT = `
+precision mediump float;
+varying vec4 v_c;
+void main(){gl_FragColor=v_c*smoothstep(.5,.08,length(gl_PointCoord-.5));}`;
 
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FRAGMENT = `
@@ -31,10 +77,7 @@ uniform float u_scale,u_t,u_top,u_topH,u_bot,u_botH,u_edge,u_botY,u_drop,u_k,u_f
 uniform vec2 u_res,u_fc;
 uniform vec3 u_c1,u_c2,u_c3,u_d1,u_d2;
 uniform vec4 u_ring,u_ring2;
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.53;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}
+${NOISE}
 vec3 ring(vec2 x,vec4 r){
   if(r.w<=0.)return vec3(0.);
   vec2 v=x-r.xy;float d=length(v),a=atan(v.y,v.x);
@@ -65,8 +108,7 @@ void main(){
     col=1.-(1.-col)*(1.-c*pow(s,1.5)*u_top*(.55+.75*n));
     float f=fbm(p*3.4+q*2.6+vec2(t*.05,-t*.03));
     float fil=pow(max(0.,1.-abs(f*2.-1.)*1.05),22.);
-    float dust=step(.80,hash(floor(x*1.15)+floor(t*9.)))*pow(max(0.,1.-abs(f*2.-1.)),7.);
-    col+=mix(vec3(1.),u_c2,.35)*(fil*.34+dust*.42)*s*s*u_top;
+    col+=mix(vec3(1.),u_c2,.35)*fil*.34*s*s*u_top;
   }
   /* the light that rises out of the pill */
   vec2 d=(x-vec2(u_res.x*.5,u_botY))/vec2(wide*.73,max(u_botH,1.));
@@ -114,14 +156,88 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a + (b - a) * k;
 
+// The dust, on its own canvas; without it the light goes on as it is.
+function createDust(canvas) {
+  let gl = null;
+  let where = {};
+  function compile() {
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, DUST_VERTEX], [gl.FRAGMENT_SHADER, DUST_FRAGMENT]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({ length: MAX_DOTS }, (_, i) => i), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(program, 'a_i');
+    gl.enableVertexAttribArray(a);
+    gl.vertexAttribPointer(a, 1, gl.FLOAT, false, 0, 0);
+    where = {};
+    for (const name of ['t', 'top', 'topH', 'cols', 'cell', 'px', 'res', 'box', 'c2']) where[name] = gl.getUniformLocation(program, `u_${name}`);
+  }
+  function start() {
+    try {
+      gl ??= canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' });
+      if (gl) compile();
+    } catch (error) {
+      console.warn('No dust:', error.message);
+      gl = null;
+    }
+  }
+  canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+  canvas.addEventListener('webglcontextrestored', start);
+  start();
+  let drawn = 0;
+  return {
+    // (Between two of its own pictures the layer simply stays as it is. at
+    // once: nothing moves, and this picture is the only one.)
+    draw(width, height, { t, top, topH, colour }, atOnce) {
+      if (!gl || gl.isContextLost()) return;
+      const high = Math.ceil(height * DUST_HIGH);
+      const px = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.round(width * px);
+      const h = Math.round(high * px);
+      const time = performance.now();
+      const sized = canvas.width === w && canvas.height === h;
+      if (sized && !atOnce && time - drawn < DUST_GAP - 4) return;
+      drawn = time;
+      if (!sized) {
+        canvas.width = w;
+        canvas.height = h;
+        canvas.style.height = `${high}px`;
+      }
+      const cell = Math.max(DUST_CELL, Math.sqrt((width * high) / (MAX_DOTS * 0.95)));
+      const cols = Math.ceil(width / cell);
+      gl.viewport(0, 0, w, h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(where.t, t);
+      gl.uniform1f(where.top, top);
+      gl.uniform1f(where.topH, topH);
+      gl.uniform1f(where.cols, cols);
+      gl.uniform1f(where.cell, cell);
+      gl.uniform1f(where.px, px);
+      gl.uniform2f(where.res, width, height);
+      gl.uniform2f(where.box, width, high);
+      gl.uniform3fv(where.c2, colour);
+      gl.drawArrays(gl.POINTS, 0, Math.min(MAX_DOTS, cols * Math.ceil(high / cell)));
+    },
+  };
+}
+
 /**
  * level(): how loud it is now (0…1). pill(): the pill's box on the screen.
  * anchor(): where the drops belong while an answer is waited for, or null.
  * calm(): whether less motion is asked for.
  */
-export function createLight(canvas, { level = () => 0, pill = () => null, anchor = () => null, calm = () => false } = {}) {
+export function createLight(canvas, { dust = null, level = () => 0, pill = () => null, anchor = () => null, calm = () => false } = {}) {
   const root = document.documentElement;
   let gl = null;
+  const dots = dust && createDust(dust);
   let where = {};
   let frame = 0;
   let drawn = 0;
@@ -254,6 +370,7 @@ export function createLight(canvas, { level = () => 0, pill = () => null, anchor
     gl.uniform1f(where.fr, flash ? mix(flash.size * 0.4, flash.size, ease(lit)) : 1);
     gl.uniform2f(where.fc, flash?.x ?? 0, flash?.y ?? 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    dots?.draw(width, height, { t: clock, top: now.top * now.soft, topH: now.topH, colour: now.c[1] }, !moving());
     canvas.dataset.state = state;
     canvas.dataset.place = place;
     shown = true;
