@@ -1,13 +1,13 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **27.0** (versionCode 73). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **28.0** (versionCode 74). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
 ## Worum es geht
 
 Eine deutschsprachige KI-Freund- und Lern-App für Android. Das Sprachmodell (Gemma 4 E2B)
-läuft auf dem Handy. Statt einer Figur trägt ein lebendiges Licht die Oberfläche (Redesign „Idee 3“).
+läuft auf dem Handy. Statt einer Figur trägt Licht aus Partikeln die Oberfläche („Strömung“, auf „Idee 3“).
 Ziel: eine App zum Veröffentlichen, die nützt statt süchtig zu machen.
 
 - Zweig: `claude/beautiful-volta-hec6p0`. Noch nicht in `main`, kein Pull Request.
@@ -64,7 +64,7 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
 
 - `chatbot/` – die Oberfläche (HTML, CSS, ES-Module, WebGL-Licht), auch die Assets der App.
   Wichtig: `app.js` (Ablauf), `backend.js` (Brücke zum Handy), `reply.js` (Tags, Krisen,
-  Nachschlagen), `light.js`, `now.js`, `pocket.js`, `translate/`, `notebook/`, `research/`,
+  Nachschlagen), `stream.js`/`scenes.js` (Partikel), `light.js` (noch für das PC-Programm), `now.js`, `pocket.js`, `translate/`, `notebook/`, `research/`,
   `school/`. Gemeinsame Farben, Schriften, Kurven und Bausteine: `theme.css`.
 - `android/` – Kotlin: Modell (LiteRT-LM), Stimme, Kamera, Suche, PDF. minSdk 26, targetSdk 36.
 - `docs/lernen-paedagogik.md` pädagogische Regeln, `docs/schulstoff-format.md` Format der
@@ -169,6 +169,10 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   (`fastestScreen`). Auch das ist noch auf keinem Handy geprüft.
 - Seit 23.3: Licht steht beim Berühren und Scrollen, keine Masken oder Unschärfe, das Netz der
   Notizbücher ist ein `canvas`, Blätter lassen sich wegwischen (`swipe.js`).
+- Seit 28.0 auf dem Handy **„Strömung“** (vom Besitzer aus drei Partikel-Richtungen gewählt):
+  `stream.js` zeichnet rund 4.000 Partikel mit WebGL, `scenes.js` sagt, welche Form wann, dazu
+  `stream.css`. Es ruht beim Berühren, Scrollen, verdeckt und nach Leerlauf. Gilt nicht fürs
+  PC-Programm (dort weiter `light.js`). Flüssigkeit, Wärme und Akku sind auf keinem Handy geprüft.
 - Nicht gewählt: Idee 1 „Stimmschrift“, Idee 2 „Faltung“ (liegen in `docs/design/`).
 - Die App ist nur für den Besitzer selbst; der pädagogische Prüfer wurde für die Gestaltung
   durch einen Design-Experten ersetzt. Vor einem Veröffentlichen wieder pädagogisch prüfen.

@@ -7,7 +7,7 @@ import { createScan } from './scan.js';
 import { createNow } from './now.js';
 import { createPocket } from './pocket.js';
 import { createLogbook } from './logbook/ui.js';
-import { createLight } from './light.js';
+import { createScenes } from './scenes.js';
 import { drawTogether, wordsInField, wordsOf } from './gathering.js';
 import { createMeter, createWave } from './wave.js';
 import { GROUPS, askAge, createAge } from './age.js';
@@ -133,10 +133,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // How loud it is now, of the microphone or of the voice.
 const meter = createMeter();
-const light = createLight($('light'), {
-  dust: $('dust'),
+const light = createScenes($('light'), {
   level: meter.now,
-  pill: () => (composer.hidden ? null : composer.getBoundingClientRect()),
   anchor: dropsAt,
   calm: () => calm.matches,
 });
@@ -656,6 +654,7 @@ function showPlace() {
   // Much to read: the light steps back.
   // (Not „the last message“: „Behalten“ stands below it.)
   const shown = messagesEl.querySelector('.message, .lesson-card');
+  light.friend(may().friend && memory.friend().on);
   light.set({ place: here, soft: !shown ? 1 : lesson.active() || messagesEl.querySelector('.message[data-size="long"]') ? 0.55 : 0.8 });
 }
 

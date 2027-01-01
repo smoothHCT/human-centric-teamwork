@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **27.0** (versionCode 73). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **28.0** (versionCode 74). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 
@@ -103,8 +103,9 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 
 ## Oberfläche
 
-- **Licht:** eigene WebGL-Grafik (`light.js`, höchstens halbe Auflösung und 30 Bilder/s,
-  pausiert verdeckt; CSS-Verlauf als Ersatz). Die Wellenform: `wave.js`.
+- **Partikel (Handy):** eigene WebGL-Grafik ohne Bibliotheken (`stream.js`, `scenes.js`,
+  rund 4.000 Partikel, Bewegung auf dem Grafikchip; ruht beim Berühren, verdeckt und im
+  Leerlauf; CSS-Verlauf als Ersatz). Das PC-Programm nutzt weiter `light.js`. Wellenform: `wave.js`.
 - **Module:** `now.js` („Was jetzt?“), `pocket.js` (Tasche), `scan.js` (Foto-Scan), `peek.js`
     (Live-Vorschau), `research/research.js` (Deep Research), `gathering.js` (Wörter beim Denken). `logbook/` (TryHackMe-Logbuch: Befehle erkennen und aus eigenem Wörterbuch erklären), `swipe.js` (Blätter wegwischen).
 

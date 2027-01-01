@@ -66,7 +66,8 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
     const rest = await light(page);
     check('drawn with WebGL, at rest, in the colour of talking', rest.gl === 'gl' && rest.state === 'idle' && rest.place === 'talk', rest);
     const size = await page.evaluate(() => { const c = document.querySelector('#light'), b = c.getBoundingClientRect(); return [b.x, b.y, b.width, b.height, c.width * c.height]; });
-    check('it fills the screen, at half the points at most', size[0] === 0 && size[1] === 0 && size[2] === 412 && size[3] === 900 && size[4] <= 412 * 900 / 4, size);
+    // (Strokes of light have to be sharp: a point for each of the screen's here.)
+    check('it fills the screen, with no more points than it has', size[0] === 0 && size[1] === 0 && size[2] === 412 && size[3] === 900 && size[4] <= 412 * 900, size);
     check('it breathes', await moving(page));
     const head = await page.locator('header').boundingBox();
     check('the head stays below the clock', head.y >= 0 && (await page.locator('#title').boundingBox()).y >= 36, head);
@@ -93,9 +94,9 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/light-thinking.png` });
     check('and are gone, the drop has them', await page.waitForFunction(() => !document.querySelector('.gathering'), null, { timeout: 2000 }).then(() => true, () => false), await flying());
-    check('the dust lies over the upper part, sharper than the light', await page.evaluate(() => {
-      const dust = document.querySelector('#dust'), box = dust.getBoundingClientRect();
-      return box.width === 412 && box.height > 400 && box.height < 700 && dust.width >= 412;
+    check('what is drawn over the page takes no tap and is not read aloud', await page.evaluate(() => {
+      const over = document.querySelector('.stream-over');
+      return over !== null && over.getAttribute('aria-hidden') === 'true' && getComputedStyle(over).pointerEvents === 'none' && !over.contains(document.elementFromPoint(206, 450));
     }));
     check('speaking once the answer is there', await until(page, 'speaking'), await light(page));
     await page.evaluate(() => window.__emit({ type: 'sound', in: 0, step: 20, loud: Array(150).fill(0.6) }));
@@ -121,6 +122,13 @@ const check = (name, ok, extra) => { if (!ok) failed++; console.log(ok ? 'ok  ' 
     await page.getByRole('button', { name: 'Verstanden' }).click(); await page.waitForTimeout(1800);
     const translate = await colour(page);
     check('translating is green', (await light(page)).place === 'translate' && translate[1] > translate[0] + 15, [await light(page), translate]);
+    await context.close();
+  }
+
+  { // ------------------------------------------------------ on a sharp screen
+    const { page, context } = await open({ deviceScaleFactor: 3 });
+    const points = await page.evaluate(() => document.querySelector('#light').width * document.querySelector('#light').height);
+    check('a sharp screen does not make it costly', points <= 1150000, points);
     await context.close();
   }
 

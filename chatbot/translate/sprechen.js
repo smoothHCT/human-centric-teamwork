@@ -125,7 +125,10 @@ export function createSpeaking(ctx) {
     ctx.ears.listen(langOf(who), {
       mic: ({ state, level = 0, error = '', refused = false }) => {
         if (hearing !== session) return;
-        if (state !== 'off') return pills.forEach((pill) => pill.wave.level(level));
+        if (state !== 'off') {
+          document.dispatchEvent(new CustomEvent('wave-level', { detail: level }));
+          return pills.forEach((pill) => pill.wave.level(level));
+        }
         hearing = null;
         if (error) toast(error);
         else if (session.text) return submit(session.who, session.text, {}, true);
@@ -434,8 +437,12 @@ export function createSpeaking(ctx) {
       const onScreen = shown && !document.hidden && !covered && !dialogs.size && pill.el.isConnected
         && (pill === facePill ? view === 'face' : view !== 'face' && !typing);
       const quiet = still(el);
-      pill.wave.run(onScreen && !quiet);
-      if (onScreen && quiet) pill.wave.still();
+      // Where the particles are drawn (scenes.js), they are the wave in the big
+      // button at the bottom; it is told here when that one can be seen.
+      const theirs = pill !== facePill && document.documentElement.classList.contains('stream');
+      pill.el.classList.toggle('tr-seen', onScreen);
+      pill.wave.run(onScreen && !quiet && !theirs);
+      if (onScreen && quiet && !theirs) pill.wave.still();
     }
   }
 

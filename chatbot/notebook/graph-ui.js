@@ -755,6 +755,16 @@ export function createNet(root, { sources = [], state, onState = () => {}, openS
     ink.setTransform(1, 0, 0, 1, 0, 0);
     for (const node of scene.nodes.values()) if (node.spot) write(node.name, node.key === focus ? STRONG : NAME, node.spot);
     for (const edge of scene.edges) if (edge.own && edge.spot) write(edge.own.label, LABEL, edge.spot);
+    // Standing: where the points and lines are, for the particles that run along them (scenes.js).
+    if (resting && !rubber) {
+      net.dispatchEvent(new CustomEvent('net-drawn', {
+        bubbles: true,
+        detail: {
+          nodes: scene.order.map((node) => ({ key: node.key, x: node.x, y: node.y, strong: node.key === focus })),
+          edges: scene.edges.map((edge) => ({ a: edge.a, b: edge.b, dim: edge.dim })),
+        },
+      }));
+    }
   }
 
   // What is painted just now (the tests ask; nothing else needs it).

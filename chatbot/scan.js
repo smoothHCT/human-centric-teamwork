@@ -5,6 +5,10 @@
 //
 // Only opacity and transform are animated; the sweep is drawn on a canvas. All
 // loops and timers belong to one "run" and end with it.
+//
+// Where the particles are drawn (html.stream), they take the place of the sweep
+// and of the bloom: each step is said aloud as a "scan-step" event, and
+// scenes.js lets them work on the words of the photo.
 
 // The colours of the sky over it, in the order they drift.
 const COLOURS = [[47, 214, 108], [255, 204, 36], [255, 138, 46], [255, 79, 151], [160, 92, 246], [40, 128, 255]];
@@ -156,6 +160,12 @@ function drawSweep(context, width, height, t) {
   }
 }
 
+const particles = () => document.documentElement.classList.contains('stream');
+
+// A price at the end of a line stands on its own, at the right.
+const PRICE = /^(.*\S)(\s+)((?:€\s*)?\d{1,4}[.,]\d{2}(?:\s*€)?)$/;
+const tallness = (line) => Math.hypot(line.quad[3][0] - line.quad[0][0], line.quad[3][1] - line.quad[0][1]);
+
 export function createScan({ host = document.body, find, ask, copy, translate }) {
   let run = null; // what belongs to the photo being shown
 
@@ -166,6 +176,8 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     }, ms);
     current.timers.add(timer);
   };
+
+  const tell = (current, phase, more) => current.ui.root.dispatchEvent(new CustomEvent('scan-step', { bubbles: true, detail: { phase, ui: current.ui, found: current.found, ...more } }));
 
   // ---------------------------------------------------------------- building
 
@@ -402,7 +414,20 @@ export function createScan({ host = document.body, find, ask, copy, translate })
 
   function showText(current) {
     const { ui, found, picked } = current;
-    ui.text.textContent = chosen(current);
+    // One piece per line, so that the largest can stand as a heading and a price
+    // at the right; the text itself stays exactly what was read.
+    const heights = found.lines.map(tallness).sort((a, b) => a - b);
+    const usual = heights[Math.floor((heights.length - 1) / 2)];
+    ui.text.textContent = '';
+    (picked === null ? found.lines : [found.lines[picked]]).forEach((line, i) => {
+      if (i) ui.text.append('\n');
+      const row = make('span', tallness(line) >= usual * 1.22 ? 'scan-row scan-head' : 'scan-row', ui.text);
+      const price = PRICE.exec(line.text);
+      if (!price) return row.append(line.text);
+      make('span', 'scan-name', row, price[1]);
+      row.append(price[2]);
+      make('span', 'scan-price', row, price[3]);
+    });
     ui.text.scrollTop = 0;
     ui.hint.textContent = picked !== null
       ? 'Eine Zeile ausgewählt · nochmal tippen für alles'
@@ -416,12 +441,13 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     current.ui.root.classList.toggle('scan-picking', current.picked !== null);
     paintVeil(current);
     showText(current);
+    tell(current, 'picked', { index: current.picked, mark: current.marks[index] });
   }
 
   // ------------------------------------------------------------------ phases
 
   function flash(current, strength = 1) {
-    if (current.still) return;
+    if (current.still || particles()) return;
     current.ui.bloom.animate([
       { opacity: 0, transform: 'scale(0.15)' },
       { opacity: strength, transform: 'scale(0.7)', offset: 0.24 },
@@ -430,7 +456,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
   }
 
   function startSweep(current) {
-    if (current.still) return;
+    if (current.still || particles()) return;
     current.sweeping = true;
     const start = performance.now();
     let drawn = 0;
@@ -470,6 +496,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     layout(current);
     ui.root.dataset.state = 'lighting';
     ui.word.textContent = count === 1 ? 'Eine Zeile erkannt' : `${count} Zeilen erkannt`;
+    tell(current, 'found');
     flash(current, 0.72);
     later(current, still ? 0 : 420, () => stopSweep(current)); // (it has faded by then)
 
@@ -505,6 +532,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
       ui.sheet.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 280, easing: SPRING });
     }
     ui.title.focus({ preventScroll: true });
+    tell(current, 'sheet');
   }
 
   // Nothing to show: the light settles, says why, and goes.
@@ -514,6 +542,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     ui.status.hidden = true;
     ui.note.textContent = message;
     ui.note.classList.add('scan-said');
+    tell(current, 'failed');
     later(current, 500, () => stopSweep(current));
     later(current, state === 'empty' ? STAY_EMPTY : STAY, close);
   }
@@ -603,6 +632,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     ui.root.classList.add('scan-shown');
     startSweep(current);
     if (current.sweeping) current.sweepContext = canvasFor(ui.sweep, current.width, current.height, 1);
+    tell(current, 'reading');
     if (!still) {
       ui.photo.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: SPRING });
       ui.picture.animate([{ transform: 'scale(1.16)' }, { transform: 'none' }], { duration: 500, easing: SPRING });
@@ -634,6 +664,7 @@ export function createScan({ host = document.body, find, ask, copy, translate })
     removeEventListener('resize', current.resize);
     current.hidden.forEach((element) => { element.inert = false; });
     const { root } = current.ui;
+    tell(current, 'closed');
     // It fades away without being in anyone's way.
     root.inert = true;
     root.removeAttribute('role');

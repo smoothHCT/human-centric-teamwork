@@ -168,7 +168,11 @@ function phone() {
   // Where the big button is, and whether its wave moves.
   const place = () => page.evaluate(() => { const r = document.querySelector('.tr-talk').getBoundingClientRect(); return `${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)}`; });
   const moves = async (ms = 250) => {
-    const picture = () => page.evaluate(() => document.querySelector('.tr-dock .tr-wave').toDataURL());
+    // (The wave is particles drawn over the button: what is seen there counts.)
+    // (On the other tabs there must be no wave at all: the button is not marked.)
+    if (await page.evaluate(() => document.querySelector('.tr-tabs').dataset.on !== 'speak')) return page.evaluate(() => Boolean(document.querySelector('.tr-dock .tr-talk.tr-seen')));
+    const button = page.locator('.tr-dock .tr-talk');
+    const picture = async () => (await page.screenshot({ clip: await button.boundingBox(), animations: 'allow' })).toString('base64');
     const first = await picture();
     await wait(ms);
     return first !== await picture();
