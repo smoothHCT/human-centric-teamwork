@@ -32,6 +32,7 @@ class ChatController(
     },
     private val send: (String) -> Unit,
 ) {
+    var sight: (model: String) -> Boolean? = Sight()::openRouter // (another one in tests)
     private val scope = MainScope()
     private val store = ModelStore(context)
     private val voice = Voice(context, send)
@@ -105,6 +106,7 @@ class ChatController(
                 reportKeys()
             }
             "restrict" -> restrict(json.getBoolean("minor"))
+            "sees" -> sees(json.getInt("id"))
             "search" -> search(json.getInt("id"), json.getString("query"), json.optBoolean("full"), json.optInt("count"))
             "article" -> article(json.getInt("id"), json.getString("url"))
             "open" -> open(json.getString("url"))
@@ -154,6 +156,20 @@ class ChatController(
         voice.restrict()
         switched()
         reportKeys()
+    }
+
+    // Whether the model in use can be shown a picture; null: nobody could say.
+    private fun sees(id: Int) {
+        val provider = cloud
+        val model = openRouterModel
+        val answer = JSONObject().put("type", "sees").put("id", id).put("provider", provider ?: "gemma")
+            .put("model", if (provider == OPENROUTER) model else "")
+        // Gemma on the phone sees, and so does DeepSeek's model (api-docs.deepseek.com/guides/vision).
+        if (provider != OPENROUTER) return send(answer.put("can", true).toString())
+        scope.launch {
+            val can = withContext(Dispatchers.IO) { sight(model) }
+            send(answer.put("can", can ?: JSONObject.NULL).toString())
+        }
     }
 
     private fun current() = cloud?.let { status("ready", engine = it) } ?: state

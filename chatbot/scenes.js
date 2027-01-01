@@ -648,6 +648,97 @@ export function createScenes(canvas, { level = () => 0, calm = () => false, anch
     }, 1250);
   }
 
+  // ------------------------------------------------------- the tools (tools/)
+
+  const TOOL_COLOURS = { see: PLACES.talk, circle: PLACES.notebook, scan: PLACES.translate, record: PLACES.learn, sha: PLACES.logbook };
+
+  // Threads along a closed line on the screen.
+  const along = (line, count, colours) => [
+    threads(ways(count, line.map((point, i) => [...point, ...line[(i + 1) % line.length]])), 0.5, 2.6),
+    { front: true, count, colours, alpha: 1, width: 1, dur: 0.45, key: line.flat().map((v) => Math.round(v / 3)).join() },
+  ];
+  const frameOf = (b, colours, radius, count = 520) => [rim(1, 100, 3, 0.55, radius), { front: true, count, rects: [b], colours, alpha: 0.75, width: 0.85, dur: 0.8, amp: 22 }];
+  const turning = (x, y, radius, count = 1500, front = true) => [swirl(Math.round(x), Math.round(y), radius, 0.66, -0.32, 1.15), { front, count, alpha: 0.95, dur: 0.7, amp: 46, width: 1.05 }];
+
+  // The check, the cross or the question mark of a compared checksum.
+  function sign(kind, [x, y, w, h]) {
+    const [cx, cy] = [x + w / 2, y + h / 2];
+    const size = Math.min(w, h) / 2;
+    return inked(1500, [x - 4, y - 4, w + 8, h + 8], (pen) => {
+      pen.lineCap = pen.lineJoin = 'round';
+      pen.lineWidth = size * 0.07;
+      pen.beginPath();
+      pen.arc(cx, cy, size * 0.94, 0, Math.PI * 2);
+      pen.stroke();
+      pen.lineWidth = size * 0.2;
+      pen.beginPath();
+      if (kind === 'same') {
+        pen.moveTo(cx - size * 0.48, cy + size * 0.02);
+        pen.lineTo(cx - size * 0.13, cy + size * 0.36);
+        pen.lineTo(cx + size * 0.5, cy - size * 0.32);
+        pen.stroke();
+      } else if (kind === 'other') {
+        for (const side of [1, -1]) {
+          pen.moveTo(cx - size * 0.36, cy - size * 0.36 * side);
+          pen.lineTo(cx + size * 0.36, cy + size * 0.36 * side);
+        }
+        pen.stroke();
+      } else {
+        pen.font = `700 ${Math.round(size * 1.3)}px sans-serif`;
+        pen.textAlign = 'center';
+        pen.textBaseline = 'middle';
+        pen.fillText('?', cx, cy + size * 0.06);
+      }
+    });
+  }
+
+  function tools(want, screen) {
+    const { kind, view } = screen.dataset;
+    const { stage, lasso, quad } = screen.scene;
+    const colours = TOOL_COLOURS[kind] ?? PLACES.talk;
+    const b = box(stage);
+    const scroll = all('.kit-view', screen).find(shown);
+    if (kind === 'see' || kind === 'circle') {
+      if (!b) return { host: screen };
+      const [x, y, w, h] = b;
+      if (lasso) want.way = along(lasso, 620, colours);
+      if (view === 'thinking') want.main = turning(x + w / 2, y + h / 2, Math.min(w, h) * 0.3);
+      else if (view === 'listening') want.mini = [wave(Math.round(y + h - 66), 7, x + 24, w - 48, 1, 44), { front: true, count: 900, alpha: 1, width: 1, colours, dur: 0.4 }];
+      else {
+        want.rims = frameOf(b, colours, 30);
+        if (view === 'speaking') want.mini = [wave(Math.round(y + h - 40), 4, x + 40, w - 80, 0.5, 22), { front: true, count: 420, alpha: 0.9, width: 0.9, colours, dur: 0.4 }];
+      }
+    } else if (kind === 'scan') {
+      if (view === 'working') want.main = turning(W() / 2, H() * 0.42, 110);
+      else if (quad) want.way = along(quad, 720, colours);
+      else if (view === 'live' && b) want.rims = frameOf(b, colours, 30, 420);
+    } else if (kind === 'record') {
+      if (view === 'recording' && b) {
+        const [cx, cy] = middle(b);
+        want.main = [wave(Math.round(cy), 24, -40, W() + 80, 2.2, 96 * sy()), { alpha: 0.6, dur: 0.6, amp: 60, colours }];
+        want.ring = [rim(1, 70, 6, 1, b[2] / 2 + 8), { front: true, count: 420, rects: [[cx - b[2] / 2 - 8, cy - b[3] / 2 - 8, b[2] + 16, b[3] + 16]], colours, alpha: 0.95, dur: 0.6, amp: 20 }];
+      } else if (b && (view === 'idle' || view === 'starting')) {
+        const [cx, cy] = middle(b);
+        const R = b[2] / 2 + 10;
+        want.ring = [rim(1, 55, 7, 1, R), { front: true, count: 520, rects: [[cx - R, cy - R, R * 2, R * 2]], colours, alpha: 0.9, dur: 0.9, amp: 18, from0: swirl(cx, cy, R, 1, 0) }];
+        want.main = calmTop(0.6);
+      } else if (state === 'thinking') want.main = turning(W() / 2, H() * 0.3, 120, 1100, false);
+      else want.main = calmTop(0.45);
+    } else if (kind === 'sha') {
+      const verdict = one('.kit-screen', screen)?.dataset.verdict;
+      if (view === 'busy') want.main = b ? turning(...middle(b), Math.min(140, b[3] * 0.48), 2600, false) : calmTop(0.4);
+      else if (view === 'pick' && b) {
+        want.rims = frameOf(b, colours, 34);
+        want.main = calmTop(0.6);
+      } else if (verdict && b && onScreen(b)) {
+        const tone = { same: ['#5cff78', '#b8f264', '#3ff0c0'], other: ['#ff5f52', '#ff8a80', '#ff3d6e'], unknown: ['#ffc46b', '#ff9a3d', '#ffe08a'] }[verdict];
+        const [cx, cy] = middle(b);
+        want.field = [points(sign(verdict, b), { jitter: 0.9, bright: 0.85, written: 0 }), { front: true, count: 1500, colours: tone, alpha: 1, width: 1.05, dur: 0.6, spread: 0.2, amp: 46, from0: swirl(Math.round(cx), Math.round(cy), 100, 0.8, 0, 2), key: `${verdict}|${Math.round(cx / 3)}|${Math.round(cy / 3)}` }];
+      } else want.main = calmTop(0.4);
+    }
+    return { host: screen, scroll: scroll?.matches('.kit-scroll') ? scroll : null, clip: scroll?.matches('.kit-scroll') ? box(scroll) : null };
+  }
+
   // The net of a notebook, laid over with threads along its lines.
   let net = null;
   function netLayers(want, screen) {
@@ -839,7 +930,8 @@ export function createScenes(canvas, { level = () => 0, calm = () => false, anch
     const nowOpen = shown(one('.now-root'));
     const nb = one('body > .tr.nb:not([hidden])');
     const lb = one('body > .tr.lb:not([hidden])');
-    const tr = one('body > .tr:not(.nb):not(.lb):not([hidden])');
+    const tr = one('body > .tr:not(.nb):not(.lb):not(.kit):not([hidden])');
+    const kit = one('body > .kit:not([hidden])');
     const messages = $('messages');
     if (!lb) visited = false;
     // A panel over the translator: what lies behind it rests, nothing is on top.
@@ -850,6 +942,9 @@ export function createScenes(canvas, { level = () => 0, calm = () => false, anch
       frame = menu(want, dialog);
     } else if (nowOpen) {
       frame = now(want);
+    } else if (kit) {
+      colours = TOOL_COLOURS[kit.dataset.kind] ?? colours;
+      frame = tools(want, kit);
     } else if (lb) {
       colours = PLACES.logbook;
       frame = logbook(want, lb);
@@ -927,7 +1022,7 @@ export function createScenes(canvas, { level = () => 0, calm = () => false, anch
   new MutationObserver((records) => {
     if (records.every((r) => r.target.closest?.('.stream-over, .gathering') || r.target === document.documentElement)) return;
     later();
-  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'data-view', 'data-on', 'data-mode', 'class', 'data-light', 'data-place', 'aria-current', 'aria-pressed', 'disabled'] });
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'data-view', 'data-on', 'data-mode', 'class', 'data-light', 'data-place', 'aria-current', 'aria-pressed', 'disabled', 'data-kit'] });
   // (And once more when what moved in has arrived.)
   for (const type of ['transitionend', 'animationend']) {
     document.addEventListener(type, (event) => {

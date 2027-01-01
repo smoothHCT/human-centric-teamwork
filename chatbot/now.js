@@ -26,6 +26,12 @@ const ICONS = {
   age: ['M5 6.500h14a1.500 1.500 0 0 1 1.500 1.500v10a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18V8A1.500 1.500 0 0 1 5 6.500z', 'M8 4v5M16 4v5M3.500 11h17'],
   close: ['M7 7l10 10M17 7 7 17'],
   quit: ['M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4', 'M10 8l-4 4 4 4M6 12h9'],
+  // The tools.
+  cam: ['M4 8h3l2-2.500h6L17 8h3v11H4z', 'M12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z'],
+  circle: ['M12 4.500c4.700 0 8.500 2.800 8.500 6.300S16.700 17 12 17s-8.500-2.700-8.500-6.200S7.300 4.500 12 4.500z', 'M8.500 16.500c-1.500.8-1.2 2.6.6 3.200', 'M12 12.200a1.400 1.400 0 1 0 0-2.800 1.400 1.400 0 0 0 0 2.8z'],
+  scan: ['M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3', 'M8.500 9h7M8.500 12h7M8.500 15h4'],
+  record: ['M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z', 'M6 11.500a6 6 0 0 0 12 0M12 17.500V20'],
+  sha: ['M12 3.500 19 6v5.500c0 4.300-3 7.600-7 9-4-1.4-7-4.700-7-9V6z', 'M8.800 12l2.200 2.200 4.300-4.400'],
 };
 
 // The soft shape in each field keeps turning into another one.
@@ -93,7 +99,7 @@ function shape(name, still, morphs) {
   return svg;
 }
 
-/** items() → { photo, tiles: [{id, title, hint, tone}], rows: [{id, title, hint?, icon, on?}] } */
+/** items() → { photo, tools: [{id, title, icon}], tiles: [{id, title, hint, tone}], rows: [{id, title, hint?, icon, on?}] } */
 export function createNow({ items, run, opened = () => {}, closed = () => {}, host = document.body }) {
   const root = element('div', 'now-root');
   root.hidden = true;
@@ -159,7 +165,7 @@ export function createNow({ items, run, opened = () => {}, closed = () => {}, ho
 
   function choose(entry) {
     if (!shown) return;
-    // (A photo is asked for at once: the phone only opens its picker on a tap.)
+    // (A photo or a file is asked for at once: a picker only opens on a tap.)
     if (entry.id === 'photo') {
       close({ quickly: true });
       return run(entry.id);
@@ -195,7 +201,7 @@ export function createNow({ items, run, opened = () => {}, closed = () => {}, ho
   }
 
   function render() {
-    const { photo = false, tiles = [], rows = [] } = items();
+    const { photo = false, tools = [], tiles = [], rows = [] } = items();
     const parts = [];
     morph(false);
     morphs = [];
@@ -207,6 +213,18 @@ export function createNow({ items, run, opened = () => {}, closed = () => {}, ho
       words.append(element('span', 'now-name', 'Foto hinzufügen'), element('span', 'now-hint', 'Aufnehmen oder auswählen'));
       node.append(mark, words);
       parts.push(node);
+    }
+    if (tools.length) {
+      // One row of round ones: what one does with the camera, the microphone, a file.
+      const strip = element('div', 'now-tools');
+      strip.append(...tools.map((tool) => {
+        const node = control(tool, 'now-tool');
+        const mark = element('span', 'now-icon');
+        mark.append(icon(tool.icon));
+        node.append(mark, element('span', 'now-tool-name', tool.title));
+        return node;
+      }));
+      parts.push(strip);
     }
     if (tiles.length) {
       const grid = element('div', 'now-tiles');
@@ -246,7 +264,7 @@ export function createNow({ items, run, opened = () => {}, closed = () => {}, ho
     body.scrollTop = 0;
     if (!still()) {
       motion = panel.animate([low, up], { duration: GROW, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-      [...body.querySelectorAll('.now-photo, .now-tile, .now-item:not(.now-photo)')].forEach((part, i) => {
+      [...body.querySelectorAll('.now-photo, .now-tool, .now-tile, .now-item:not(.now-photo)')].forEach((part, i) => {
         part.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: 180, delay: Math.min(i, 8) * 12, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'backwards' });
       });
     }

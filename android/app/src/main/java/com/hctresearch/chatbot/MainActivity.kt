@@ -46,6 +46,9 @@ class MainActivity : Activity() {
     private lateinit var ears: Ears
     private lateinit var translator: PhoneTranslator // /Übersetzen
     private val clock = PhoneClock(this)
+    private val dictation by lazy { Dictation(this) { page?.postMessage(it) } } // „Aufnehmen“
+    private val checksum by lazy { Checksum(applicationContext) { runOnUiThread { page?.postMessage(it) } } }
+    private var recordOnline = false // for after the question about the microphone
     private val checkIn by lazy { CheckIn(this) }
     private val pc by lazy { // the Logbuch's sync with the PC
         val kept = getSharedPreferences("pc", MODE_PRIVATE) // stays on this phone (data_rules.xml)
@@ -158,6 +161,8 @@ class MainActivity : Activity() {
         deliverShared() // the page is listening now
         if (json.optString("type").startsWith("tr.")) return translator.handle(json)
         if (json.optString("type").startsWith("pc.")) return pc.handle(json)
+        if (json.optString("type").startsWith("rec.")) return record(json)
+        if (json.optString("type").startsWith("sha.")) return sha(json.optString("type"))
         when (json.optString("type")) {
             "listen" -> listen(json.optString("lang").ifEmpty { Ears.GERMAN })
             "unlisten" -> if (json.optBoolean("finish")) ears.finish() else ears.stop()
@@ -177,6 +182,30 @@ class MainActivity : Activity() {
             "copy" -> copy(json.optString("text"))
             "share" -> share(json.optString("text"))
             else -> controller.handle(message)
+        }
+    }
+
+    private fun record(json: JSONObject) {
+        if (json.optString("type") != "rec.start") return dictation.stop()
+        recordOnline = json.optBoolean("online")
+        controller.pause() // she must not talk into it
+        translator.hush()
+        ears.abandon()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            dictation.start(recordOnline)
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), RECORD)
+        }
+    }
+
+    private fun sha(type: String) {
+        when (type) {
+            "sha.ready" -> checksum.ready()
+            "sha.stop" -> checksum.stop()
+            "sha.pick" -> {
+                val open = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                runCatching { startActivityForResult(open, SHA_FILE) }
+            }
         }
     }
 
@@ -208,6 +237,7 @@ class MainActivity : Activity() {
 
     private fun receive(intent: Intent?) {
         if (::translator.isInitialized && translator.open(intent)) return
+        if (checksum.open(intent)) return
         val offer = Incoming.read(intent) ?: return
         intent?.action = null // only once, also after the screen is rebuilt
         val picture = offer.picture ?: return offer(offer.text, "")
@@ -263,6 +293,17 @@ class MainActivity : Activity() {
             return
         }
         if (::translator.isInitialized) translator.permission(requestCode)
+        if (requestCode == RECORD) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                dictation.start(recordOnline)
+            } else {
+                page?.postMessage(
+                    JSONObject().put("type", "rec.state").put("state", "error").put("onDevice", false)
+                        .put("error", "Ohne die Erlaubnis für das Mikrofon kann ich nicht aufnehmen.").toString(),
+                )
+            }
+            return
+        }
         if (requestCode == NOTIFICATIONS) {
             askingToNotify = false
             return answerCheckIn()
@@ -361,6 +402,10 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (::translator.isInitialized && translator.result(requestCode, resultCode, data)) return
+        if (requestCode == SHA_FILE) {
+            data?.data?.takeIf { resultCode == RESULT_OK }?.let(checksum::start)
+            return
+        }
         if (requestCode == DOCUMENT) {
             chosenFiles?.onReceiveValue(data?.data?.takeIf { resultCode == RESULT_OK }?.let { arrayOf(it) })
             chosenFiles = null
@@ -396,12 +441,16 @@ class MainActivity : Activity() {
         // No talking or listening from the background.
         if (::controller.isInitialized) controller.pause()
         if (::ears.isInitialized) ears.abandon()
+        // (The question about the microphone is not „gone“: it only lies over the app.)
+        if (::controller.isInitialized) dictation.abandon()
         if (::translator.isInitialized) translator.background(true)
         super.onStop()
     }
 
     override fun onDestroy() {
         page = null
+        if (::controller.isInitialized) dictation.abandon()
+        checksum.stop()
         if (::controller.isInitialized) controller.close()
         if (::ears.isInitialized) ears.stop()
         if (::translator.isInitialized) translator.close()
@@ -416,6 +465,8 @@ class MainActivity : Activity() {
         const val NOTIFICATIONS = 3
         const val PHOTO_CAMERA = 4
         const val DOCUMENT = 5 // (the translator's own codes start at 11)
+        const val RECORD = 6
+        const val SHA_FILE = 7
         const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         // (Not the age question at the first start: there, back leaves the app.)
         // The page's own views go back first (window.appBack), then its sheets.

@@ -5,6 +5,8 @@ import { isCurrent, keptHere, readReply, unknownQuery, announces, neverSearched,
 import { createPeek } from './peek.js';
 import { createScan } from './scan.js';
 import { createNow } from './now.js';
+import { createTools } from './tools/index.js';
+import { loadPicture } from './tools/common.js';
 import { createPocket } from './pocket.js';
 import { createLogbook } from './logbook/ui.js';
 import { createScenes } from './scenes.js';
@@ -114,6 +116,7 @@ const personaTitle = $('persona-title');
 const attachButton = $('attach');
 const fileInput = $('file');
 const photoEl = $('photo');
+const circleButton = $('photo-circle');
 const photoTextEl = $('photo-text');
 const backend = createBackend();
 const memory = createMemory();
@@ -327,7 +330,7 @@ function listenAgain() {
   if (!handsfree || !conversing) return;
   setTimeout(() => {
     if (conversing && !listening && !controller && !voicing && !input.value && !photo && !document.hidden
-      && !document.querySelector('dialog[open]') && !scan.active() && !now.active()) listen();
+      && !document.querySelector('dialog[open]') && !scan.active() && !now.active() && !tools.active()) listen();
   }, 350);
 }
 
@@ -569,6 +572,7 @@ function showStatus({ state, text, hint = '', action = '' }) {
 
 let awake = false;
 let researching = false;
+let toolAwake = false; // a tool needs the screen to stay on
 
 const PLACEHOLDER = 'Frag mich …';
 
@@ -583,7 +587,7 @@ function headline(text) {
 }
 
 function updateControls() {
-  const talking = listening || (handsfree && conversing) || researching;
+  const talking = listening || (handsfree && conversing) || researching || toolAwake;
   if (talking !== awake) backend.awake?.(awake = talking);
   const busy = controller !== null || (voicing && !input.value.trim() && !photo);
   // Without free chat the pill is there only while something is to be said.
@@ -1514,6 +1518,7 @@ function startLesson() {
   stopListening();
   setPhoto(null);
   hush();
+  tools.close();
   lesson.start();
 }
 
@@ -1538,6 +1543,7 @@ async function askForAge({ confirm = false } = {}) {
   translator.close(); // it may not be offered any more
   notebooks.close();
   logbook.close();
+  tools.close();
   // What the app held back until now was no choice of the person's: getting it
   // back must not count as having just chosen an online service.
   if (first) keysKnown = false;
@@ -1617,7 +1623,7 @@ function celebrate(sentence) {
 function askBack() {
   const friend = memory.friend();
   if (!may().friend || !friend.on || !ready || lesson.active() || controller || voicing || listening || document.hidden || input.value || photo
-    || document.querySelector('dialog[open]') || notebooks.active() || logbook.active() || scan.active() || now.active()) return;
+    || document.querySelector('dialog[open]') || notebooks.active() || logbook.active() || scan.active() || now.active() || tools.active()) return;
   const plan = duePlan(friend.plans, new Date());
   if (!plan) return;
   // Not a cheerful question right after someone was in danger.
@@ -1652,6 +1658,7 @@ async function choosePhoto(file) {
   const sharp = translator.bridge.available ? scaled(bitmap, SCAN_SIZE, 0.9) : '';
   bitmap.close();
   if (!may().photo) return;
+  photoFile = file;
   setPhoto({ url, base64: url.slice(url.indexOf(',') + 1) });
   // What is written on it is read at once, on the phone.
   if (!sharp || lesson.active() || translator.active() || notebooks.active() || logbook.active()) return;
@@ -1664,6 +1671,13 @@ async function choosePhoto(file) {
 }
 
 let scanned = null; // the file of the photo being read
+let photoFile = null; // the file of the photo beside the field
+circleButton.addEventListener('click', async () => {
+  const chosen = photoFile;
+  const picture = await loadPicture(chosen);
+  setPhoto(null);
+  tools.open('circle', { picture });
+});
 const scan = createScan({
   find: (image, signal) => translator.bridge.scan(image, { signal }),
   // The text waits beside the photo; the field is for the person's question.
@@ -1692,12 +1706,21 @@ function setPhoto(chosen) {
   photo = chosen;
   photoEl.hidden = !photo;
   if (photo) photoEl.querySelector('img').src = photo.url;
+  circleButton.hidden = !photo || !may().photo || age.group() === 'kid' || !photoFile;
   updateControls();
 }
 
 // ----------------------------------------------------------------- events
 
 // --------------------------------------------------------------- translating
+
+// From 13 to 17 it is said once where the sound goes, as in the chat.
+function mayListenElsewhere() {
+  if (!may().mic) return 'Das Mikrofon gibt es hier nicht.';
+  if (age.group() !== 'teen' || localStorage?.getItem('speech-told')) return '';
+  keepSetting('speech-told', '1');
+  return 'Beim Sprechen geht dein Ton vielleicht an die Spracherkennung deines Handys, meist Google. Tippe noch einmal, wenn du sprechen magst.';
+}
 
 // The translator lies over the chat and borrows its model and its ears.
 const translator = createTranslator({
@@ -1720,15 +1743,10 @@ const translator = createTranslator({
     if (!age.group()) return 'Beantworte zuerst die Altersfrage.';
     return age.group() === 'kid' ? 'Das gibt es ab 13.' : '';
   },
-  // From 13 to 17 it is said once where the sound goes, as in the chat.
-  mayListen() {
-    if (!may().mic) return 'Das Mikrofon gibt es hier nicht.';
-    if (age.group() !== 'teen' || localStorage?.getItem('speech-told')) return '';
-    keepSetting('speech-told', '1');
-    return 'Beim Sprechen geht dein Ton vielleicht an die Spracherkennung deines Handys, meist Google. Tippe noch einmal, wenn du sprechen magst.';
-  },
+  mayListen: () => mayListenElsewhere(),
   // Whatever the chat was doing stops: her answer, her voice, the microphone.
   onOpen() {
+    tools.close();
     notebooks.close();
     logbook.close();
     stopListening();
@@ -1855,6 +1873,7 @@ const notebooks = createNotebooks({
   },
   notice: (text) => showNotice(text),
   onOpen() {
+    tools.close();
     translator.close();
     logbook.close();
     stopListening();
@@ -1896,6 +1915,7 @@ const logbook = createLogbook({
   notice: (text) => showNotice(text),
   placed: () => queueMicrotask(updateControls),
   onOpen() {
+    tools.close();
     translator.close();
     notebooks.close();
     stopListening();
@@ -1910,13 +1930,125 @@ const logbook = createLogbook({
     queueMicrotask(updateControls);
   },
 });
+// The tools (camera, circle, scanner, recording, checksum) lie over the chat
+// too. They ask the same model and speak with the same voice.
+let phoneSpeaking = 0; // the phone's own voice reads an answer (a number per reading)
+let readings = 0;
+const tools = createTools({
+  bridge: translator.bridge,
+  group: () => age.group(),
+  may,
+  allowed: () => Boolean(age.group()) && age.group() !== 'kid',
+  ready: () => ready,
+  // The name of the service a question goes to, or '' for the model on the device.
+  online: () => (!online() ? '' : keys.provider === 'openrouter' ? 'OpenRouter' : 'DeepSeek'),
+  sees: () => backend.sees(),
+  crisis: (text) => (inCrisis(text) ? helpFor(age.group(), text) : ''),
+  ask(system, past, text, image, signal) {
+    controller?.abort(); // one answer at a time
+    hush();
+    spoken = 0;
+    const rules = may().minor ? `${system}${YOUTH_RULES}` : system;
+    return backend.stream([{ role: 'system', content: rules }, ...past, { role: 'user', content: text, ...(image && { image }) }], signal);
+  },
+  // The answer so far; the app's voice takes it sentence by sentence, the
+  // phone's own (without the app's) only as a whole.
+  speak(text, final) {
+    if (muted || silenced()) return;
+    if (voiceReady()) return sayNewSentences({ text }, final);
+    if (!final || !translator.bridge.available || document.hidden) return;
+    const mine = phoneSpeaking = ++readings;
+    pose('speaking');
+    const over = () => {
+      if (phoneSpeaking !== mine) return;
+      phoneSpeaking = 0;
+      pose(ready ? 'idle' : 'offline');
+      tools.spoken();
+    };
+    translator.bridge.say(speakable(text), 'de').then(over, over);
+  },
+  speaking: () => voicing || phoneSpeaking !== 0,
+  hush() {
+    spoken = 0;
+    hush();
+    if (!phoneSpeaking) return;
+    phoneSpeaking = 0;
+    translator.bridge.hush();
+  },
+  quiet() {
+    stopListening();
+    controller?.abort();
+    hush();
+  },
+  ears: backend.ears && {
+    borrow(callbacks) { guestEars = callbacks; },
+    listen: (lang) => backend.ears.listen(lang),
+    stop: () => backend.ears.stop(),
+  },
+  mayListen: () => mayListenElsewhere(),
+  rec: backend.rec,
+  sha: backend.sha,
+  // (Under 18 nothing leads onto the web.)
+  get open() { return may().online ? (url) => backend.open(url) : null; },
+  state: pose,
+  level: (level) => meter.push(level),
+  awake(on) {
+    toolAwake = on;
+    updateControls();
+  },
+  haptic: (kind) => backend.haptic(kind),
+  burst: (x, y, size) => light.burst(x, y, size),
+  sent(element) {
+    const box = element.getBoundingClientRect();
+    if (box.width) light.burst(box.left + box.width / 2, box.top + box.height / 2, 60);
+  },
+  keep: (text) => pocket.keep(text),
+  copy: (text) => backend.copy(text),
+  share: backend.share && ((text) => backend.share(text)),
+  render: (element, text) => render(element, text),
+  notice: toast,
+  close: () => tools.close(),
+  onOpen() {
+    translator.close();
+    notebooks.close();
+    logbook.close();
+    stopListening();
+    conversing = false;
+    controller?.abort();
+    hush();
+    input.blur();
+    document.querySelector('main').inert = true;
+    queueMicrotask(updateControls);
+  },
+  onClose() {
+    guestEars = null;
+    toolAwake = false;
+    document.querySelector('main').inert = false;
+    if (!controller && !voicing) pose(ready ? 'idle' : 'offline');
+    updateControls();
+  },
+});
+
+// A short word over whatever is open (the chat's own line is hidden then).
+const toastEl = Object.assign(document.createElement('div'), { id: 'toast', hidden: true });
+toastEl.setAttribute('role', 'status');
+document.body.append(toastEl);
+let toastTimer = 0;
+function toast(text) {
+  if (!tools.active()) return showNotice(text);
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 5000);
+}
+
 // Android's back button asks here first (see MainActivity).
 window.appBack = () => {
   if (scan.back() || now.back()) return true; // they lie on top
   const sheet = [...document.querySelectorAll('dialog[open]')].pop();
   if (sheet?.holdBack) return sheet.holdBack() || true; // a long research asks first
   if (sheet) return false; // sheets close first
-  return translator.back() || notebooks.back() || logbook.back() || lesson.back();
+  return tools.back() || translator.back() || notebooks.back() || logbook.back() || lesson.back();
 };
 
 // ------------------------------------------------------------- „Was jetzt?“
@@ -1926,8 +2058,17 @@ function sheetItems() {
   const group = age.group();
   if (!group) return {};
   const { chat } = may();
+  const tool = (id, title, icon = id) => ({ id, title, icon });
   return {
     photo: may().photo && ready,
+    // (Not up to 12: neither camera nor microphone there.)
+    tools: group === 'kid' ? [] : [
+      may().photo && tool('cam', 'Kamera'),
+      may().photo && tool('circle', 'Einkreisen'),
+      may().photo && tool('scan', 'Scannen'),
+      may().mic && backend.rec && tool('record', 'Aufnehmen'),
+      tool('sha', 'Prüfsumme'),
+    ].filter(Boolean),
     tiles: [
       { id: 'learn', tone: 'learn', title: 'Lernen', hint: lesson.active() ? 'Läuft gerade · zurück dorthin' : group === 'kid' ? 'Dein Lernpfad' : 'Sieben Fächer, von Englisch bis Geschichte' },
       group !== 'kid' && { id: 'translate', tone: 'translate', title: 'Übersetzen', hint: 'Sprechen, Fotos, Texte' },
@@ -1950,8 +2091,11 @@ function sheetItems() {
   };
 }
 
+const TOOLS = { cam: 'see', circle: 'circle', scan: 'scan', record: 'record', sha: 'sha' };
+
 function choosePlace(id) {
   if (id === 'photo') return fileInput.click();
+  if (TOOLS[id]) return tools.open(TOOLS[id]);
   if (['chats', 'persona', 'facts', 'keys'].includes(id)) return menu.open(id);
   if (id === 'age') return askForAge({ confirm: true });
   if (id === 'pocket') return pocket.open();
@@ -2251,6 +2395,7 @@ new MutationObserver(updateControls).observe($('lesson-bar'), { attributes: true
 // the person sends it.
 async function takeShared({ text, image }) {
   if (!may().share) return showNotice('Teilen in die App geht hier nicht.');
+  tools.close();
   notebooks.close();
   logbook.close();
   document.querySelector('dialog[open]')?.close();
@@ -2317,6 +2462,7 @@ backend.voice.watch({
     meter.quiet();
     updateControls();
     settle();
+    tools.spoken();
     listenAgain();
   },
 });

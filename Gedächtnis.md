@@ -1,6 +1,6 @@
 # Gedächtnis: die Chat-App
 
-Stand: Version **28.0** (versionCode 74). Wer hier weiterarbeitet, liest zuerst diese Datei.
+Stand: Version **29.0** (versionCode 75). Wer hier weiterarbeitet, liest zuerst diese Datei.
 Technik im Einzelnen: [`TECH-STACK.md`](TECH-STACK.md).
 Dieses Repository ist **öffentlich**: keine Schlüssel, keine persönlichen Daten hier hineinschreiben.
 
@@ -66,6 +66,8 @@ Die Altersfrage kommt beim ersten Start. Sie ist keine Kindersicherung.
   Wichtig: `app.js` (Ablauf), `backend.js` (Brücke zum Handy), `reply.js` (Tags, Krisen,
   Nachschlagen), `stream.js`/`scenes.js` (Partikel), `light.js` (noch für das PC-Programm), `now.js`, `pocket.js`, `translate/`, `notebook/`, `research/`,
   `school/`. Gemeinsame Farben, Schriften, Kurven und Bausteine: `theme.css`.
+  `tools/`: Kamera, Einkreisen, Scannen, Aufnehmen, Prüfsumme (auf dem Handy dazu
+  `Dictation.kt`, `Checksum.kt`, `Sight.kt`). Nicht bis 12.
 - `android/` – Kotlin: Modell (LiteRT-LM), Stimme, Kamera, Suche, PDF. minSdk 26, targetSdk 36.
 - `docs/lernen-paedagogik.md` pädagogische Regeln, `docs/schulstoff-format.md` Format der
   Aufgaben, `docs/bildquellen*.md` Bildnachweise.

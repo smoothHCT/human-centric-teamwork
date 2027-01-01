@@ -380,6 +380,7 @@ class CloudModel private constructor(
             code == 402 -> "Dein Guthaben ist aufgebraucht."
             code == 429 && model.endsWith(":free") -> "Das Limit für kostenlose Modelle ist erreicht. Versuch es später oder wähle ein anderes."
             code == 429 -> "Zu viele Anfragen. Warte einen Moment."
+            "image input" in said -> "Dieses Modell kann keine Bilder sehen. Wähle unter Einstellungen ein anderes."
             "data policy" in said -> "Deine Datenschutz-Einstellung lässt für dieses Modell keinen Anbieter zu (openrouter.ai/settings/privacy)."
             code in 500..599 -> "Der Dienst ist gerade überlastet."
             else -> said.ifEmpty { "Fehler" }

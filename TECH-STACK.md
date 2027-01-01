@@ -1,6 +1,6 @@
 # Tech-Stack der Chat-App
 
-Stand: Version **28.0** (versionCode 74). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
+Stand: Version **29.0** (versionCode 75). Überblick über Stand und Regeln: [`Gedächtnis.md`](Gedächtnis.md).
 
 ## Auf einen Blick
 
@@ -103,6 +103,8 @@ Kontextgrenze des Modells in der App: 4 096 Token.
 
 ## Oberfläche
 
+- **Werkzeuge (seit 29.0):** `chatbot/tools/` (Kamera, Einkreisen, Scannen mit PDF, Aufnehmen,
+  Prüfsumme) mit `Sight.kt`, `Dictation.kt`, `Checksum.kt`, `ShaShareActivity.kt`. Keine neuen Bibliotheken.
 - **Partikel (Handy):** eigene WebGL-Grafik ohne Bibliotheken (`stream.js`, `scenes.js`,
   rund 4.000 Partikel, Bewegung auf dem Grafikchip; ruht beim Berühren, verdeckt und im
   Leerlauf; CSS-Verlauf als Ersatz). Das PC-Programm nutzt weiter `light.js`. Wellenform: `wave.js`.

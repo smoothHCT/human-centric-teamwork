@@ -16,6 +16,11 @@
 //     search(query, signal, { full }) resolves to [{ title, url, content }];
 //       with full also `text`, the page's own words (for the notebooks)
 //   A question may carry a photo: { role: 'user', content, image: base64 JPEG }
+//   sees()                   resolves to { can, provider, model }: can the model in use
+//                            be shown a picture (can null: nobody could say)
+//   rec, sha                 for the tools (tools/), only in the app (else null):
+//     rec.watch(listener), rec.start(online), rec.stop(): long dictation
+//     sha.watch(listener), sha.pick(), sha.stop(): a file's checksum
 //   voice                    reads replies aloud:
 //     watch({ state, level, sound, notice, done }), load(), next(), say(text, speed), hush()
 //     level (browser) and sound (phone: { in, step, loud[] }) move the light
@@ -127,6 +132,9 @@ function ollamaBackend() {
   return {
     voice: browserVoice(),
     ears: null, // the browser's recognition would send the sound to its maker
+    rec: null,
+    sha: null, // (tools/sha.js reads the file itself)
+    sees: async () => ({ can: true, provider: 'gemma', model: '' }),
     clock: null,
     checkin: null,
     english: null,
@@ -220,11 +228,20 @@ function nativeBackend(bridge) {
   let onShared = null; // for what other apps hand over
   let onTranslate = null; // /Übersetzen (translate/bridge.js)
   let onPc = null; // the Logbuch's sync with the PC (logbook/pc.js)
+  let onRec = null; // long dictation (tools/record.js)
+  let onSha = null; // a file's checksum (tools/sha.js)
+  const looks = new Map(); // id → resolve: can the model see?
 
   bridge.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.type.startsWith('tr.')) return onTranslate?.(message);
     if (message.type.startsWith('pc.')) return onPc?.(message);
+    if (message.type.startsWith('rec.')) return onRec?.(message);
+    if (message.type.startsWith('sha.')) return onSha?.(message);
+    if (message.type === 'sees') {
+      looks.get(message.id)?.(message);
+      return looks.delete(message.id);
+    }
     if (message.type === 'status') return report(nativeStatus(message));
     if (message.type === 'voice') return voice?.state(message);
     if (message.type === 'sound') return voice?.sound(message); // how loud the voice is
@@ -281,6 +298,25 @@ function nativeBackend(bridge) {
       post,
       listen(listener) { onPc = listener; },
     },
+    rec: {
+      watch(listener) { onRec = listener; },
+      start: (online = false) => post({ type: 'rec.start', online }),
+      stop: () => post({ type: 'rec.stop' }),
+    },
+    sha: {
+      // (Asking is also saying that the page is there: a shared file comes now.)
+      watch(listener) {
+        onSha = listener;
+        post({ type: 'sha.ready' });
+      },
+      pick: () => post({ type: 'sha.pick' }),
+      stop: () => post({ type: 'sha.stop' }),
+    },
+    sees: () => new Promise((resolve) => {
+      const id = ++nextId;
+      looks.set(id, resolve);
+      post({ type: 'sees', id });
+    }),
     ears: {
       watch(callbacks) { ears = callbacks; },
       listen: (lang) => post({ type: 'listen', lang }),

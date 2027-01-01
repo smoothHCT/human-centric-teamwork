@@ -74,3 +74,11 @@
   .now-learn .now-tile-name { font-size: 24px; }
   .now-learn .now-shape { width: 84px; height: 84px; }
 }
+
+/* The tools: one row of round buttons above the places. */
+.now-tools { display: flex; justify-content: space-between; gap: 4px; margin: 0 0 14px; }
+.now-tool { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 4px 0; background: none; color: var(--label); }
+.now-tool .now-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: var(--fill); }
+.now-tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.now-tool-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--secondary); }
+.now-tool:active .now-icon { scale: 0.94; }
